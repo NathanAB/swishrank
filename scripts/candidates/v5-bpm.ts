@@ -43,8 +43,8 @@ export const SEARCH: Search = {
 const A0 = 0.16;
 const PROBE = 0.1;
 
-export const describe = ({ a, onCourt, sigma, widen }: Settings) =>
-  `box weights fitted to plus-minus, counted at ${a.toFixed(2)}; on-court rating with ridge ${onCourt.ridge}, half-life ${onCourt.halfLife} days and box prior ${onCourt.boxPrior}, refitted every ${onCourt.refitEvery === 1 ? "game day" : `${onCourt.refitEvery} game days`}, at weight ${onCourt.weight.toFixed(2)}; SIGMA ${sigma}, early widening ${widen}`;
+export const describe = ({ a, onCourt, sigma, widen }: Settings, box = "box weights fitted to plus-minus") =>
+  `${box}, counted at ${a.toFixed(2)}; on-court rating with ridge ${onCourt.ridge}, half-life ${onCourt.halfLife} days and box prior ${onCourt.boxPrior}, refitted every ${onCourt.refitEvery === 1 ? "game day" : `${onCourt.refitEvery} game days`}, at weight ${onCourt.weight.toFixed(2)}; SIGMA ${sigma}, early widening ${widen}`;
 
 const parsedBox = new WeakMap<Season, SeasonBox>();
 const boxOf = (s: Season) => parsedBox.get(s) ?? parsedBox.set(s, s.box === undefined ? { season: s.data.season, games: {} } : parseBox(s.box, s.data.season)).get(s)!;
@@ -79,8 +79,13 @@ export function learned(seasons: readonly Season[]): Map<string, BoxRatings> {
   }, { rookies: newcomers(walked), draft });
 }
 
+/** A season list's box ratings by season id, oldest first: learned() for this candidate. */
+export type BoxOf = (seasons: readonly Season[]) => Map<string, BoxRatings>;
+/** A box rating the candidate can run on: the candidate's name with it, its label in the settings, and its ratings. */
+export type BoxRule = { name: string; label: string; of: BoxOf };
+
 /** Box ratings times `k`. */
-const scaled = (b: BoxRatings, k: number): BoxRatings => ({ athletes: b.athletes, start: b.start.map((x) => k * x), after: new Map([...b.after].map(([d, v]) => [d, v.map((x) => k * x)])) });
+export const scaled = (b: BoxRatings, k: number): BoxRatings => ({ athletes: b.athletes, start: b.start.map((x) => k * x), after: new Map([...b.after].map(([d, v]) => [d, v.map((x) => k * x)])) });
 
 /**
  * The model's ratings for a season: a player's centre is `a` times his new box rating plus `weight` times his on-court
@@ -95,14 +100,14 @@ export const mixed = (box: BoxRatings, residual: BoxRatings | undefined, a: numb
 /** Seasons the search has fitted, oldest first: rows with every centre 0, at A0 alone, and at A0 with each rule at PROBE. */
 type Searched = { seasons: Season[]; zero: Row[][]; base: Row[][]; rules: { walk: OnCourtWalk; probe: Row[][] }[] };
 
-function searcher(search: Search): (earlier: readonly Season[]) => Searched {
+function searcher(search: Search, boxesOf: BoxOf): (earlier: readonly Season[]) => Searched {
   const fresh = (): Searched => ({ seasons: [], zero: [], base: [], rules: search.rules.map((rule) => ({ walk: onCourtWalk(rule), probe: [] })) });
   let kept = fresh();
   return (earlier) => {
     if (!earlier.every((s, i) => i >= kept.seasons.length || s === kept.seasons[i])) kept = fresh();
     if (kept.seasons.length >= earlier.length) return kept;
     const inputs = modelInputs(earlier, draft);
-    const boxes = learned(earlier);
+    const boxes = boxesOf(earlier);
     for (const season of earlier.slice(kept.seasons.length)) {
       const { data } = season;
       const own = inputs.get(data.season);
@@ -160,13 +165,13 @@ function scores(search: Search, searched: Searched, n: number): Score[] {
 }
 
 /** The candidate with `settings`, pricing the season after `earlier` with roster-based lineups under `roster`. */
-export const priced = (earlier: readonly Season[], settings: Settings, roster: RosterRule): Chosen => ({
-  settings: withRoster(describe(settings), roster),
+export const priced = (earlier: readonly Season[], settings: Settings, roster: RosterRule, box: BoxRule = LEARNED): Chosen => ({
+  settings: withRoster(describe(settings, box.label), roster),
   price: (season) => {
     const all = [...earlier, season];
     const id = season.data.season;
     const own = modelInputs(all, draft, undefined, roster).get(id)!;
-    const boxes = learned(all);
+    const boxes = box.of(all);
     const residual = settings.onCourt.weight ? onCourtRatings(all.map((s) => ({ data: s.data, stints: stintsOf(s) })), boxes, settings.onCourt).get(id) : undefined;
     const players = { ...own.players!, ...mixed(boxes.get(id)!, residual, settings.a, settings.onCourt.weight) };
     return callsOf(season.data, fitModel(season.data, { ...own, players }), settings.sigma, settings.widen);
@@ -180,8 +185,10 @@ const daily = (s: Settings): Settings => ({ ...s, onCourt: { ...s.onCourt, refit
  * in the search's order of two that tie. With no earlier season it is what scripts/candidates/v5-daily.ts is then:
  * version 4's ratings, SIGMA and widening, with roster-based lineups.
  */
-export function versionBpm(search: Search): Candidate & { scores(earlier: readonly Season[]): Score[]; settings(earlier: readonly Season[]): Settings } {
-  const fitted = searcher(search);
+export const LEARNED: BoxRule = { name: "Version 5 with box weights fitted to plus-minus", label: "box weights fitted to plus-minus", of: learned };
+
+export function versionBpm(search: Search, box: BoxRule = LEARNED): Candidate & { scores(earlier: readonly Season[]): Score[]; settings(earlier: readonly Season[]): Settings } {
+  const fitted = searcher(search, box.of);
   const scored = (earlier: readonly Season[]) => scores(search, fitted(earlier), earlier.length);
   const chosen: { earlier: readonly Season[]; settings: Settings }[] = [];
   const settings = (earlier: readonly Season[]): Settings => {
@@ -192,13 +199,13 @@ export function versionBpm(search: Search): Candidate & { scores(earlier: readon
     return found;
   };
   return {
-    name: "Version 5 with box weights fitted to plus-minus",
+    name: box.name,
     scores: scored,
     settings,
     choose: (earlier) => {
       const roster = { fill: chooseFill(earlier) };
       if (!earlier.length) return pricedV5(earlier, { onCourt: { ...search.rules[0], refitEvery: 1, weight: 0 }, sigma: V4.sigma, widen: V4.widen }, roster);
-      return priced(earlier, daily(settings(earlier)), roster);
+      return priced(earlier, daily(settings(earlier)), roster, box);
     },
   };
 }
