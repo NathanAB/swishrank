@@ -22,7 +22,8 @@
     "project": "node scripts/project.ts",
     "odds": "node scripts/odds-history.ts",
     "stints": "node scripts/stints.ts",
-    "roster-check": "node scripts/roster-check.ts"
+    "roster-check": "node scripts/roster-check.ts",
+    "expert-check": "node scripts/expert-check.ts"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
