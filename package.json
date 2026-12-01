@@ -22,7 +22,8 @@
     "project": "node scripts/project.ts",
     "odds": "node scripts/odds-history.ts",
     "stints": "node scripts/stints.ts",
-    "roster-check": "node scripts/roster-check.ts"
+    "roster-check": "node scripts/roster-check.ts",
+    "typecheck": "astro sync && tsc --noEmit"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
@@ -31,6 +32,7 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "typescript": "^7.0.2",
     "wrangler": "^4.155.0"
   }
 }
