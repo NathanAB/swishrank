@@ -202,7 +202,7 @@ function teamLedger(season: SeasonView, abbr: Abbr): LedgerRow[] {
     const was = usual[abbr];
     usual = shown.after.get(day)!;
     const held = heldAt !== null;
-    const shownNow = held ? heldAt! : rate(after, usual[abbr]);
+    const shownNow: number = held ? heldAt! : rate(after, usual[abbr]);
     if (!held && lastDay === day) heldAt = shownNow;
     const pg = games.find((p) => p.game.home === abbr || p.game.away === abbr);
     const g = pg?.game;
