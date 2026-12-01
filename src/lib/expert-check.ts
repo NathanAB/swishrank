@@ -5,36 +5,19 @@
 import { normName } from "./nba-report.ts";
 import type { Athlete } from "./players.ts";
 
-/** A rated player on a day: his per-48 rating, and his minutes per game and games played that season so far. */
-export type Rated = { id: Athlete; name: string; rate: number; mpg: number; games: number };
+/** A rated player on a day: his per-48 rating, and his points a game over replacement, null when he isn't available (lib/player-total.ts). */
+export type Rated = { id: Athlete; name: string; rate: number; total: number | null };
 
-/** Games a player needs that season to be ranked by his total, so a player back for a game or two isn't ranked on old form. */
-export const MIN_GAMES = 5;
-/** The rate ranks whose median rating sets the replacement level: a player a team can sign at any time. */
-export const REPLACEMENT_RANKS = [301, 400] as const;
-
-/** Replacement level: the median per-48 rating of the players ranked 301st to 400th by it, or the lowest when fewer are rated. */
-export function replacement(rates: readonly number[]): number {
-  const sorted = [...rates].sort((a, b) => b - a);
-  const [from, to] = REPLACEMENT_RANKS;
-  const band = sorted.slice(from - 1, to);
-  if (!band.length) return sorted.at(-1) ?? 0;
-  const mid = Math.floor(band.length / 2);
-  return band.length % 2 ? band[mid] : (band[mid - 1] + band[mid]) / 2;
-}
-
-/** Points a game over a replacement player: (rating - replacement) times minutes per game, over 48. */
-export const total = (r: Rated, repl: number) => ((r.rate - repl) * r.mpg) / 48;
-
-/** The two rankings a players page could use. */
+/** The two rankings compared: the per-48 rating, and points a game over replacement, which the players page ranks by. */
 export type Basis = "rate" | "total";
 
-/** Each player's rank, 1 first, by `basis`; ranking by total leaves out players with fewer than MIN_GAMES games. */
+/** Each player's rank, 1 first, by `basis`; ranking by total leaves out players who aren't available. */
 export function ranks(rows: readonly Rated[], basis: Basis): Map<Athlete, number> {
-  const repl = replacement(rows.map((r) => r.rate));
-  const pool = basis === "rate" ? [...rows] : rows.filter((r) => r.games >= MIN_GAMES);
-  const key = (r: Rated) => (basis === "rate" ? r.rate : total(r, repl));
-  return new Map(pool.sort((a, b) => key(b) - key(a)).map((r, i) => [r.id, i + 1]));
+  const pool = rows.flatMap((r) => {
+    const key = basis === "rate" ? r.rate : r.total;
+    return key === null ? [] : [{ id: r.id, key }];
+  });
+  return new Map(pool.sort((a, b) => b.key - a.key).map((r, i) => [r.id, i + 1]));
 }
 
 /** A name's first initial and last name, after normName: "Norm Powell" and "Norman Powell" both give "n powell". */
