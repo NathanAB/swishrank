@@ -5,7 +5,9 @@ import { dayView, fitSteps, frame, LABEL_PX, parseChartData, positions, rangeFro
 import type { ChartPlayer } from "./player-timeline.ts";
 
 /** A player with his points a game over replacement at each sample. */
-const player = (name: string, total: (number | null)[], stints: [number, string][] = [[0, "A"]]): ChartPlayer => ({ id: name.charCodeAt(0), name, total, stints });
+const player = (name: string, total: (number | null)[], stints: [number, string][] = [[0, "A"]], out?: number[]): ChartPlayer => ({
+  id: name.charCodeAt(0), name, total, stints, ...(out ? { out } : {}),
+});
 /** Eight players at 0 throughout, so with two more every sample has a full list of ten. */
 const fillers = (n: number) => Array.from({ length: 8 }, (_, k) => ({ ...player(`f${k}`, Array(n).fill(0)), id: 1000 + k }));
 
@@ -53,9 +55,20 @@ test("a line is cut into one stretch per team, the two sharing the point where h
   const p = player("Al", [40, 40, 40, null, 80, 80], [[0, "A"], [2, "B"]]);
   const f = frame(table(p), "all");
   assert.deepEqual(segments(p, f), [
-    { team: "A", points: "0.0,290.8 155.6,290.8 311.1,290.8" },
-    { team: "B", points: "311.1,290.8" },
-    { team: "B", points: "688.9,32.3 1000.0,32.3" },
+    { team: "A", out: false, points: "0.0,290.8 155.6,290.8 311.1,290.8" },
+    { team: "B", out: false, points: "311.1,290.8" },
+    { team: "B", out: false, points: "688.9,32.3 1000.0,32.3" },
+  ]);
+});
+
+test("a line turns dashed across samples marked out without leaving a gap at either edge", () => {
+  // Healthy at 0, 1; out at 2, 3; healthy again at 4, 5. The dashed stretch starts from sample 1 and reaches sample 4.
+  const p = player("Al", [40, 40, 40, 40, 80, 80], [[0, "A"]], [2, 3]);
+  const f = frame(table(p), "all");
+  assert.deepEqual(segments(p, f), [
+    { team: "A", out: false, points: "0.0,290.8 155.6,290.8" },
+    { team: "A", out: true, points: "155.6,290.8 311.1,290.8 533.3,290.8 688.9,32.3" },
+    { team: "A", out: false, points: "688.9,32.3 1000.0,32.3" },
   ]);
 });
 
@@ -79,10 +92,11 @@ test("a row of labels keeps each that starts clear of the last one kept and ends
 });
 
 test("the fetched table is taken only when every part of it has its shape", () => {
-  const good = { days: ["2026-01-01"], seasons: [{ id: "x", label: "x", from: 0, to: 0 }], players: [{ id: 1, name: "Al", total: [9], stints: [[0, "A"]] }], teams: { A: { short: "Aces", tint: "#ffffff" } }, links: { 1: "/players/al-1/" } };
+  const good = { days: ["2026-01-01"], seasons: [{ id: "x", label: "x", from: 0, to: 0 }], players: [{ id: 1, name: "Al", total: [9], stints: [[0, "A"]], out: [0] }], teams: { A: { short: "Aces", tint: "#ffffff" } }, links: { 1: "/players/al-1/" } };
   assert.deepEqual(parseChartData(good), good);
   assert.equal(parseChartData({ ...good, links: { 1: 7 } }), null, "a link that is not a path");
   assert.equal(parseChartData({ ...good, players: [{ id: 1, name: "Al", total: [9, 8], stints: [] }] }), null, "a figure per day, no more");
+  assert.equal(parseChartData({ ...good, players: [{ id: 1, name: "Al", total: [9], stints: [], out: [1] }] }), null, "an out index past the last day");
   assert.equal(parseChartData({ ...good, teams: { A: { short: "Aces" } } }), null, "a team without its colour");
 });
 
@@ -99,16 +113,18 @@ test("a label is measured at the size global.css sets it", () => {
 });
 
 test("a day's header gives the No. 1's points a game over replacement, his lead as the gap between the two shown, and his time at No. 1", () => {
-  // Al, 9.6, shows as 10 and Bo, 5.4, as 5: the lead reads +5, though the two are 4.2 apart.
-  const t = table(player("Al", [9.6, 9.6, 9.6, 9.6, 9.6, 9.6]), player("Bo", [5.4, 5.4, 5.4, 5.4, 5.4, 5.4]));
+  // Al, 9.6, shows as 10 and Bo, 5.4, as 5: the lead reads +5, though the two are 4.2 apart. Bo is out on day 5.
+  const t = table(player("Al", [9.6, 9.6, 9.6, 9.6, 9.6, 9.6]), player("Bo", [5.4, 5.4, 5.4, 5.4, 5.4, 5.4], [[0, "A"]], [5]));
   const d = { ...t, teams: { A: { short: "Aces", tint: "#123456" } }, links: { 65: "/players/al-65/" } };
   const f = frame(d, "all");
   const view = dayView(d, f, runsAtTop(d, f.from, f.to), 5);
   assert.equal(view.date, "Oct 22, 2025");
-  assert.deepEqual(view.lead, { name: "Al", link: "/players/al-65/", team: "Aces", tint: "#123456", total: "10", since: "Oct 2024" });
+  assert.deepEqual(view.lead, { name: "Al", link: "/players/al-65/", team: "Aces", tint: "#123456", total: "10", since: "Oct 2024", out: false });
   assert.deepEqual(view.figures.map((fig) => fig.value), ["10", "+5", "Oct 2024", "5"]);
-  assert.deepEqual(view.board.slice(0, 2).map((row) => row.id), [65, 66]);
+  assert.deepEqual(view.board.slice(0, 2).map((row) => [row.id, row.out]), [[65, false], [66, true]]);
   assert.equal(view.board.length, 10);
   assert.match(view.board[0].row, /<a class="nm" href="\/players\/al-65\/">Al<i>Aces<\/i><\/a>/, "a player with a page is a link to it");
-  assert.match(view.board[1].row, /<span class="nm">Bo</, "a player without one is not");
+  assert.match(view.board[1].row, /<span class="nm">Bo<i>Aces<\/i><em class="out">Out<\/em><\/span>/, "an out player gets the Out tag");
+  assert.match(view.lines, /class="hl out"/, "an out player in the top five gets a dashed line");
+  assert.match(view.marks, /class="dot out"/, "an out player in the top five gets a hollow dot");
 });

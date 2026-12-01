@@ -30,7 +30,7 @@ function start(root: HTMLElement, d: ChartData) {
     if (!el) throw new Error(`players page: no ${sel}`);
     return el;
   };
-  const top = $("[data-top]"), date = $("[data-date]"), name = $("[data-name]"), team = $("[data-team-name]"), back = $("[data-back]");
+  const top = $("[data-top]"), date = $("[data-date]"), name = $("[data-name]"), team = $("[data-team-name]"), leadOut = $("[data-lead-out]"), back = $("[data-back]");
   const figures = [...root.querySelectorAll<HTMLElement>("[data-figure]")];
   const area = $("[data-chart-area]"), plot = $("[data-plot-area]"), ticks = $("[data-ticks]"), grid = $<SVGGElement>("[data-grid]");
   const bg = $<SVGGElement>("[data-bg]"), front = $<SVGGElement>("[data-front]"), day = $("[data-day]"), marks = $("[data-marks]");
@@ -55,6 +55,7 @@ function start(root: HTMLElement, d: ChartData) {
     if (v.lead.link) name.setAttribute("href", v.lead.link);
     else name.removeAttribute("href");
     team.textContent = v.lead.team;
+    leadOut.hidden = !v.lead.out;
     top.style.setProperty("--tint", v.lead.tint);
     figures.forEach((el, k) => (el.textContent = v.figures[k]?.value ?? ""));
     back.hidden = i === last;
@@ -72,6 +73,7 @@ function start(root: HTMLElement, d: ChartData) {
       const li = have.get(String(row.id)) ?? document.createElement("li");
       have.delete(String(row.id));
       li.dataset.p = String(row.id);
+      li.classList.toggle("out", row.out);
       li.style.setProperty("--tint", row.tint);
       li.innerHTML = row.row;
       board.append(li);

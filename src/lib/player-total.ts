@@ -12,13 +12,12 @@ export const REPLACEMENT_RANKS = [301, 400] as const;
 /** A player's load is his minutes per game over this many of his most recent games, on any team and in any season. */
 export const LOAD_GAMES = 20;
 /**
- * He is available while he has played RECENT of his current team's last TEAM_GAMES games this season, counted by date,
- * or a quarter of them while the team has played fewer: a short injury keeps him ranked, a long absence doesn't, a trade
- * is judged by date, and before his team's first game of a season everyone is available, so an injury that ended last
- * season doesn't carry into the next. A player who has played any of his team's last BACK games is available too: back
- * from a long absence, he counts again at once.
+ * A player is marked out once he has missed OUT consecutive games of his current team this season (counted by date
+ * after his last game played), and leaves the ranking once he has missed DROP in a row. Playing a game resets the
+ * count at once, a trade is judged by date, and before his team's first game of a season nobody has missed any, so
+ * an injury that ended last season doesn't carry into the next.
  */
-export const AVAILABLE = { recent: 5, teamGames: 20, back: 3 } as const;
+export const AVAILABLE = { out: 5, drop: 25 } as const;
 
 /** Replacement level: the median rate of the players ranked 301st to 400th by it, or the lowest when fewer are rated. */
 export function replacement(rates: readonly number[]): number {
@@ -44,9 +43,12 @@ export type Ledger = {
   team(athlete: Athlete): Abbr | undefined;
   /** He has MIN_MINUTES career minutes. */
   rated(athlete: Athlete): boolean;
+  /** He has missed at least AVAILABLE.out consecutive team games this season, and fewer than AVAILABLE.drop. */
+  out(athlete: Athlete): boolean;
   /**
    * Each rated player's points a game over replacement, given every player's rate on one day: (rate − replacement)
-   * × load ÷ 48, or null when he isn't available. Replacement is taken over the rated players among `rates`.
+   * × load ÷ 48, or null when he has missed AVAILABLE.drop consecutive team games. Replacement is taken over the rated
+   * players among `rates`.
    */
   totals(rates: ReadonlyMap<Athlete, number>): Map<Athlete, number | null>;
 };
@@ -57,7 +59,7 @@ export function ledger(): Ledger {
   const teams = new Map<Athlete, Abbr>();
   /** Each player's most recent LOAD_GAMES games, oldest first. */
   const recent = new Map<Athlete, { day: string; minutes: number }[]>();
-  /** Each team's most recent TEAM_GAMES game days this season, oldest first. */
+  /** Each team's most recent DROP game days this season, oldest first. */
   const teamDays = new Map<Abbr, string[]>();
   const keep = <T>(list: T[], item: T, n: number) => {
     list.push(item);
@@ -65,13 +67,19 @@ export function ledger(): Ledger {
   };
 
   const rated = (a: Athlete) => (minutes.get(a) ?? 0) >= MIN_MINUTES;
-  const available = (a: Athlete) => {
+  const missed = (a: Athlete) => {
     const days = teamDays.get(teams.get(a) ?? "") ?? [];
-    if (!days.length) return true;
-    const games = recent.get(a) ?? [];
-    if (days.slice(-AVAILABLE.back).some((d) => games.some((g) => g.day === d))) return true;
-    const needed = Math.ceil((days.length * AVAILABLE.recent) / AVAILABLE.teamGames);
-    return games.filter((g) => g.day >= days[0]).length >= needed;
+    if (!days.length) return 0;
+    const last = recent.get(a)?.at(-1)?.day;
+    if (last === undefined) return days.length;
+    let n = 0;
+    for (let i = days.length - 1; i >= 0 && days[i] > last; i--) n++;
+    return n;
+  };
+  const available = (a: Athlete) => missed(a) < AVAILABLE.drop;
+  const out = (a: Athlete) => {
+    const m = missed(a);
+    return m >= AVAILABLE.out && m < AVAILABLE.drop;
   };
   const load = (a: Athlete) => {
     const games = recent.get(a) ?? [];
@@ -82,7 +90,7 @@ export function ledger(): Ledger {
     game(day, lines) {
       for (const abbr of new Set(lines.map((l) => l.abbr))) {
         const days = teamDays.get(abbr) ?? teamDays.set(abbr, []).get(abbr)!;
-        keep(days, day, AVAILABLE.teamGames);
+        keep(days, day, AVAILABLE.drop);
       }
       for (const l of lines) {
         minutes.set(l.athlete, (minutes.get(l.athlete) ?? 0) + l.minutes);
@@ -95,6 +103,7 @@ export function ledger(): Ledger {
     join: (a, team) => void teams.set(a, team),
     team: (a) => teams.get(a),
     rated,
+    out,
     totals(rates) {
       const pool = [...rates].filter(([a]) => rated(a));
       const repl = replacement(pool.map(([, r]) => r));

@@ -41,7 +41,7 @@ const fits = STRIP_STEPS.map((w, k) => {
         <h1>The best player in the league on <span data-date>{view.date}</span></h1>
         <button type="button" class="back" data-back hidden>Back to the latest day</button>
       </div>
-      <p class="name"><a data-name href={view.lead.link}>{view.lead.name}</a><span class="team" data-team-name>{view.lead.team}</span></p>
+      <p class="name"><a data-name href={view.lead.link}>{view.lead.name}</a><span class="team" data-team-name>{view.lead.team}</span><span class="status" data-lead-out hidden={!view.lead.out}>Out</span></p>
       <dl class="figs" aria-label="The No. 1 in numbers">
         {view.figures.map((fig) => <div><dt>{fig.label}</dt><dd class="num" data-figure>{fig.value}</dd></div>)}
       </dl>
@@ -68,11 +68,11 @@ const fits = STRIP_STEPS.map((w, k) => {
           <div class="strip" data-strip set:html={strip(d, f, runs)} />
           <div class="xs" data-axis set:html={axisLabels(d, f)} />
         </div>
-        <p class="note">Finished seasons are read once a week. A player is ranked once he has played {MIN_MINUTES} minutes, and only while he plays regularly: at least {AVAILABLE.recent} of his team's last {AVAILABLE.teamGames} games this season, or a quarter of them early on, or any of its last {AVAILABLE.back} once he is back from an injury. Before a season's first game, everyone is.</p>
+        <p class="note">Finished seasons are read once a week. A player is ranked once he has played {MIN_MINUTES} minutes. After missing {AVAILABLE.out} straight team games this season his line turns dashed and he is marked Out; after {AVAILABLE.drop} in a row he leaves the chart until he plays again. Before a season's first game, everyone is ranked.</p>
       </Panel>
       <Panel title="Top 10" meta={view.date} data-board-card>
         <ol class="board" data-board>
-          {view.board.map((row) => <li data-p={row.id} style={`--tint: ${row.tint}`} set:html={row.row} />)}
+          {view.board.map((row) => <li data-p={row.id} class:list={{ out: row.out }} style={`--tint: ${row.tint}`} set:html={row.row} />)}
         </ol>
       </Panel>
     </div>
@@ -92,6 +92,8 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .back[hidden] { display: none; }
   .players .name { grid-area: name; font-size: 48px; line-height: 52px; font-weight: 700; letter-spacing: -0.02em; }
   .players .name .team { margin-left: 14px; font-size: 20px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+  .players .name .status { display: inline-block; margin-left: 10px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 3px; font-size: var(--fs-small); line-height: 20px; font-weight: 500; letter-spacing: 0; color: var(--muted); vertical-align: 4px; }
+  .players .name .status[hidden] { display: none; }
   .players .name a[href]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
   .players .figs { grid-area: figs; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 40px; }
   .players .figs dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
@@ -111,9 +113,12 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .bg { color: var(--line-other); opacity: 0.32; }
   .players .bg polyline { stroke: currentColor; stroke-width: 1; }
   .players .hl { stroke: var(--tint); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .players .hl.out { stroke-dasharray: 5 4; stroke-linecap: butt; opacity: 0.6; }
   .players .day { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); opacity: 0.35; pointer-events: none; }
   .players .dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+  .players .dot.out { background: var(--surface); border: 2px solid var(--tint); }
   .players .lab { position: absolute; margin: -8px 0 0 10px; padding: 0 4px; font-size: var(--fs-small); line-height: 16px; font-weight: 500; white-space: nowrap; background: color-mix(in oklab, var(--surface) 82%, transparent); border-radius: 3px; pointer-events: none; }
+  .players .lab.out { color: var(--muted); }
   .players .lab.flip { margin-left: -10px; transform: translateX(-100%); }
   .players .lab b { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
   .players .strip-name { grid-column: 1; align-self: start; margin-top: 12px; font-size: var(--fs-tiny); line-height: 12px; color: var(--muted); }
@@ -135,9 +140,11 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .board .nm { grid-area: nm; min-width: 0; font-weight: 500; }
   .players .board a.nm:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
   .players .board .nm i { margin-left: 8px; font-style: normal; font-weight: 400; color: var(--muted); }
+  .players .board .nm em.out { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--border); border-radius: 3px; font-size: var(--fs-tiny); line-height: 15px; font-style: normal; font-weight: 500; color: var(--muted); vertical-align: 1px; }
   .players .board .num { grid-area: num; text-align: right; font-weight: 600; }
   .players .board .bar { grid-area: bar; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--seg-track); }
   .players .board .bar i { display: block; height: 100%; border-radius: 2px; background: var(--tint); transition: width 200ms ease, background-color 200ms ease; }
+  .players .board li.out .bar i { opacity: 0.45; }
   .players .board li:first-child .nm { font-weight: 700; }
 
   @media (max-width: 999px) {

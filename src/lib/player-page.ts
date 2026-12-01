@@ -7,8 +7,18 @@ import { figure, signed } from "./format.ts";
 import { firstFull, ranking } from "./player-chart.ts";
 import { KEEP_TOP, type PlayerTimeline, type TimelinePlayer } from "./player-timeline.ts";
 import type { Athlete, BoxLine, BoxRatings, SeasonBox } from "./players.ts";
+import { SITE } from "./site.ts";
 
 const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
+/**
+ * Share of the scaled box rating shown as "Box score", so "Plus-minus" is measured against 1x the box rating instead of
+ * boxPrior x when boxPrior > 1. Under V6 (a = 0.24, weight = 0.14, boxPrior = 2), 0.24 B + 0.14 (x - 2 B) is rewritten
+ * as 0.10 B + 0.14 (x - B), so Box score + Plus-minus is unchanged while stars with strong plus-minus show positive.
+ */
+export const BOX_SHARE =
+  SITE.onCourt && SITE.onCourt.boxPrior > 1
+    ? ((SITE.box?.a ?? PARAMS.players.a) - SITE.onCourt.weight * (SITE.onCourt.boxPrior - 1)) / (SITE.box?.a ?? PARAMS.players.a)
+    : 1;
 
 /** A sample of his rating: its day, his rating, and his place in the league when he was in the top KEEP_TOP. */
 export type Sample = [day: string, rating: number, rank: number | null];
@@ -127,16 +137,18 @@ export function worthOf(m: Season, id: Athlete, lastTeam: Abbr | undefined): Wor
 export const placeAmong = (league: Record<Abbr, number>, team: Abbr, r: number) =>
   1 + Object.entries(league).filter(([a, o]) => a !== team && Math.round(o) > Math.round(r)).length;
 
-/** His value split as the fit pulls it, on the latest day the season's ratings have, or null without box ratings. */
-export function partsOf(ratings: PlayerWorld["ratings"], id: Athlete, value: number, lastDay: string): Parts | null {
+/** His value split into box score, plus-minus against 1x his box rating, and team results, on the latest day. */
+export function partsOf(ratings: PlayerWorld["ratings"], id: Athlete, value: number, lastDay: string, boxShare = BOX_SHARE): Parts | null {
   if (!ratings) return null;
   const j = ratings.all.athletes.indexOf(id);
   if (j < 0) return null;
   const day = [...ratings.all.after.keys()].filter((d) => d <= lastDay).sort().at(-1);
   const at = (b: BoxRatings) => (day === undefined ? b.start : b.after.get(day)!)[j];
   const a = PARAMS.players.a;
-  const box = a * at(ratings.box) * SCALE;
-  const onCourt = a * (at(ratings.all) - at(ratings.box)) * SCALE;
+  const rawBox = a * at(ratings.box) * SCALE;
+  const rawOnCourt = a * (at(ratings.all) - at(ratings.box)) * SCALE;
+  const box = rawBox * boxShare;
+  const onCourt = rawOnCourt + rawBox * (1 - boxShare);
   return { box, onCourt, games: value - box - onCourt, value };
 }
 
@@ -207,7 +219,7 @@ const MIN_BAR = 0.6;
 /** The breakdown as a waterfall on one scale: each part a step from where the last ended, the rating a bar from zero. */
 export function waterfall(p: Parts): { zero: number; steps: { label: string; v: number; text: string; bar: Bar }[]; total: Bar } {
   let at = 0;
-  const spans = ([["Box score", p.box], ["Plus-minus adjustment", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
+  const spans = ([["Box score", p.box], ["Plus-minus", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
     const span = [at, at + v] as const;
     at += v;
     return { label, v, span };

@@ -240,7 +240,7 @@ export const playerChart = (): ChartData =>
     const { kept } = playerWorld();
     const teams = Object.fromEntries(Object.entries(teamLooks()).map(([a, t]) => [a, { short: t.short, tint: t.tint }]));
     // Only what the page draws: its ranking, not each player's rating, which would double the fetched table.
-    const drawn = kept.players.map((p) => ({ id: p.id, name: p.name, total: p.total, stints: p.stints }));
+    const drawn = kept.players.map((p) => ({ id: p.id, name: p.name, total: p.total, stints: p.stints, ...(p.out?.length ? { out: p.out } : {}) }));
     return { ...kept, players: drawn, teams, links: Object.fromEntries(kept.players.flatMap((p) => { const l = playerLink(p.id); return l ? [[p.id, l]] : []; })) };
   })());
 

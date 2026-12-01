@@ -82,6 +82,18 @@ test("the walk holds every player, and the players page's table only those ever 
   assert.deepEqual(keepEver(timeline2).map((p) => p.id).sort(), [1, 2]);
 });
 
+test("samples where a ranked player has missed 5 or more team games are recorded in out", () => {
+  // Season of 6 games: player 1 plays game 1 (500 min) then misses games 2..6 (5 missed by game 6), while player 2 plays all 6.
+  const g6 = days6.map((d, k) => game(`M${k}`, d));
+  const data6: SeasonData = { season: "2025-26", teams: { A: team("A"), B: team("B") }, games: g6 };
+  const box6 = Object.fromEntries(g6.map((g, k) => [g.id, { A: k === 0 ? [line(1, 500), line(3, 500)] : [line(3, 100)], B: [line(2, 500)] }]));
+  const in6 = modelInputs([{ data: data6, box: { season: data6.season, games: box6 }, preseason: undefined }]);
+  const t = walkTimeline([{ id: "2025-26", label: "2025–26", current: true, data: data6, inputs: in6.get("2025-26")! }], (a) => `Player ${a}`);
+  // Samples: 0 = pre-opening, 1..6 = games 1..6. Player 1 misses games 2..6 (5 in a row) at sample 6 only.
+  assert.deepEqual(t.players.find((p) => p.id === 1)?.out, [6]);
+  assert.equal(t.players.find((p) => p.id === 2)?.out, undefined);
+});
+
 test("a player is kept when he was in the top `top` at any sample, and dropped when he never was", () => {
   const p = (name: string, total: (number | null)[]) => ({ id: name.charCodeAt(0), name, v: total, total, stints: [] });
   const t: PlayerTimeline = {

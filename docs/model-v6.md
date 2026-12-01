@@ -115,7 +115,7 @@ Player ratings move most. Game chances move little: over the seasons scored, ver
 | 11 | Queta 67 (12 / 55) | F. Wagner 67 (18 / 51) |
 | 12 | Embiid 66 (60 / 3) | Irving 65 (49 / 9) |
 
-Each cell is the rating, then its box part and plus-minus part. Neemias Queta goes from 11th to 19th, at 56, with a box part of 15 and a plus-minus part of 41. The stars' box parts grow and their plus-minus parts turn negative: it is now the part of a player's adjusted scoreline his box score doesn't explain, measured against a prior twice as strong.
+Each cell is the rating, then its box part and plus-minus part. Neemias Queta goes from 11th to 19th, at 56, with a box part of 15 and a plus-minus part of 41. The stars' box parts grow and their plus-minus parts turn negative: it is now the part of a player's adjusted scoreline his box score doesn't explain, measured against a prior twice as strong. On each player's page (`src/lib/player-page.ts`), the breakdown rewrites that split against 1× the box rating (0.10 B + 0.14(x − B) instead of 0.24 B + 0.14(x − 2B)) so stars with positive plus-minus show positive on both bars, without changing any rating.
 
 The Teams tab's history splits each day's change into the team's Result and its players. Version 6 shifts more between the two on a refit, so a handful of finished-season games show a Result up to 3 points against how the game went, where version 5's ran 2 at most (`src/lib/ledger.test.ts`).
 
