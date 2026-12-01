@@ -25,3 +25,7 @@ _Avoid_: Rotation (the players a team's shown rating counts), stint (ten players
 **Player value**:
 The single number the model settles on for a player, which his team's rating and each game's chance count for his minutes.
 _Avoid_: Player rating, impact
+
+**Value a game**:
+What the players page ranks by, in rating points, not points scored: a player's value less a replacement-level player's (the median of the 301st to 400th best values), times his minutes a game over his last 20 games, over 48. A player has it only while he plays regularly: 5 of his team's last 20 games this season, or a quarter of them while it has played fewer, or any of its last 3; everyone has it before his team's first game.
+_Avoid_: points over replacement (readers take it for points scored), total (the code's short name for it), per-48 rating (his value itself)

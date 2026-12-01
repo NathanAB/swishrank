@@ -1,20 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { awardFlags, listFlags, matchNames, ranks, replacement, spearman, type Rated } from "./expert-check.ts";
+import { awardFlags, awardGames, listFlags, matchNames, ranks, spearman, type Rated } from "./expert-check.ts";
 
-const player = (i: number, rate: number, mpg = 30, games = 20): Rated => ({ id: i, name: `Player ${i}`, rate, mpg, games });
+const player = (i: number, rate: number, total: number | null = rate): Rated => ({ id: i, name: `Player ${i}`, rate, total });
 /** 100 players, Player 1 best, each rated one point below the one before. */
 const hundred = Array.from({ length: 100 }, (_, i) => player(i + 1, 100 - i));
 
-test("replacement is the median rating of ranks 301 to 400, or the lowest rating with fewer than 301 rated", () => {
-  // Ratings 400 down to 1: ranks 301 to 400 hold 100 down to 1, whose median is 50.5.
-  assert.equal(replacement(Array.from({ length: 400 }, (_, i) => 400 - i)), 50.5);
-  assert.equal(replacement([10, -3, 7]), -3);
-});
-
-test("ranking by total counts minutes over replacement and leaves out players with under 5 games", () => {
-  const rows = [player(1, 60, 20), player(2, 30, 36), player(3, 100, 30, 2), player(4, -40, 10)];
-  // Replacement is -40, the lowest: totals are 1: 100 * 20 / 48 = 41.7, 2: 70 * 36 / 48 = 52.5, 4: 0; 3 has 2 games.
+test("ranking by total orders players by points a game over replacement and leaves out those who aren't available", () => {
+  const rows = [player(1, 60, 33.3), player(2, 30, 35.4), player(3, 100, null), player(4, -40, 0)];
   assert.deepEqual([...ranks(rows, "total")], [[2, 1], [1, 2], [4, 3]]);
   assert.deepEqual([...ranks(rows, "rate")], [[3, 1], [1, 2], [2, 3], [4, 4]]);
 });
@@ -47,11 +40,11 @@ test("award votes flag an All-NBA pick beyond our 50, an MVP top 5 beyond our 25
 
 test("names match with accents and suffixes ignored, then by first initial and last name when only one player fits", () => {
   const rows = [
-    { id: 1, name: "Nikola Jokic", rate: 0, mpg: 0, games: 0 },
-    { id: 2, name: "Jimmy Butler III", rate: 0, mpg: 0, games: 0 },
-    { id: 3, name: "Norman Powell", rate: 0, mpg: 0, games: 0 },
-    { id: 4, name: "Jalen Williams", rate: 0, mpg: 0, games: 0 },
-    { id: 5, name: "Jaylin Williams", rate: 0, mpg: 0, games: 0 },
+    { id: 1, name: "Nikola Jokic", rate: 0, total: 0 },
+    { id: 2, name: "Jimmy Butler III", rate: 0, total: 0 },
+    { id: 3, name: "Norman Powell", rate: 0, total: 0 },
+    { id: 4, name: "Jalen Williams", rate: 0, total: 0 },
+    { id: 5, name: "Jaylin Williams", rate: 0, total: 0 },
   ];
   const { ids, unmatched } = matchNames(["Nikola Jokić", "Jimmy Butler", "Norm Powell", "Jalen Williams", "J. Williams"], rows);
   assert.deepEqual([...ids], [["Nikola Jokić", 1], ["Jimmy Butler", 2], ["Norm Powell", 3], ["Jalen Williams", 4]]);
@@ -62,4 +55,13 @@ test("Spearman's correlation is 1 for the same order, -1 for the reverse, and 0.
   assert.equal(spearman([[1, 1], [2, 2], [3, 3]]), 1);
   assert.equal(spearman([[1, 3], [2, 2], [3, 1]]), -1);
   assert.ok(Math.abs(spearman([[1, 2], [2, 1], [3, 3], [4, 4]]) - 0.8) < 1e-12);
+});
+
+test("from 2023-24 our top 10 without an award vote is flagged only with the 65 games the awards need", () => {
+  // Player 1 is our 1st with 40 games and Player 2 our 2nd with 70; neither got a vote.
+  const rows = hundred.map((r) => ({ ...r, games: r.id === 1 ? 40 : 70 }));
+  const votes = { allNba: rows.slice(2, 10).map((r) => ({ name: r.name, points: 10, team: null })), mvp: [] };
+  const ours = ranks(rows, "rate");
+  assert.deepEqual(awardFlags(votes, rows, ours, awardGames("2024-25")).map((f) => f.name), ["Player 2"]);
+  assert.deepEqual(awardFlags(votes, rows, ours, awardGames("2022-23")).map((f) => f.name), ["Player 1", "Player 2"]);
 });

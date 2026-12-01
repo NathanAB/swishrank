@@ -1,17 +1,17 @@
 // npm run expert-check: the players ranking beside expert judgments, as a sanity check (src/lib/expert-check.ts).
 // For each finished season it ranks the players under the site's model on the regular season's last day and sets
 // them beside that season's All-NBA and MVP votes; for each of The Ringer's Top 100 snapshots it ranks them on the
-// snapshot's day. Both rankings a players page could use are shown: the per-48 rating and points a game over
-// replacement. It prints the players the two sides rank far apart, and one rank correlation per list for scale.
+// snapshot's day. Both rankings are shown: the per-48 rating, and points a game over replacement, which the players
+// page ranks by and which this reads off the same ledger as the page (src/lib/player-total.ts). It prints the players the two sides rank far apart, and one rank correlation per list for scale.
 // The expert data are in scripts/expert-lists/, with their sources in SOURCES.md. About two minutes.
 //
 //   npm run expert-check
 import { existsSync, readFileSync } from "node:fs";
 import type { DraftFile } from "../src/lib/draft.ts";
 import { dayKey, ELO_PER_SIGMA, fitModel, PARAMS, type SeasonData } from "../src/lib/elo.ts";
-import { awardFlags, listFlags, matchNames, ranks, spearman, type Basis, type Flag, type Rated, type Votes } from "../src/lib/expert-check.ts";
+import { awardFlags, awardGames, listFlags, matchNames, ranks, spearman, type Basis, type Flag, type Rated, type Votes } from "../src/lib/expert-check.ts";
 import { siteInputs } from "../src/lib/inputs.ts";
-import { MIN_MINUTES } from "../src/lib/player-timeline.ts";
+import { ledger, type Played } from "../src/lib/player-total.ts";
 import type { Athlete } from "../src/lib/players.ts";
 import { stage } from "../src/lib/teams.ts";
 
@@ -30,26 +30,41 @@ const inputs = siteInputs(files, data("draft.json") as DraftFile);
 const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
 
 type Box = { games: Record<string, Record<string, number[][]>> };
-const dayOf = new Map(files.flatMap((f) => f.data.games.map((g) => [g.id, dayKey(g.t)] as const)));
-/** Every box line by season, with its game's day: [athlete, minutes, day]. */
-const lines = new Map(ids.map((id, k) => [id, Object.entries((files[k].box as Box | undefined)?.games ?? {}).flatMap(([game, sides]) => Object.values(sides).flatMap((ls) => ls.map((l) => [l[0], l[1], dayOf.get(game) ?? ""] as const)))]));
+/** Each season's games with box lines, in date order, with their day and lines as the ledger reads them. */
+const played = new Map(ids.map((id, k) => {
+  const box = (files[k].box as Box | undefined)?.games ?? {};
+  const games = [...files[k].data.games].filter((g) => box[g.id]).sort((a, b) => a.t.localeCompare(b.t));
+  return [id, games.map((g) => ({
+    day: dayKey(g.t),
+    lines: Object.entries(box[g.id]).flatMap(([abbr, ls]): Played[] => ls.map((l) => ({ abbr, athlete: l[0], minutes: l[1] }))),
+  }))] as const;
+}));
 const fits = new Map<string, ReturnType<typeof fitModel>>();
 const fitOf = (id: string) => fits.get(id) ?? fits.set(id, fitModel(files[ids.indexOf(id)].data, inputs.get(id)!)).get(id)!;
 
-/** The rated players of season `id` after the games of `day`: the site's rule, MIN_MINUTES career minutes by then. */
+/**
+ * The rated players of season `id` after the games of `day`, read as the timeline walk reads them: every box line to
+ * that day through one ledger, and, on a day after the season's last game and before the next's first, each player on
+ * the team he opens the next season with.
+ */
 function ratedOn(id: string, day: string): Rated[] {
   const fit = fitOf(id).filter((d) => d.day <= day).at(-1)?.after;
   if (!fit) return [];
-  const career = new Map<Athlete, number>(), season = new Map<Athlete, { min: number; games: number }>();
-  for (const s of ids.slice(0, ids.indexOf(id) + 1)) for (const [a, min, d] of lines.get(s)!) {
-    if (s === id && d > day) continue;
-    career.set(a, (career.get(a) ?? 0) + min);
-    if (s === id) { const t = season.get(a) ?? { min: 0, games: 0 }; t.min += min; t.games++; season.set(a, t); }
+  const book = ledger();
+  for (const s of ids.slice(0, ids.indexOf(id) + 1)) {
+    book.season();
+    for (const g of played.get(s)!) if (g.day <= day) book.game(g.day, g.lines);
   }
-  return [...fit.v].filter(([a]) => (career.get(a) ?? 0) >= MIN_MINUTES).map(([a, v]) => {
-    const s = season.get(a) ?? { min: 0, games: 0 };
-    return { id: a, name: names[a] ?? `Player ${a}`, rate: v * SCALE, mpg: s.games ? s.min / s.games : 0, games: s.games };
-  });
+  const next = played.get(ids[ids.indexOf(id) + 1] ?? "");
+  // Only a day after the season's last game, playoffs included, is the next season's preseason.
+  if (next?.length && day > (played.get(id)!.at(-1)?.day ?? "") && next[0].day > day) {
+    book.season();
+    for (const g of [...next].reverse()) for (const l of g.lines) book.join(l.athlete, l.abbr);
+  }
+  const rates = new Map([...fit.v].map(([a, v]) => [a, v * SCALE]));
+  const games = new Map<Athlete, number>();
+  for (const g of played.get(id)!) if (g.day <= day) for (const l of g.lines) games.set(l.athlete, (games.get(l.athlete) ?? 0) + 1);
+  return [...book.totals(rates)].map(([a, total]) => ({ id: a, name: names[a] ?? `Player ${a}`, rate: rates.get(a)!, total, games: games.get(a) ?? 0 }));
 }
 
 const BASES: Basis[] = ["rate", "total"];
@@ -69,7 +84,7 @@ for (const id of ids) {
   for (const basis of BASES) {
     const ours = ranks(rows, basis);
     const pairs = votes.allNba.flatMap((v) => { const o = matched.has(v.name) ? ours.get(matched.get(v.name)!) : undefined; return o === undefined ? [] : [[-v.points, o] as const]; });
-    const flags = awardFlags(votes, rows, ours);
+    const flags = awardFlags(votes, rows, ours, awardGames(id));
     count(basis, flags);
     const rho = spearman(pairs);
     summary.push(`${id} All-NBA\t${basis}\t${rho.toFixed(2)}\t${flags.length}`);
