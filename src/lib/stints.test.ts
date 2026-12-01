@@ -251,9 +251,10 @@ test("a side ESPN left blank in the box score is rebuilt from the play-by-play, 
   game.header!.competitions![0].competitors![1].score = "13";
   assert.deepEqual(fromSummary(game).box, { ok: true, value: { HOM: home } });
   // A side with a box score keeps ESPN's lines.
-  const filled = summary(plays, { away: blank.away });
-  assert.equal(fromSummary(filled).box.ok && fromSummary(filled).box.value.HOM?.[0][1], 48);
-  assert.deepEqual(fromSummary(filled).box.ok && fromSummary(filled).box.value.HOM?.[0].slice(2), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const filled = fromSummary(summary(plays, { away: blank.away })).box;
+  assert.ok(filled.ok);
+  assert.equal(filled.value.HOM?.[0][1], 48);
+  assert.deepEqual(filled.value.HOM?.[0].slice(2), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 const final = (id: string, hs: number, as: number): Game => ({ id, t: "2026-11-01T00:00Z", home: "HOM", away: "AWY", hs, as, final: true, neutral: false, note: null });
