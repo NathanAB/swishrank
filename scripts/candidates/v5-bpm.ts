@@ -1,5 +1,5 @@
 // Version 5 as the site runs it (scripts/candidates/v5-daily.ts), with a box rating whose stat weights are fitted to
-// plus-minus in place of Game Score's (scripts/box-weights.ts), the way Box Plus/Minus is fitted to RAPM. Each season's
+// plus-minus in place of Game Score's (src/lib/box-weights.ts), the way Box Plus/Minus is fitted to RAPM. Each season's
 // box weights come from the seasons before it. The new box rating is in plus-minus points per 100 possessions, not
 // Game Score points, so what a player's centre counts of it, `a`, is searched with version 5's own settings: the
 // on-court rating's ridge, half-life and box prior, and its weight, each combination with SIGMA and the early widening
@@ -9,14 +9,13 @@
 import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
 import { EARLY, fitModel, PARAMS, phi, seasonRule } from "../../src/lib/elo.ts";
+import { fitBoxWeights, learnedBoxRatings, type BoxWeights, type WeightSeason } from "../../src/lib/box-weights.ts";
 import { modelInputs, withOnCourt, type OnCourt } from "../../src/lib/inputs.ts";
 import { onCourtRatings, onCourtWalk, type OnCourtRule, type OnCourtWalk } from "../../src/lib/on-court.ts";
 import { parseBox, type BoxRatings, type SeasonBox } from "../../src/lib/players.ts";
-import { newcomers } from "../../src/lib/rookies.ts";
 import type { RosterRule } from "../../src/lib/roster-lineups.ts";
 import { parseStints, type SeasonStints } from "../../src/lib/stints.ts";
 import { V4 } from "../../src/lib/v4.ts";
-import { fitBoxWeights, learnedBoxRatings, type BoxWeights } from "../box-weights.ts";
 import { loss, modelRows, type Row } from "../evaluate.ts";
 import { callsOf, type Candidate, type Chosen, type Season } from "../past-seasons.ts";
 import { chooseFill, withRoster } from "../roster-candidates.ts";
@@ -30,7 +29,7 @@ export type Search = { rules: readonly OnCourtRule[]; as: readonly number[]; wei
 
 /**
  * Version 5's ridges, half-lives and weights. Version 5's box prior of 0.5 and box weight of 0.08 are in Game Score
- * points, and one Game Score point is worth about 0.49 of the new rating's (scripts/box-weights.ts perGameScore), so
+ * points, and one Game Score point is worth about 0.49 of the new rating's (src/lib/box-weights.ts perGameScore), so
  * the box prior is searched around 1 and `a` around 0.16, at half to twice each.
  */
 export const SEARCH: Search = {
@@ -54,30 +53,24 @@ const stintsOf = (s: Season) => {
   return parsedStints.get(s) ?? undefined;
 };
 
+/** The same season, parsed once: boxOf() and stintsOf() keep one parse a season. */
+const same = (x: WeightSeason, y: WeightSeason) => x.data === y.data && x.box === y.box && x.stints === y.stints;
 /** Box weights by the seasons they were fitted on, kept by those seasons' identity. */
-const fittedWeights: { seasons: readonly Season[]; weights: BoxWeights }[] = [];
-export function weightsFrom(seasons: readonly Season[]): BoxWeights {
-  const hit = fittedWeights.find((f) => f.seasons.length === seasons.length && f.seasons.every((s, i) => s === seasons[i]));
+const fittedWeights: { seasons: readonly WeightSeason[]; weights: BoxWeights }[] = [];
+export function weightsFrom(seasons: readonly WeightSeason[]): BoxWeights {
+  const hit = fittedWeights.find((f) => f.seasons.length === seasons.length && f.seasons.every((s, i) => same(s, seasons[i])));
   if (hit) return hit.weights;
-  const weights = fitBoxWeights(seasons.map((s) => ({ data: s.data, box: boxOf(s), stints: stintsOf(s) })));
+  const weights = fitBoxWeights(seasons);
   fittedWeights.push({ seasons: [...seasons], weights });
   return weights;
 }
 
 /**
- * The new box ratings of `seasons`, oldest first, by season id: each season's weights fitted on the seasons before it
- * in the list, and the list's first season's on itself. A season priced is never the first: with no season before it,
- * the candidate is version 4.
+ * The new box ratings of `seasons` by season id (src/lib/box-weights.ts learnedBoxRatings), each fit kept across
+ * calls. A season priced is never the first: with no season before it, the candidate is version 4.
  */
-export function learned(seasons: readonly Season[]): Map<string, BoxRatings> {
-  const sorted = [...seasons].sort((x, y) => x.data.season.localeCompare(y.data.season));
-  const walked = sorted.map((s) => ({ data: s.data, box: boxOf(s) }));
-  const at = new Map(sorted.map((s, i) => [s.data.season, i]));
-  return learnedBoxRatings(walked, PARAMS.players.halfLife, (id) => {
-    const i = at.get(id)!;
-    return weightsFrom(sorted.slice(0, Math.max(i, 1)));
-  }, { rookies: newcomers(walked), draft });
-}
+export const learned = (seasons: readonly Season[]): Map<string, BoxRatings> =>
+  learnedBoxRatings(seasons.map((s) => ({ data: s.data, box: boxOf(s), stints: stintsOf(s) })), draft, weightsFrom);
 
 /** A season list's box ratings by season id, oldest first: learned() for this candidate. */
 export type BoxOf = (seasons: readonly Season[]) => Map<string, BoxRatings>;

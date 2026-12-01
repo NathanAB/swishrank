@@ -1,15 +1,17 @@
 // A box rating whose stat weights are fitted to plus-minus, the way Basketball-Reference's Box Plus/Minus is fitted to
-// regularized adjusted plus-minus (https://www.basketball-reference.com/about/bpm2.html), for
-// scripts/candidates/v5-bpm.ts. Version 5's box rating (src/lib/players.ts boxRatings) weighs a player's box score by
-// Hollinger's Game Score; this one weighs the same 12 columns by a regression of each player's plus-minus rating on his
-// per-36 box-score rates. Each season's weights come from the seasons before it alone; the first season on file, which
-// is never scored, from itself. It lives outside scripts/candidates/ so the loaders do not take it for a candidate.
-import { finalDays, type SeasonData } from "../src/lib/elo.ts";
-import { topPick, type DraftFile } from "../src/lib/draft.ts";
-import { SECONDS_PER_POSSESSION } from "../src/lib/on-court.ts";
-import { PSEUDO_MINUTES, type Athlete, type BoxLine, type BoxRatings, type SeasonBox } from "../src/lib/players.ts";
-import type { SeasonStints } from "../src/lib/stints.ts";
-import { V4 } from "../src/lib/v4.ts";
+// regularized adjusted plus-minus (https://www.basketball-reference.com/about/bpm2.html): version 6's, which
+// src/lib/inputs.ts modelInputs() reads when given a learned-box setting, and scripts/candidates/v5-bpm.ts scores.
+// Version 5's box rating (src/lib/players.ts boxRatings) weighs a player's box score by Hollinger's Game Score; this
+// one weighs the same 12 columns by a regression of each player's plus-minus rating on his per-36 box-score rates.
+// Each season's weights come from the seasons before it alone; the first season on file, which is never scored, from
+// itself (learnedBoxRatings).
+import { finalDays, PARAMS, type SeasonData } from "./elo.ts";
+import { topPick, type DraftFile } from "./draft.ts";
+import { SECONDS_PER_POSSESSION } from "./on-court.ts";
+import { PSEUDO_MINUTES, type Athlete, type BoxLine, type BoxRatings, type SeasonBox } from "./players.ts";
+import { newcomers } from "./rookies.ts";
+import type { SeasonStints } from "./stints.ts";
+import { V4 } from "./v4.ts";
 
 /** The 12 columns a BoxLine holds after the athlete and his minutes, in its order. */
 export const STATS = ["PTS", "FGM", "FGA", "FTM", "FTA", "OREB", "DREB", "AST", "STL", "BLK", "TO", "PF"] as const;
@@ -202,28 +204,32 @@ export const scoreOf = (weights: readonly number[], line: BoxLine) => weights.re
 
 const epochDay = (day: string) => Date.parse(day) / 86_400_000;
 
+/** Weights fitted on a run of seasons, oldest first: fitBoxWeights(), or a caller's that keeps its fits. */
+export type WeightsFrom = (seasons: readonly WeightSeason[]) => BoxWeights;
+
 /**
- * Every season's box ratings, as src/lib/players.ts boxRatings() works them out for Game Score, with the counts
- * weighed by `weightsOf(season)` in place of Game Score: 36 * (S . w + L * PSEUDO_MINUTES / 36) / (M + PSEUDO_MINUTES),
- * minus the minutes-weighted mean of every player seen so far, where S and M are a player's counts and minutes over
- * every earlier appearance, each weighted by 0.5^(days since / halfLife). A season's weights read its own and every
- * earlier appearance. L is the weights' replacement level, or for a rookie picked first to third, the season before's
+ * Every season's box ratings, by season id, as src/lib/players.ts boxRatings() works them out for Game Score, with
+ * the counts weighed by fitted weights in place of Game Score: 36 * (S . w + L * PSEUDO_MINUTES / 36) / (M +
+ * PSEUDO_MINUTES), minus the minutes-weighted mean of every player seen so far, where S and M are a player's counts
+ * and minutes over every earlier appearance, each weighted by 0.5^(days since / PARAMS.players.halfLife). Each
+ * season's weights are `weightsFrom` the seasons before it, and the first season's from itself alone, so the first
+ * two share one fit; a season's weights then read its own and every earlier appearance. L is the weights'
+ * replacement level, or for a rookie (src/lib/rookies.ts) picked first to third in `draft`, the season before's
  * minutes-weighted mean score plus version 4's topThree in Game Score points times the weights' perGameScore. The
  * athletes come in boxRatings()'s order.
  */
-export function learnedBoxRatings(
-  seasons: readonly { data: SeasonData; box: SeasonBox }[],
-  halfLife: number,
-  weightsOf: (season: string) => BoxWeights,
-  topThree?: { rookies: ReadonlyMap<string, ReadonlySet<Athlete>>; draft: Readonly<DraftFile> },
-): Map<string, BoxRatings> {
+export function learnedBoxRatings(seasons: readonly WeightSeason[], draft: Readonly<DraftFile>, weightsFrom: WeightsFrom = fitBoxWeights): Map<string, BoxRatings> {
+  const sorted = [...seasons].sort((x, y) => x.data.season.localeCompare(y.data.season));
+  const rookies = newcomers(sorted);
+  const halfLife = PARAMS.players.halfLife;
+  let first: BoxWeights | undefined;
   const index = new Map<Athlete, number>();
   const S: number[][] = [], M: number[] = [], last: number[] = [], top: (number | null)[] = [];
   /** Each season's league counts and minutes, for a top-three pick's start. */
   const league: { minutes: number; counts: number[] }[] = [];
   const out = new Map<string, BoxRatings>();
-  seasons.forEach(({ data, box }, si) => {
-    const bw = weightsOf(data.season);
+  sorted.forEach(({ data, box }, si) => {
+    const bw = si <= 1 ? (first ??= weightsFrom(sorted.slice(0, 1))) : weightsFrom(sorted.slice(0, si));
     const w = bw.weights;
     const days = finalDays(data);
     const linesOf = (id: string): BoxLine[][] => Object.values(box.games[id] ?? {}).flatMap((lines) => (lines ? [lines] : []));
@@ -231,7 +237,7 @@ export function learnedBoxRatings(
     const athletes = [...new Set([...days.flatMap(({ games }) => games.flatMap((g) => playersOf(g.id))), ...Object.keys(box.games).flatMap(playersOf)])];
     /** The season before his first one, for a top-three pick, else null. */
     const topOf = (a: Athlete): number | null =>
-      topThree && si > 0 && topThree.rookies.get(data.season)?.has(a) && topPick(topThree.draft, a, data.season) ? si - 1 : null;
+      si > 0 && rookies.get(data.season)?.has(a) && topPick(draft, a, data.season) ? si - 1 : null;
     const levelOf = (t: number | null) => {
       const prev = t === null ? undefined : league[t];
       return prev && prev.minutes ? per36(w, prev) + V4.topThree * bw.perGameScore : bw.replacement;

@@ -2,7 +2,7 @@
 // Score's, in place of the weights fitted to plus-minus. Scored against v5-bpm.ts, it says how much of that candidate's
 // gain is the box weights, and how much is its wider search of the box weight and box prior. Game Score's ratings are
 // halved so the search's grid means about the same in both: one Game Score point is worth about 0.49 of the fitted
-// rating's (scripts/box-weights.ts perGameScore).
+// rating's (src/lib/box-weights.ts perGameScore).
 import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
 import { modelInputs } from "../../src/lib/inputs.ts";
