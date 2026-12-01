@@ -2,12 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compute, dayKey, EARLY, ELO_PER_SIGMA, expected, fitModel, fitSeason, PARAMS, phi, played, playerPart, secondNights, shownLineups, START, b2bTerm, type Game, type SeasonData } from "./elo.ts";
+import { learnedBoxRatings } from "./box-weights.ts";
 import type { DraftFile } from "./draft.ts";
 import { outcome } from "./facts.ts";
 import { fixture } from "./fixtures.ts";
 import { modelInputs, type OnCourt, type SeasonFiles } from "./inputs.ts";
 import { onCourtRatings } from "./on-court.ts";
-import { boxRatings, lineups, parseBox, type BoxLine, type Lineup } from "./players.ts";
+import { boxRatings, lineups, parseBox, type BoxLine, type BoxRatings, type Lineup } from "./players.ts";
 import type { RosterRule } from "./roster-lineups.ts";
 import { newcomers } from "./rookies.ts";
 import { parseStints, type Stint } from "./stints.ts";
@@ -211,6 +212,40 @@ test("without on-court settings, a real season's ratings are its box ratings, it
   assert.ok(own.after.size > 15 && own.athletes.length > 300);
   assert.deepEqual(modelInputs([file], draft).get(ID)!.players!.ratings, own);
   assert.notDeepEqual(modelInputs([file], draft, RULE).get(ID)!.players!.ratings, own, "the on-court settings do move it");
+});
+
+test("with a learned box rating, a player's centre is a times his learned box rating plus weight times his on-court residual, the walk fitted around the unscaled rating", () => {
+  const ID = "2023-24";
+  const read = (path: string): unknown => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"));
+  const full = read(`src/data/games/${ID}.json`) as SeasonData;
+  // To December: enough minutes for the weights, fitted on this season alone, as the first season's are.
+  const real: SeasonData = { ...full, games: full.games.filter((g) => dayKey(g.t) < "2023-12-01") };
+  const ids = new Set(real.games.map((g) => g.id));
+  const cut = <T>(games: Record<string, T>) => Object.fromEntries(Object.entries(games).filter(([id]) => ids.has(id)));
+  const box = { season: ID, games: cut(parseBox(read(`src/data/box/${ID}.json`), ID).games) };
+  const stints = { season: ID, games: cut(parseStints(read(`scripts/stints/${ID}.json`), ID).games) };
+  const draft = read("src/data/draft.json") as DraftFile;
+  const rule: OnCourt = { ridge: 3000, halfLife: 365, boxPrior: 1.5, refitEvery: 7, weight: 0.16 };
+  const players = modelInputs([{ data: real, box, preseason: undefined, stints }], draft, rule, undefined, { a: 0.24 }).get(ID)!.players!;
+  const learned = learnedBoxRatings([{ data: real, box, stints }], draft);
+  const own = learned.get(ID)!, residual = onCourtRatings([{ data: real, stints }], learned, rule).get(ID)!;
+  assert.ok(own.after.size > 30 && own.athletes.length > 300, `${own.after.size} days, ${own.athletes.length} players`);
+  assert.deepEqual([players.ratings.athletes, players.boxRatings?.athletes], [own.athletes, own.athletes]);
+  // PARAMS.players.a is 0.08, so the box rating counts 0.24 / 0.08 = 3 times and the residual 0.16 / 0.08 = 2 times.
+  let boxOff = 0, onCourtOff = 0, spread = 0, moved = 0;
+  for (const day of [null, ...own.after.keys()]) {
+    const at = (b: BoxRatings | undefined) => (day === null ? b?.start : b?.after.get(day)) ?? new Float64Array();
+    const l = at(own), r = at(residual), b = at(players.boxRatings), all = at(players.ratings);
+    for (let j = 0; j < l.length; j++) {
+      boxOff = Math.max(boxOff, Math.abs(b[j] - 3 * l[j]));
+      onCourtOff = Math.max(onCourtOff, Math.abs(all[j] - b[j] - 2 * r[j]));
+      spread = Math.max(spread, Math.abs(l[j]));
+      moved = Math.max(moved, Math.abs(r[j]));
+    }
+  }
+  assert.ok(spread > 1 && moved > 0.5, `the learned ratings reach ${spread} and the residuals ${moved}, so the check has something to scale`);
+  assert.ok(boxOff < 1e-9, `the box part is 3 times the learned box rating, off by up to ${boxOff}`);
+  assert.ok(onCourtOff < 1e-9, `the on-court part is 2 times the residual fitted around the unscaled learned rating, off by up to ${onCourtOff}`);
 });
 
 test("with a roster rule, a game still to come gets a roster lineup, and its report's statuses move it and the game's chance", () => {
