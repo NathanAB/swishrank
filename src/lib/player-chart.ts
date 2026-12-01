@@ -350,7 +350,7 @@ export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number)
     date: dayWithYear(d.days[i]),
     lead: { name: lead.name, link: d.links[lead.id], team: lt.short, tint: lt.tint, total: rating(best), since },
     figures: [
-      { label: "Points a game over replacement", value: rating(best) },
+      { label: "Value a game", value: rating(best) },
       { label: "Lead over No. 2", value: second ? signed(Math.round(best) - Math.round(second.total[i]!)) : "–" },
       { label: "No. 1 since", value: since },
       { label: "Total weeks at No. 1", value: String(Math.round(weeksAtTop(d, lead, i))) },

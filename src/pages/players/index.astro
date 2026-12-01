@@ -52,8 +52,8 @@ const fits = STRIP_STEPS.map((w, k) => {
         <div slot="aside" data-range>
           <Segmented label="Range" options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))} />
         </div>
-        <p class="key">Players are ranked by the points a game each adds over a replacement-level player, the kind a team can sign at any time, counting the minutes he plays. Move across the chart to see any day, and click to hold it.</p>
-        <div class="rg" tabindex="0" role="group" aria-label="Points a game over replacement over time. Left and right arrows move through time." data-chart-area>
+        <p class="key">Players are ranked by value a game: the rating points each adds to his team over a replacement-level player, the kind a team can sign at any time, counting the minutes he plays. Move across the chart to see any day, and click to hold it.</p>
+        <div class="rg" tabindex="0" role="group" aria-label="Value a game over time. Left and right arrows move through time." data-chart-area>
           <div class="ticks" data-ticks set:html={tickLabels(f)} />
           <div class="plot" style={`height: ${PLOT.h}px`} data-plot-area>
             <svg viewBox={`0 0 ${PLOT.w} ${PLOT.h}`} preserveAspectRatio="none" height={PLOT.h} aria-hidden="true">

@@ -33,7 +33,7 @@ const WHY: Record<Unranked, string> = { lately: "hasn't played lately", minutes:
 const figures: { label: string; value: string; small?: string; cls?: string }[] = [
   ...(R.kind === "ranked"
     ? [
-        { label: "Points a game over replacement", value: num(R.total) },
+        { label: "Value a game", value: num(R.total) },
         { label: "Rank", value: placeLabel(R.rank, false), small: `of ${R.of}` },
       ]
     : []),
@@ -69,7 +69,7 @@ const chart: ChartIn | null = view.series.length
 // A rookie short of the minutes to be rated has games but no rating after any of them.
 const rated = games.some((g) => g.after !== null);
 const description = R.kind === "ranked"
-  ? `${view.name}${team ? ` of the ${team.name}` : ""} adds ${num(R.total)} points a game over a replacement-level player, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
+  ? `${view.name}${team ? ` of the ${team.name}` : ""} adds ${num(R.total)} rating points a game over a replacement-level player, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
   : view.now
     ? `${view.name}${team ? ` of the ${team.name}` : ""} is rated ${num(view.now.value)} per 48 minutes. Not ranked: ${WHY[R.why]}.`
     : view.peak
