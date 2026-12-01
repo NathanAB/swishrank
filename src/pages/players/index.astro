@@ -68,7 +68,7 @@ const fits = STRIP_STEPS.map((w, k) => {
           <div class="strip" data-strip set:html={strip(d, f, runs)} />
           <div class="xs" data-axis set:html={axisLabels(d, f)} />
         </div>
-        <p class="note">Finished seasons are read once a week. A player is ranked once he has played {MIN_MINUTES} minutes, and only while he plays regularly: at least {AVAILABLE.recent} of his team's last {AVAILABLE.teamGames} games this season, or a quarter of them early on. Before a season's first game, everyone is.</p>
+        <p class="note">Finished seasons are read once a week. A player is ranked once he has played {MIN_MINUTES} minutes, and only while he plays regularly: at least {AVAILABLE.recent} of his team's last {AVAILABLE.teamGames} games this season, or a quarter of them early on, or any of its last {AVAILABLE.back} once he is back from an injury. Before a season's first game, everyone is.</p>
       </Panel>
       <Panel title="Top 10" meta={view.date} data-board-card>
         <ol class="board" data-board>

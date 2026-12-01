@@ -9,7 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { DraftFile } from "../src/lib/draft.ts";
 import { dayKey, ELO_PER_SIGMA, fitModel, PARAMS, type SeasonData } from "../src/lib/elo.ts";
-import { awardFlags, listFlags, matchNames, ranks, spearman, type Basis, type Flag, type Rated, type Votes } from "../src/lib/expert-check.ts";
+import { awardFlags, awardGames, listFlags, matchNames, ranks, spearman, type Basis, type Flag, type Rated, type Votes } from "../src/lib/expert-check.ts";
 import { siteInputs } from "../src/lib/inputs.ts";
 import { ledger, type Played } from "../src/lib/player-total.ts";
 import type { Athlete } from "../src/lib/players.ts";
@@ -44,7 +44,8 @@ const fitOf = (id: string) => fits.get(id) ?? fits.set(id, fitModel(files[ids.in
 
 /**
  * The rated players of season `id` after the games of `day`, read as the timeline walk reads them: every box line to
- * that day through one ledger, and, on a day before the next season's first game, each player on the team he opens it with.
+ * that day through one ledger, and, on a day after the season's last game and before the next's first, each player on
+ * the team he opens the next season with.
  */
 function ratedOn(id: string, day: string): Rated[] {
   const fit = fitOf(id).filter((d) => d.day <= day).at(-1)?.after;
@@ -55,12 +56,15 @@ function ratedOn(id: string, day: string): Rated[] {
     for (const g of played.get(s)!) if (g.day <= day) book.game(g.day, g.lines);
   }
   const next = played.get(ids[ids.indexOf(id) + 1] ?? "");
-  if (next?.length && next[0].day > day) {
+  // Only a day after the season's last game, playoffs included, is the next season's preseason.
+  if (next?.length && day > (played.get(id)!.at(-1)?.day ?? "") && next[0].day > day) {
     book.season();
     for (const g of [...next].reverse()) for (const l of g.lines) book.join(l.athlete, l.abbr);
   }
   const rates = new Map([...fit.v].map(([a, v]) => [a, v * SCALE]));
-  return [...book.totals(rates)].map(([a, total]) => ({ id: a, name: names[a] ?? `Player ${a}`, rate: rates.get(a)!, total }));
+  const games = new Map<Athlete, number>();
+  for (const g of played.get(id)!) if (g.day <= day) for (const l of g.lines) games.set(l.athlete, (games.get(l.athlete) ?? 0) + 1);
+  return [...book.totals(rates)].map(([a, total]) => ({ id: a, name: names[a] ?? `Player ${a}`, rate: rates.get(a)!, total, games: games.get(a) ?? 0 }));
 }
 
 const BASES: Basis[] = ["rate", "total"];
@@ -80,7 +84,7 @@ for (const id of ids) {
   for (const basis of BASES) {
     const ours = ranks(rows, basis);
     const pairs = votes.allNba.flatMap((v) => { const o = matched.has(v.name) ? ours.get(matched.get(v.name)!) : undefined; return o === undefined ? [] : [[-v.points, o] as const]; });
-    const flags = awardFlags(votes, rows, ours);
+    const flags = awardFlags(votes, rows, ours, awardGames(id));
     count(basis, flags);
     const rho = spearman(pairs);
     summary.push(`${id} All-NBA\t${basis}\t${rho.toFixed(2)}\t${flags.length}`);

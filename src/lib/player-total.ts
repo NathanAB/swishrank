@@ -15,9 +15,10 @@ export const LOAD_GAMES = 20;
  * He is available while he has played RECENT of his current team's last TEAM_GAMES games this season, counted by date,
  * or a quarter of them while the team has played fewer: a short injury keeps him ranked, a long absence doesn't, a trade
  * is judged by date, and before his team's first game of a season everyone is available, so an injury that ended last
- * season doesn't carry into the next.
+ * season doesn't carry into the next. A player who has played any of his team's last BACK games is available too: back
+ * from a long absence, he counts again at once.
  */
-export const AVAILABLE = { recent: 5, teamGames: 20 } as const;
+export const AVAILABLE = { recent: 5, teamGames: 20, back: 3 } as const;
 
 /** Replacement level: the median rate of the players ranked 301st to 400th by it, or the lowest when fewer are rated. */
 export function replacement(rates: readonly number[]): number {
@@ -67,8 +68,10 @@ export function ledger(): Ledger {
   const available = (a: Athlete) => {
     const days = teamDays.get(teams.get(a) ?? "") ?? [];
     if (!days.length) return true;
+    const games = recent.get(a) ?? [];
+    if (days.slice(-AVAILABLE.back).some((d) => games.some((g) => g.day === d))) return true;
     const needed = Math.ceil((days.length * AVAILABLE.recent) / AVAILABLE.teamGames);
-    return (recent.get(a) ?? []).filter((g) => g.day >= days[0]).length >= needed;
+    return games.filter((g) => g.day >= days[0]).length >= needed;
   };
   const load = (a: Athlete) => {
     const games = recent.get(a) ?? [];

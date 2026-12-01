@@ -6,7 +6,7 @@ import { normName } from "./nba-report.ts";
 import type { Athlete } from "./players.ts";
 
 /** A rated player on a day: his per-48 rating, and his points a game over replacement, null when he isn't available (lib/player-total.ts). */
-export type Rated = { id: Athlete; name: string; rate: number; total: number | null };
+export type Rated = { id: Athlete; name: string; rate: number; total: number | null; games?: number };
 
 /** The two rankings compared: the per-48 rating, and points a game over replacement, which the players page ranks by. */
 export type Basis = "rate" | "total";
@@ -82,8 +82,11 @@ export type Votes = { mvp: { name: string; share: number }[]; allNba: { name: st
 /** How far off award votes must be to flag: an All-NBA pick beyond 50 of ours, our top 10 without an All-NBA vote, an MVP top 5 beyond 25 of ours. */
 export const AWARD_RULE = { allNbaFar: 50, ourTop: 10, mvpTop: 5, mvpFar: 25 } as const;
 
+/** Games a player needs for All-NBA and MVP from 2023-24 on (the league's 65-game rule); none before. */
+export const awardGames = (season: string) => (season >= "2023-24" ? 65 : 0);
+
 /** Flags against a season's award votes, by AWARD_RULE. */
-export function awardFlags(votes: Votes, rows: readonly Rated[], ours: ReadonlyMap<Athlete, number>): Flag[] {
+export function awardFlags(votes: Votes, rows: readonly Rated[], ours: ReadonlyMap<Athlete, number>, minGames = 0): Flag[] {
   const { ids } = matchNames([...votes.allNba.map((v) => v.name), ...votes.mvp.map((v) => v.name)], rows);
   const rankOf = (n: string) => { const id = ids.get(n); return id === undefined ? null : ours.get(id) ?? null; };
   const flags: Flag[] = [];
@@ -99,7 +102,7 @@ export function awardFlags(votes: Votes, rows: readonly Rated[], ours: ReadonlyM
   const voted = new Set([...votes.allNba.map((v) => v.name), ...votes.mvp.map((v) => v.name)].flatMap((n) => (ids.has(n) ? [ids.get(n)!] : [])));
   for (const r of rows) {
     const o = ours.get(r.id);
-    if (o !== undefined && o <= AWARD_RULE.ourTop && !voted.has(r.id)) flags.push({ name: r.name, ours: o, theirs: null, why: "our top 10, no All-NBA or MVP vote" });
+    if (o !== undefined && o <= AWARD_RULE.ourTop && !voted.has(r.id) && (r.games ?? Infinity) >= minGames) flags.push({ name: r.name, ours: o, theirs: null, why: "our top 10, no All-NBA or MVP vote" });
   }
   return flags;
 }

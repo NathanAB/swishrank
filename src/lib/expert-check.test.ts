@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { awardFlags, listFlags, matchNames, ranks, spearman, type Rated } from "./expert-check.ts";
+import { awardFlags, awardGames, listFlags, matchNames, ranks, spearman, type Rated } from "./expert-check.ts";
 
 const player = (i: number, rate: number, total: number | null = rate): Rated => ({ id: i, name: `Player ${i}`, rate, total });
 /** 100 players, Player 1 best, each rated one point below the one before. */
@@ -55,4 +55,13 @@ test("Spearman's correlation is 1 for the same order, -1 for the reverse, and 0.
   assert.equal(spearman([[1, 1], [2, 2], [3, 3]]), 1);
   assert.equal(spearman([[1, 3], [2, 2], [3, 1]]), -1);
   assert.ok(Math.abs(spearman([[1, 2], [2, 1], [3, 3], [4, 4]]) - 0.8) < 1e-12);
+});
+
+test("from 2023-24 our top 10 without an award vote is flagged only with the 65 games the awards need", () => {
+  // Player 1 is our 1st with 40 games and Player 2 our 2nd with 70; neither got a vote.
+  const rows = hundred.map((r) => ({ ...r, games: r.id === 1 ? 40 : 70 }));
+  const votes = { allNba: rows.slice(2, 10).map((r) => ({ name: r.name, points: 10, team: null })), mvp: [] };
+  const ours = ranks(rows, "rate");
+  assert.deepEqual(awardFlags(votes, rows, ours, awardGames("2024-25")).map((f) => f.name), ["Player 2"]);
+  assert.deepEqual(awardFlags(votes, rows, ours, awardGames("2022-23")).map((f) => f.name), ["Player 1", "Player 2"]);
 });
