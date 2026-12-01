@@ -1,0 +1,21 @@
+# Sources (all fetched 2026-11-30)
+
+- awards.json 2016-17: https://www.basketball-reference.com/awards/awards_2017.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2017-18: https://www.basketball-reference.com/awards/awards_2018.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2018-19: https://www.basketball-reference.com/awards/awards_2019.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2019-20: https://www.basketball-reference.com/awards/awards_2020.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2020-21: https://www.basketball-reference.com/awards/awards_2021.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2021-22: https://www.basketball-reference.com/awards/awards_2022.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2022-23: https://www.basketball-reference.com/awards/awards_2023.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2023-24: https://www.basketball-reference.com/awards/awards_2024.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2024-25: https://www.basketball-reference.com/awards/awards_2025.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- awards.json 2025-26: https://www.basketball-reference.com/awards/awards_2026.html (tables mvp and leading_all_nba), fetched 2026-11-30
+- ringer.json 2023-04-06: https://web.archive.org/web/20230412032155/https://nbarankings.theringer.com/ (page says: Updated Apr 6), fetched 2026-11-30
+- ringer.json 2023-10-18: https://web.archive.org/web/20231025091843/https://nbarankings.theringer.com/ (page says: Updated Oct 18), fetched 2026-11-30
+- ringer.json 2024-04-10: https://web.archive.org/web/20240416185833/https://nbarankings.theringer.com/ (page says: Updated Apr 10), fetched 2026-11-30
+- ringer.json 2024-10-16: https://web.archive.org/web/20241107013151/https://nbarankings.theringer.com/ (page says: Updated Oct 16), fetched 2026-11-30
+- ringer.json 2025-04-15: https://web.archive.org/web/20250421071650/https://nbarankings.theringer.com/ (page says: Updated Apr 15), fetched 2026-11-30
+- ringer.json 2025-10-15: https://web.archive.org/web/20251024091500/https://nbarankings.theringer.com/ (page says: Updated Oct 15), fetched 2026-11-30
+- ringer.json 2026-04-15: https://web.archive.org/web/20260416071926/https://nbarankings.theringer.com/ (page says: Updated April 15), fetched 2026-11-30
+- ringer.json 2026-10-14: https://web.archive.org/web/20261015050541/https://www.theringer.com/nba-ranked/top-100 (page says: Updated October 14, 2026), fetched 2026-11-30
+- ringer.json 2026-11-20: https://www.theringer.com/nba-ranked/top-100 (page says: Updated November 20, 2026.), fetched 2026-11-30

@@ -1,13 +1,15 @@
 ---
-// One player's page (lib/player-page.ts): his name, his team and his headline figures, his rating over this season or
-// his career, what that rating is made of, what he is worth to his team today, and his games this season. A player out
+// One player's page (lib/player-page.ts): his name, his team and his headline figures, led by the points a game he adds
+// over a replacement player that the players page ranks by, or why he isn't ranked; his rating per 48 over this season
+// or his career, what that rating is made of, what he is worth to his team today, and his games this season. A player out
 // of the league keeps his career chart and his last and best ratings. The chart is drawn in the browser at its card's
 // size by scripts/player.ts; everything else is written here.
 import Panel from "../../components/Panel.astro";
 import Segmented from "../../components/Segmented.astro";
 import Base from "../../layouts/Base.astro";
 import { dayWithYear, placeLabel, record, shortDay, signed } from "../../lib/format.ts";
-import { impactStrip, shown as num, waterfall, type Bar } from "../../lib/player-page.ts";
+import { impactStrip, shown as num, waterfall, type Bar, type Unranked } from "../../lib/player-page.ts";
+import { MIN_MINUTES } from "../../lib/player-total.ts";
 import { gameScore } from "../../lib/players.ts";
 import { currentSeason, playerPaths, type PlayerPageProps } from "../../lib/season.ts";
 import { href, type Route } from "../../lib/routes.ts";
@@ -26,15 +28,22 @@ const team = W ? teams[W.team] : null;
 const trend = (n: number) => (n > 0 ? "up" : n < 0 ? "down" : "");
 const seasonFrom = view.now ? view.seasons.at(-1)!.from : null;
 
+const R = view.rank;
+const WHY: Record<Unranked, string> = { lately: "hasn't played lately", minutes: `under ${MIN_MINUTES} career minutes`, season: "hasn't played this season" };
 const figures: { label: string; value: string; small?: string; cls?: string }[] = [
+  ...(R.kind === "ranked"
+    ? [
+        { label: "Value a game", value: num(R.total) },
+        { label: "Rank", value: placeLabel(R.rank, false), small: `of ${R.of}` },
+      ]
+    : []),
   ...(view.now
     ? [
-        { label: "Rating", value: num(view.now.value) },
-        { label: "Rank", value: placeLabel(view.now.rank, false), small: `of ${view.now.of}` },
+        { label: "Rating per 48", value: num(view.now.value) },
         ...(view.now.change === null ? [] : [{ label: "This season", value: signed(view.now.change), cls: trend(view.now.change) }]),
       ]
     : view.last
-      ? [{ label: "Last rating", value: num(view.last.value), small: dayWithYear(view.last.day) }]
+      ? [{ label: "Last rating per 48", value: num(view.last.value), small: dayWithYear(view.last.day) }]
       : []),
   ...(view.peak ? [{ label: "Career high", value: num(view.peak.value), small: dayWithYear(view.peak.day) }] : []),
   ...(W ? [{ label: "Minutes", value: String(Math.round(W.minutes)) }] : []),
@@ -59,11 +68,13 @@ const chart: ChartIn | null = view.series.length
   : null;
 // A rookie short of the minutes to be rated has games but no rating after any of them.
 const rated = games.some((g) => g.after !== null);
-const description = view.now
-  ? `${view.name}${team ? ` of the ${team.name}` : ""} is rated ${num(view.now.value)}, ${placeLabel(view.now.rank, false)} of ${view.now.of} NBA players.`
-  : view.peak
-    ? `${view.name}'s NBA rating over his career, a high of ${num(view.peak.value)} on ${dayWithYear(view.peak.day)}.`
-    : `${view.name}${team ? ` of the ${team.name}` : ""}: his games this season and what he is worth to his team.`;
+const description = R.kind === "ranked"
+  ? `${view.name}${team ? ` of the ${team.name}` : ""} adds ${num(R.total)} rating points a game over a replacement-level player, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
+  : view.now
+    ? `${view.name}${team ? ` of the ${team.name}` : ""} is rated ${num(view.now.value)} per 48 minutes. Not ranked: ${WHY[R.why]}.`
+    : view.peak
+      ? `${view.name}'s NBA rating over his career, a high of ${num(view.peak.value)} on ${dayWithYear(view.peak.day)}.`
+      : `${view.name}${team ? ` of the ${team.name}` : ""}: his games this season and what he is worth to his team.`;
 ---
 
 <Base title={view.name} docTitle={`${view.name} rating`} description={description} route={route} ownHeading noindex={!W}>
@@ -74,6 +85,7 @@ const description = view.now
         {W?.out && <span class="status">Out</span>}
       </p>
       <h1>{view.name}</h1>
+      {R.kind === "unranked" && <p class="unranked">Not ranked: {WHY[R.why]}</p>}
     </div>
     <dl class="figs" aria-label={`${view.name} in numbers`}>
       {figures.map((f) => <div><dt>{f.label}</dt><dd class:list={["num", f.cls]}>{f.value}{f.small && <small>{f.small}</small>}</dd></div>)}
@@ -82,7 +94,7 @@ const description = view.now
 
   <div class:list={["cols", { solo: !fall && !impact }]}>
     {chart && (
-      <Panel title="Rating" class="chart-card" data-player-chart>
+      <Panel title="Rating per 48" class="chart-card" data-player-chart>
         {seasonFrom && (
           <div slot="aside">
             <Segmented label="Range" options={[{ label: season.label, value: "season", pressed: true }, { label: "Career", value: "career", pressed: false }]} />
@@ -100,7 +112,7 @@ const description = view.now
     {(fall || impact) && (
       <div class="side">
         {fall && (
-          <Panel title="Breakdown">
+          <Panel title="Breakdown of his rating per 48">
             <div class="fall">
               {fall.steps.map((s) => (
                 <>
@@ -110,7 +122,7 @@ const description = view.now
                 </>
               ))}
               <span class="sep"></span>
-              <span class="total">Rating</span>
+              <span class="total">Rating per 48</span>
               <div class="lane total"><span class="zero" style={`left: ${fall.zero.toFixed(2)}%`}></span><i style={bar(fall.total)}></i></div>
               <b class="num">{num(view.parts!.value)}</b>
             </div>
@@ -195,6 +207,7 @@ const description = view.now
   .crumb a { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
   .status { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; color: var(--drop); font-weight: 600; }
   h1 { font-size: clamp(34px, 3.2vw, 48px); line-height: 1.04; font-weight: 800; letter-spacing: -0.02em; }
+  .unranked { margin-top: 6px; color: var(--muted); font-size: var(--fs-small); }
   .figs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 40px; }
   dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
   dd { font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }

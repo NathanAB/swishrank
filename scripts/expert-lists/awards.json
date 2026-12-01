@@ -1,0 +1,2050 @@
+{
+ "2016-17": {
+  "mvp": [
+   {
+    "name": "Russell Westbrook",
+    "share": 0.879
+   },
+   {
+    "name": "James Harden",
+    "share": 0.746
+   },
+   {
+    "name": "Kawhi Leonard",
+    "share": 0.495
+   },
+   {
+    "name": "LeBron James",
+    "share": 0.33
+   },
+   {
+    "name": "Isaiah Thomas",
+    "share": 0.08
+   },
+   {
+    "name": "Stephen Curry",
+    "share": 0.051
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.007
+   },
+   {
+    "name": "John Wall",
+    "share": 0.007
+   },
+   {
+    "name": "Anthony Davis",
+    "share": 0.002
+   },
+   {
+    "name": "Kevin Durant",
+    "share": 0.002
+   },
+   {
+    "name": "DeMar DeRozan",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "James Harden",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "LeBron James",
+    "points": 498,
+    "team": 1
+   },
+   {
+    "name": "Russell Westbrook",
+    "points": 498,
+    "team": 1
+   },
+   {
+    "name": "Kawhi Leonard",
+    "points": 490,
+    "team": 1
+   },
+   {
+    "name": "Anthony Davis",
+    "points": 343,
+    "team": 1
+   },
+   {
+    "name": "Rudy Gobert",
+    "points": 339,
+    "team": 2
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 290,
+    "team": 2
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 258,
+    "team": 2
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 239,
+    "team": 2
+   },
+   {
+    "name": "Isaiah Thomas",
+    "points": 236,
+    "team": 2
+   },
+   {
+    "name": "Draymond Green",
+    "points": 134,
+    "team": 3
+   },
+   {
+    "name": "John Wall",
+    "points": 125,
+    "team": 3
+   },
+   {
+    "name": "Jimmy Butler",
+    "points": 102,
+    "team": 3
+   },
+   {
+    "name": "DeMar DeRozan",
+    "points": 62,
+    "team": 3
+   },
+   {
+    "name": "DeAndre Jordan",
+    "points": 54,
+    "team": 3
+   },
+   {
+    "name": "Karl-Anthony Towns",
+    "points": 50,
+    "team": null
+   },
+   {
+    "name": "Chris Paul",
+    "points": 49,
+    "team": null
+   },
+   {
+    "name": "Marc Gasol",
+    "points": 48,
+    "team": null
+   },
+   {
+    "name": "DeMarcus Cousins",
+    "points": 42,
+    "team": null
+   },
+   {
+    "name": "Paul George",
+    "points": 40,
+    "team": null
+   },
+   {
+    "name": "Gordon Hayward",
+    "points": 27,
+    "team": null
+   },
+   {
+    "name": "Hassan Whiteside",
+    "points": 18,
+    "team": null
+   },
+   {
+    "name": "Kyrie Irving",
+    "points": 14,
+    "team": null
+   },
+   {
+    "name": "Klay Thompson",
+    "points": 14,
+    "team": null
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 12,
+    "team": null
+   },
+   {
+    "name": "Damian Lillard",
+    "points": 12,
+    "team": null
+   },
+   {
+    "name": "Paul Millsap",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "LaMarcus Aldridge",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Blake Griffin",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Al Horford",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2017-18": {
+  "mvp": [
+   {
+    "name": "James Harden",
+    "share": 0.955
+   },
+   {
+    "name": "LeBron James",
+    "share": 0.731
+   },
+   {
+    "name": "Anthony Davis",
+    "share": 0.441
+   },
+   {
+    "name": "Damian Lillard",
+    "share": 0.205
+   },
+   {
+    "name": "Russell Westbrook",
+    "share": 0.075
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.074
+   },
+   {
+    "name": "Kevin Durant",
+    "share": 0.065
+   },
+   {
+    "name": "DeMar DeRozan",
+    "share": 0.032
+   },
+   {
+    "name": "LaMarcus Aldridge",
+    "share": 0.006
+   },
+   {
+    "name": "Jimmy Butler",
+    "share": 0.005
+   },
+   {
+    "name": "Stephen Curry",
+    "share": 0.005
+   },
+   {
+    "name": "Joel Embiid",
+    "share": 0.004
+   },
+   {
+    "name": "Victor Oladipo",
+    "share": 0.002
+   }
+  ],
+  "allNba": [
+   {
+    "name": "James Harden",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "LeBron James",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Anthony Davis",
+    "points": 492,
+    "team": 1
+   },
+   {
+    "name": "Damian Lillard",
+    "points": 432,
+    "team": 1
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 426,
+    "team": 1
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 354,
+    "team": 2
+   },
+   {
+    "name": "Russell Westbrook",
+    "points": 322,
+    "team": 2
+   },
+   {
+    "name": "Joel Embiid",
+    "points": 294,
+    "team": 2
+   },
+   {
+    "name": "LaMarcus Aldridge",
+    "points": 236,
+    "team": 2
+   },
+   {
+    "name": "DeMar DeRozan",
+    "points": 165,
+    "team": 2
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 164,
+    "team": 3
+   },
+   {
+    "name": "Victor Oladipo",
+    "points": 105,
+    "team": 3
+   },
+   {
+    "name": "Karl-Anthony Towns",
+    "points": 99,
+    "team": 3
+   },
+   {
+    "name": "Jimmy Butler",
+    "points": 81,
+    "team": 3
+   },
+   {
+    "name": "Paul George",
+    "points": 54,
+    "team": 3
+   },
+   {
+    "name": "Chris Paul",
+    "points": 54,
+    "team": null
+   },
+   {
+    "name": "Rudy Gobert",
+    "points": 51,
+    "team": null
+   },
+   {
+    "name": "Kyrie Irving",
+    "points": 42,
+    "team": null
+   },
+   {
+    "name": "Ben Simmons",
+    "points": 36,
+    "team": null
+   },
+   {
+    "name": "Al Horford",
+    "points": 32,
+    "team": null
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 28,
+    "team": null
+   },
+   {
+    "name": "Andre Drummond",
+    "points": 7,
+    "team": null
+   },
+   {
+    "name": "Clint Capela",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Draymond Green",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Kyle Lowry",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Steven Adams",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Klay Thompson",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Trevor Ariza",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "DeMarcus Cousins",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Dwight Howard",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Kevin Love",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Kristaps Porziņģis",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2018-19": {
+  "mvp": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.932
+   },
+   {
+    "name": "James Harden",
+    "share": 0.768
+   },
+   {
+    "name": "Paul George",
+    "share": 0.352
+   },
+   {
+    "name": "Nikola Jokić",
+    "share": 0.21
+   },
+   {
+    "name": "Stephen Curry",
+    "share": 0.173
+   },
+   {
+    "name": "Damian Lillard",
+    "share": 0.068
+   },
+   {
+    "name": "Joel Embiid",
+    "share": 0.049
+   },
+   {
+    "name": "Kevin Durant",
+    "share": 0.025
+   },
+   {
+    "name": "Kawhi Leonard",
+    "share": 0.013
+   },
+   {
+    "name": "Russell Westbrook",
+    "share": 0.008
+   },
+   {
+    "name": "Rudy Gobert",
+    "share": 0.001
+   },
+   {
+    "name": "LeBron James",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "James Harden",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 482,
+    "team": 1
+   },
+   {
+    "name": "Paul George",
+    "points": 433,
+    "team": 1
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 411,
+    "team": 1
+   },
+   {
+    "name": "Joel Embiid",
+    "points": 375,
+    "team": 2
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 358,
+    "team": 2
+   },
+   {
+    "name": "Damian Lillard",
+    "points": 306,
+    "team": 2
+   },
+   {
+    "name": "Kawhi Leonard",
+    "points": 242,
+    "team": 2
+   },
+   {
+    "name": "Kyrie Irving",
+    "points": 195,
+    "team": 2
+   },
+   {
+    "name": "Russell Westbrook",
+    "points": 178,
+    "team": 3
+   },
+   {
+    "name": "Blake Griffin",
+    "points": 115,
+    "team": 3
+   },
+   {
+    "name": "LeBron James",
+    "points": 111,
+    "team": 3
+   },
+   {
+    "name": "Rudy Gobert",
+    "points": 89,
+    "team": 3
+   },
+   {
+    "name": "Kemba Walker",
+    "points": 51,
+    "team": 3
+   },
+   {
+    "name": "Bradley Beal",
+    "points": 34,
+    "team": null
+   },
+   {
+    "name": "Klay Thompson",
+    "points": 27,
+    "team": null
+   },
+   {
+    "name": "Karl-Anthony Towns",
+    "points": 20,
+    "team": null
+   },
+   {
+    "name": "LaMarcus Aldridge",
+    "points": 17,
+    "team": null
+   },
+   {
+    "name": "Danilo Gallinari",
+    "points": 7,
+    "team": null
+   },
+   {
+    "name": "Ben Simmons",
+    "points": 7,
+    "team": null
+   },
+   {
+    "name": "Mike Conley",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Pascal Siakam",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Nikola Vučević",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Luka Dončić",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Andre Drummond",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Dwyane Wade",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "DeMar DeRozan",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "D'Angelo Russell",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Tobias Harris",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Marvin Bagley III",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Devin Booker",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Anthony Davis",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Eric Gordon",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Jrue Holiday",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Kyle Lowry",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Domantas Sabonis",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Myles Turner",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Lou Williams",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2019-20": {
+  "mvp": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.952
+   },
+   {
+    "name": "LeBron James",
+    "share": 0.746
+   },
+   {
+    "name": "James Harden",
+    "share": 0.363
+   },
+   {
+    "name": "Luka Dončić",
+    "share": 0.198
+   },
+   {
+    "name": "Kawhi Leonard",
+    "share": 0.166
+   },
+   {
+    "name": "Anthony Davis",
+    "share": 0.081
+   },
+   {
+    "name": "Chris Paul",
+    "share": 0.026
+   },
+   {
+    "name": "Damian Lillard",
+    "share": 0.023
+   },
+   {
+    "name": "Nikola Jokić",
+    "share": 0.018
+   },
+   {
+    "name": "Pascal Siakam",
+    "share": 0.017
+   },
+   {
+    "name": "Jimmy Butler",
+    "share": 0.009
+   },
+   {
+    "name": "Jayson Tatum",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "LeBron James",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "James Harden",
+    "points": 474,
+    "team": 1
+   },
+   {
+    "name": "Anthony Davis",
+    "points": 455,
+    "team": 1
+   },
+   {
+    "name": "Luka Dončić",
+    "points": 416,
+    "team": 1
+   },
+   {
+    "name": "Kawhi Leonard",
+    "points": 372,
+    "team": 2
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 311,
+    "team": 2
+   },
+   {
+    "name": "Damian Lillard",
+    "points": 284,
+    "team": 2
+   },
+   {
+    "name": "Chris Paul",
+    "points": 199,
+    "team": 2
+   },
+   {
+    "name": "Pascal Siakam",
+    "points": 168,
+    "team": 2
+   },
+   {
+    "name": "Jayson Tatum",
+    "points": 153,
+    "team": 3
+   },
+   {
+    "name": "Jimmy Butler",
+    "points": 147,
+    "team": 3
+   },
+   {
+    "name": "Rudy Gobert",
+    "points": 110,
+    "team": 3
+   },
+   {
+    "name": "Ben Simmons",
+    "points": 61,
+    "team": 3
+   },
+   {
+    "name": "Russell Westbrook",
+    "points": 56,
+    "team": 3
+   },
+   {
+    "name": "Khris Middleton",
+    "points": 82,
+    "team": null
+   },
+   {
+    "name": "Joel Embiid",
+    "points": 79,
+    "team": null
+   },
+   {
+    "name": "Bradley Beal",
+    "points": 32,
+    "team": null
+   },
+   {
+    "name": "Kyle Lowry",
+    "points": 26,
+    "team": null
+   },
+   {
+    "name": "Bam Adebayo",
+    "points": 26,
+    "team": null
+   },
+   {
+    "name": "Trae Young",
+    "points": 13,
+    "team": null
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 10,
+    "team": null
+   },
+   {
+    "name": "Paul George",
+    "points": 7,
+    "team": null
+   },
+   {
+    "name": "Brandon Ingram",
+    "points": 5,
+    "team": null
+   },
+   {
+    "name": "Kemba Walker",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Andre Drummond",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Devin Booker",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Karl-Anthony Towns",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Zach LaVine",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Brook Lopez",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2020-21": {
+  "mvp": [
+   {
+    "name": "Nikola Jokić",
+    "share": 0.961
+   },
+   {
+    "name": "Joel Embiid",
+    "share": 0.58
+   },
+   {
+    "name": "Stephen Curry",
+    "share": 0.449
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.345
+   },
+   {
+    "name": "Chris Paul",
+    "share": 0.138
+   },
+   {
+    "name": "Luka Dončić",
+    "share": 0.042
+   },
+   {
+    "name": "Damian Lillard",
+    "share": 0.038
+   },
+   {
+    "name": "Julius Randle",
+    "share": 0.02
+   },
+   {
+    "name": "Derrick Rose",
+    "share": 0.01
+   },
+   {
+    "name": "Rudy Gobert",
+    "share": 0.008
+   },
+   {
+    "name": "Russell Westbrook",
+    "share": 0.005
+   },
+   {
+    "name": "Ben Simmons",
+    "share": 0.003
+   },
+   {
+    "name": "James Harden",
+    "share": 0.001
+   },
+   {
+    "name": "LeBron James",
+    "share": 0.001
+   },
+   {
+    "name": "Kawhi Leonard",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 498,
+    "team": 1
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 496,
+    "team": 1
+   },
+   {
+    "name": "Luka Dončić",
+    "points": 402,
+    "team": 1
+   },
+   {
+    "name": "Kawhi Leonard",
+    "points": 323,
+    "team": 1
+   },
+   {
+    "name": "Damian Lillard",
+    "points": 372,
+    "team": 2
+   },
+   {
+    "name": "Joel Embiid",
+    "points": 352,
+    "team": 2
+   },
+   {
+    "name": "Chris Paul",
+    "points": 311,
+    "team": 2
+   },
+   {
+    "name": "Julius Randle",
+    "points": 253,
+    "team": 2
+   },
+   {
+    "name": "LeBron James",
+    "points": 174,
+    "team": 2
+   },
+   {
+    "name": "Rudy Gobert",
+    "points": 148,
+    "team": 3
+   },
+   {
+    "name": "Jimmy Butler",
+    "points": 131,
+    "team": 3
+   },
+   {
+    "name": "Paul George",
+    "points": 89,
+    "team": 3
+   },
+   {
+    "name": "Bradley Beal",
+    "points": 71,
+    "team": 3
+   },
+   {
+    "name": "Kyrie Irving",
+    "points": 61,
+    "team": 3
+   },
+   {
+    "name": "Jayson Tatum",
+    "points": 69,
+    "team": null
+   },
+   {
+    "name": "Russell Westbrook",
+    "points": 44,
+    "team": null
+   },
+   {
+    "name": "James Harden",
+    "points": 41,
+    "team": null
+   },
+   {
+    "name": "Zion Williamson",
+    "points": 37,
+    "team": null
+   },
+   {
+    "name": "Bam Adebayo",
+    "points": 32,
+    "team": null
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 26,
+    "team": null
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 23,
+    "team": null
+   },
+   {
+    "name": "Devin Booker",
+    "points": 21,
+    "team": null
+   },
+   {
+    "name": "Domantas Sabonis",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Clint Capela",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Anthony Davis",
+    "points": 5,
+    "team": null
+   },
+   {
+    "name": "Ben Simmons",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Nikola Vučević",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Trae Young",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Draymond Green",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Zach LaVine",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Khris Middleton",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2021-22": {
+  "mvp": [
+   {
+    "name": "Nikola Jokić",
+    "share": 0.875
+   },
+   {
+    "name": "Joel Embiid",
+    "share": 0.706
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.595
+   },
+   {
+    "name": "Devin Booker",
+    "share": 0.216
+   },
+   {
+    "name": "Luka Dončić",
+    "share": 0.146
+   },
+   {
+    "name": "Jayson Tatum",
+    "share": 0.043
+   },
+   {
+    "name": "Ja Morant",
+    "share": 0.01
+   },
+   {
+    "name": "Stephen Curry",
+    "share": 0.004
+   },
+   {
+    "name": "Chris Paul",
+    "share": 0.002
+   },
+   {
+    "name": "DeMar DeRozan",
+    "share": 0.001
+   },
+   {
+    "name": "Kevin Durant",
+    "share": 0.001
+   },
+   {
+    "name": "LeBron James",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Luka Dončić",
+    "points": 476,
+    "team": 1
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 476,
+    "team": 1
+   },
+   {
+    "name": "Devin Booker",
+    "points": 460,
+    "team": 1
+   },
+   {
+    "name": "Jayson Tatum",
+    "points": 390,
+    "team": 1
+   },
+   {
+    "name": "Joel Embiid",
+    "points": 414,
+    "team": 2
+   },
+   {
+    "name": "Ja Morant",
+    "points": 301,
+    "team": 2
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 276,
+    "team": 2
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 274,
+    "team": 2
+   },
+   {
+    "name": "DeMar DeRozan",
+    "points": 184,
+    "team": 2
+   },
+   {
+    "name": "Karl-Anthony Towns",
+    "points": 174,
+    "team": 3
+   },
+   {
+    "name": "LeBron James",
+    "points": 169,
+    "team": 3
+   },
+   {
+    "name": "Chris Paul",
+    "points": 114,
+    "team": 3
+   },
+   {
+    "name": "Trae Young",
+    "points": 110,
+    "team": 3
+   },
+   {
+    "name": "Pascal Siakam",
+    "points": 63,
+    "team": 3
+   },
+   {
+    "name": "Rudy Gobert",
+    "points": 45,
+    "team": null
+   },
+   {
+    "name": "Jimmy Butler",
+    "points": 32,
+    "team": null
+   },
+   {
+    "name": "Bam Adebayo",
+    "points": 28,
+    "team": null
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Jaylen Brown",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Desmond Bane",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Mikal Bridges",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Jrue Holiday",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Kyrie Irving",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Khris Middleton",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Dejounte Murray",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Fred VanVleet",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2022-23": {
+  "mvp": [
+   {
+    "name": "Joel Embiid",
+    "share": 0.915
+   },
+   {
+    "name": "Nikola Jokić",
+    "share": 0.674
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.606
+   },
+   {
+    "name": "Jayson Tatum",
+    "share": 0.28
+   },
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "share": 0.046
+   },
+   {
+    "name": "Donovan Mitchell",
+    "share": 0.03
+   },
+   {
+    "name": "Domantas Sabonis",
+    "share": 0.027
+   },
+   {
+    "name": "Luka Dončić",
+    "share": 0.01
+   },
+   {
+    "name": "Stephen Curry",
+    "share": 0.005
+   },
+   {
+    "name": "Jimmy Butler",
+    "share": 0.003
+   },
+   {
+    "name": "De'Aaron Fox",
+    "share": 0.002
+   },
+   {
+    "name": "Jalen Brunson",
+    "share": 0.001
+   },
+   {
+    "name": "Ja Morant",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Jayson Tatum",
+    "points": 484,
+    "team": 1
+   },
+   {
+    "name": "Joel Embiid",
+    "points": 474,
+    "team": 1
+   },
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "points": 407,
+    "team": 1
+   },
+   {
+    "name": "Luka Dončić",
+    "points": 403,
+    "team": 1
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 364,
+    "team": 2
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 349,
+    "team": 2
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 188,
+    "team": 2
+   },
+   {
+    "name": "Jimmy Butler",
+    "points": 182,
+    "team": 2
+   },
+   {
+    "name": "Jaylen Brown",
+    "points": 169,
+    "team": 2
+   },
+   {
+    "name": "Domantas Sabonis",
+    "points": 147,
+    "team": 3
+   },
+   {
+    "name": "De'Aaron Fox",
+    "points": 144,
+    "team": 3
+   },
+   {
+    "name": "Damian Lillard",
+    "points": 137,
+    "team": 3
+   },
+   {
+    "name": "Julius Randle",
+    "points": 125,
+    "team": 3
+   },
+   {
+    "name": "LeBron James",
+    "points": 81,
+    "team": 3
+   },
+   {
+    "name": "Anthony Davis",
+    "points": 65,
+    "team": null
+   },
+   {
+    "name": "Lauri Markkanen",
+    "points": 49,
+    "team": null
+   },
+   {
+    "name": "Ja Morant",
+    "points": 44,
+    "team": null
+   },
+   {
+    "name": "Jrue Holiday",
+    "points": 39,
+    "team": null
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 35,
+    "team": null
+   },
+   {
+    "name": "Jalen Brunson",
+    "points": 23,
+    "team": null
+   },
+   {
+    "name": "Kawhi Leonard",
+    "points": 15,
+    "team": null
+   },
+   {
+    "name": "Pascal Siakam",
+    "points": 15,
+    "team": null
+   },
+   {
+    "name": "Anthony Edwards",
+    "points": 14,
+    "team": null
+   },
+   {
+    "name": "Jaren Jackson Jr.",
+    "points": 11,
+    "team": null
+   },
+   {
+    "name": "Devin Booker",
+    "points": 10,
+    "team": null
+   },
+   {
+    "name": "Bam Adebayo",
+    "points": 9,
+    "team": null
+   },
+   {
+    "name": "James Harden",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Mikal Bridges",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "DeMar DeRozan",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Kristaps Porziņģis",
+    "points": 2,
+    "team": null
+   },
+   {
+    "name": "Paul George",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Tyrese Haliburton",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Zach LaVine",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Brook Lopez",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Trae Young",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2023-24": {
+  "mvp": [
+   {
+    "name": "Nikola Jokić",
+    "share": 0.935
+   },
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "share": 0.646
+   },
+   {
+    "name": "Luka Dončić",
+    "share": 0.572
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.194
+   },
+   {
+    "name": "Jalen Brunson",
+    "share": 0.143
+   },
+   {
+    "name": "Jayson Tatum",
+    "share": 0.087
+   },
+   {
+    "name": "Anthony Edwards",
+    "share": 0.018
+   },
+   {
+    "name": "Domantas Sabonis",
+    "share": 0.003
+   },
+   {
+    "name": "Kevin Durant",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "points": 495,
+    "team": 1
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 495,
+    "team": 1
+   },
+   {
+    "name": "Luka Dončić",
+    "points": 493,
+    "team": 1
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 473,
+    "team": 1
+   },
+   {
+    "name": "Jayson Tatum",
+    "points": 427,
+    "team": 1
+   },
+   {
+    "name": "Jalen Brunson",
+    "points": 368,
+    "team": 2
+   },
+   {
+    "name": "Anthony Edwards",
+    "points": 285,
+    "team": 2
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 274,
+    "team": 2
+   },
+   {
+    "name": "Kawhi Leonard",
+    "points": 242,
+    "team": 2
+   },
+   {
+    "name": "Anthony Davis",
+    "points": 230,
+    "team": 2
+   },
+   {
+    "name": "LeBron James",
+    "points": 164,
+    "team": 3
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 117,
+    "team": 3
+   },
+   {
+    "name": "Domantas Sabonis",
+    "points": 104,
+    "team": 3
+   },
+   {
+    "name": "Tyrese Haliburton",
+    "points": 75,
+    "team": 3
+   },
+   {
+    "name": "Devin Booker",
+    "points": 70,
+    "team": 3
+   },
+   {
+    "name": "Jaylen Brown",
+    "points": 50,
+    "team": null
+   },
+   {
+    "name": "Tyrese Maxey",
+    "points": 16,
+    "team": null
+   },
+   {
+    "name": "Paul George",
+    "points": 16,
+    "team": null
+   },
+   {
+    "name": "Rudy Gobert",
+    "points": 12,
+    "team": null
+   },
+   {
+    "name": "Victor Wembanyama",
+    "points": 11,
+    "team": null
+   },
+   {
+    "name": "Zion Williamson",
+    "points": 11,
+    "team": null
+   },
+   {
+    "name": "Paolo Banchero",
+    "points": 10,
+    "team": null
+   },
+   {
+    "name": "De'Aaron Fox",
+    "points": 9,
+    "team": null
+   },
+   {
+    "name": "Bam Adebayo",
+    "points": 7,
+    "team": null
+   },
+   {
+    "name": "DeMar DeRozan",
+    "points": 1,
+    "team": null
+   }
+  ]
+ },
+ "2024-25": {
+  "mvp": [
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "share": 0.913
+   },
+   {
+    "name": "Nikola Jokić",
+    "share": 0.787
+   },
+   {
+    "name": "Giannis Antetokounmpo",
+    "share": 0.47
+   },
+   {
+    "name": "Jayson Tatum",
+    "share": 0.311
+   },
+   {
+    "name": "Donovan Mitchell",
+    "share": 0.074
+   },
+   {
+    "name": "LeBron James",
+    "share": 0.016
+   },
+   {
+    "name": "Cade Cunningham",
+    "share": 0.012
+   },
+   {
+    "name": "Anthony Edwards",
+    "share": 0.012
+   },
+   {
+    "name": "Stephen Curry",
+    "share": 0.002
+   },
+   {
+    "name": "Jalen Brunson",
+    "share": 0.001
+   },
+   {
+    "name": "James Harden",
+    "share": 0.001
+   },
+   {
+    "name": "Evan Mobley",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Giannis Antetokounmpo",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Jayson Tatum",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 414,
+    "team": 1
+   },
+   {
+    "name": "Anthony Edwards",
+    "points": 318,
+    "team": 2
+   },
+   {
+    "name": "LeBron James",
+    "points": 289,
+    "team": 2
+   },
+   {
+    "name": "Stephen Curry",
+    "points": 244,
+    "team": 2
+   },
+   {
+    "name": "Evan Mobley",
+    "points": 238,
+    "team": 2
+   },
+   {
+    "name": "Jalen Brunson",
+    "points": 232,
+    "team": 2
+   },
+   {
+    "name": "Cade Cunningham",
+    "points": 223,
+    "team": 3
+   },
+   {
+    "name": "Karl-Anthony Towns",
+    "points": 172,
+    "team": 3
+   },
+   {
+    "name": "Tyrese Haliburton",
+    "points": 79,
+    "team": 3
+   },
+   {
+    "name": "Jalen Williams",
+    "points": 73,
+    "team": 3
+   },
+   {
+    "name": "James Harden",
+    "points": 68,
+    "team": 3
+   },
+   {
+    "name": "Alperen Şengün",
+    "points": 58,
+    "team": null
+   },
+   {
+    "name": "Jaren Jackson Jr.",
+    "points": 55,
+    "team": null
+   },
+   {
+    "name": "Ivica Zubac",
+    "points": 15,
+    "team": null
+   },
+   {
+    "name": "Darius Garland",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Domantas Sabonis",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Pascal Siakam",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Bam Adebayo",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Trae Young",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Devin Booker",
+    "points": 2,
+    "team": null
+   }
+  ]
+ },
+ "2025-26": {
+  "mvp": [
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "share": 0.939
+   },
+   {
+    "name": "Nikola Jokić",
+    "share": 0.634
+   },
+   {
+    "name": "Victor Wembanyama",
+    "share": 0.569
+   },
+   {
+    "name": "Luka Dončić",
+    "share": 0.25
+   },
+   {
+    "name": "Cade Cunningham",
+    "share": 0.117
+   },
+   {
+    "name": "Jaylen Brown",
+    "share": 0.089
+   },
+   {
+    "name": "Kawhi Leonard",
+    "share": 0.001
+   },
+   {
+    "name": "Donovan Mitchell",
+    "share": 0.001
+   }
+  ],
+  "allNba": [
+   {
+    "name": "Shai Gilgeous-Alexander",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Nikola Jokić",
+    "points": 500,
+    "team": 1
+   },
+   {
+    "name": "Victor Wembanyama",
+    "points": 498,
+    "team": 1
+   },
+   {
+    "name": "Luka Dončić",
+    "points": 482,
+    "team": 1
+   },
+   {
+    "name": "Cade Cunningham",
+    "points": 414,
+    "team": 1
+   },
+   {
+    "name": "Jaylen Brown",
+    "points": 384,
+    "team": 2
+   },
+   {
+    "name": "Kawhi Leonard",
+    "points": 277,
+    "team": 2
+   },
+   {
+    "name": "Donovan Mitchell",
+    "points": 276,
+    "team": 2
+   },
+   {
+    "name": "Kevin Durant",
+    "points": 241,
+    "team": 2
+   },
+   {
+    "name": "Jalen Brunson",
+    "points": 197,
+    "team": 2
+   },
+   {
+    "name": "Tyrese Maxey",
+    "points": 168,
+    "team": 3
+   },
+   {
+    "name": "Jamal Murray",
+    "points": 149,
+    "team": 3
+   },
+   {
+    "name": "Jalen Johnson",
+    "points": 125,
+    "team": 3
+   },
+   {
+    "name": "Jalen Duren",
+    "points": 121,
+    "team": 3
+   },
+   {
+    "name": "Chet Holmgren",
+    "points": 87,
+    "team": 3
+   },
+   {
+    "name": "Deni Avdija",
+    "points": 26,
+    "team": null
+   },
+   {
+    "name": "Karl-Anthony Towns",
+    "points": 14,
+    "team": null
+   },
+   {
+    "name": "Scottie Barnes",
+    "points": 9,
+    "team": null
+   },
+   {
+    "name": "James Harden",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Alperen Şengün",
+    "points": 6,
+    "team": null
+   },
+   {
+    "name": "Stephon Castle",
+    "points": 5,
+    "team": null
+   },
+   {
+    "name": "LaMelo Ball",
+    "points": 5,
+    "team": null
+   },
+   {
+    "name": "Bam Adebayo",
+    "points": 4,
+    "team": null
+   },
+   {
+    "name": "Derrick White",
+    "points": 3,
+    "team": null
+   },
+   {
+    "name": "Cooper Flagg",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Brandon Ingram",
+    "points": 1,
+    "team": null
+   },
+   {
+    "name": "Evan Mobley",
+    "points": 1,
+    "team": null
+   }
+  ]
+ }
+}

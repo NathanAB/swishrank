@@ -134,8 +134,8 @@ export const injuryReportDescription = (
   `How often an NBA player on the injury report plays that night, over ${games} games since ${since}: Probable ${played.probable} of the time, Questionable ${played.questionable}, Doubtful ${played.doubtful} and Out ${played.out}.${most ? ` ${most.name} was listed Questionable ${most.listed} times, the most of any player, and played in ${most.played}.` : ""}`;
 
 /** "Every NBA player's rating since 2015–16 … Nikola Jokic is No. 1 at 99, as he has been since Mar 2023." */
-export const playersDescription = (since: string, lead: { name: string; rating: string; from: string }) =>
-  `Every NBA player's rating since ${since}, in points over a full 48 minutes against an average player, and who was No. 1 when. ${lead.name} is No. 1 at ${lead.rating}, as he has been since ${lead.from}.`;
+export const playersDescription = (since: string, lead: { name: string; total: string; from: string }) =>
+  `Every NBA player ranked since ${since} by the rating points a game he adds over a replacement-level player, and who was No. 1 when. ${lead.name} is No. 1 at ${lead.total}, as he has been since ${lead.from}.`;
 
 /**
  * What a page tells a search engine about itself as schema.org JSON-LD: the site's name on the current season's

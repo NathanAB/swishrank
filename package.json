@@ -23,6 +23,7 @@
     "odds": "node scripts/odds-history.ts",
     "stints": "node scripts/stints.ts",
     "roster-check": "node scripts/roster-check.ts",
+    "expert-check": "node scripts/expert-check.ts",
     "typecheck": "astro sync && tsc --noEmit"
   },
   "dependencies": {

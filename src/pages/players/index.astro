@@ -1,11 +1,11 @@
 ---
 // The best player in the league and how that changed, since the first season with box scores. The page's header names
 // the No. 1 on the shown day, as a team's page names its team (TeamHeader.astro). The chart draws every kept player's
-// rating in grey, the day's top five in full in the colours of the teams they played for, and under it a strip of who
-// was No. 1 when; the Top 10 beside it lists the day's ranking. All of it is worked out from one table
-// (lib/player-timeline.ts) by lib/player-chart.ts, here for the default view, today over the newest season, so
-// the page reads whole without script, and in the browser by scripts/players.ts, which fetches the table once the page
-// has loaded and lets the reader move through time and change the range.
+// points a game over replacement (lib/player-total.ts) in grey, the day's top five in full in the colours of the teams
+// they played for, and under it a strip of who was No. 1 when; the Top 10 beside it lists the day's ranking. All of it
+// is worked out from one table (lib/player-timeline.ts) by lib/player-chart.ts, here for the default view, today over
+// the newest season, so the page reads whole without script, and in the browser by scripts/players.ts, which fetches
+// the table once the page has loaded and lets the reader move through time and change the range.
 import Panel from "../../components/Panel.astro";
 import Segmented from "../../components/Segmented.astro";
 import Base from "../../layouts/Base.astro";
@@ -14,7 +14,7 @@ import { PLAYERS_TITLE, playersDescription } from "../../lib/meta.ts";
 import {
   axisLabels, dayView, DEFAULT_RANGE, frame, gridLines, linesFile, PLOT, rangeLabel, RANGES, runsAtTop, strip, STRIP_STEPS, tickLabels,
 } from "../../lib/player-chart.ts";
-import { MIN_MINUTES } from "../../lib/player-timeline.ts";
+import { AVAILABLE, MIN_MINUTES } from "../../lib/player-total.ts";
 import { withBase } from "../../lib/routes.ts";
 import { playerChart } from "../../lib/season.ts";
 
@@ -24,7 +24,7 @@ const runs = runsAtTop(d, f.from, f.to);
 const view = dayView(d, f, runs, f.to);
 const lines = withBase(`/players/lines.svg?v=${contentVersion(linesFile(d))}#lines`);
 const src = withBase(`/players/timeline.json?v=${contentVersion(JSON.stringify(d))}`);
-const description = playersDescription(d.seasons[0].label, { name: view.lead.name, rating: view.lead.rating, from: view.lead.since });
+const description = playersDescription(d.seasons[0].label, { name: view.lead.name, total: view.lead.total, from: view.lead.since });
 // A strip name, or a season label under it, shows where the strip is at least one of the widths it fits at
 // (lib/player-chart.ts fitSteps, rowSteps), and narrower than the next width, which lays the row out again.
 const fits = STRIP_STEPS.map((w, k) => {
@@ -48,12 +48,12 @@ const fits = STRIP_STEPS.map((w, k) => {
     </header>
 
     <div class="cols">
-      <Panel title="Every rating, and who was No. 1">
+      <Panel title="The best players over time, and who was No. 1">
         <div slot="aside" data-range>
           <Segmented label="Range" options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))} />
         </div>
-        <p class="key">A player's rating is what he is worth to a team over a full 48 minutes, in rating points, against an average player. Move across the chart to see any day, and click to hold it.</p>
-        <div class="rg" tabindex="0" role="group" aria-label="Player ratings over time. Left and right arrows move through time." data-chart-area>
+        <p class="key">Players are ranked by value a game: the rating points each adds to his team over a replacement-level player, the kind a team can sign at any time, counting the minutes he plays. Move across the chart to see any day, and click to hold it.</p>
+        <div class="rg" tabindex="0" role="group" aria-label="Value a game over time. Left and right arrows move through time." data-chart-area>
           <div class="ticks" data-ticks set:html={tickLabels(f)} />
           <div class="plot" style={`height: ${PLOT.h}px`} data-plot-area>
             <svg viewBox={`0 0 ${PLOT.w} ${PLOT.h}`} preserveAspectRatio="none" height={PLOT.h} aria-hidden="true">
@@ -68,7 +68,7 @@ const fits = STRIP_STEPS.map((w, k) => {
           <div class="strip" data-strip set:html={strip(d, f, runs)} />
           <div class="xs" data-axis set:html={axisLabels(d, f)} />
         </div>
-        <p class="note">Finished seasons are read once a week. A player is ranked once he has played {MIN_MINUTES} minutes.</p>
+        <p class="note">Finished seasons are read once a week. A player is ranked once he has played {MIN_MINUTES} minutes, and only while he plays regularly: at least {AVAILABLE.recent} of his team's last {AVAILABLE.teamGames} games this season, or a quarter of them early on, or any of its last {AVAILABLE.back} once he is back from an injury. Before a season's first game, everyone is.</p>
       </Panel>
       <Panel title="Top 10" meta={view.date} data-board-card>
         <ol class="board" data-board>
@@ -127,7 +127,7 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .xs { height: 20px; }
   .players .xs span { position: absolute; top: 4px; padding-left: 4px; display: none; font-size: var(--fs-small); line-height: 16px; color: var(--muted); white-space: nowrap; }
 
-  /* The day's Top 10: rank, name and team, rating, and a bar of the rating against the No. 1's. */
+  /* The day's Top 10: rank, name and team, points a game over replacement, and a bar of them against the No. 1's. */
   .players .board { display: grid; }
   .players .board li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 30px; grid-template-areas: "rk nm num" ". bar bar"; align-items: baseline; column-gap: 8px; padding: 9px 0 10px; border-bottom: 1px solid var(--rule); background: var(--surface); }
   .players .board li:last-child { border-bottom: 0; }
