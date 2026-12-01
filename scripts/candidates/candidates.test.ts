@@ -10,6 +10,7 @@ import { modelInputs, siteInputs } from "../../src/lib/inputs.ts";
 import { fitSigma, fitWiden, logLoss, modelRows, price } from "../evaluate.ts";
 import { V4 } from "../../src/lib/v4.ts";
 import { V5 } from "../../src/lib/v5.ts";
+import { V6 } from "../../src/lib/v6.ts";
 import { callsOf, changedByLaterResults, isCandidate, type Candidate, type Season } from "../past-seasons.ts";
 import { chooseFill, FILLS } from "../roster-candidates.ts";
 import version4 from "./v4.ts";
@@ -17,6 +18,8 @@ import version4Roster from "./v4-roster.ts";
 import { describe, priced, version5, type Search } from "./v5.ts";
 import { version5Daily } from "./v5-daily.ts";
 import { version5Roster } from "./v5-roster.ts";
+import { priced as pricedBpm } from "./v5-bpm.ts";
+import { BOX, ON_FILE } from "./v6.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -115,12 +118,15 @@ test("version 4's chances for three real games do not move with version 5's on-c
   assert.equal(calls.get("401584901")?.p, 0.609380487145311, "2023-11-30");
 });
 
-test("the site's chances are the ones the scoreboard gives version 5 with its settings on file, game by game", () => {
+/** 2022-23 and 2023-24 whole: the box weights a season reads are fitted on the full seasons before it. */
+const finished = shortened("2022-23", "2099-01-01"), scored = shortened("2023-24", "2099-01-01");
+
+test("the site's chances for a finished season are the ones the scoreboard gives version 6 with its settings on file, game by game", () => {
   const draft = read("src/data/draft.json") as DraftFile;
-  const site = compute(small.data, siteInputs([early, small], draft).get(ID));
-  const want = priced([early], V5, V5.roster).price(small);
+  const site = compute(scored.data, siteInputs([finished, scored], draft).get("2023-24"));
+  const want = pricedBpm([finished], ON_FILE, V6.roster, BOX).price(scored);
   const before = (abbr: string, day: string) => site.log[abbr].filter((t) => t.result.day < day).length;
-  assert.ok(site.results.length > 100 && site.results.some((r) => Math.min(before(r.game.home, r.day), before(r.game.away, r.day)) < EARLY.games));
+  assert.ok(site.results.length > 1200 && site.results.some((r) => Math.min(before(r.game.home, r.day), before(r.game.away, r.day)) < EARLY.games));
   assert.equal(site.results.length, want.size);
   for (const r of site.results) assert.equal(r.p, want.get(r.game.id)?.p, r.game.id);
 });
@@ -130,8 +136,8 @@ test("siteInputs reads a season's play-by-play record from scripts/stints/ when 
   const season = { ...small, stints: undefined };
   const ratings = (inputs: Map<string, ModelInputs>) => inputs.get(ID)!.players!.ratings;
   const site = ratings(siteInputs([season], draft));
-  assert.deepEqual(site, ratings(modelInputs([{ ...season, stints: read(`scripts/stints/${ID}.json`) }], draft, V5.onCourt, V5.roster)));
-  assert.notDeepEqual(site, ratings(modelInputs([season], draft, undefined, V5.roster)));
+  assert.deepEqual(site, ratings(modelInputs([{ ...season, stints: read(`scripts/stints/${ID}.json`) }], draft, V6.onCourt, V6.roster, V6.box)));
+  assert.notDeepEqual(site, ratings(modelInputs([season], draft, undefined, V6.roster)));
 });
 
 test("siteInputs throws when the working directory has no scripts/stints/, in place of pricing without the play-by-play record", () => {

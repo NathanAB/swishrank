@@ -1,4 +1,4 @@
-// Version 5 as the site runs it (scripts/candidates/v5-daily.ts), with a box rating whose stat weights are fitted to
+// Version 5 as the site ran it (scripts/candidates/v5-daily.ts), with a box rating whose stat weights are fitted to
 // plus-minus in place of Game Score's (src/lib/box-weights.ts), the way Box Plus/Minus is fitted to RAPM. Each season's
 // box weights come from the seasons before it. The new box rating is in plus-minus points per 100 possessions, not
 // Game Score points, so what a player's centre counts of it, `a`, is searched with version 5's own settings: the
@@ -190,7 +190,7 @@ export function versionBpm(search: Search, box: BoxRule = LEARNED): Candidate & 
   };
 }
 
-/** Candidate files this one is also scored against (scripts/backtest-v5.ts): the site's. */
+/** Candidate files this one is also scored against (scripts/backtest-v5.ts): version 5 as the site ran it. */
 export const against = ["v5-daily"];
 
 export default versionBpm(SEARCH);
