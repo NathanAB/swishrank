@@ -1,32 +1,39 @@
-// The players page's one table: every player who was ever near the top of the league, with his rating at each
-// sample since 2015-16 and the team he played for. Every season's fit is walked oldest first, because a player's
-// minutes and team carry across seasons, and his value is read off it on the day before each season's first game,
-// then about weekly through a finished season and on every game day of the season under way. Everything the page
-// shows, from the day's top ten to the runs at No. 1, is worked out from this table by lib/player-chart.ts. The walk
-// itself holds every player, which each player's own page reads (lib/player-page.ts); keepEver cuts it to the table.
+// The players page's one table: every player who was ever near the top of the league, with his rating and his points
+// a game over replacement (lib/player-total.ts) at each sample since 2015-16, and the team he played for. Every
+// season's fit is walked oldest first, because a player's minutes, games and team carry across seasons, and his value
+// is read off it on the day before each season's first game, then about weekly through a finished season and on every
+// game day of the season under way. Everything the page shows, from the day's top ten to the runs at No. 1, is worked
+// out from this table by lib/player-chart.ts. The walk itself holds every player, which each player's own page reads
+// (lib/player-page.ts); keepEver cuts it to the table.
 import { addDays, ELO_PER_SIGMA, fitModel, PARAMS, type Abbr, type Fit, type ModelInputs, type SeasonData } from "./elo.ts";
 import { ranking } from "./player-chart.ts";
+import { ledger } from "./player-total.ts";
 import type { Athlete } from "./players.ts";
 
-export type TimelinePlayer = {
+/** A player as the players page draws him: what it ranks him by, and his teams. */
+export type ChartPlayer = {
   id: Athlete;
   name: string;
-  /** His rating at each sample; null where he has none or is not yet ranked. Same length as `days`. */
-  v: (number | null)[];
+  /** His points a game over replacement at each sample; null where he is not ranked. Same length as `days`. */
+  total: (number | null)[];
   /** [sample, team] at his first sample and wherever his team changes. */
   stints: [number, Abbr][];
 };
 
-export type PlayerTimeline = {
+export type TimelinePlayer = ChartPlayer & {
+  /** His rating, per 48 minutes, at each sample; null where he has none or is short of lib/player-total.ts MIN_MINUTES. Same length as `days`. */
+  v: (number | null)[];
+};
+
+/** The walk's table: with every part of each player by default, or only what the players page draws. */
+export type PlayerTimeline<P extends ChartPlayer = TimelinePlayer> = {
   /** One per sample, YYYY-MM-DD. */
   days: string[];
   /** Each season's first and last sample. */
   seasons: { id: string; label: string; from: number; to: number }[];
-  players: TimelinePlayer[];
+  players: P[];
 };
 
-/** Career minutes, summed from the box scores walked so far, before a player is ranked: fewer say too little. */
-export const MIN_MINUTES = 500;
 /** The table keeps every player who was this high in the ranking at any sample, and nobody else. */
 export const KEEP_TOP = 12;
 /** Days from one sample of a finished season to the next: a game day is sampled once this many have passed. */
@@ -37,25 +44,30 @@ export type SeasonIn = { id: string; label: string; current: boolean; data: Seas
 
 /**
  * A player's rating is his fitted value (Fit.v) on the Elo scale: points over a full 48 minutes against an average
- * player, kept to a hundredth so the served table stays small; the page ranks on it and shows it rounded.
+ * player. It and his points a game over replacement are kept to a hundredth so the served table stays small.
  */
 const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
+const hundredth = (x: number) => Math.round(x * 100) / 100;
 
 /** The table for `seasons` with every player in it, walked oldest first whatever their order, each named by `nameOf`. */
 export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) => string | undefined): PlayerTimeline {
   const days: string[] = [];
   const spans: PlayerTimeline["seasons"] = [];
   const values = new Map<Athlete, (number | null)[]>();
+  const totals = new Map<Athlete, (number | null)[]>();
   const stints = new Map<Athlete, [number, Abbr][]>();
-  const minutes = new Map<Athlete, number>();
-  const team = new Map<Athlete, Abbr>();
+  const book = ledger();
 
   const sample = (day: string, fit: Fit) => {
     const i = days.push(day) - 1;
-    for (const [a, v] of fit.v) {
+    const rates = new Map([...fit.v].map(([a, v]) => [a, v * SCALE]));
+    const total = book.totals(rates);
+    for (const [a, r] of rates) {
       const series = values.get(a) ?? values.set(a, []).get(a)!;
-      series[i] = (minutes.get(a) ?? 0) >= MIN_MINUTES ? Math.round(v * SCALE * 100) / 100 : null;
-      const t = team.get(a);
+      series[i] = book.rated(a) ? hundredth(r) : null;
+      const g = total.get(a) ?? null;
+      (totals.get(a) ?? totals.set(a, []).get(a)!)[i] = g === null ? null : hundredth(g);
+      const t = book.team(a);
       const own = stints.get(a) ?? stints.set(a, []).get(a)!;
       if (t !== undefined && own.at(-1)?.[1] !== t) own.push([i, t]);
     }
@@ -69,14 +81,11 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
     // Before a season's first game a player is on the team he first plays for in it.
     const first = new Map<Athlete, Abbr>();
     for (const { games } of fitted) for (const { game } of games) for (const l of linesOf(game.id)) if (!first.has(l.athlete)) first.set(l.athlete, l.abbr);
-    for (const [a, t] of first) team.set(a, t);
+    for (const [a, t] of first) book.join(a, t);
     const from = days.length;
     sample(addDays(fitted[0].day, -1), fitted[0].before);
     fitted.forEach(({ day, games, after }, k) => {
-      for (const { game } of games) for (const l of linesOf(game.id)) {
-        minutes.set(l.athlete, (minutes.get(l.athlete) ?? 0) + l.minutes);
-        team.set(l.athlete, l.abbr);
-      }
+      for (const { game } of games) book.game(day, linesOf(game.id));
       if (s.current || k === fitted.length - 1 || day >= addDays(days.at(-1)!, WEEK)) sample(day, after);
     });
     spans.push({ id: s.id, label: s.label, from, to: days.length - 1 });
@@ -89,12 +98,13 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
       id,
       name: nameOf(id) ?? `Player ${id}`,
       v: Array.from({ length: days.length }, (_, i) => series[i] ?? null),
+      total: Array.from({ length: days.length }, (_, i) => totals.get(id)?.[i] ?? null),
       stints: stints.get(id) ?? [],
     })),
   };
 }
 
-/** The table's players who were in the top `top` at some sample, in the table's order. */
+/** The table's players who were in the top `top` by points a game over replacement at some sample, in the table's order. */
 export function keepEver(t: PlayerTimeline, top = KEEP_TOP): TimelinePlayer[] {
   const kept = new Set<Athlete>();
   for (let i = 0; i < t.days.length; i++) for (const p of ranking(t, i).slice(0, top)) kept.add(p.id);

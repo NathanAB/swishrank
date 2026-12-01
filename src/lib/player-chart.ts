@@ -1,20 +1,22 @@
 // What the players page shows, worked out from the one table (lib/player-timeline.ts) and nothing else: the ranking
-// on a day, who was No. 1 and for how long, where each sample and rating falls on the plot, each line cut where its
-// player changes team, and the markup of every part that changes with the day or the range. The page draws its
-// default view with these at build time and its script draws every other day and range with the same ones in the
-// browser, so the two never disagree. It imports only types from server modules, so it ships to the browser.
+// on a day by points a game over replacement, who was No. 1 and for how long, where each sample and figure falls on
+// the plot, each line cut where its player changes team, and the markup of every part that changes with the day or
+// the range. The page draws its default view with these at build time and its script draws every other day and range
+// with the same ones in the browser, so the two never disagree. It imports only types from server modules, so it ships to the browser.
 import type { Abbr } from "./elo.ts";
 import { dayWithYear, monthShort, monthYear, rating, signed } from "./format.ts";
-import type { PlayerTimeline, TimelinePlayer } from "./player-timeline.ts";
+import type { ChartPlayer, PlayerTimeline as Table } from "./player-timeline.ts";
 import { textWidth } from "./text-width.ts";
 
 /** A team as the page draws it: its short name and its line colour (lib/tint.ts lineColor). */
 export type TeamLook = { short: string; tint: string };
+/** The players page's table: each player's points a game over replacement, without his rating, which the page doesn't draw. */
+export type PlayerTimeline = Table<ChartPlayer>;
 /** What the page's script fetches: the table, every team it names, and each player's page by his id. */
 export type ChartData = PlayerTimeline & { teams: Record<Abbr, TeamLook>; links: Record<string, string> };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isRating = (v: unknown): v is number | null => v === null || typeof v === "number";
+const isTotal = (v: unknown): v is number | null => v === null || typeof v === "number";
 const isStint = (v: unknown): v is [number, Abbr] => Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "string";
 
 /** The page's fetched table, checked whole, or null when it is not one. */
@@ -25,8 +27,8 @@ export function parseChartData(raw: unknown): ChartData | null {
     isRecord(s) && typeof s.id === "string" && typeof s.label === "string" && typeof s.from === "number" && typeof s.to === "number" ? [{ id: s.id, label: s.label, from: s.from, to: s.to }] : [],
   );
   const players = raw.players.flatMap((p) =>
-    isRecord(p) && typeof p.id === "number" && typeof p.name === "string" && Array.isArray(p.v) && p.v.length === days.length && p.v.every(isRating) && Array.isArray(p.stints) && p.stints.every(isStint)
-      ? [{ id: p.id, name: p.name, v: p.v, stints: p.stints }]
+    isRecord(p) && typeof p.id === "number" && typeof p.name === "string" && Array.isArray(p.total) && p.total.length === days.length && p.total.every(isTotal) && Array.isArray(p.stints) && p.stints.every(isStint)
+      ? [{ id: p.id, name: p.name, total: p.total, stints: p.stints }]
       : [],
   );
   const teams = Object.entries(raw.teams).flatMap(([a, t]) => (isRecord(t) && typeof t.short === "string" && typeof t.tint === "string" ? [[a, { short: t.short, tint: t.tint }] as const] : []));
@@ -43,7 +45,7 @@ export const FRONT = 5;
 export const SUMMER_GAP = 10;
 /** The plot's viewBox; the page stretches it across the card at this height in px. */
 export const PLOT = { w: 1000, h: 420 } as const;
-/** The rating axis's floor and its tick step, in rating points. A line that falls below the floor runs off the plot. */
+/** The axis's floor and its tick step, in rating points a game. A line that falls below the floor runs off the plot. */
 export const AXIS = { lo: 20, step: 20 } as const;
 /** The widths, in px, at which the strip under the plot is laid out again: a name shows from the first that fits it. */
 export const STRIP_STEPS = [240, 360, 480, 600, 720, 840, 960, 1080] as const;
@@ -60,20 +62,20 @@ const memo = <K extends object, V>(make: (k: K) => V) => {
   return (k: K) => (cache.has(k) ? cache.get(k)! : (cache.set(k, make(k)), cache.get(k)!));
 };
 const rankings = memo((t: PlayerTimeline) =>
-  t.days.map((_, i) => t.players.filter((p) => p.v[i] !== null).sort((a, b) => b.v[i]! - a.v[i]! || a.name.localeCompare(b.name))),
+  t.days.map((_, i) => t.players.filter((p) => p.total[i] !== null).sort((a, b) => b.total[i]! - a.total[i]! || a.name.localeCompare(b.name))),
 );
 
-/** The players with a rating at sample `i`, best first; an exact tie goes to the name first in the alphabet. */
-export const ranking = (t: PlayerTimeline, i: number): TimelinePlayer[] => rankings(t)[i];
+/** The players ranked at sample `i`, most points a game over replacement first; an exact tie goes to the name first in the alphabet. */
+export const ranking = (t: PlayerTimeline, i: number): ChartPlayer[] => rankings(t)[i];
 
 /** The first sample with a full list: before it, too few players have their minutes for a ranking to mean much. */
 export const firstFull = memo((t: PlayerTimeline) => Math.max(0, t.days.findIndex((_, i) => ranking(t, i).length >= BOARD)));
 
 /** The player ranked first at sample `i`, from the first full sample on. */
-export const leaderAt = (t: PlayerTimeline, i: number): TimelinePlayer | undefined => (i < firstFull(t) ? undefined : ranking(t, i)[0]);
+export const leaderAt = (t: PlayerTimeline, i: number): ChartPlayer | undefined => (i < firstFull(t) ? undefined : ranking(t, i)[0]);
 
 /** The team a player was on at sample `i`: his stint then, or his first before it. */
-export function teamAt(p: TimelinePlayer, i: number): Abbr | undefined {
+export function teamAt(p: ChartPlayer, i: number): Abbr | undefined {
   let team = p.stints[0]?.[1];
   for (const [k, abbr] of p.stints) if (k <= i) team = abbr;
   return team;
@@ -128,7 +130,7 @@ export function frame(t: PlayerTimeline, range: Range): Frame {
   const u = positions(t);
   const span = u[to] - u[from] || 1;
   let max = AXIS.lo;
-  for (const p of t.players) for (let i = from; i <= to; i++) if (p.v[i] !== null && p.v[i]! > max) max = p.v[i]!;
+  for (const p of t.players) for (let i = from; i <= to; i++) if (p.total[i] !== null && p.total[i]! > max) max = p.total[i]!;
   const hi = Math.ceil(max / 10) * 10 + 5;
   const ticks: number[] = [];
   for (let v = AXIS.lo + AXIS.step; v <= hi; v += AXIS.step) ticks.push(v);
@@ -151,11 +153,11 @@ export type Segment = { team: Abbr | undefined; points: string };
  * A player's line over a frame, cut where he has no rating; with `byTeam`, also cut where he changes team, the two
  * stretches sharing the point where he changed so the line stays whole.
  */
-export function segments(p: TimelinePlayer, f: Frame, byTeam = true): Segment[] {
+export function segments(p: ChartPlayer, f: Frame, byTeam = true): Segment[] {
   const out: { team: Abbr | undefined; pts: string[] }[] = [];
   let run: (typeof out)[number] | null = null;
   for (let i = f.from; i <= f.to; i++) {
-    const v = p.v[i];
+    const v = p.total[i];
     if (v === null) {
       run = null;
       continue;
@@ -170,7 +172,7 @@ export function segments(p: TimelinePlayer, f: Frame, byTeam = true): Segment[] 
 }
 
 /** An unbroken stretch of samples, `from` to `to`, with one player first in every one. */
-export type Run = { player: TimelinePlayer; from: number; to: number };
+export type Run = { player: ChartPlayer; from: number; to: number };
 
 /** Who was No. 1 from sample `from` to `to`, joined into runs. */
 export function runsAtTop(t: PlayerTimeline, from: number, to: number): Run[] {
@@ -194,7 +196,7 @@ export function reignStart(t: PlayerTimeline, i: number): number {
 }
 
 /** Weeks a player had been No. 1 by sample `i`: each stretch from a sample he led to the next one, summers left out. */
-export function weeksAtTop(t: PlayerTimeline, p: TimelinePlayer, i: number): number {
+export function weeksAtTop(t: PlayerTimeline, p: ChartPlayer, i: number): number {
   let days = 0;
   for (const s of t.seasons) {
     for (let k = Math.max(s.from, firstFull(t)); k < Math.min(s.to, i); k++) {
@@ -312,8 +314,8 @@ const nameCell = (link: string | undefined, html: string) => (link ? `<a class="
 export type DayView = {
   i: number;
   date: string;
-  /** The No. 1: his name, his team's short name and line colour, his rating and the month his run at No. 1 began. */
-  lead: { name: string; link: string | undefined; team: string; tint: string; rating: string; since: string };
+  /** The No. 1: his name, his team's short name and line colour, his points a game over replacement and the month his run at No. 1 began. */
+  lead: { name: string; link: string | undefined; team: string; tint: string; total: string; since: string };
   figures: { label: string; value: string }[];
   /** The top five's full lines, worst first so the best draws on top. */
   lines: string;
@@ -338,18 +340,18 @@ export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number)
   const [lead, second] = top;
   const lt = look(d, teamAt(lead, i));
   const x = f.x(i);
-  const ys = five.map((p) => f.y(p.v[i]!));
+  const ys = five.map((p) => f.y(p.total[i]!));
   const ly = spread(ys, PITCH, PLOT.h);
   const flip = x / PLOT.w > FLIP;
-  const best = lead.v[i]!;
+  const best = lead.total[i]!;
   const since = monthYear(d.days[reignStart(d, i)].slice(0, 7));
   return {
     i,
     date: dayWithYear(d.days[i]),
-    lead: { name: lead.name, link: d.links[lead.id], team: lt.short, tint: lt.tint, rating: rating(best), since },
+    lead: { name: lead.name, link: d.links[lead.id], team: lt.short, tint: lt.tint, total: rating(best), since },
     figures: [
-      { label: "Rating", value: rating(best) },
-      { label: "Lead over No. 2", value: second ? signed(Math.round(best) - Math.round(second.v[i]!)) : "–" },
+      { label: "Points a game over replacement", value: rating(best) },
+      { label: "Lead over No. 2", value: second ? signed(Math.round(best) - Math.round(second.total[i]!)) : "–" },
       { label: "No. 1 since", value: since },
       { label: "Total weeks at No. 1", value: String(Math.round(weeksAtTop(d, lead, i))) },
     ],
@@ -361,8 +363,8 @@ export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number)
     at: pct(x),
     board: top.map((p, k) => {
       const t = look(d, teamAt(p, i));
-      const bar = Math.max(0, (p.v[i]! / best) * 100).toFixed(1);
-      return { id: p.id, tint: t.tint, row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `${esc(p.name)}<i>${esc(t.short)}</i>`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.v[i]!)}</b>` };
+      const bar = Math.max(0, (p.total[i]! / best) * 100).toFixed(1);
+      return { id: p.id, tint: t.tint, row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `${esc(p.name)}<i>${esc(t.short)}</i>`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.total[i]!)}</b>` };
     }),
     run: runs.findIndex((r) => r.from <= i && i <= r.to),
   };

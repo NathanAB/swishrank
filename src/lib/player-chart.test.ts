@@ -1,17 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dayView, fitSteps, frame, LABEL_PX, parseChartData, positions, rangeFrom, rangeLabel, ranking, reignStart, rowSteps, runsAtTop, segments, spread, weeksAtTop } from "./player-chart.ts";
-import type { PlayerTimeline, TimelinePlayer } from "./player-timeline.ts";
+import { dayView, fitSteps, frame, LABEL_PX, parseChartData, positions, rangeFrom, rangeLabel, ranking, reignStart, rowSteps, runsAtTop, segments, spread, weeksAtTop, type PlayerTimeline } from "./player-chart.ts";
+import type { ChartPlayer } from "./player-timeline.ts";
 
-const player = (name: string, v: (number | null)[], stints: [number, string][] = [[0, "A"]]): TimelinePlayer => ({ id: name.charCodeAt(0), name, v, stints });
-/** Eight players rated 0 throughout, so with two more every sample has a full list of ten. */
+/** A player with his points a game over replacement at each sample. */
+const player = (name: string, total: (number | null)[], stints: [number, string][] = [[0, "A"]]): ChartPlayer => ({ id: name.charCodeAt(0), name, total, stints });
+/** Eight players at 0 throughout, so with two more every sample has a full list of ten. */
 const fillers = (n: number) => Array.from({ length: 8 }, (_, k) => ({ ...player(`f${k}`, Array(n).fill(0)), id: 1000 + k }));
 
 // Two seasons of three samples each: Oct 1, 8 and 15 of 2024, then Oct 1, 8 and 22 of 2025.
 const days = ["2024-10-01", "2024-10-08", "2024-10-15", "2025-10-01", "2025-10-08", "2025-10-22"];
 const seasons = [{ id: "2024-25", label: "2024–25", from: 0, to: 2 }, { id: "2025-26", label: "2025–26", from: 3, to: 5 }];
-const table = (...players: TimelinePlayer[]): PlayerTimeline => ({ days, seasons, players: [...players, ...fillers(days.length)] });
+const table = (...players: ChartPlayer[]): PlayerTimeline => ({ days, seasons, players: [...players, ...fillers(days.length)] });
 
 test("a day's ranking runs best first, an exact tie going to the name first in the alphabet, and leaves out the unranked", () => {
   const t = table(player("Bo", [10, 0, 0, 0, 0, 0]), player("Al", [10, 0, 0, 0, 0, 0]), player("Cy", [12, 0, 0, 0, 0, 0]), player("Di", [null, 0, 0, 0, 0, 0]));
@@ -78,10 +79,10 @@ test("a row of labels keeps each that starts clear of the last one kept and ends
 });
 
 test("the fetched table is taken only when every part of it has its shape", () => {
-  const good = { days: ["2026-01-01"], seasons: [{ id: "x", label: "x", from: 0, to: 0 }], players: [{ id: 1, name: "Al", v: [9], stints: [[0, "A"]] }], teams: { A: { short: "Aces", tint: "#ffffff" } }, links: { 1: "/players/al-1/" } };
+  const good = { days: ["2026-01-01"], seasons: [{ id: "x", label: "x", from: 0, to: 0 }], players: [{ id: 1, name: "Al", total: [9], stints: [[0, "A"]] }], teams: { A: { short: "Aces", tint: "#ffffff" } }, links: { 1: "/players/al-1/" } };
   assert.deepEqual(parseChartData(good), good);
   assert.equal(parseChartData({ ...good, links: { 1: 7 } }), null, "a link that is not a path");
-  assert.equal(parseChartData({ ...good, players: [{ id: 1, name: "Al", v: [9, 8], stints: [] }] }), null, "a rating per day, no more");
+  assert.equal(parseChartData({ ...good, players: [{ id: 1, name: "Al", total: [9, 8], stints: [] }] }), null, "a figure per day, no more");
   assert.equal(parseChartData({ ...good, teams: { A: { short: "Aces" } } }), null, "a team without its colour");
 });
 
@@ -97,14 +98,14 @@ test("a label is measured at the size global.css sets it", () => {
   assert.deepEqual(LABEL_PX, { tiny: px("fs-tiny"), small: px("fs-small") });
 });
 
-test("a day's header gives the No. 1's rating, his lead as the gap between the two ratings shown, and his time at No. 1", () => {
-  // Al, 9.6, shows as 10 and Bo, 5.4, as 5: the lead reads +5, though the ratings are 4.2 apart.
+test("a day's header gives the No. 1's points a game over replacement, his lead as the gap between the two shown, and his time at No. 1", () => {
+  // Al, 9.6, shows as 10 and Bo, 5.4, as 5: the lead reads +5, though the two are 4.2 apart.
   const t = table(player("Al", [9.6, 9.6, 9.6, 9.6, 9.6, 9.6]), player("Bo", [5.4, 5.4, 5.4, 5.4, 5.4, 5.4]));
   const d = { ...t, teams: { A: { short: "Aces", tint: "#123456" } }, links: { 65: "/players/al-65/" } };
   const f = frame(d, "all");
   const view = dayView(d, f, runsAtTop(d, f.from, f.to), 5);
   assert.equal(view.date, "Oct 22, 2025");
-  assert.deepEqual(view.lead, { name: "Al", link: "/players/al-65/", team: "Aces", tint: "#123456", rating: "10", since: "Oct 2024" });
+  assert.deepEqual(view.lead, { name: "Al", link: "/players/al-65/", team: "Aces", tint: "#123456", total: "10", since: "Oct 2024" });
   assert.deepEqual(view.figures.map((fig) => fig.value), ["10", "+5", "Oct 2024", "5"]);
   assert.deepEqual(view.board.slice(0, 2).map((row) => row.id), [65, 66]);
   assert.equal(view.board.length, 10);
