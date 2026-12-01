@@ -16,7 +16,7 @@ Ranking by rating per 48 alone stretched a 20-minute bench role to 48 minutes an
 
 ## How it was checked
 
-`npm run expert-check` sets the ranking beside expert judgments: All-NBA and MVP votes for 2016-17 to 2025-26, on each regular season's last day, and nine of The Ringer's Top 100 lists from April 2023 to November 2026, each on its own day. Experts are a check, never a target. Nothing in the model or the ranking was tuned to them. They only point at players worth a look, because a player ranked far from every expert view is either a bug or a real disagreement. The data and their sources are in `scripts/expert-lists/`.
+`npm run expert-check` sets the ranking beside expert judgments: All-NBA and MVP votes for 2016-17 to 2025-26, on each regular season's last day, and nine of The Ringer's Top 100 lists from April 2023 to November 2026, each on its own day. Experts are a check, never a target: no weight or setting was fitted to them. They point at players worth a look, and a look led to two of the ranking's rules (the season reset and the last-3 rule below), each justified by what availability means and tested on its own. A player ranked far from every expert view is a bug, a real disagreement, or a case the data can't settle. The data and their sources are in `scripts/expert-lists/`.
 
 Agreement, as Spearman's rank correlation over each list's players, value a game against rating per 48 (measured 1 December 2026):
 
@@ -32,7 +32,7 @@ Value a game agrees better in 16 of the 19 lists.
 
 Each of these was a bug, and each is fixed. Each fix has a test that fails without it.
 
-- **Missing box scores.** No box score was on file for any game involving New Orleans or Chicago in 2015-16 to 2017-18, about 13% of those seasons' games. Anthony Davis, Jimmy Butler and DeMarcus Cousins were unrated in seasons they made All-NBA. Refetched in their own PR. Until it merges, the check still flags Davis and Butler in 2016-17 and 2017-18.
+- **Missing box scores.** No box score was on file for any game involving New Orleans or Chicago in 2015-16 to 2017-18, about 13% of those seasons' games. Anthony Davis, Jimmy Butler and DeMarcus Cousins were unrated in seasons they made All-NBA. Being filled in a separate branch, not yet merged. Until it lands, the check still flags Davis and Butler in 2016-17 and 2017-18, and version 6's settings were chosen on the gapped seasons.
 - **Last season's injuries carried over the summer.** A player hurt at the end of a season stayed unranked until he had played 5 games of the next. Luka Doncic and Victor Wembanyama were unranked at preseason samples experts had in their top 12. Team games now count from each season's first.
 - **Players back from injury stayed unranked.** Jalen Brunson, back for the last games of 2024-25 and named to the All-NBA second team, was unranked at season's end. A player who has played any of his team's last 3 games is ranked again.
 - **The check misread the season's end.** It treated a regular season's last day as the next season's preseason, and ranked injured players such as Stephen Curry in 2019-20 (5 games). Fixed in the check.
@@ -40,37 +40,52 @@ Each of these was a bug, and each is fixed. Each fix has a test that fails witho
 
 ## What remains, and why
 
-After those fixes, 56 flags remain across the 19 lists. None is a bug. Each falls in one of three groups.
+After those fixes, 56 flags remain across the 19 lists. On-off below is a team's net points per 100 possessions with the player on the floor, less with him off: raw, before adjusting for teammates, with no error bars. A season of on-off swings by several points on noise alone, so it points one way or the other, and settles nothing on its own.
 
-**The experts rate a high-usage scorer far above us, and his team's results with him don't back them.** On-off is his team's net points per 100 possessions with him on the floor, less with him off, from the play-by-play record. These are raw figures, before adjusting for teammates:
+**The experts rank him far above us, and his on-off gives them little support.**
 
 | Player | Season | Ours | Theirs | On-off |
 | --- | --- | --- | --- | --- |
-| Jaylen Brown | 2022-23 to 2025-26 | 117th to 223rd | All-NBA 2nd team twice, Ringer 10th to 25th | -3.3, -5.9, +1.4, -3.5 |
+| Jaylen Brown | 2022-23 to 2026-27 | 117th to 223rd | All-NBA 2nd team twice, Ringer 10th to 25th | -3.3, -5.9, +1.4, -3.5 |
 | DeMar DeRozan | 2016-17 | 95th | All-NBA 3rd team | -7.5 |
-| Jalen Williams | 2024-25 | 67th | All-NBA 3rd team | -4.6 |
+| Jalen Williams | 2024-25, 2025-26 | 67th to 109th | All-NBA 3rd team, Ringer 15th to 25th | -4.6, +1.0 |
 | De'Aaron Fox | 2022-23 | 70th | All-NBA 3rd team | -1.4 |
-| Evan Mobley | 2024-25 | 78th | All-NBA 2nd team | +1.9 |
-| Paolo Banchero | 2024-25 | 122nd | Ringer 23rd | +2.0 |
-| Jalen Johnson | 2025-26 | 57th | All-NBA 3rd team | +2.1 |
 | Devin Booker | 2021-22 | 31st | MVP voting 4th | +1.5 |
+| Paolo Banchero | 2024-25 | 122nd | Ringer 19th, 23rd | +2.0 |
+| Jalen Johnson | 2025-26 | 57th | All-NBA 3rd team | +2.1 |
 
-Jamal Murray (76th to 138th, Ringer 15th to 23rd) has a strong raw on-off, +16.0 in 2024-25. Split by who else is on the floor, it isn't his: Denver's lineups with neither him nor Nikola Jokic were badly outscored (-23.8 per 100). With Jokic on, adding Murray is worth +1.6 to +4.9 per 100, about an average starter's worth, which is where his rating sits.
+**The experts rank him far above us, and his on-off backs them.** Here our ranking may be too low:
+- **Pascal Siakam** (2019-20): 79th, against the All-NBA 2nd team, with an on-off of +5.3.
+- **Evan Mobley** (2023-24 to 2025-26): 76th to 115th, against the All-NBA 2nd team in 2024-25 and the Ringer's 13th to 24th. His on-off was +2.5, +1.9 and +5.5.
+- **Jamal Murray** (2023-24 to 2026-27): 76th to 138th, against the Ringer's 15th to 23rd. His raw on-off is +3.2, +16.0 and +6.4. Split by Nikola Jokic, the evidence runs both ways:
+  - With Jokic on, adding Murray is worth +2.8, +1.6 and +4.9 per 100, about an average starter, which is where his rating sits.
+  - Without Jokic, Murray-led lineups beat lineups with neither of them by 19.9 per 100 in 2024-25 (-3.9 against -23.8), but lost to them in 2023-24 (-12.9 against -9.4).
 
-**We rate a player above the experts, and his team's results back us.** Kyle Lowry (+14.5) and Mike Conley (+10.6) in 2016-17, Kemba Walker (+9.3) in 2017-18, James Harden (+3.1) in 2021-22, Walker Kessler (+6.6) in 2022-23, and Neemias Queta (+8.5) and VJ Edgecombe (+4.0) in 2025-26.
+The plus-minus adjustment gives part of a team's success to teammates, and for these three the split may be wrong. The data on file can't say which.
 
-**Availability.** Experts rank some players we don't, and the reverse:
-- We don't rank players out injured that the experts keep: Kawhi Leonard and Giannis Antetokounmpo mid-season, and Wembanyama after his 2024-25 season ended.
-- We rank players the experts leave out for a season-ending injury not yet played through: Tyrese Haliburton, Fred VanVleet, Kyrie Irving and Jayson Tatum at the start of 2025-26. The model has no injury information before a season starts.
-- We rank players in our top 10 that voters passed over for missing games before the 65-game rule existed: Paul George (31 games) in 2021-22, Karl-Anthony Towns (50) in 2020-21, and Curry (5) in 2019-20.
+**We rank him far above the experts, and his on-off backs us:**
+- Kyle Lowry (+14.5) and Mike Conley (+10.6) in 2016-17;
+- Kemba Walker (+9.3) in 2017-18;
+- James Harden (+3.1) in 2021-22;
+- Walker Kessler (+6.6) in 2022-23;
+- Neemias Queta (+8.5), VJ Edgecombe (+4.0) and Jimmy Butler (+8.4, 1,182 minutes) in 2025-26.
+
+**We rank him far above the experts, and his on-off doesn't back us.** Joel Embiid was 11th by us in April 2025 against the Ringer's 81st, after 19 games and 574 minutes with an on-off of -5.3. His rank rests on his box score and earlier seasons. The Ringer was weighing his health, which the ranking doesn't see.
+
+**Availability.** These come from the two lists ranking at different times or counting injuries differently:
+- **Out injured mid-season:** we don't rank them, and the experts keep them. Kawhi Leonard and Giannis Antetokounmpo, and Victor Wembanyama after his 2024-25 season ended.
+- **Out for the season ahead:** we rank them before it starts, and the experts leave them out. Tyrese Haliburton, Fred VanVleet, Kyrie Irving and Jayson Tatum at the start of 2025-26. The model has no injury information before a season starts.
+- **Too few games for voters,** before the 65-game rule: Paul George (31 games) in 2021-22, Karl-Anthony Towns (50) in 2020-21, and Stephen Curry (5) in 2019-20.
+
+**The data gap.** Anthony Davis and Jimmy Butler in 2016-17 and 2017-18, as above.
 
 ## Is the model wrong about high-usage players?
 
 The first group runs one way: the experts rate high-usage scorers above us. The model can be tested on that directly.
 
-Take each season's ratings on the day before its first game, and use them to predict that season's lineup-by-lineup margins. Add the player's usage from the season before (field-goal attempts, free-throw attempts and turnovers per 36 minutes), and let the data choose its weight on 2016-17 to 2021-22. Then score it on 2022-23 to 2026-27. If the model undervalues high-usage players, the usage term helps.
+Take each season's ratings on the day before its first game, and use them to predict that season's lineup-by-lineup margins. Add the player's usage from the season before (field-goal attempts, free-throw attempts and turnovers per 36 minutes), and let the data choose its weight on 2016-17 to 2021-22. Then score it on 2022-23 to 2026-27.
 
-It doesn't. Weighted R² × 1,000 on the later seasons is 5.885 without it, 5.883 with usage and 5.877 with assists (`scripts/prototype-display-rating.ts` holds the stint test; the usage version is in the session's record). The model's ratings already predict later lineups as well as it can with usage added. So the gap with the experts on these players reflects what lineups do with them, not a blind spot the data can find.
+The usage term doesn't help. Weighted R² × 1,000 on the later seasons was 5.885 without it, 5.883 with usage and 5.877 with assists. There's no interval on these, and the measure explains under 1% of a lineup's margin, so this test can't detect a gap. It doesn't prove there isn't one. Splitting each rating back into its box-score and plus-minus parts scored 5.887, a hair better, and wasn't followed up.
 
 ## Limits
 
