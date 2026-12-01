@@ -115,6 +115,8 @@ Player ratings move most. Game chances move little: over the seasons scored, ver
 
 Each cell is the rating, then its box part and on-court part. Neemias Queta goes from 11th to 19th, at 56, with a box part of 15 and an on-court part of 41. The stars' box parts grow and their on-court parts turn negative: the on-court part is now the part of a player's plus-minus his box score doesn't explain, measured against a prior twice as strong.
 
+The Teams tab's history splits each day's change into the team's Result and its players. Version 6 shifts more between the two on a refit, so a handful of finished-season games show a Result up to 3 points against how the game went, where version 5's ran 2 at most (`src/lib/ledger.test.ts`).
+
 A player page's game log shows each game's Game Score, which no rating reads any more; its column is labelled Game Score, not Box score, since version 6.
 
 ## What others do
