@@ -24,26 +24,26 @@ A test that does see the split is how well each player's rating at the start of 
 - **The target.** One plus-minus rating per player over the seasons fitted: a ridge regression of every stint's margin per 100 possessions on the ten players and the home side, each stint weighted by its possessions, every player pulled toward 0 with 3,000 possessions, and points as scored. The target never reads a box score.
 - **The regression.** That rating on the player's per-36 rates of the 12 counts a box line holds (points, field goals made and attempted, free throws made and attempted, offensive and defensive rebounds, assists, steals, blocks, turnovers and fouls), with an intercept, each player weighted by his minutes. A player counts with 500 minutes or more over the seasons fitted.
 - **No look-ahead.** A season's weights are fitted on the seasons before it. The record's first season, 2015-16, which is never scored, uses weights fitted on itself.
-- **The box rating.** Built as version 5 builds Game Score's (`src/lib/players.ts` boxRatings): decayed totals over every earlier appearance, shrunk toward a replacement level with 400 minutes, less the minutes-weighted mean of every player seen so far. Its unit is points per 100 possessions, where one Game Score point is worth about 0.49.
+- **The box rating.** Built as version 5 builds Game Score's (`src/lib/players.ts` boxRatings): decayed totals over every earlier appearance, shrunk toward a replacement level with 400 minutes, less the minutes-weighted mean of every player seen so far. Its unit is points per 100 possessions, where one Game Score point is worth about 0.50.
 
 The weights fitted for 2026-27, on 2015-16 to 2025-26, beside Game Score's in the same unit:
 
-| Count | Fitted | Range, 2018-19 to 2026-27 | Game Score × 0.49 |
+| Count | Fitted | Range, 2018-19 to 2026-27 | Game Score × 0.50 |
 | --- | --- | --- | --- |
-| Points | 1.60 | 1.59 to 1.74 | 0.49 |
-| Field goals made | -1.42 | -1.94 to -1.39 | 0.20 |
-| Field goals attempted | -0.88 | -0.92 to -0.71 | -0.34 |
-| Free throws made | -0.18 | -0.49 to +0.01 | 0.20 |
-| Free throws attempted | -0.55 | -0.71 to -0.50 | -0.20 |
-| Offensive rebounds | 0.24 | 0.24 to 0.37 | 0.34 |
-| Defensive rebounds | 0.39 | 0.28 to 0.41 | 0.15 |
-| Assists | 0.74 | 0.60 to 0.76 | 0.34 |
-| Steals | 2.00 | 1.80 to 2.01 | 0.49 |
-| Blocks | 0.60 | 0.54 to 0.85 | 0.34 |
-| Turnovers | -1.62 | -1.62 to -1.25 | -0.49 |
-| Fouls | -0.02 | -0.17 to -0.01 | -0.20 |
+| Points | 1.59 | 1.59 to 1.77 | 0.50 |
+| Field goals made | -1.36 | -1.87 to -1.33 | 0.20 |
+| Field goals attempted | -0.89 | -0.93 to -0.78 | -0.35 |
+| Free throws made | -0.11 | -0.41 to +0.08 | 0.20 |
+| Free throws attempted | -0.62 | -0.78 to -0.61 | -0.20 |
+| Offensive rebounds | 0.25 | 0.25 to 0.44 | 0.35 |
+| Defensive rebounds | 0.37 | 0.22 to 0.38 | 0.15 |
+| Assists | 0.72 | 0.56 to 0.73 | 0.35 |
+| Steals | 2.00 | 1.81 to 2.01 | 0.50 |
+| Blocks | 0.62 | 0.56 to 0.86 | 0.35 |
+| Turnovers | -1.57 | -1.57 to -1.13 | -0.50 |
+| Fouls | -0.04 | -0.19 to -0.03 | -0.20 |
 
-Per play, a two made is worth +0.91 against Game Score's +0.83, a three made +2.51 against +1.32, a miss -0.88 against -0.34, a steal 2.00 against 0.49 and a turnover -1.62 against -0.49. The fitted weights favour efficient three-point shooting, steals and assists, and mark misses and turnovers down harder. Fitted on one or two seasons (2016-17 and 2017-18), the weights are smaller and noisier. From three seasons on they hold steady, free throws made aside.
+Per play, a two made is worth +0.94 against Game Score's +0.84, a three made +2.53 against +1.34, a miss -0.89 against -0.35, a steal 2.00 against 0.50 and a turnover -1.57 against -0.50. The fitted weights favour efficient three-point shooting, steals and assists, and mark misses and turnovers down harder. Fitted on one or two seasons (2016-17 and 2017-18), the weights are smaller and noisier. From three seasons on they hold steady, free throws made aside.
 
 Out of sample, a season's own plus-minus correlates with the fitted per-36 score at 0.54 to 0.66, against 0.40 to 0.56 for Game Score, and the fitted score is ahead in all 11 seasons.
 
@@ -62,7 +62,7 @@ The grid is version 5's, widened where the first search with these box weights (
 
 `V6` in `src/lib/v6.ts` holds the settings chosen from every finished season on file, 2015-16 to 2025-26, which are the ones the site runs: the box rating counted at 0.24, ridge 3,000, half-life 365 days, box prior 2, plus-minus weight 0.14, SIGMA 3.198, early widening 1.21 and a fill of -0.45. As in version 5, the search refits the plus-minus rating after every 7th game day and the site after every game day. `npm run backtest:v5` fails when `V6` differs from what `scripts/candidates/v6.ts` chooses.
 
-Season by season, the search chose a box prior of 2 or 3, a ridge of 3,000 or 6,000, and a box count of 0.24 or 0.28. It never chose a ridge of 12,000, and chose the largest box prior, 3, in two of seven seasons. The choice from every finished season sits inside the grid on every setting.
+Season by season, the search chose a box prior of 2 or 3, a ridge of 3,000, 6,000 or 12,000, and a box count of 0.24 or 0.28. It chose its largest ridge, 12,000, in one of seven seasons (2021-22) and its largest box prior, 3, in one (2019-20). The choice from every finished season sits inside the grid on every setting.
 
 A box prior of 2 in these units is about 1 in Game Score's, twice version 5's 0.5, and the box count of 0.24 is about 0.12 a Game Score point, half again version 5's 0.08. Both say the same thing as the stint test: version 5 leaned too little on the box score.
 
@@ -76,7 +76,7 @@ Three variants were scored on the same seasons for this version, so the best of 
 | v5-gs-search, the control: v5-bpm's search with Game Score's box rating | -0.0036 | |
 | Version 6: v5-bpm with the grid widened again | -0.0041 [-0.0058, -0.0023] | -0.0007 [-0.0016, +0.0002] |
 
-Version 6's row was scored again on 1 December 2026, after the box scores of 504 games of 2015-16 to 2017-18 and 2020-21 that ESPN had left blank were rebuilt from the play-by-play (Results, below). On the earlier data it scored -0.0040 [-0.0058, -0.0023] against version 4 and -0.0009 [-0.0018, -0.0000] against version 5, a narrow win that the rebuilt box scores turn into a tie. The other rows were scored on the earlier data.
+Version 6's row was scored again on 1 December 2026, after the box scores of 504 games of 2015-16 to 2017-18 and 2020-21 that ESPN had left blank were rebuilt from the play-by-play (Results, below). On the earlier data it scored -0.0040 [-0.0058, -0.0023] against version 4 and -0.0009 [-0.0018, -0.0000] against version 5, a narrow win that the rebuilt box scores turn into a tie. Version 6's pooled log loss stayed at 0.6055, while version 5 moved from 0.6064 to 0.6062 because its 2019-20 search stepped from on-court weight 0.08 to 0.10 and gained 0.0020 in that season. The other rows were scored on the earlier data.
 
 Version 5 itself scores -0.0031 against version 4. The control says about half of v5-bpm's gain comes from the stronger pull toward the box score that its search allowed, and the rest from the weights. Fitted weights against Game Score on the same search tie on games, at +0.0006 [-0.0001, +0.0013] in the fitted weights' favour, and the fitted weights win clearly on the stint test.
 
@@ -86,15 +86,15 @@ For each season from 2016-17 to 2026-27, every player's centre on the day before
 
 | Player centre at a season's start | Score |
 | --- | --- |
-| Game Score's box rating alone | 4.203 |
-| Fitted box rating alone | 4.648 |
-| Version 5 | 5.345 |
-| Version 5 with plus-minus ridge 3,000 | 5.405 |
-| The control at its chosen settings | 5.395 |
-| v5-bpm at its chosen settings | 5.582 |
-| Version 6 | 5.560 |
+| Game Score's box rating alone | 4.338 |
+| Fitted box rating alone | 4.816 |
+| Version 5 | 5.444 |
+| Version 5 with plus-minus ridge 3,000 | 5.513 |
+| The control at its chosen settings (earlier data) | 5.395 |
+| v5-bpm at its chosen settings (earlier data) | 5.582 |
+| Version 6 | 5.694 |
 
-Version 6 is ahead of version 5 in 8 of 11 seasons, level in 1 and behind in 2, and v5-bpm is ahead of the control in 10 of 11. Stints with a player whose team changed since the season before rank version 5's ridges the same way.
+On the complete box data, version 6 beats version 5 by +0.250 [+0.155, +0.348] (95% interval from a 2,000-resample weekly block bootstrap over 353 weeks), and is ahead in 10 of 11 seasons. Fitted box weights alone beat Game Score alone by +0.478 [+0.324, +0.635]. Under `docs/adr/0002-versions-are-judged-on-past-seasons.md`, this direct improvement on unseen seasons' lineups, with game log loss no worse than version 5, is the ground for switching to version 6. On the earlier data, v5-bpm beat the control in 10 of 11 seasons, and stints with a player whose team changed since the season before ranked version 5's ridges the same way.
 
 ## What a reader sees change
 
