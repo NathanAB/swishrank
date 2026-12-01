@@ -55,13 +55,35 @@ test("a player's stint opens at his first sample and wherever his team changes, 
   assert.deepEqual(player(1)?.stints, [[0, "A"]]);
 });
 
+// One season of six games on six days, then the next season's first two. Players 1 and 2 play 100 minutes a game, for
+// A and for B; player 3 plays 10 minutes a game for A, 60 in all.
+const days6 = ["2024-10-20", "2024-10-21", "2024-10-22", "2024-10-23", "2024-10-24", "2024-10-25"];
+const last: SeasonData = { season: "2024-25", teams: { A: team("A"), B: team("B") }, games: days6.map((d, k) => game(`L${k}`, d)) };
+const next: SeasonData = { season: "2025-26", teams: { A: team("A"), B: team("B") }, games: [game("N0", "2025-10-21"), game("N1", "2025-10-23")] };
+const box2 = {
+  "2024-25": Object.fromEntries(days6.map((_, k) => [`L${k}`, { A: [line(1, 100), line(3, 10)], B: [line(2, 100)] }])),
+  "2025-26": { N0: { A: [line(1, 100)], B: [line(2, 100)] }, N1: { A: [line(1, 100)], B: [line(2, 100)] } },
+};
+const inputs2 = modelInputs([last, next].map((data) => ({ data, box: { season: data.season, games: box2[data.season as keyof typeof box2] }, preseason: undefined })));
+const timeline2 = walkTimeline(
+  [last, next].map((data, k) => ({ id: data.season, label: data.season, current: k === 1, data, inputs: inputs2.get(data.season)! })),
+  (a) => `Player ${a}`,
+);
+
+test("the sample before a season's first game ranks players by last season's games", () => {
+  const opening = timeline2.seasons[1].from;
+  assert.equal(timeline2.days[opening], "2025-10-20");
+  const ranked = (id: number) => timeline2.players.find((p) => p.id === id)?.total[opening] !== null;
+  assert.deepEqual([ranked(1), ranked(2), ranked(3)], [true, true, false], "players 1 and 2 have 6 games and 600 minutes; player 3 has 60");
+});
+
 test("the walk holds every player, and the players page's table only those ever ranked near the top", () => {
   assert.deepEqual(timeline.players.map((p) => p.id).sort(), [1, 2, 3, 5]);
-  assert.deepEqual(keepEver(timeline).map((p) => p.id).sort(), [1, 3]);
+  assert.deepEqual(keepEver(timeline2).map((p) => p.id).sort(), [1, 2]);
 });
 
 test("a player is kept when he was in the top `top` at any sample, and dropped when he never was", () => {
-  const p = (name: string, v: (number | null)[]) => ({ id: name.charCodeAt(0), name, v, stints: [] });
+  const p = (name: string, total: (number | null)[]) => ({ id: name.charCodeAt(0), name, v: total, total, stints: [] });
   const t: PlayerTimeline = {
     days: ["2026-01-01", "2026-01-08"],
     seasons: [{ id: "x", label: "x", from: 0, to: 1 }],

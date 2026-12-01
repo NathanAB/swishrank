@@ -10,12 +10,12 @@ Ratings and game chances for NBA teams, built from game results and what each pl
 A player's rating from his own box-score lines: what he personally scored, rebounded, passed, stole, blocked and gave away.
 _Avoid_: Game Score rating, stats rating
 
-**On-court rating**:
-A player's rating from the scoreline while he is on the floor, adjusted for the teammates and opponents out there with him.
-_Avoid_: Plus-minus (the raw figure, which credits a player for his teammates), APM, RAPM
+**Plus-minus rating**:
+A player's rating from the scoreline while he is on the floor, adjusted for the teammates and opponents out there with him. Pages call it plus-minus.
+_Avoid_: on-court rating (his box score happens on the court too), raw plus-minus (which credits a player for his teammates), APM, RAPM
 
 **Stint**:
-A stretch of a game in which the same ten players are on the floor, with each side's points and three-point shots in it. The on-court rating is fitted from every game's stints.
+A stretch of a game in which the same ten players are on the floor, with each side's points and three-point shots in it. The plus-minus rating is fitted from every game's stints.
 _Avoid_: Shift (one player's time on the floor), lineup (the players a game is predicted with)
 
 **Lineup**:
@@ -25,3 +25,7 @@ _Avoid_: Rotation (the players a team's shown rating counts), stint (ten players
 **Player value**:
 The single number the model settles on for a player, which his team's rating and each game's chance count for his minutes.
 _Avoid_: Player rating, impact
+
+**Value a game**:
+What the players page ranks by, in rating points, not points scored: a player's value less a replacement-level player's (the median of the 301st to 400th best values), times his minutes a game over his last 20 games, over 48. A player has it only while he plays regularly: 5 of his team's last 20 games this season, or a quarter of them while it has played fewer, or any of its last 3; everyone has it before his team's first game.
+_Avoid_: points over replacement (readers take it for points scored), total (the code's short name for it), per-48 rating (his value itself)

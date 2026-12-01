@@ -1,5 +1,6 @@
 // Fetch a season's NBA games from ESPN's public scoreboard into src/data/games/<season>.json, the box score of
-// every final game src/data/box/<season>.json lacks from ESPN's game summary, with the play-by-play record of every
+// every final game src/data/box/<season>.json lacks from ESPN's game summary (a side ESPN left blank rebuilt from its
+// play-by-play, playsBox in src/lib/stints.ts), with the play-by-play record of every
 // final game scripts/stints/<season>.json lacks, or holds with points that miss the final score, from the same summary
 // (src/lib/stints.ts), and the day's injury report into
 // src/data/injuries/<season>.json. For a season in progress, the rest of its regular-season schedule past the games

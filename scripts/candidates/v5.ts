@@ -3,7 +3,7 @@
 // on-court rating's ridge, half-life and box prior from SEARCH.rules and its weight from SEARCH.weights, each
 // combination with SIGMA and the early widening fitted by maximum likelihood, and the one with the lowest log loss on
 // those seasons wins. Every other setting is version 4's. The search refits the on-court rating after every 7th game
-// day, as it did when version 5 was scored; scripts/candidates/v5-daily.ts is the site's, refitted after every game day.
+// day, as it did when version 5 was scored; scripts/candidates/v5-daily.ts was the site's, refitted after every game day.
 import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
 import { seasonRule } from "../../src/lib/elo.ts";

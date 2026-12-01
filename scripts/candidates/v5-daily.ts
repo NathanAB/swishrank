@@ -1,6 +1,7 @@
-// Version 5 as the site runs it: scripts/candidates/v5-roster.ts with the on-court rating refitted after every game
-// day, where the search refits it after every 7th. Every other setting is the one v5-roster.ts chooses for the earlier
-// seasons, so the two differ in the refits alone. Scored against v5-roster.ts as well as version 4.
+// Version 5 as the site ran it until version 6: scripts/candidates/v5-roster.ts with the on-court rating refitted
+// after every game day, where the search refits it after every 7th. Every other setting is the one v5-roster.ts
+// chooses for the earlier seasons, so the two differ in the refits alone. Scored against v5-roster.ts as well as
+// version 4.
 import { V5 } from "../../src/lib/v5.ts";
 import type { Candidate } from "../past-seasons.ts";
 import { chooseFill, withRoster } from "../roster-candidates.ts";

@@ -10,7 +10,7 @@ import { parseArchive, type Injury } from "./injuries.ts";
 import { playerName } from "./names.ts";
 import type { Lineup } from "./players.ts";
 import { seasonInputs, team, type SeasonView } from "./season.ts";
-import { SITE } from "./site.ts";
+import { readsStints, SITE } from "./site.ts";
 
 const INJURY_FILES = import.meta.glob<unknown>("../data/injuries/*.json", { eager: true, import: "default" });
 
@@ -144,7 +144,7 @@ function cacheKey(seasonId: string): string {
   const root = process.cwd();
   const hash = createHash("sha256");
   const lib = filesUnder(join(root, "src", "lib")).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
-  const dirs = [...["games", "box", "preseason", "injuries", "nba-reports"].map((dir) => join(root, "src", "data", dir)), ...(SITE.onCourt ? [join(root, "scripts", "stints")] : [])];
+  const dirs = [...["games", "box", "preseason", "injuries", "nba-reports"].map((dir) => join(root, "src", "data", dir)), ...(readsStints(SITE) ? [join(root, "scripts", "stints")] : [])];
   const data = dirs.flatMap(filesUnder).filter((f) => (/(\d{4}-\d{2})\.json$/.exec(f)?.[1] ?? "9999") <= seasonId);
   for (const f of [...lib, join(root, "src", "data", "seasons.json"), join(root, "src", "data", "draft.json"), ...data]) hash.update(f.slice(root.length)).update("\0").update(readFileSync(f)).update("\0");
   cacheKeys.set(seasonId, (key = hash.digest("hex")));

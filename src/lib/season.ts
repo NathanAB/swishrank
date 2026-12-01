@@ -231,15 +231,17 @@ const teamLooks = () => {
 
 let players: ChartData | undefined;
 /**
- * The players page's table (lib/player-timeline.ts), with each team it names in its newest season's short name and
- * line colour and each player's link, built once per build for the page, its league-lines file and the copy its
- * script fetches.
+ * The players page's table (lib/player-timeline.ts), each player's points a game over replacement, with each team it
+ * names in its newest season's short name and line colour and each player's link, built once per build for the page,
+ * its league-lines file and the copy its script fetches.
  */
 export const playerChart = (): ChartData =>
   (players ??= (() => {
     const { kept } = playerWorld();
     const teams = Object.fromEntries(Object.entries(teamLooks()).map(([a, t]) => [a, { short: t.short, tint: t.tint }]));
-    return { ...kept, teams, links: Object.fromEntries(kept.players.flatMap((p) => { const l = playerLink(p.id); return l ? [[p.id, l]] : []; })) };
+    // Only what the page draws: its ranking, not each player's rating, which would double the fetched table.
+    const drawn = kept.players.map((p) => ({ id: p.id, name: p.name, total: p.total, stints: p.stints }));
+    return { ...kept, players: drawn, teams, links: Object.fromEntries(kept.players.flatMap((p) => { const l = playerLink(p.id); return l ? [[p.id, l]] : []; })) };
   })());
 
 /** One player's page: what it shows, and each team it names. */

@@ -1,0 +1,283 @@
+// A box rating whose stat weights are fitted to plus-minus, the way Basketball-Reference's Box Plus/Minus is fitted to
+// regularized adjusted plus-minus (https://www.basketball-reference.com/about/bpm2.html): version 6's, which
+// src/lib/inputs.ts modelInputs() reads when given a learned-box setting, and scripts/candidates/v5-bpm.ts scores.
+// Version 5's box rating (src/lib/players.ts boxRatings) weighs a player's box score by Hollinger's Game Score; this
+// one weighs the same 12 columns by a regression of each player's plus-minus rating on his per-36 box-score rates.
+// Each season's weights come from the seasons before it alone; the first season on file, which is never scored, from
+// itself (learnedBoxRatings).
+import { finalDays, PARAMS, type SeasonData } from "./elo.ts";
+import { topPick, type DraftFile } from "./draft.ts";
+import { SECONDS_PER_POSSESSION } from "./on-court.ts";
+import { PSEUDO_MINUTES, type Athlete, type BoxLine, type BoxRatings, type SeasonBox } from "./players.ts";
+import { newcomers } from "./rookies.ts";
+import type { SeasonStints } from "./stints.ts";
+import { V4 } from "./v4.ts";
+
+/** The 12 columns a BoxLine holds after the athlete and his minutes, in its order. */
+export const STATS = ["PTS", "FGM", "FGA", "FTM", "FTA", "OREB", "DREB", "AST", "STL", "BLK", "TO", "PF"] as const;
+const K = STATS.length;
+/** Game Score's weights in STATS order (src/lib/players.ts gameScore). */
+export const GAME_SCORE = [1, 0.4, -0.7, 0.4, -0.4, 0.7, 0.3, 0.7, 1, 0.7, -1, -0.4];
+
+/** The plus-minus fit the weights are regressed on: possessions of evidence pulling each player toward 0. */
+export const TARGET_RIDGE = 3000;
+/** Minutes a player needs over the seasons fitted to count in the regression, and in a season to count for the replacement level. */
+export const MIN_MINUTES = 500;
+/** The replacement level's percentile among player-seasons with MIN_MINUTES, as Game Score's REPLACEMENT is. */
+const REPLACEMENT_PERCENTILE = 0.2;
+
+/**
+ * Weights fitted to plus-minus: `weights` per box-score count in STATS order, so a player's per-36 score is 36 times
+ * his weighted counts over his minutes, in points per 100 possessions; `replacement`, the per-36 score a player with no
+ * appearances starts from; `perGameScore`, how many of these units one per-36 point of Game Score is worth, by the
+ * minutes-weighted regression of the score on Game Score, for version 4's top-three start. The rest describe the fit.
+ */
+export type BoxWeights = {
+  weights: number[];
+  intercept: number;
+  replacement: number;
+  perGameScore: number;
+  /** Players in the regression, and their minutes-weighted R^2 against the plus-minus, with these weights and with Game Score's. */
+  players: number;
+  r2: number;
+  gameScoreR2: number;
+  /** The slope of plus-minus on per-36 Game Score in the same regression. */
+  gameScoreSlope: number;
+};
+
+/** One season as the weights read it: games, box scores and play-by-play, parsed. */
+export type WeightSeason = { data: SeasonData; box: SeasonBox; stints?: SeasonStints };
+
+const usable = (s: SeasonStints["games"][string][number]) => s[0].length === 5 && s[1].length === 5 && s[2] > 0;
+
+/**
+ * Each player's plus-minus rating over `seasons`' final games: a ridge regression of every stint's margin per 100
+ * possessions on the ten players and the home side, each stint weighted by its possessions, every player pulled toward
+ * 0 with `ridge` possessions, no stint older than another counting less, and points as scored. It is the regularized
+ * adjusted plus-minus Box Plus/Minus is fitted to, over the seasons given.
+ */
+export function plusMinus(seasons: readonly WeightSeason[], ridge = TARGET_RIDGE): Map<Athlete, { value: number; possessions: number }> {
+  const index = new Map<Athlete, number>();
+  const col = (a: Athlete) => index.get(a) ?? (index.set(a, index.size + 1), index.size);
+  const cols: number[] = [], w: number[] = [], y: number[] = [];
+  for (const { data, stints } of seasons) {
+    if (!stints) continue;
+    for (const { games } of finalDays(data)) for (const g of games) for (const s of stints.games[g.id] ?? []) {
+      if (!usable(s)) continue;
+      const poss = s[2] / SECONDS_PER_POSSESSION;
+      for (const a of s[0]) cols.push(col(a));
+      for (const a of s[1]) cols.push(col(a));
+      w.push(poss);
+      y.push((100 * (s[3] - s[4])) / poss);
+    }
+  }
+  const n = index.size + 1, m = w.length;
+  const diag = new Float64Array(n), rhs = new Float64Array(n), possessions = new Float64Array(n);
+  for (let i = 0; i < m; i++) {
+    const wy = w[i] * y[i];
+    diag[0] += w[i]; rhs[0] += wy;
+    for (let p = 0; p < 10; p++) { const c = cols[10 * i + p]; diag[c] += w[i]; possessions[c] += w[i]; rhs[c] += p < 5 ? wy : -wy; }
+  }
+  const lambda = (k: number) => (k === 0 ? 1e-3 : ridge);
+  for (let k = 0; k < n; k++) diag[k] += lambda(k);
+  const matvec = (v: Float64Array, out: Float64Array) => {
+    for (let k = 0; k < n; k++) out[k] = lambda(k) * v[k];
+    for (let i = 0; i < m; i++) {
+      const o = 10 * i;
+      let z = v[0];
+      for (let p = 0; p < 5; p++) z += v[cols[o + p]] - v[cols[o + 5 + p]];
+      z *= w[i];
+      out[0] += z;
+      for (let p = 0; p < 5; p++) { out[cols[o + p]] += z; out[cols[o + 5 + p]] -= z; }
+    }
+  };
+  const x = conjugateGradients(matvec, rhs, diag);
+  return new Map([...index].map(([a, c]) => [a, { value: x[c], possessions: possessions[c] }]));
+}
+
+/** Solves M x = b for a symmetric positive definite M given by `matvec`, preconditioned by its diagonal. */
+function conjugateGradients(matvec: (v: Float64Array, out: Float64Array) => void, b: Float64Array, diag: Float64Array): Float64Array {
+  const n = b.length;
+  const x = new Float64Array(n), r = Float64Array.from(b), z = new Float64Array(n), q = new Float64Array(n), Aq = new Float64Array(n);
+  let bb = 0, rz = 0;
+  for (let k = 0; k < n; k++) { bb += b[k] * b[k]; z[k] = r[k] / diag[k]; q[k] = z[k]; rz += r[k] * z[k]; }
+  for (let it = 0; it < 5000; it++) {
+    let rr = 0;
+    for (let k = 0; k < n; k++) rr += r[k] * r[k];
+    if (rr <= 1e-20 * bb) return x;
+    matvec(q, Aq);
+    let qa = 0;
+    for (let k = 0; k < n; k++) qa += q[k] * Aq[k];
+    const alpha = rz / qa;
+    let rz2 = 0;
+    for (let k = 0; k < n; k++) { x[k] += alpha * q[k]; r[k] -= alpha * Aq[k]; z[k] = r[k] / diag[k]; rz2 += r[k] * z[k]; }
+    const beta = rz2 / rz;
+    rz = rz2;
+    for (let k = 0; k < n; k++) q[k] = z[k] + beta * q[k];
+  }
+  throw new Error("box-weights: the plus-minus fit did not converge");
+}
+
+/** Each season's players' minutes and summed counts in STATS order, one map a season of `seasons`. */
+function totals(seasons: readonly WeightSeason[]): Map<Athlete, { minutes: number; counts: number[] }>[] {
+  return seasons.map(({ box }) => {
+    const out = new Map<Athlete, { minutes: number; counts: number[] }>();
+    for (const sides of Object.values(box.games)) for (const lines of Object.values(sides)) for (const l of lines ?? []) {
+      const t = out.get(l[0]) ?? out.set(l[0], { minutes: 0, counts: new Array<number>(K).fill(0) }).get(l[0])!;
+      t.minutes += l[1];
+      for (let k = 0; k < K; k++) t.counts[k] += l[k + 2];
+    }
+    return out;
+  });
+}
+
+/** Weighted least squares with an intercept: the coefficients of `xs` and the intercept last, and the weighted R^2. */
+function wls(xs: readonly number[][], ys: readonly number[], ws: readonly number[]): { beta: number[]; r2: number } {
+  const p = xs[0].length + 1;
+  const M = Array.from({ length: p }, () => new Array<number>(p).fill(0)), v = new Array<number>(p).fill(0);
+  xs.forEach((row, i) => {
+    const r = [...row, 1];
+    for (let a = 0; a < p; a++) { v[a] += ws[i] * r[a] * ys[i]; for (let b = 0; b < p; b++) M[a][b] += ws[i] * r[a] * r[b]; }
+  });
+  const beta = solve(M, v);
+  const sw = ws.reduce((t, x) => t + x, 0);
+  const my = ys.reduce((t, y, i) => t + ws[i] * y, 0) / sw;
+  let ssr = 0, sst = 0;
+  xs.forEach((row, i) => {
+    const fit = row.reduce((t, x, k) => t + x * beta[k], beta[p - 1]);
+    ssr += ws[i] * (ys[i] - fit) ** 2;
+    sst += ws[i] * (ys[i] - my) ** 2;
+  });
+  return { beta, r2: 1 - ssr / sst };
+}
+
+/** Gaussian elimination with partial pivoting. */
+function solve(M: number[][], v: number[]): number[] {
+  const n = v.length, A = M.map((r, i) => [...r, v[i]]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k];
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) x[r] = (A[r][n] - A[r].slice(r + 1, n).reduce((t, a, k) => t + a * x[r + 1 + k], 0)) / A[r][r];
+  return x;
+}
+
+const per36 = (weights: readonly number[], t: { minutes: number; counts: number[] }) => (36 * t.counts.reduce((s, c, k) => s + c * weights[k], 0)) / t.minutes;
+
+/**
+ * Weights fitted on `seasons`: each player with MIN_MINUTES over them, his plusMinus() over them regressed on his per-36
+ * rates of the 12 counts over them, with an intercept, weighted by his minutes. Box Plus/Minus fits a long-run
+ * plus-minus to the same players' box scores over the same years in this way, with more inputs than these 12.
+ */
+export function fitBoxWeights(seasons: readonly WeightSeason[]): BoxWeights {
+  const pm = plusMinus(seasons);
+  const bySeason = totals(seasons);
+  const all = new Map<Athlete, { minutes: number; counts: number[] }>();
+  for (const season of bySeason) for (const [a, t] of season) {
+    const s = all.get(a) ?? all.set(a, { minutes: 0, counts: new Array<number>(K).fill(0) }).get(a)!;
+    s.minutes += t.minutes;
+    for (let k = 0; k < K; k++) s.counts[k] += t.counts[k];
+  }
+  const rows = [...all].filter(([a, t]) => t.minutes >= MIN_MINUTES && pm.has(a));
+  const ys = rows.map(([a]) => pm.get(a)!.value), ws = rows.map(([, t]) => t.minutes);
+  const fitted = wls(rows.map(([, t]) => t.counts.map((c) => (36 * c) / t.minutes)), ys, ws);
+  const weights = fitted.beta.slice(0, K);
+  const gs = wls(rows.map(([, t]) => [per36(GAME_SCORE, t)]), ys, ws);
+  const onGs = wls(rows.map(([, t]) => [per36(GAME_SCORE, t)]), rows.map(([, t]) => per36(weights, t)), ws);
+  const seasonScores = bySeason.flatMap((season) => [...season.values()].filter((t) => t.minutes >= MIN_MINUTES).map((t) => per36(weights, t))).sort((x, y) => x - y);
+  return {
+    weights, intercept: fitted.beta[K],
+    replacement: seasonScores[Math.floor(REPLACEMENT_PERCENTILE * seasonScores.length)],
+    perGameScore: onGs.beta[0],
+    players: rows.length, r2: fitted.r2, gameScoreR2: gs.r2, gameScoreSlope: gs.beta[0],
+  };
+}
+
+/** A line's weighted counts. */
+export const scoreOf = (weights: readonly number[], line: BoxLine) => weights.reduce((t, w, k) => t + w * line[k + 2], 0);
+
+const epochDay = (day: string) => Date.parse(day) / 86_400_000;
+
+/** Weights fitted on a run of seasons, oldest first: fitBoxWeights(), or a caller's that keeps its fits. */
+export type WeightsFrom = (seasons: readonly WeightSeason[]) => BoxWeights;
+
+/**
+ * Every season's box ratings, by season id, as src/lib/players.ts boxRatings() works them out for Game Score, with
+ * the counts weighed by fitted weights in place of Game Score: 36 * (S . w + L * PSEUDO_MINUTES / 36) / (M +
+ * PSEUDO_MINUTES), minus the minutes-weighted mean of every player seen so far, where S and M are a player's counts
+ * and minutes over every earlier appearance, each weighted by 0.5^(days since / PARAMS.players.halfLife). Each
+ * season's weights are `weightsFrom` the seasons before it, and the first season's from itself alone, so the first
+ * two share one fit; a season's weights then read its own and every earlier appearance. L is the weights'
+ * replacement level, or for a rookie (src/lib/rookies.ts) picked first to third in `draft`, the season before's
+ * minutes-weighted mean score plus version 4's topThree in Game Score points times the weights' perGameScore. The
+ * athletes come in boxRatings()'s order.
+ */
+export function learnedBoxRatings(seasons: readonly WeightSeason[], draft: Readonly<DraftFile>, weightsFrom: WeightsFrom = fitBoxWeights): Map<string, BoxRatings> {
+  const sorted = [...seasons].sort((x, y) => x.data.season.localeCompare(y.data.season));
+  const rookies = newcomers(sorted);
+  const halfLife = PARAMS.players.halfLife;
+  let first: BoxWeights | undefined;
+  const index = new Map<Athlete, number>();
+  const S: number[][] = [], M: number[] = [], last: number[] = [], top: (number | null)[] = [];
+  /** Each season's league counts and minutes, for a top-three pick's start. */
+  const league: { minutes: number; counts: number[] }[] = [];
+  const out = new Map<string, BoxRatings>();
+  sorted.forEach(({ data, box }, si) => {
+    const bw = si <= 1 ? (first ??= weightsFrom(sorted.slice(0, 1))) : weightsFrom(sorted.slice(0, si));
+    const w = bw.weights;
+    const days = finalDays(data);
+    const linesOf = (id: string): BoxLine[][] => Object.values(box.games[id] ?? {}).flatMap((lines) => (lines ? [lines] : []));
+    const playersOf = (id: string) => linesOf(id).flatMap((lines) => lines.map((l) => l[0]));
+    const athletes = [...new Set([...days.flatMap(({ games }) => games.flatMap((g) => playersOf(g.id))), ...Object.keys(box.games).flatMap(playersOf)])];
+    /** The season before his first one, for a top-three pick, else null. */
+    const topOf = (a: Athlete): number | null =>
+      si > 0 && rookies.get(data.season)?.has(a) && topPick(draft, a, data.season) ? si - 1 : null;
+    const levelOf = (t: number | null) => {
+      const prev = t === null ? undefined : league[t];
+      return prev && prev.minutes ? per36(w, prev) + V4.topThree * bw.perGameScore : bw.replacement;
+    };
+    const snapshot = (now: number) => {
+      const rel = new Float64Array(S.length);
+      let sw = 0, sr = 0;
+      for (let i = 0; i < S.length; i++) {
+        const f = 0.5 ** ((now - last[i]) / halfLife), m = f * M[i];
+        let g = 0;
+        for (let k = 0; k < K; k++) g += S[i][k] * w[k];
+        rel[i] = (36 * (f * g + (levelOf(top[i]) * PSEUDO_MINUTES) / 36)) / (m + PSEUDO_MINUTES);
+        sw += m; sr += m * rel[i];
+      }
+      const mean = sw ? sr / sw : bw.replacement;
+      return Float64Array.from(athletes, (a) => {
+        const i = index.get(a);
+        return (i === undefined ? levelOf(topOf(a)) : rel[i]) - mean;
+      });
+    };
+    const ratings: BoxRatings = { athletes, start: snapshot(days.length ? epochDay(days[0].day) : 0), after: new Map() };
+    const own = { minutes: 0, counts: new Array<number>(K).fill(0) };
+    for (const { day, games } of days) {
+      const now = epochDay(day);
+      for (const g of games) for (const lines of linesOf(g.id)) for (const l of lines) {
+        let i = index.get(l[0]);
+        if (i === undefined) { i = S.length; index.set(l[0], i); S.push(new Array<number>(K).fill(0)); M.push(0); last.push(now); top.push(topOf(l[0])); }
+        const f = 0.5 ** ((now - last[i]) / halfLife);
+        for (let k = 0; k < K; k++) S[i][k] = f * S[i][k] + l[k + 2];
+        M[i] = f * M[i] + l[1]; last[i] = now;
+      }
+      ratings.after.set(day, snapshot(now));
+    }
+    for (const sides of Object.values(box.games)) for (const lines of Object.values(sides)) for (const l of lines ?? []) {
+      own.minutes += l[1];
+      for (let k = 0; k < K; k++) own.counts[k] += l[k + 2];
+    }
+    league.push(own);
+    out.set(data.season, ratings);
+  });
+  return out;
+}
+
