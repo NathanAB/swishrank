@@ -129,7 +129,7 @@ export function frame(t: PlayerTimeline, range: Range): Frame {
   const from = rangeFrom(t, range), to = t.days.length - 1;
   const u = positions(t);
   const span = u[to] - u[from] || 1;
-  let max = AXIS.lo;
+  let max: number = AXIS.lo;
   for (const p of t.players) for (let i = from; i <= to; i++) if (p.total[i] !== null && p.total[i]! > max) max = p.total[i]!;
   const hi = Math.ceil(max / 10) * 10 + 5;
   const ticks: number[] = [];
