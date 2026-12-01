@@ -45,7 +45,7 @@ The weights fitted for 2026-27, on 2015-16 to 2025-26, beside Game Score's in th
 
 Per play, a two made is worth +0.94 against Game Score's +0.84, a three made +2.53 against +1.34, a miss -0.89 against -0.35, a steal 2.00 against 0.50 and a turnover -1.57 against -0.50. The fitted weights favour efficient three-point shooting, steals and assists, and mark misses and turnovers down harder. Fitted on one or two seasons (2016-17 and 2017-18), the weights are smaller and noisier. From three seasons on they hold steady, free throws made aside.
 
-Out of sample, a season's own plus-minus correlates with the fitted per-36 score at 0.54 to 0.66, against 0.40 to 0.56 for Game Score, and the fitted score is ahead in all 11 seasons.
+Out of sample, a season's own plus-minus correlates with the fitted per-36 score at 0.54 to 0.66 across the 10 finished out-of-sample seasons (2016-17 to 2025-26), against 0.44 to 0.56 for Game Score (0.57 against 0.40 in 2026-27 so far), and the fitted score is ahead in all 11 seasons.
 
 ## How the settings are chosen
 
@@ -94,7 +94,7 @@ For each season from 2016-17 to 2026-27, every player's centre on the day before
 | v5-bpm at its chosen settings (earlier data) | 5.582 |
 | Version 6 | 5.694 |
 
-On the complete box data, version 6 beats version 5 by +0.250 [+0.155, +0.348] (95% interval from a 2,000-resample weekly block bootstrap over 353 weeks), and is ahead in 10 of 11 seasons. Fitted box weights alone beat Game Score alone by +0.478 [+0.324, +0.635]. Under `docs/adr/0002-versions-are-judged-on-past-seasons.md`, this direct improvement on unseen seasons' lineups, with game log loss no worse than version 5, is the ground for switching to version 6. On the earlier data, v5-bpm beat the control in 10 of 11 seasons, and stints with a player whose team changed since the season before ranked version 5's ridges the same way.
+On the complete box data, version 6 beats version 5 by +0.250 [+0.155, +0.348] (95% interval from a 2,000-resample weekly block bootstrap over 353 weeks), and is ahead in 10 of 11 seasons. Fitted box weights alone beat Game Score alone by +0.478 [+0.324, +0.635]. Each season's player ratings use only prior seasons' box scores and stints, but this table evaluates version 6's fixed settings (chosen on 2015-16 to 2025-26), so the settings themselves are unseen only in 2026-27. Because game log loss against version 5 is a tie on the complete data (-0.0007 [-0.0016, +0.0002]) and lineup value error is higher (0.315 against 0.254), whether this stint-test gain justifies switching under `docs/adr/0002-versions-are-judged-on-past-seasons.md` is a judgment call. On the earlier data, v5-bpm beat the control in 10 of 11 seasons, and stints with a player whose team changed since the season before ranked version 5's ridges the same way.
 
 ## What a reader sees change
 
@@ -102,18 +102,18 @@ Player ratings move most. Game chances move little: over the seasons scored, ver
 
 | # | Version 5 | Version 6 |
 | --- | --- | --- |
-| 1 | Wembanyama 152 (89 / 65) | Wembanyama 152 (155 / -2) |
+| 1 | Wembanyama 152 (89 / 65) | Wembanyama 153 (156 / -2) |
 | 2 | Jokic 123 (91 / 34) | Jokic 132 (180 / -47) |
-| 3 | Antetokounmpo 111 (92 / 22) | Gilgeous-Alexander 101 (144 / -39) |
-| 4 | Gilgeous-Alexander 108 (85 / 27) | Antetokounmpo 98 (117 / -17) |
-| 5 | Doncic 92 (81 / 10) | Doncic 97 (151 / -54) |
-| 6 | Leonard 84 (57 / 30) | Leonard 89 (107 / -17) |
-| 7 | F. Wagner 80 (27 / 56) | Haliburton 82 (111 / -29) |
-| 8 | Towns 75 (43 / 33) | Curry 80 (117 / -36) |
+| 3 | Antetokounmpo 111 (92 / 22) | Gilgeous-Alexander 102 (145 / -39) |
+| 4 | Gilgeous-Alexander 108 (85 / 27) | Antetokounmpo 97 (115 / -16) |
+| 5 | Doncic 92 (81 / 10) | Doncic 97 (149 / -53) |
+| 6 | Leonard 84 (57 / 30) | Leonard 89 (109 / -18) |
+| 7 | F. Wagner 80 (27 / 56) | Haliburton 81 (111 / -29) |
+| 8 | Towns 75 (43 / 33) | Curry 81 (119 / -37) |
 | 9 | Curry 72 (55 / 18) | Clingan 69 (34 / 33) |
 | 10 | Holmgren 71 (32 / 39) | Towns 68 (71 / -2) |
 | 11 | Queta 67 (12 / 55) | F. Wagner 67 (18 / 51) |
-| 12 | Embiid 66 (60 / 3) | Ball 65 (60 / 3) |
+| 12 | Embiid 66 (60 / 3) | Irving 65 (49 / 9) |
 
 Each cell is the rating, then its box part and plus-minus part. Neemias Queta goes from 11th to 19th, at 56, with a box part of 15 and a plus-minus part of 41. The stars' box parts grow and their plus-minus parts turn negative: it is now the part of a player's adjusted scoreline his box score doesn't explain, measured against a prior twice as strong.
 
@@ -127,7 +127,7 @@ Fitting box-score weights to plus-minus is how Box Plus/Minus is built (https://
 
 ## Limits
 
-- **The fitted weights don't see what a center does without a box-score line either.** On 29 November 2026 Queta's box line is at the 80th percentile by Game Score and the 76th by the fitted weights. He moves down because version 6 leans harder on the box score, not because the weights rate him lower.
+- **The fitted weights don't see what a center does without a box-score line either.** On 29 November 2026 Queta's box line is at the 81st percentile by Game Score and the 79th by the fitted weights. He moves down because version 6 leans harder on the box score, not because the weights rate him lower.
 - **A linear fit can't weigh a play differently by role.** A block or a rebound counts the same for a center as for a guard.
 - **The target is shrunk toward 0,** which flattens the fitted weights a little.
 - **The ranges for the box prior and ridge came from scoring every season,** through v5-bpm's choices. That is the only way a later season reaches an earlier season's settings.
