@@ -122,10 +122,15 @@ test("a player who isn't ranked now says why: no game lately, short of the minut
   assert.deepEqual(playerView(w, 6).rank, { kind: "unranked", why: "season" });
 });
 
-test("his value splits into a times his box rating, a times the rest of his rating, and what the games moved, on the latest day", () => {
+test("his value splits into box score, plus-minus against 1x his box rating, and what the games moved, on the latest day", () => {
   const ratings = (now: number, later: number) => ({ athletes: [2], start: Float64Array.of(0), after: new Map([["2026-11-13", Float64Array.of(now)], ["2026-11-20", Float64Array.of(later)]]) });
-  const parts = partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 2, 10, "2026-11-14")!;
-  assert.ok(Math.abs(parts.box - 2 * parts.onCourt) < 1e-9, "box rating 2 against an on-court part of 3 - 2 = 1");
-  assert.ok(Math.abs(parts.box + parts.onCourt + parts.games - 10) < 1e-9, "the three make up his value");
+  // Without a prior shift (boxShare = 1): box 2 against on-court 3 - 2 = 1.
+  const raw = partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 2, 10, "2026-11-14", 1)!;
+  assert.ok(Math.abs(raw.box - 2 * raw.onCourt) < 1e-9, "box rating 2 against an on-court part of 3 - 2 = 1");
+  // Under V6 (boxPrior = 2): a star whose raw on-court is negative against 2x box (all 1.5, box 2) still shows positive plus-minus against 1x box.
+  const v6 = partsOf({ all: ratings(1.5, 9), box: ratings(2, 9) }, 2, 10, "2026-11-14")!;
+  assert.ok(v6.box > 0 && v6.onCourt > 0, "positive box and positive plus-minus when plus-minus exceeds 1x box");
+  assert.ok(Math.abs(v6.box + v6.onCourt + v6.games - 10) < 1e-9, "the three make up his value");
+  assert.deepEqual(waterfall(v6).steps.map((s) => s.label), ["Box score", "Plus-minus", "Team results"]);
   assert.equal(partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 99, 10, "2026-11-14"), null, "no box rating, no breakdown");
 });
