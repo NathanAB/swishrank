@@ -200,7 +200,7 @@ const MIN_BAR = 0.6;
 /** The breakdown as a waterfall on one scale: each part a step from where the last ended, the rating a bar from zero. */
 export function waterfall(p: Parts): { zero: number; steps: { label: string; v: number; text: string; bar: Bar }[]; total: Bar } {
   let at = 0;
-  const spans = ([["Box score", p.box], ["On court", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
+  const spans = ([["Box score", p.box], ["Plus-minus", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
     const span = [at, at + v] as const;
     at += v;
     return { label, v, span };

@@ -10,12 +10,12 @@ Version 6 is judged by `docs/adr/0002-versions-are-judged-on-past-seasons.md`: e
 
 ## Why
 
-Version 5's player ratings were good for pricing games and poor for ranking players. On 29 November 2026 it rated Neemias Queta 11th in the league, at 67, two places behind Stephen Curry: a box part of 12 and an on-court part of 55. Two things caused it.
+Version 5's player ratings were good for pricing games and poor for ranking players. On 29 November 2026 it rated Neemias Queta 11th in the league, at 67, two places behind Stephen Curry: a box part of 12 and a plus-minus part of 55. Two things caused it.
 
-- **Game Score barely sees defense.** It credits a block at 0.7 and a defensive rebound at 0.3 points, and nothing for what a center does without a box-score line. For such players the on-court rating carries nearly all of the value, and it is the noisiest part of the model.
-- **The on-court rating splits credit between teammates loosely, and the game test barely sees the split.** Five players share every stint. Their total is well measured, and how it divides between players who share the floor is not. A game's chance needs the total, so rating one teammate too high and another too low by the same amount leaves the chance as it was.
+- **Game Score barely sees defense.** It credits a block at 0.7 and a defensive rebound at 0.3 points, and nothing for what a center does without a box-score line. For such players the plus-minus rating carries nearly all of the value, and it is the noisiest part of the model.
+- **The plus-minus rating splits credit between teammates loosely, and the game test barely sees the split.** Five players share every stint. Their total is well measured, and how it divides between players who share the floor is not. A game's chance needs the total, so rating one teammate too high and another too low by the same amount leaves the chance as it was.
 
-A test that does see the split is how well each player's rating at the start of a season predicts that season's stints, where lineups mix differently than in the seasons rated (The stint test, below). On it, version 5's on-court rating was pulled too weakly toward the box rating, and Game Score was a weaker box rating than weights fitted to plus-minus.
+A test that does see the split is how well each player's rating at the start of a season predicts that season's stints, where lineups mix differently than in the seasons rated (The stint test, below). On it, version 5's plus-minus rating was pulled too weakly toward the box rating, and Game Score was a weaker box rating than weights fitted to plus-minus.
 
 ## The box weights
 
@@ -52,15 +52,15 @@ Out of sample, a season's own plus-minus correlates with the fitted per-36 score
 `scripts/candidates/v6.ts` chooses version 6's settings for a season from the seasons before it, as version 5's search does (`docs/model-v5.md`, How the settings are chosen), over:
 
 - what a player's centre counts of his box rating, from 0.08 to 0.40 in steps of 0.04 (0.08 of a Game Score rating in versions 4 and 5);
-- the on-court ridge, from 1,500, 3,000, 6,000 and 12,000 possessions;
+- the plus-minus ridge, from 1,500, 3,000, 6,000 and 12,000 possessions;
 - the half-life, from 365, 730 and 1,460 days;
 - the box prior, from 1, 1.5, 2 and 3;
-- the on-court weight, from 0 to 0.30 in steps of 0.02;
+- the plus-minus weight, from 0 to 0.30 in steps of 0.02;
 - SIGMA and the early widening, by maximum likelihood, for each combination.
 
 The grid is version 5's, widened where the first search with these box weights (v5-bpm, Every idea tried below) chose its edge: a box prior of 1.5, its largest, in every season, and a ridge of 6,000, its largest, in five of seven. A box prior of 0.5, which it never chose, is left out.
 
-`V6` in `src/lib/v6.ts` holds the settings chosen from every finished season on file, 2015-16 to 2025-26, which are the ones the site runs: the box rating counted at 0.24, ridge 3,000, half-life 365 days, box prior 2, on-court weight 0.14, SIGMA 3.202, early widening 1.22 and a fill of -0.45. As in version 5, the search refits the on-court rating after every 7th game day and the site after every game day. `npm run backtest:v5` fails when `V6` differs from what `scripts/candidates/v6.ts` chooses.
+`V6` in `src/lib/v6.ts` holds the settings chosen from every finished season on file, 2015-16 to 2025-26, which are the ones the site runs: the box rating counted at 0.24, ridge 3,000, half-life 365 days, box prior 2, plus-minus weight 0.14, SIGMA 3.202, early widening 1.22 and a fill of -0.45. As in version 5, the search refits the plus-minus rating after every 7th game day and the site after every game day. `npm run backtest:v5` fails when `V6` differs from what `scripts/candidates/v6.ts` chooses.
 
 Season by season, the search chose a box prior of 2 or 3, a ridge of 3,000 or 6,000, and a box count of 0.24 or 0.28. It never chose a ridge of 12,000, and chose the largest box prior, 3, in two of seven seasons. The choice from every finished season sits inside the grid on every setting.
 
@@ -80,14 +80,14 @@ Version 5 itself scores -0.0031 against version 4. The control says about half o
 
 ## The stint test
 
-For each season from 2016-17 to 2026-27, every player's centre on the day before its first game, `a` times his box rating plus `weight` times his on-court part, predicts each of its stints' margins per 100 possessions as the home five's centres less the away five's, times one fitted scale, plus one fitted home term. The score is the weighted R² over every stint, each weighted by its possessions, times 1,000. Higher is better. `scripts/prototype-display-rating.ts` runs it.
+For each season from 2016-17 to 2026-27, every player's centre on the day before its first game, `a` times his box rating plus `weight` times his plus-minus part, predicts each of its stints' margins per 100 possessions as the home five's centres less the away five's, times one fitted scale, plus one fitted home term. The score is the weighted R² over every stint, each weighted by its possessions, times 1,000. Higher is better. `scripts/prototype-display-rating.ts` runs it.
 
 | Player centre at a season's start | Score |
 | --- | --- |
 | Game Score's box rating alone | 4.203 |
 | Fitted box rating alone | 4.648 |
 | Version 5 | 5.345 |
-| Version 5 with on-court ridge 3,000 | 5.405 |
+| Version 5 with plus-minus ridge 3,000 | 5.405 |
 | The control at its chosen settings | 5.395 |
 | v5-bpm at its chosen settings | 5.582 |
 | Version 6 | 5.560 |
@@ -113,7 +113,7 @@ Player ratings move most. Game chances move little: over the seasons scored, ver
 | 11 | Queta 67 (12 / 55) | F. Wagner 67 (18 / 51) |
 | 12 | Embiid 66 (60 / 3) | Ball 65 (60 / 3) |
 
-Each cell is the rating, then its box part and on-court part. Neemias Queta goes from 11th to 19th, at 56, with a box part of 15 and an on-court part of 41. The stars' box parts grow and their on-court parts turn negative: the on-court part is now the part of a player's plus-minus his box score doesn't explain, measured against a prior twice as strong.
+Each cell is the rating, then its box part and plus-minus part. Neemias Queta goes from 11th to 19th, at 56, with a box part of 15 and a plus-minus part of 41. The stars' box parts grow and their plus-minus parts turn negative: it is now the part of a player's adjusted scoreline his box score doesn't explain, measured against a prior twice as strong.
 
 The Teams tab's history splits each day's change into the team's Result and its players. Version 6 shifts more between the two on a refit, so a handful of finished-season games show a Result up to 3 points against how the game went, where version 5's ran 2 at most (`src/lib/ledger.test.ts`).
 
