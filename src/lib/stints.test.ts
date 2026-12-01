@@ -224,6 +224,38 @@ test("a summary with malformed play-by-play still gives its box score and names"
   assert.deepEqual(fromSummary({ boxscore: { players: [] } }).box, { ok: true, value: {} });
 });
 
+test("a side ESPN left blank in the box score is rebuilt from the play-by-play, and one too far from its final score is left out", () => {
+  const blank = { home: HOME.map(([a]): Line => [a, "--"]), away: AWAY.map(([a]): Line => [a, "--"]) };
+  const plays: P[] = [
+    [1, "12:00", "Jumpball", [11, 21], 0, 0],
+    [1, "6:00", "Jump Shot", [11, 12], 2, 0, ["1", 2, true, 2]],
+    [1, "6:00", "Substitution", [16, 15], 2, 0],
+    [1, "5:00", "Jump Shot", [21, 13], 2, 0, ["2", 3, false, 0]],
+    [1, "4:59", "Offensive Rebound", [22], 2, 0],
+    [1, "4:00", "Bad Pass\nTurnover", [22, 14], 2, 0],
+    [1, "3:00", "Shooting Foul", [14, 23], 2, 0],
+    [1, "3:00", "Free Throw - 1 of 2", [23], 2, 1, ["2", 1, true, 0]],
+    [1, "3:00", "Free Throw - 2 of 2", [23], 2, 1, ["2", 1, false, 0]],
+    [1, "2:00", "Defensive Rebound", [11], 2, 1],
+    [1, "1:00", "Technical Foul", [16], 2, 1],
+    [1, "0.0", "End Period", [], 2, 1],
+    ...REST,
+  ];
+  const game = summary(plays, blank);
+  const zero = (a: number, min: number) => [a, min, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  // [athlete, MIN, PTS, FGM, FGA, FTM, FTA, OREB, DREB, AST, STL, BLK, TO, PF]; 15 left at 6:00 for 16.
+  const home = [[11, 48, 2, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0], [12, 48, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], [13, 48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], [14, 48, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], zero(15, 6), zero(16, 42)];
+  const away = [[21, 48, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [22, 48, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], [23, 48, 1, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0], zero(24, 48), zero(25, 48)];
+  assert.deepEqual(fromSummary(game).box, { ok: true, value: { HOM: home, AWY: away } });
+  // The away side's final score of 13 is 12 from its rebuilt 1 point; the feed's 3 is within the record's 10.
+  game.header!.competitions![0].competitors![1].score = "13";
+  assert.deepEqual(fromSummary(game).box, { ok: true, value: { HOM: home } });
+  // A side with a box score keeps ESPN's lines.
+  const filled = summary(plays, { away: blank.away });
+  assert.equal(fromSummary(filled).box.ok && fromSummary(filled).box.value.HOM?.[0][1], 48);
+  assert.deepEqual(fromSummary(filled).box.ok && fromSummary(filled).box.value.HOM?.[0].slice(2), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+});
+
 const final = (id: string, hs: number, as: number): Game => ({ id, t: "2026-11-01T00:00Z", home: "HOM", away: "AWY", hs, as, final: true, neutral: false, note: null });
 
 test("the refresh asks again for a final game without a box score, without a record, or whose record misses the final score", () => {
