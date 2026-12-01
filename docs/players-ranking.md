@@ -12,19 +12,19 @@ The players page ranks players by value a game: the rating points a player adds 
   - or any of its last 3, so a player back from an injury counts again at once;
   - and everyone before his team's first game of a season.
 
-Ranking by rating per 48 alone stretched a 20-minute bench role to 48 minutes and kept injured players ranked on old form. On 29 November 2026 it had Neemias Queta 11th and Alex Caruso 16th.
+Ranking by rating per 48 alone stretched a 20-minute bench role to 48 minutes and kept injured players ranked on old form. On 29 November 2026 it had Neemias Queta 11th under version 5 (19th under version 6) and Alex Caruso 16th under version 6.
 
 ## How it was checked
 
 `npm run expert-check` sets the ranking beside expert judgments: All-NBA and MVP votes for 2016-17 to 2025-26, on each regular season's last day, and nine of The Ringer's Top 100 lists from April 2023 to November 2026, each on its own day. Experts are a check, never a target: no weight or setting was fitted to them. They point at players worth a look, and a look led to two of the ranking's rules (the season reset and the last-3 rule below), each justified by what availability means and tested on its own. A player ranked far from every expert view is a bug, a real disagreement, or a case the data can't settle. The data and their sources are in `scripts/expert-lists/`.
 
-Agreement, as Spearman's rank correlation over each list's players, value a game against rating per 48 (measured 1 December 2026):
+Agreement, as Spearman's rank correlation over each list's players, value a game against rating per 48 (measured 1 December 2026, after the 2015-18 box-score fill):
 
 | List | Rating per 48 | Value a game |
 | --- | --- | --- |
-| All-NBA points, 10 seasons, median | 0.58 | 0.62 |
+| All-NBA points, 10 seasons, median | 0.57 | 0.61 |
 | Ringer Top 100, 9 lists, median | 0.61 | 0.70 |
-| Ringer, 20 November 2026 | 0.61 | 0.71 |
+| Ringer, 20 November 2026 | 0.62 | 0.71 |
 
 Value a game agrees better in 16 of the 19 lists.
 
@@ -32,7 +32,7 @@ Value a game agrees better in 16 of the 19 lists.
 
 Each of these was a bug, and each is fixed. Each fix has a test that fails without it.
 
-- **Missing box scores.** No box score was on file for any game involving New Orleans or Chicago in 2015-16 to 2017-18, about 13% of those seasons' games. Anthony Davis, Jimmy Butler and DeMarcus Cousins were unrated in seasons they made All-NBA. Being filled in a separate branch, not yet merged. Until it lands, the check still flags Davis and Butler in 2016-17 and 2017-18, and version 6's settings were chosen on the gapped seasons.
+- **Missing box scores.** No box score was on file for any game involving New Orleans or Chicago in 2015-16 to 2017-18, about 13% of those seasons' games. Anthony Davis, Jimmy Butler and DeMarcus Cousins were unrated in seasons they made All-NBA. Rebuilt 504 blank games from the play-by-play (`playsBox` in `src/lib/stints.ts`) and added `src/lib/box-coverage.test.ts` to fail on any new gap. Davis, Butler and Cousins are now ranked and unflagged in 2016-17 and 2017-18, and version 6 was rescored on the complete data (`docs/model-v6.md`).
 - **Last season's injuries carried over the summer.** A player hurt at the end of a season stayed unranked until he had played 5 games of the next. Luka Doncic and Victor Wembanyama were unranked at preseason samples experts had in their top 12. Team games now count from each season's first.
 - **Players back from injury stayed unranked.** Jalen Brunson, back for the last games of 2024-25 and named to the All-NBA second team, was unranked at season's end. A player who has played any of his team's last 3 games is ranked again.
 - **The check misread the season's end.** It treated a regular season's last day as the next season's preseason, and ranked injured players such as Stephen Curry in 2019-20 (5 games). Fixed in the check.
@@ -40,52 +40,50 @@ Each of these was a bug, and each is fixed. Each fix has a test that fails witho
 
 ## What remains, and why
 
-After those fixes, 56 flags remain across the 19 lists. On-off below is a team's net points per 100 possessions with the player on the floor, less with him off: raw, before adjusting for teammates, with no error bars. A season of on-off swings by several points on noise alone, so it points one way or the other, and settles nothing on its own.
+After those fixes, 52 flags remain across the 19 lists. On-off below is a team's net points per 100 possessions with the player on the floor, less with him off: raw, before adjusting for teammates, with no error bars. A season of on-off swings by several points on noise alone, so it points one way or the other, and settles nothing on its own.
 
-**The experts rank him far above us, and his on-off gives them little support.**
+**The experts rank him far above us, and his on-off gives them little support (19 flags).**
 
 | Player | Season | Ours | Theirs | On-off |
 | --- | --- | --- | --- | --- |
-| Jaylen Brown | 2022-23 to 2026-27 | 117th to 223rd | All-NBA 2nd team twice, Ringer 10th to 25th | -3.3, -5.9, +1.4, -3.5 |
-| DeMar DeRozan | 2016-17 | 95th | All-NBA 3rd team | -7.5 |
-| Jalen Williams | 2024-25, 2025-26 | 67th to 109th | All-NBA 3rd team, Ringer 15th to 25th | -4.6, +1.0 |
-| De'Aaron Fox | 2022-23 | 70th | All-NBA 3rd team | -1.4 |
-| Devin Booker | 2021-22 | 31st | MVP voting 4th | +1.5 |
-| Paolo Banchero | 2024-25 | 122nd | Ringer 19th, 23rd | +2.0 |
+| Jaylen Brown | 2022-23 to 2026-27 | 116th to 223rd | All-NBA 2nd team twice, Ringer 10th to 25th | -3.3, -5.9, +1.4, -3.5 |
+| DeMar DeRozan | 2016-17 | 103rd | All-NBA 3rd team | -7.5 |
+| Jalen Williams | 2024-25, 2025-26 | 67th, 92nd | All-NBA 3rd team, Ringer 25th | -4.6, +1.0 |
+| De'Aaron Fox | 2022-23 | 71st | All-NBA 3rd team | -1.4 |
+| Devin Booker | 2021-22 | 29th | MVP voting 4th | +1.5 |
+| Paolo Banchero | 2024-25 | 124th, 132nd | Ringer 19th, 23rd | +2.0 |
 | Jalen Johnson | 2025-26 | 57th | All-NBA 3rd team | +2.1 |
 
-**The experts rank him far above us, and his on-off backs them.** Here our ranking may be too low:
+**The experts rank him far above us, and his on-off backs them (11 flags).** Here our ranking may be too low:
 - **Pascal Siakam** (2019-20): 79th, against the All-NBA 2nd team, with an on-off of +5.3.
-- **Evan Mobley** (2023-24 to 2025-26): 76th to 115th, against the All-NBA 2nd team in 2024-25 and the Ringer's 13th to 24th. His on-off was +2.5, +1.9 and +5.5.
-- **Jamal Murray** (2023-24 to 2026-27): 76th to 138th, against the Ringer's 15th to 23rd. His raw on-off is +3.2, +16.0 and +6.4. Split by Nikola Jokic, the evidence runs both ways:
+- **Evan Mobley** (2024-25 to 2026-27 preseason): 78th to 87th, against the All-NBA 2nd team in 2024-25 and the Ringer's 13th to 24th. His on-off was +2.5, +1.9 and +5.5 across 2023-24 to 2025-26.
+- **Jamal Murray** (2023-24 to 2026-27): 76th to 133rd, against the All-NBA 3rd team in 2025-26 and the Ringer's 15th to 23rd. His raw on-off is +3.2, +16.0 and +6.4. Split by Nikola Jokic, the evidence runs both ways:
   - With Jokic on, adding Murray is worth +2.8, +1.6 and +4.9 per 100, about an average starter, which is where his rating sits.
   - Without Jokic, Murray-led lineups beat lineups with neither of them by 19.9 per 100 in 2024-25 (-3.9 against -23.8), but lost to them in 2023-24 (-12.9 against -9.4).
 
 The plus-minus adjustment gives part of a team's success to teammates, and for these three the split may be wrong. The data on file can't say which.
 
-**We rank him far above the experts, and his on-off backs us:**
-- Kyle Lowry (+14.5) and Mike Conley (+10.6) in 2016-17;
+**We rank him far above the experts, and his on-off backs us (9 flags):**
+- Kyle Lowry (+14.5) in 2016-17;
 - Kemba Walker (+9.3) in 2017-18;
 - James Harden (+3.1) in 2021-22;
-- Walker Kessler (+6.6) in 2022-23;
-- Neemias Queta (+8.5), VJ Edgecombe (+4.0) and Jimmy Butler (+8.4, 1,182 minutes) in 2025-26.
+- Walker Kessler (+6.6) in 2022-23 (2 flags);
+- Neemias Queta (+8.5, 2 flags), VJ Edgecombe (+4.0) and Jimmy Butler III (+8.4, 1,182 minutes) in 2025-26.
 
-**We rank him far above the experts, and his on-off doesn't back us.** Joel Embiid was 11th by us in April 2025 against the Ringer's 81st, after 19 games and 574 minutes with an on-off of -5.3. His rank rests on his box score and earlier seasons. The Ringer was weighing his health, which the ranking doesn't see.
+**We rank him far above the experts, and his on-off doesn't back us (1 flag).** Joel Embiid was 18th by us in October 2025 and left off the Ringer's list, after 19 games and 574 minutes in 2024-25 with an on-off of -5.3. His rank rests on his box score and earlier seasons. The Ringer was weighing his health, which the ranking doesn't see.
 
-**Availability.** These come from the two lists ranking at different times or counting injuries differently:
-- **Out injured mid-season:** we don't rank them, and the experts keep them. Kawhi Leonard and Giannis Antetokounmpo, and Victor Wembanyama after his 2024-25 season ended.
-- **Out for the season ahead:** we rank them before it starts, and the experts leave them out. Tyrese Haliburton, Fred VanVleet, Kyrie Irving and Jayson Tatum at the start of 2025-26. The model has no injury information before a season starts.
-- **Too few games for voters,** before the 65-game rule: Paul George (31 games) in 2021-22, Karl-Anthony Towns (50) in 2020-21, and Stephen Curry (5) in 2019-20.
-
-**The data gap.** Anthony Davis and Jimmy Butler in 2016-17 and 2017-18, as above.
+**Availability (12 flags).** These come from the two lists ranking at different times or counting injuries differently:
+- **Out injured mid-season or late-season (4 flags):** we don't rank them, and the experts keep them. Stephen Curry at the end of 2017-18 (All-NBA 3rd team, missed Golden State's final 10 regular-season games and played 4 of their last 20), Victor Wembanyama in April 2025 after his season ended, Giannis Antetokounmpo in April 2026 and Kawhi Leonard in November 2026.
+- **Out for the season ahead, or returning from a missed season (5 flags):** we rank players before a season starts with no injury information, and leave them unranked after a full missed season. Tyrese Haliburton (ranked 11th by us in October 2025 before missing 2025-26, then unranked in October 2026 while the Ringer put him 17th), Jayson Tatum, Fred VanVleet and Kyrie Irving in October 2025.
+- **Too few games for voters, before the 65-game rule (3 flags):** Stephen Curry (5 games) in 2019-20, Karl-Anthony Towns (50) in 2020-21 and Paul George (31) in 2021-22.
 
 ## Is the model wrong about high-usage players?
 
 The first group runs one way: the experts rate high-usage scorers above us. The model can be tested on that directly.
 
-Take each season's ratings on the day before its first game, and use them to predict that season's lineup-by-lineup margins. Add the player's usage from the season before (field-goal attempts, free-throw attempts and turnovers per 36 minutes), and let the data choose its weight on 2016-17 to 2021-22. Then score it on 2022-23 to 2026-27.
+Take each season's ratings on the day before its first game, and use them to predict that season's lineup-by-lineup margins. Add the player's usage from the season before (field-goal attempts, free-throw attempts and turnovers per 36 minutes), and let the data choose its weight on 2016-17 to 2021-22. Then score it on 2022-23 to 2026-27, with a 2,000-resample weekly block bootstrap over the 148 test weeks for 95% intervals.
 
-The usage term doesn't help. Weighted R² × 1,000 on the later seasons was 5.885 without it, 5.883 with usage and 5.877 with assists. There's no interval on these, and the measure explains under 1% of a lineup's margin, so this test can't detect a gap. It doesn't prove there isn't one. Splitting each rating back into its box-score and plus-minus parts scored 5.887, a hair better, and wasn't followed up.
+None of the extra terms helps. Weighted out-of-sample R² × 1,000 (1 − SSE/SST) on the test seasons is 5.902 for version 6 alone, 5.901 with usage (difference -0.001 [-0.024, +0.021]), 5.902 with assists (difference -0.001 [-0.008, +0.008]) and 5.888 when splitting each rating back into its box-score and plus-minus parts (difference -0.014 [-0.085, +0.053]). The 95% interval for usage runs up to +0.021 over the 148 test weeks, small relative to version 6's +0.250 [+0.155, +0.348] correlation-squared gain over version 5 across all 353 weeks, though a small effect inside that interval cannot be ruled out.
 
 ## Limits
 
