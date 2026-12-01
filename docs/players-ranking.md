@@ -12,7 +12,7 @@ The players page ranks players by value a game: the rating points a player adds 
   - or any of its last 3, so a player back from an injury counts again at once;
   - and everyone before his team's first game of a season.
 
-Ranking by rating per 48 alone stretched a 20-minute bench role to 48 minutes and kept injured players ranked on old form. On 29 November 2026 it had Neemias Queta 11th and Alex Caruso 16th.
+Ranking by rating per 48 alone stretched a 20-minute bench role to 48 minutes and kept injured players ranked on old form. On 29 November 2026 it had Neemias Queta 11th under version 5 (19th under version 6) and Alex Caruso 16th under version 6.
 
 ## How it was checked
 
@@ -83,7 +83,7 @@ The first group runs one way: the experts rate high-usage scorers above us. The 
 
 Take each season's ratings on the day before its first game, and use them to predict that season's lineup-by-lineup margins. Add the player's usage from the season before (field-goal attempts, free-throw attempts and turnovers per 36 minutes), and let the data choose its weight on 2016-17 to 2021-22. Then score it on 2022-23 to 2026-27, with a 2,000-resample weekly block bootstrap over the 148 test weeks for 95% intervals.
 
-None of the extra terms helps. Weighted R² × 1,000 on the test seasons is 5.902 for version 6 alone, 5.901 with usage (difference -0.001 [-0.024, +0.021]), 5.902 with assists (difference -0.001 [-0.008, +0.008]) and 5.888 when splitting each rating back into its box-score and plus-minus parts (difference -0.014 [-0.085, +0.053]). Any gain on next season's lineups from a usage term is bounded below 0.021, less than a tenth of version 6's +0.250 [+0.155, +0.348] gain over version 5 on the same measure. Because next season's lineup R² is under 1%, a small effect inside that interval cannot be ruled out.
+None of the extra terms helps. Weighted out-of-sample R² × 1,000 (1 − SSE/SST) on the test seasons is 5.902 for version 6 alone, 5.901 with usage (difference -0.001 [-0.024, +0.021]), 5.902 with assists (difference -0.001 [-0.008, +0.008]) and 5.888 when splitting each rating back into its box-score and plus-minus parts (difference -0.014 [-0.085, +0.053]). The 95% interval for usage runs up to +0.021 over the 148 test weeks, small relative to version 6's +0.250 [+0.155, +0.348] correlation-squared gain over version 5 across all 353 weeks, though a small effect inside that interval cannot be ruled out.
 
 ## Limits
 
