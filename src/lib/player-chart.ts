@@ -18,6 +18,8 @@ export type ChartData = PlayerTimeline & { teams: Record<Abbr, TeamLook>; links:
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isTotal = (v: unknown): v is number | null => v === null || typeof v === "number";
 const isStint = (v: unknown): v is [number, Abbr] => Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "string";
+const isOutList = (v: unknown, n: number): v is number[] =>
+  Array.isArray(v) && v.every((k) => typeof k === "number" && Number.isInteger(k) && k >= 0 && k < n);
 
 /** The page's fetched table, checked whole, or null when it is not one. */
 export function parseChartData(raw: unknown): ChartData | null {
@@ -27,8 +29,8 @@ export function parseChartData(raw: unknown): ChartData | null {
     isRecord(s) && typeof s.id === "string" && typeof s.label === "string" && typeof s.from === "number" && typeof s.to === "number" ? [{ id: s.id, label: s.label, from: s.from, to: s.to }] : [],
   );
   const players = raw.players.flatMap((p) =>
-    isRecord(p) && typeof p.id === "number" && typeof p.name === "string" && Array.isArray(p.total) && p.total.length === days.length && p.total.every(isTotal) && Array.isArray(p.stints) && p.stints.every(isStint)
-      ? [{ id: p.id, name: p.name, total: p.total, stints: p.stints }]
+    isRecord(p) && typeof p.id === "number" && typeof p.name === "string" && Array.isArray(p.total) && p.total.length === days.length && p.total.every(isTotal) && Array.isArray(p.stints) && p.stints.every(isStint) && (p.out === undefined || isOutList(p.out, days.length))
+      ? [{ id: p.id, name: p.name, total: p.total, stints: p.stints, ...(p.out?.length ? { out: p.out } : {}) }]
       : [],
   );
   const teams = Object.entries(raw.teams).flatMap(([a, t]) => (isRecord(t) && typeof t.short === "string" && typeof t.tint === "string" ? [[a, { short: t.short, tint: t.tint }] as const] : []));
@@ -73,6 +75,10 @@ export const firstFull = memo((t: PlayerTimeline) => Math.max(0, t.days.findInde
 
 /** The player ranked first at sample `i`, from the first full sample on. */
 export const leaderAt = (t: PlayerTimeline, i: number): ChartPlayer | undefined => (i < firstFull(t) ? undefined : ranking(t, i)[0]);
+
+const outSet = memo((p: ChartPlayer) => new Set(p.out));
+/** Whether `p` is ranked while out at sample `i`. */
+export const isOut = (p: ChartPlayer, i: number): boolean => outSet(p).has(i);
 
 /** The team a player was on at sample `i`: his stint then, or his first before it. */
 export function teamAt(p: ChartPlayer, i: number): Abbr | undefined {
@@ -146,29 +152,42 @@ export function nearest(f: Frame, share: number): number {
   return best;
 }
 
-/** One stretch of a player's line: the team he played for then, and its points as an SVG points list. */
-export type Segment = { team: Abbr | undefined; points: string };
+/** One stretch of a player's line: the team he played for then, whether he was out, and its points as an SVG points list. */
+export type Segment = { team: Abbr | undefined; out: boolean; points: string };
 
 /**
- * A player's line over a frame, cut where he has no rating; with `byTeam`, also cut where he changes team, the two
- * stretches sharing the point where he changed so the line stays whole.
+ * A player's line over a frame, cut where he has no rating and where he moves between playing and out; with `byTeam`,
+ * also cut where he changes team, neighbouring stretches sharing their transition point so the line stays whole.
  */
 export function segments(p: ChartPlayer, f: Frame, byTeam = true): Segment[] {
-  const out: { team: Abbr | undefined; pts: string[] }[] = [];
-  let run: (typeof out)[number] | null = null;
+  const res: { team: Abbr | undefined; out: boolean; pts: string[] }[] = [];
+  let run: (typeof res)[number] | null = null;
+  let prevPt: string | null = null;
   for (let i = f.from; i <= f.to; i++) {
     const v = p.total[i];
     if (v === null) {
       run = null;
+      prevPt = null;
       continue;
     }
     const team = byTeam ? teamAt(p, i) : undefined;
+    const absent = isOut(p, i);
     const pt = `${f.x(i).toFixed(1)},${f.y(v).toFixed(1)}`;
-    if (run && run.team !== team) run.pts.push(pt);
-    if (!run || run.team !== team) out.push((run = { team, pts: [] }));
-    run.pts.push(pt);
+    if (!run) {
+      res.push((run = { team, out: absent, pts: [pt] }));
+    } else if (run.team !== team || run.out !== absent) {
+      if (!run.out && absent) {
+        res.push((run = { team, out: true, pts: prevPt ? [prevPt, pt] : [pt] }));
+      } else {
+        run.pts.push(pt);
+        res.push((run = { team, out: absent, pts: [pt] }));
+      }
+    } else {
+      run.pts.push(pt);
+    }
+    prevPt = pt;
   }
-  return out.map((s) => ({ team: s.team, points: s.pts.join(" ") }));
+  return res.map((s) => ({ team: s.team, out: s.out, points: s.pts.join(" ") }));
 }
 
 /** An unbroken stretch of samples, `from` to `to`, with one player first in every one. */
@@ -257,7 +276,10 @@ const fit = (steps: readonly number[]) => (steps.length ? ` data-fit="${steps.jo
 
 /** Every kept player's line in grey, one polyline per stretch: the league-lines file's and the plot's background. */
 export const greyLines = (t: PlayerTimeline, f: Frame) =>
-  t.players.flatMap((p) => segments(p, f, false)).map((s) => `<polyline vector-effect="non-scaling-stroke" points="${s.points}"/>`).join("");
+  t.players
+    .flatMap((p) => segments(p, f, false))
+    .map((s) => `<polyline${s.out ? ' class="out" stroke-dasharray="4 3" stroke-opacity="0.65"' : ""} vector-effect="non-scaling-stroke" points="${s.points}"/>`)
+    .join("");
 
 /** The league-lines file (src/pages/players/lines.svg.ts): the default range's grey lines, which the page draws through <use>. */
 export const linesFile = (t: PlayerTimeline) =>
@@ -314,8 +336,8 @@ const nameCell = (link: string | undefined, html: string) => (link ? `<a class="
 export type DayView = {
   i: number;
   date: string;
-  /** The No. 1: his name, his team's short name and line colour, his points a game over replacement and the month his run at No. 1 began. */
-  lead: { name: string; link: string | undefined; team: string; tint: string; total: string; since: string };
+  /** The No. 1: his name, his team's short name and line colour, his points a game over replacement, when his run at No. 1 began, and whether he is out. */
+  lead: { name: string; link: string | undefined; team: string; tint: string; total: string; since: string; out: boolean };
   figures: { label: string; value: string }[];
   /** The top five's full lines, worst first so the best draws on top. */
   lines: string;
@@ -323,7 +345,7 @@ export type DayView = {
   marks: string;
   /** The day's line, across the plot as a share in percent. */
   at: string;
-  board: { id: number; tint: string; row: string }[];
+  board: { id: number; tint: string; out: boolean; row: string }[];
   /** The strip's run that holds the day, or -1. */
   run: number;
 };
@@ -348,23 +370,29 @@ export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number)
   return {
     i,
     date: dayWithYear(d.days[i]),
-    lead: { name: lead.name, link: d.links[lead.id], team: lt.short, tint: lt.tint, total: rating(best), since },
+    lead: { name: lead.name, link: d.links[lead.id], team: lt.short, tint: lt.tint, total: rating(best), since, out: isOut(lead, i) },
     figures: [
       { label: "Value a game", value: rating(best) },
       { label: "Lead over No. 2", value: second ? signed(Math.round(best) - Math.round(second.total[i]!)) : "–" },
       { label: "No. 1 since", value: since },
       { label: "Total weeks at No. 1", value: String(Math.round(weeksAtTop(d, lead, i))) },
     ],
-    lines: [...five].reverse().flatMap((p) => segments(p, f).map((s) => `<polyline class="hl" style="--tint:${look(d, s.team).tint}" points="${s.points}"/>`)).join(""),
+    lines: [...five]
+      .reverse()
+      .flatMap((p) => segments(p, f).map((s) => `<polyline class="hl${s.out ? " out" : ""}" style="--tint:${look(d, s.team).tint}" points="${s.points}"/>`))
+      .join(""),
     marks: five.map((p, k) => {
       const tint = look(d, teamAt(p, i)).tint;
-      return `<i class="dot" style="left:${pct(x)};top:${ys[k].toFixed(1)}px;--tint:${tint}"></i><span class="lab${flip ? " flip" : ""}" style="left:${pct(x)};top:${ly[k].toFixed(1)}px"><b>${k + 1}</b> ${esc(surname(p.name))}</span>`;
+      const absent = isOut(p, i);
+      return `<i class="dot${absent ? " out" : ""}" style="left:${pct(x)};top:${ys[k].toFixed(1)}px;--tint:${tint}"></i><span class="lab${flip ? " flip" : ""}${absent ? " out" : ""}" style="left:${pct(x)};top:${ly[k].toFixed(1)}px"><b>${k + 1}</b> ${esc(surname(p.name))}</span>`;
     }).join(""),
     at: pct(x),
     board: top.map((p, k) => {
       const t = look(d, teamAt(p, i));
+      const absent = isOut(p, i);
       const bar = Math.max(0, (p.total[i]! / best) * 100).toFixed(1);
-      return { id: p.id, tint: t.tint, row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `${esc(p.name)}<i>${esc(t.short)}</i>`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.total[i]!)}</b>` };
+      const badge = absent ? `<em class="out">Out</em>` : "";
+      return { id: p.id, tint: t.tint, out: absent, row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `${esc(p.name)}<i>${esc(t.short)}</i>${badge}`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.total[i]!)}</b>` };
     }),
     run: runs.findIndex((r) => r.from <= i && i <= r.to),
   };

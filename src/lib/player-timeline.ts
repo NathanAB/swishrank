@@ -10,7 +10,7 @@ import { ranking } from "./player-chart.ts";
 import { ledger } from "./player-total.ts";
 import type { Athlete } from "./players.ts";
 
-/** A player as the players page draws him: what it ranks him by, and his teams. */
+/** A player as the players page draws him: what it ranks him by, his teams, and the samples where he is out. */
 export type ChartPlayer = {
   id: Athlete;
   name: string;
@@ -18,6 +18,8 @@ export type ChartPlayer = {
   total: (number | null)[];
   /** [sample, team] at his first sample and wherever his team changes. */
   stints: [number, Abbr][];
+  /** Sorted sample indices where he is ranked while out (lib/player-total.ts AVAILABLE.out). Omitted when empty. */
+  out?: number[];
 };
 
 export type TimelinePlayer = ChartPlayer & {
@@ -56,6 +58,7 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
   const values = new Map<Athlete, (number | null)[]>();
   const totals = new Map<Athlete, (number | null)[]>();
   const stints = new Map<Athlete, [number, Abbr][]>();
+  const outs = new Map<Athlete, number[]>();
   const book = ledger();
 
   const sample = (day: string, fit: Fit) => {
@@ -67,6 +70,7 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
       series[i] = book.rated(a) ? hundredth(r) : null;
       const g = total.get(a) ?? null;
       (totals.get(a) ?? totals.set(a, []).get(a)!)[i] = g === null ? null : hundredth(g);
+      if (g !== null && book.out(a)) (outs.get(a) ?? outs.set(a, []).get(a)!).push(i);
       const t = book.team(a);
       const own = stints.get(a) ?? stints.set(a, []).get(a)!;
       if (t !== undefined && own.at(-1)?.[1] !== t) own.push([i, t]);
@@ -95,13 +99,17 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
   return {
     days,
     seasons: spans,
-    players: [...values].map(([id, series]) => ({
-      id,
-      name: nameOf(id) ?? `Player ${id}`,
-      v: Array.from({ length: days.length }, (_, i) => series[i] ?? null),
-      total: Array.from({ length: days.length }, (_, i) => totals.get(id)?.[i] ?? null),
-      stints: stints.get(id) ?? [],
-    })),
+    players: [...values].map(([id, series]) => {
+      const injured = outs.get(id);
+      return {
+        id,
+        name: nameOf(id) ?? `Player ${id}`,
+        v: Array.from({ length: days.length }, (_, i) => series[i] ?? null),
+        total: Array.from({ length: days.length }, (_, i) => totals.get(id)?.[i] ?? null),
+        stints: stints.get(id) ?? [],
+        ...(injured?.length ? { out: injured } : {}),
+      };
+    }),
   };
 }
 
