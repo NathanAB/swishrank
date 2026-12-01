@@ -63,3 +63,24 @@ test("a player is rated from 500 career minutes, and only rated players count to
   // Player 1: (20 + 10) × 100 / 48 = 62.5.
   assert.deepEqual(totals(book, [[1, 20], [2, -10], [3, -50]]), { 1: 62.5, 2: 0 });
 });
+
+test("a new season resets who is available: everyone before his team's first game, then a quarter of its games so far", () => {
+  // Last season, A played days 1 to 40; player 1 played 60 minutes a game and stopped after day 10 (injured), player 2
+  // played every game, player 3 (rated 0) is replacement. A new season starts: before A plays, player 1 is ranked
+  // again, 40 x 60 / 48 = 50.
+  const book = ledger();
+  feed(book, 40, (d) => [...(d <= 10 ? [{ abbr: "A", athlete: 1, minutes: 60 }] : []), { abbr: "A", athlete: 2, minutes: 30 }, { abbr: "A", athlete: 3, minutes: 30 }]);
+  assert.equal(totals(book, [[1, 40], [2, 20], [3, 0]])[1], null);
+  book.season();
+  assert.equal(totals(book, [[1, 40], [2, 20], [3, 0]])[1], 50);
+  // A plays days 101 to 104 without player 1: he needs 1 of the 4 (a quarter), and has none.
+  for (const d of range(101, 104)) book.game(day(d), [{ abbr: "A", athlete: 2, minutes: 30 }, { abbr: "A", athlete: 3, minutes: 30 }]);
+  assert.equal(totals(book, [[1, 40], [2, 20], [3, 0]])[1], null);
+  // He plays day 105: 1 of A's 5 games, and he needs ceil(5 / 4) = 2.
+  book.game(day(105), [{ abbr: "A", athlete: 1, minutes: 30 }, { abbr: "A", athlete: 2, minutes: 30 }, { abbr: "A", athlete: 3, minutes: 30 }]);
+  assert.equal(totals(book, [[1, 40], [2, 20], [3, 0]])[1], null);
+  // And day 106: 2 of A's 6, enough for ceil(6 / 4) = 2. His last 12 games average (10 x 60 + 2 x 30) / 12 = 55
+  // minutes: 40 x 55 / 48 = 45.83.
+  book.game(day(106), [{ abbr: "A", athlete: 1, minutes: 30 }, { abbr: "A", athlete: 2, minutes: 30 }, { abbr: "A", athlete: 3, minutes: 30 }]);
+  assert.equal(totals(book, [[1, 40], [2, 20], [3, 0]])[1], 45.83);
+});

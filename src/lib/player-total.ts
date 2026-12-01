@@ -12,8 +12,10 @@ export const REPLACEMENT_RANKS = [301, 400] as const;
 /** A player's load is his minutes per game over this many of his most recent games, on any team and in any season. */
 export const LOAD_GAMES = 20;
 /**
- * He is available while his RECENT-th most recent game is no older than his current team's TEAM_GAMES-th most recent:
- * a short injury keeps him ranked, a long absence doesn't, and a trade is judged by date.
+ * He is available while he has played RECENT of his current team's last TEAM_GAMES games this season, counted by date,
+ * or a quarter of them while the team has played fewer: a short injury keeps him ranked, a long absence doesn't, a trade
+ * is judged by date, and before his team's first game of a season everyone is available, so an injury that ended last
+ * season doesn't carry into the next.
  */
 export const AVAILABLE = { recent: 5, teamGames: 20 } as const;
 
@@ -33,6 +35,8 @@ export type Played = { abbr: Abbr; athlete: Athlete; minutes: number };
 export type Ledger = {
   /** One game on `day`, YYYY-MM-DD, fed in date order: each side with a line has played it, and each line's player for that side. */
   game(day: string, lines: readonly Played[]): void;
+  /** Starts a season: teams' games so far stop counting toward who is available. */
+  season(): void;
   /** Puts a player on a team before his first game for it, as a season's opening night does. */
   join(athlete: Athlete, team: Abbr): void;
   /** The team he last played for, or joined since. */
@@ -52,7 +56,7 @@ export function ledger(): Ledger {
   const teams = new Map<Athlete, Abbr>();
   /** Each player's most recent LOAD_GAMES games, oldest first. */
   const recent = new Map<Athlete, { day: string; minutes: number }[]>();
-  /** Each team's most recent TEAM_GAMES game days, oldest first. */
+  /** Each team's most recent TEAM_GAMES game days this season, oldest first. */
   const teamDays = new Map<Abbr, string[]>();
   const keep = <T>(list: T[], item: T, n: number) => {
     list.push(item);
@@ -61,11 +65,10 @@ export function ledger(): Ledger {
 
   const rated = (a: Athlete) => (minutes.get(a) ?? 0) >= MIN_MINUTES;
   const available = (a: Athlete) => {
-    const games = recent.get(a) ?? [];
-    if (games.length < AVAILABLE.recent) return false;
     const days = teamDays.get(teams.get(a) ?? "") ?? [];
-    const mark = days.at(-AVAILABLE.teamGames) ?? days[0];
-    return mark === undefined || games[games.length - AVAILABLE.recent].day >= mark;
+    if (!days.length) return true;
+    const needed = Math.ceil((days.length * AVAILABLE.recent) / AVAILABLE.teamGames);
+    return (recent.get(a) ?? []).filter((g) => g.day >= days[0]).length >= needed;
   };
   const load = (a: Athlete) => {
     const games = recent.get(a) ?? [];
@@ -85,6 +88,7 @@ export function ledger(): Ledger {
         keep(games, { day, minutes: l.minutes }, LOAD_GAMES);
       }
     },
+    season: () => teamDays.clear(),
     join: (a, team) => void teams.set(a, team),
     team: (a) => teams.get(a),
     rated,

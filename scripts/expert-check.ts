@@ -50,9 +50,15 @@ function ratedOn(id: string, day: string): Rated[] {
   const fit = fitOf(id).filter((d) => d.day <= day).at(-1)?.after;
   if (!fit) return [];
   const book = ledger();
-  for (const s of ids.slice(0, ids.indexOf(id) + 1)) for (const g of played.get(s)!) if (g.day <= day) book.game(g.day, g.lines);
+  for (const s of ids.slice(0, ids.indexOf(id) + 1)) {
+    book.season();
+    for (const g of played.get(s)!) if (g.day <= day) book.game(g.day, g.lines);
+  }
   const next = played.get(ids[ids.indexOf(id) + 1] ?? "");
-  if (next?.length && next[0].day > day) for (const g of [...next].reverse()) for (const l of g.lines) book.join(l.athlete, l.abbr);
+  if (next?.length && next[0].day > day) {
+    book.season();
+    for (const g of [...next].reverse()) for (const l of g.lines) book.join(l.athlete, l.abbr);
+  }
   const rates = new Map([...fit.v].map(([a, v]) => [a, v * SCALE]));
   return [...book.totals(rates)].map(([a, total]) => ({ id: a, name: names[a] ?? `Player ${a}`, rate: rates.get(a)!, total }));
 }

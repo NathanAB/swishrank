@@ -81,6 +81,7 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
     // Before a season's first game a player is on the team he first plays for in it.
     const first = new Map<Athlete, Abbr>();
     for (const { games } of fitted) for (const { game } of games) for (const l of linesOf(game.id)) if (!first.has(l.athlete)) first.set(l.athlete, l.abbr);
+    book.season();
     for (const [a, t] of first) book.join(a, t);
     const from = days.length;
     sample(addDays(fitted[0].day, -1), fitted[0].before);
