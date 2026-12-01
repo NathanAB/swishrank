@@ -6,7 +6,8 @@ import type { PlayerTimeline, TimelinePlayer } from "./player-timeline.ts";
 import type { BoxLine } from "./players.ts";
 
 const days = ["2026-10-19", "2026-11-12", "2026-11-13", "2026-11-14"];
-const p = (id: number, v: (number | null)[], stints: [number, string][] = [[0, "A"]]): TimelinePlayer => ({ id, name: `P${id}`, v, stints });
+/** A player rated `v` at each sample, ranked by points a game over replacement `total`, his rating unless given. */
+const p = (id: number, v: (number | null)[], total = v): TimelinePlayer => ({ id, name: `P${id}`, v, total, stints: [[0, "A"]] });
 // Twelve fillers rated 50 down to 39 at every sample, so every sample has a full list and the top twelve are known.
 const fillers = Array.from({ length: 12 }, (_, k) => p(100 + k, days.map(() => 50 - k)));
 const full: PlayerTimeline = {
@@ -20,23 +21,25 @@ const full: PlayerTimeline = {
     p(5, [null, null, null, null]), // a rookie short of the minutes to be rated, who has played this season
     p(6, [null, null, null, null]), // never rated and no game this season
     p(4, [null, null, 45.4, 45.4]), // tied with player 1 at the last sample
+    p(7, [70, 70, 70, 70], [null, null, null, null]), // the best rating, but never ranked: he has not played lately
   ],
 };
 // The players page keeps those ever in the top twelve: the fillers and players 1 and 4.
 const kept: PlayerTimeline = { ...full, players: full.players.filter((x) => x.id >= 100 || x.id === 1 || x.id === 4) };
 
-test("a player's rank is among everyone rated at the last sample, ties sharing a place, not among the players page's table", () => {
+test("a player's rank is by points a game over replacement among everyone ranked at the last sample, ties sharing a place, not among the players page's table", () => {
   const s = standings(full);
   assert.deepEqual(s.get(1), { rank: 6, of: 15 });
   assert.deepEqual(s.get(4), { rank: 6, of: 15 });
   assert.deepEqual(s.get(2), { rank: 15, of: 15 }, "ranked though the players page never kept him");
   assert.equal(s.get(3), undefined, "no rating at the last sample, no rank");
+  assert.equal(s.get(7), undefined, "the best rating, but not ranked: no rank, and not counted");
 });
 
 test("the players with a page are everyone ever rated and everyone who has played this season", () => {
   const line = (athlete: number): BoxLine => [athlete, 12, 4, 2, 5, 0, 0, 1, 2, 1, 0, 0, 1, 2];
   const ids = pageIds({ full, box: { season: "2026-27", games: { g1: { A: [line(5)] } } } });
-  assert.deepEqual([...ids].sort((a, b) => a - b), [1, 2, 3, 4, 5, ...fillers.map((f) => f.id)]);
+  assert.deepEqual([...ids].sort((a, b) => a - b), [1, 2, 3, 4, 5, 7, ...fillers.map((f) => f.id)]);
 });
 
 test("a sample shows his place only while he is in the top twelve", () => {
@@ -97,6 +100,7 @@ test("a player with no rating this season gets his last and best ratings and no 
   const w: PlayerWorld = { full, kept, model: model({ A: [], B: [] }, { A: 1000, B: 1000 }), box, ratings: undefined };
   const v = playerView(w, 3);
   assert.equal(v.now, null);
+  assert.deepEqual(v.rank, { kind: "unranked", why: "season" });
   assert.deepEqual(v.last, { day: "2026-11-13", value: 30 });
   assert.deepEqual(v.peak, { day: "2026-10-19", value: 30 });
   assert.equal(v.worth, null);
@@ -106,7 +110,16 @@ test("a player with no rating this season gets his last and best ratings and no 
 
 test("a player rated now gets his rank, and his change this season from the pre-opening sample as both show rounded", () => {
   const w: PlayerWorld = { full, kept, model: model({ A: [], B: [] }, { A: 1000, B: 1000 }), box, ratings: undefined };
-  assert.deepEqual(playerView(w, 2).now, { value: -14, rank: 15, of: 15, change: -4 });
+  assert.deepEqual(playerView(w, 2).now, { value: -14, change: -4 });
+  assert.deepEqual(playerView(w, 2).rank, { kind: "ranked", total: -14, rank: 15, of: 15 });
+});
+
+test("a player who isn't ranked now says why: no game lately, short of the minutes, or no game this season", () => {
+  const withRookie = { ...box, games: { ...box.games, g1: { A: [line(2, 31), line(5, 8)] } } };
+  const w: PlayerWorld = { full, kept, model: model({ A: [], B: [] }, { A: 1000, B: 1000 }), box: withRookie, ratings: undefined };
+  assert.deepEqual(playerView(w, 7).rank, { kind: "unranked", why: "lately" });
+  assert.deepEqual(playerView(w, 5).rank, { kind: "unranked", why: "minutes" });
+  assert.deepEqual(playerView(w, 6).rank, { kind: "unranked", why: "season" });
 });
 
 test("his value splits into a times his box rating, a times the rest of his rating, and what the games moved, on the latest day", () => {

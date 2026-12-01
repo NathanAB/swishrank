@@ -1,5 +1,5 @@
-// One player's page (src/pages/players/[player].astro), worked out from what the site already computes: his rating at
-// every sample of the timeline walk (lib/player-timeline.ts walkTimeline, which keeps every player, not only the
+// One player's page (src/pages/players/[player].astro), worked out from what the site already computes: his rating and
+// his points a game over replacement at every sample of the timeline walk (lib/player-timeline.ts walkTimeline, which keeps every player, not only the
 // players page's top 12), the current season's model (lib/elo.ts compute) for his team and what he is worth to it, and
 // the season's inputs for what his value is made of and his games.
 import { dayKey, ELO_PER_SIGMA, PARAMS, type Abbr, type Season } from "./elo.ts";
@@ -43,11 +43,16 @@ export type GameRow = {
   change: number | null;
 };
 
+/** Why a player isn't ranked now: short of MIN_MINUTES, no game lately (lib/player-total.ts), or none this season. */
+export type Unranked = "minutes" | "lately" | "season";
+
 export type PlayerView = {
   id: Athlete;
   name: string;
-  /** His rating, rank and change since the season's pre-opening sample, as the two show rounded, while he has a value in the latest fit. */
-  now: { value: number; rank: number; of: number; change: number | null } | null;
+  /** His rating, per 48, and its change since the season's pre-opening sample, as the two show rounded, while he has one in the latest fit. */
+  now: { value: number; change: number | null } | null;
+  /** His points a game over replacement and his place among everyone ranked by it at the latest sample, or why he has none. */
+  rank: { kind: "ranked"; total: number; rank: number; of: number } | { kind: "unranked"; why: Unranked };
   /** His last sample with a rating, for a player out of the league. */
   last: { day: string; value: number } | null;
   peak: { day: string; value: number } | null;
@@ -78,14 +83,14 @@ const memo = <K extends object, V>(make: (k: K) => V) => {
 const byId = memo((t: PlayerTimeline) => new Map(t.players.map((p) => [p.id, p])));
 
 /**
- * Each player's place among everyone rated at the table's last sample: every player with MIN_MINUTES career minutes and
- * a value in the latest fit. Equal ratings share a place.
+ * Each player's place among everyone ranked at the table's last sample by points a game over replacement: every player
+ * with MIN_MINUTES career minutes and a value in the latest fit who has played lately. Equal totals share a place.
  */
 export const standings = memo((t: PlayerTimeline) => {
   const at = t.days.length - 1;
-  const rated = t.players.filter((p) => p.v[at] !== null).sort((a, b) => b.v[at]! - a.v[at]!);
+  const ranked = t.players.filter((p) => p.total[at] !== null).sort((a, b) => b.total[at]! - a.total[at]!);
   const out = new Map<Athlete, { rank: number; of: number }>();
-  rated.forEach((p, k) => out.set(p.id, { rank: k > 0 && rated[k - 1].v[at] === p.v[at] ? out.get(rated[k - 1].id)!.rank : k + 1, of: rated.length }));
+  ranked.forEach((p, k) => out.set(p.id, { rank: k > 0 && ranked[k - 1].total[at] === p.total[at] ? out.get(ranked[k - 1].id)!.rank : k + 1, of: ranked.length }));
   return out;
 });
 
@@ -98,7 +103,7 @@ export const pageIds = (w: Pick<PlayerWorld, "full" | "box">): Athlete[] => {
   return w.full.players.filter((p) => played.has(p.id) || p.v.some((v) => v !== null)).map((p) => p.id);
 };
 
-/** His samples with a rating, each with his place when the players page's table ranks him in its top KEEP_TOP. */
+/** His samples with a rating, each with his place when the players page's table ranks him in its top KEEP_TOP that day. */
 export function seriesOf(p: TimelinePlayer, full: PlayerTimeline, kept: PlayerTimeline): Sample[] {
   const ranked = byId(kept).get(p.id);
   const from = firstFull(kept);
@@ -171,13 +176,15 @@ export function playerView(w: PlayerWorld, id: Athlete): PlayerView {
   const season = w.full.seasons.at(-1)!;
   const place = standings(w.full).get(id);
   const value = p.v[at];
+  const total = p.total[at];
   const opening = p.v[season.from];
   const log = gameLog(w.model, w.box, w.full, p);
   const best = series.reduce<Sample | undefined>((b, s) => (b === undefined || s[1] > b[1] ? s : b), undefined);
   return {
     id,
     name: p.name,
-    now: value !== null && place ? { value, rank: place.rank, of: place.of, change: opening === null ? null : Math.round(value) - Math.round(opening) } : null,
+    now: value === null ? null : { value, change: opening === null ? null : Math.round(value) - Math.round(opening) },
+    rank: total !== null && place ? { kind: "ranked", total, rank: place.rank, of: place.of } : { kind: "unranked", why: value !== null ? "lately" : log.length ? "minutes" : "season" },
     last: value === null && series.length ? { day: series.at(-1)![0], value: series.at(-1)![1] } : null,
     peak: best ? { day: best[0], value: best[1] } : null,
     worth: worthOf(w.model, id, log.at(-1)?.team),
