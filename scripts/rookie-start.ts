@@ -279,7 +279,7 @@ table(["Rule", "Games", "Version 4 log loss", "Minus version 4 [95%]", "Verdict"
   const lastDay = finalDays(data).at(-1)?.day;
   say(`### ${CURRENT}'s rookies\n\nThe 15 with the most minutes through ${lastDay}. Starting level is the box rating's start against 2025-26's mean of ${f2(mean)} per 36; value is what the site shows, Elo points per 48 minutes, from the latest fit with the site's SIGMA.\n`);
   const start = (rule: Parameters<typeof levelOf>[0], a: Athlete) => s2((levelOf(rule)(a, CURRENT) ?? REPLACEMENT) - mean);
-  const value = (v: Map<Athlete, number>, a: Athlete) => Math.round((v.get(a) ?? 0) * scale);
+  const value = (v: ReadonlyMap<Athlete, number>, a: Athlete) => Math.round((v.get(a) ?? 0) * scale);
   table(["Player", "Team", "Pick", "Age", "Minutes", "Start, version 4", "Start, pick and age", "Start, two-step", "Value, version 4", "Value, pick and age", "Value, two-step"], top.map(([a, { m, team }]) => {
     const d = draft[a];
     const age = ageOf(a, CURRENT);
