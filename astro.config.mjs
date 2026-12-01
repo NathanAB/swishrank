@@ -4,7 +4,11 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig, fontProviders } from 'astro/config';
 import { lastmod, listed } from './src/lib/sitemap.ts';
 
-const publicSans = { provider: fontProviders.google(), name: 'Public Sans', weights: [400, 500, 600, 700] };
+const publicSans = {
+  provider: fontProviders.google(),
+  name: 'Public Sans',
+  weights: /** @type {[number, ...number[]]} */ ([400, 500, 600, 700]),
+};
 
 // The pages that only redirect an old URL to its new page, in every season that had them: graph.astro,
 // fixtures.astro, results/ and teams/index.astro under src/pages/[...season]/.
@@ -15,6 +19,7 @@ const BUILT_AT = new Date();
 // The start of a built page, which holds its robots and canonical tags; the sitemap is written after the pages.
 // Astro's default outDir.
 const OUT = new URL('./dist', import.meta.url);
+/** @param {string} pathname */
 function head(pathname) {
   const file = new URL(`${OUT.href}${pathname}index.html`);
   if (!existsSync(file)) return '';

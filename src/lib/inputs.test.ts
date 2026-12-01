@@ -9,6 +9,7 @@ import { fixture } from "./fixtures.ts";
 import { modelInputs, type OnCourt, type SeasonFiles } from "./inputs.ts";
 import { onCourtRatings } from "./on-court.ts";
 import { boxRatings, lineups, parseBox, type BoxLine, type BoxRatings, type Lineup } from "./players.ts";
+import type { Preseason } from "./preseason.ts";
 import type { RosterRule } from "./roster-lineups.ts";
 import { newcomers } from "./rookies.ts";
 import { parseStints, type Stint } from "./stints.ts";
@@ -40,7 +41,7 @@ const box = {
     3: { A: roster(10, 22), C: roster(30, 20) }, 4: { B: roster(20, 22), D: roster(40, 14) },
   },
 };
-const preseason = { season, games: 82, totals: { A: 55, B: 46, C: 38, D: 25 }, source: "test" };
+const preseason: Preseason = { season, games: 82, totals: { A: 55, B: 46, C: 38, D: 25 }, source: "test" };
 const inputs = modelInputs([{ data, box, preseason }]).get(season)!;
 const model = compute(data, inputs);
 
@@ -139,7 +140,7 @@ test("a season without preseason totals seeds each team at 0.7 times its last te
 test("a team without a total is seeded from the season before, a team new to the league at the average, and a total for a team with no games is ignored", () => {
   const totals = { A: 50, B: 40, C: 30, Z: 60 };
   const centres = nextSeason(["A", "B", "C", "D", "N"], { season: "2027-28", games: 82, totals, source: "test" }).get("2027-28")!.centres!;
-  const raw = { ...Object.fromEntries(Object.entries(totals).map(([a, w]) => [a, PARAMS.seed.scale * (w / 82 - 0.5)])), D: PARAMS.seed.carry * lastParts().D, N: 0 };
+  const raw: Record<string, number> = { ...Object.fromEntries(Object.entries(totals).map(([a, w]) => [a, PARAMS.seed.scale * (w / 82 - 0.5)])), D: PARAMS.seed.carry * lastParts().D, N: 0 };
   const mean = (raw.A + raw.B + raw.C + raw.D + raw.N) / 5;
   assert.deepEqual(Object.keys(centres), ["A", "B", "C", "D", "N"]);
   for (const a of Object.keys(centres)) near(centres[a], raw[a as keyof typeof raw] - mean, a);

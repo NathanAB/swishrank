@@ -64,7 +64,7 @@ async function summaryOf(season: string, id: string, cache: string | undefined):
 async function rebuild(season: string, cache: string | undefined): Promise<string> {
   const finals = (JSON.parse(await readFile(new URL(`src/data/games/${season}.json`, ROOT), "utf8")) as SeasonData).games.filter((g) => g.final);
   const file = new URL(`${season}.json`, OUT_DIR);
-  const before = await readFile(file, "utf8").then((text) => parseStints(JSON.parse(text), season), (err) => {
+  const before: SeasonStints = await readFile(file, "utf8").then((text) => parseStints(JSON.parse(text), season), (err) => {
     if (err.code === "ENOENT") return { season, games: {} };
     throw err;
   });
