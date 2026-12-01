@@ -3,7 +3,7 @@
 // refresh. The rebuild is the version 5 prototype's (branch prototype/model-v5, scripts/research/pbp/stints.py).
 import { boxLines, playerNames, type EspnSummary } from "./espn.ts";
 import type { Game } from "./elo.ts";
-import type { Athlete, SeasonBox } from "./players.ts";
+import type { Athlete, BoxLine, SeasonBox } from "./players.ts";
 
 /**
  * Ten players' time on the floor together: each side's athletes, sorted ascending, the seconds, each side's points,
@@ -331,12 +331,73 @@ const attempt = <T>(f: () => T): Outcome<T> => {
   }
 };
 
-/** What the refresh saves from one game's summary. The box score and the record each fail on their own. */
-export const fromSummary = (summary: EspnSummary) => ({
-  names: playerNames(summary),
-  box: attempt(() => boxLines(summary)),
-  stints: attempt(() => stints(summary)),
-});
+/**
+ * Box lines rebuilt from the play-by-play, for each team whose box score ESPN left blank: every player's minutes from
+ * `game`, and his counts from the plays that name him; a turnover's second name is the stealer's. Rebuilt for 87
+ * games of 2015-16 to 2017-18 that ESPN gives both for, 87% of player lines come out exact, free throws always, and
+ * every other stat within 2.5%. The early 2015-16 feeds lack up to 11 made shots a game, so a side whose rebuilt points
+ * are more than MOST_POINTS_OFF from its final score is left out, as a blank side is from boxLines: 4 sides of 174.
+ */
+export function playsBox(summary: EspnSummary, game: readonly Stint[]): SeasonBox["games"][string] {
+  const real = boxLines(summary);
+  const ids = sideIds(summary);
+  const final = finalScore(summary);
+  const lines = new Map<Athlete, BoxLine>();
+  const add = (athlete: Athlete | undefined, stat: number, n = 1) => {
+    if (athlete === undefined) return;
+    const line = lines.get(athlete) ?? [athlete, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    line[stat] += n;
+    lines.set(athlete, line);
+  };
+  for (const [home, away, seconds] of game) for (const a of [...home, ...away]) add(a, 1, seconds / 60);
+  for (const p of summary.plays ?? []) {
+    const type = (p.type?.text ?? "").replaceAll("\n", " ");
+    const [a, b] = (p.participants ?? []).map((x) => athleteOf(x.athlete?.id) ?? undefined);
+    if (p.shootingPlay && type.includes("Free Throw")) {
+      add(a, 6);
+      if (p.scoringPlay) { add(a, 5); add(a, 2); }
+    } else if (p.shootingPlay) {
+      add(a, 4);
+      if (p.scoringPlay) { add(a, 3); add(a, 2, p.scoreValue === 3 ? 3 : 2); add(b, 9); }
+      else add(b, 11);
+    } else if (type === "Offensive Rebound") add(a, 7);
+    else if (type === "Defensive Rebound") add(a, 8);
+    else if ((type.includes("Turnover") || type === "Traveling") && !type.startsWith("No ")) {
+      add(a, 12);
+      add(b, 10);
+    } else if (/Foul|Charge|Block/.test(type) && !/Technical|Turnover|^No /.test(type)) {
+      add(a, 13);
+      if (type.startsWith("Double Personal")) add(b, 13);
+    }
+  }
+  const out: SeasonBox["games"][string] = {};
+  for (const team of summary.boxscore?.players ?? []) {
+    const abbr = team.team.abbreviation, side = SIDES.find((s) => ids[s] === team.team.id);
+    if (!side) continue;
+    if (real[abbr]) {
+      out[abbr] = real[abbr];
+      continue;
+    }
+    const listed = new Set(team.statistics?.flatMap((g) => g.athletes ?? []).map((x) => athleteOf(x.athlete?.id)));
+    const rebuilt = [...lines.values()].filter((l) => listed.has(l[0])).map((l): BoxLine => [l[0], Math.round(l[1]), ...l.slice(2)] as BoxLine).filter((l) => l[1] > 0);
+    const points = rebuilt.reduce((t, l) => t + l[2], 0);
+    if (rebuilt.length && Math.abs(points - final[side]) <= MOST_POINTS_OFF) out[abbr] = rebuilt;
+  }
+  return out;
+}
+
+/**
+ * What the refresh saves from one game's summary. The box score and the record each fail on their own, except that a
+ * side ESPN left blank in the box score is rebuilt from the record (playsBox), so it fails with the record.
+ */
+export const fromSummary = (summary: EspnSummary) => {
+  const record = attempt(() => stints(summary));
+  return {
+    names: playerNames(summary),
+    box: attempt(() => (record.ok ? playsBox(summary, record.value) : boxLines(summary))),
+    stints: record,
+  };
+};
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
