@@ -5,8 +5,8 @@
 // rating's (src/lib/box-weights.ts perGameScore).
 import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
-import { modelInputs } from "../../src/lib/inputs.ts";
-import { scaled, SEARCH, versionBpm } from "./v5-bpm.ts";
+import { modelInputs, scaled } from "../../src/lib/inputs.ts";
+import { SEARCH, versionBpm } from "./v5-bpm.ts";
 
 const draft = JSON.parse(readFileSync(new URL("../../src/data/draft.json", import.meta.url), "utf8")) as DraftFile;
 

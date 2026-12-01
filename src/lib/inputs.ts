@@ -49,6 +49,19 @@ export function withOnCourt(box: BoxRatings, residual: BoxRatings, weight: numbe
   return { athletes: box.athletes, start: mix(box.start, residual.start), after: new Map([...box.after].map(([day, b]) => [day, mix(b, residual.after.get(day))])) };
 }
 
+/** Box ratings times `k`. */
+export const scaled = (b: BoxRatings, k: number): BoxRatings => ({ athletes: b.athletes, start: b.start.map((x) => k * x), after: new Map([...b.after].map(([d, v]) => [d, v.map((x) => k * x)])) });
+
+/**
+ * A season's ratings when a player's centre counts `a` times his box rating, not PARAMS.players.a times, plus `weight`
+ * times his on-court residual, fitted around the box rating as given. PARAMS.players.a stays, so the box rating is
+ * scaled by a / PARAMS.players.a; `boxRatings` is the scaled box rating alone, for the history ledger.
+ */
+export const mixed = (box: BoxRatings, residual: BoxRatings | undefined, a: number, weight: number) => {
+  const b = scaled(box, a / PARAMS.players.a);
+  return { ratings: residual && weight ? withOnCourt(b, residual, weight) : b, boxRatings: b };
+};
+
 /** Each team's team part after a season's last game day, or its seed when the season has no final game. */
 const lastTeamParts = (data: SeasonData, inputs: ModelInputs): Record<Abbr, number> => fitModel(data, inputs).at(-1)?.after.r ?? inputs.centres ?? {};
 

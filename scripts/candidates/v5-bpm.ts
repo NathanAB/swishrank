@@ -8,9 +8,9 @@
 // priced as the site prices, refitted every game day with roster-based lineups at the fill chosen from the same seasons.
 import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
-import { EARLY, fitModel, PARAMS, phi, seasonRule } from "../../src/lib/elo.ts";
+import { EARLY, fitModel, phi, seasonRule } from "../../src/lib/elo.ts";
 import { fitBoxWeights, learnedBoxRatings, type BoxWeights, type WeightSeason } from "../../src/lib/box-weights.ts";
-import { modelInputs, withOnCourt, type OnCourt } from "../../src/lib/inputs.ts";
+import { mixed, modelInputs, scaled, type OnCourt } from "../../src/lib/inputs.ts";
 import { onCourtRatings, onCourtWalk, type OnCourtRule, type OnCourtWalk } from "../../src/lib/on-court.ts";
 import { parseBox, type BoxRatings, type SeasonBox } from "../../src/lib/players.ts";
 import type { RosterRule } from "../../src/lib/roster-lineups.ts";
@@ -76,19 +76,6 @@ export const learned = (seasons: readonly Season[]): Map<string, BoxRatings> =>
 export type BoxOf = (seasons: readonly Season[]) => Map<string, BoxRatings>;
 /** A box rating the candidate can run on: the candidate's name with it, its label in the settings, and its ratings. */
 export type BoxRule = { name: string; label: string; of: BoxOf };
-
-/** Box ratings times `k`. */
-export const scaled = (b: BoxRatings, k: number): BoxRatings => ({ athletes: b.athletes, start: b.start.map((x) => k * x), after: new Map([...b.after].map(([d, v]) => [d, v.map((x) => k * x)])) });
-
-/**
- * The model's ratings for a season: a player's centre is `a` times his new box rating plus `weight` times his on-court
- * residual. PARAMS.players.a stays, so the box rating is scaled by a / PARAMS.players.a, and the on-court residual is
- * fitted around the unscaled one.
- */
-export const mixed = (box: BoxRatings, residual: BoxRatings | undefined, a: number, weight: number) => {
-  const b = scaled(box, a / PARAMS.players.a);
-  return { ratings: residual && weight ? withOnCourt(b, residual, weight) : b, boxRatings: b };
-};
 
 /** Seasons the search has fitted, oldest first: rows with every centre 0, at A0 alone, and at A0 with each rule at PROBE. */
 type Searched = { seasons: Season[]; zero: Row[][]; base: Row[][]; rules: { walk: OnCourtWalk; probe: Row[][] }[] };
