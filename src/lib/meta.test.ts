@@ -100,3 +100,30 @@ test("a per-season track record description handles played seasons with Vegas, w
     "How SwishRank's pre-game win chances score in the 2026–27 NBA season.",
   );
 });
+
+test("structuredData emits SportsEvent, SportsTeam, Person, and compare breadcrumb when entity details are supplied", () => {
+  const url = (route: Route) => `https://swishrank.com${routePath(route)}`;
+  const now = { id: "2026-27", current: true };
+  const game = { t: "2026-12-03T00:00Z", home: "PHI", away: "DEN", neutral: false };
+  const gameLd = structuredData({ kind: "game", season: now, game }, { label: "2026–27" }, "Nuggets at 76ers", url, {
+    game: { awayName: "Denver Nuggets", homeName: "Philadelphia 76ers", startDate: game.t, final: false, awayScore: null, homeScore: null },
+  });
+  assert.equal(gameLd.length, 2);
+  assert.equal((gameLd[1] as { "@type": string })["@type"], "SportsEvent");
+
+  const teamLd = structuredData({ kind: "team", season: now, abbr: "OKC" }, { label: "2026–27" }, "Oklahoma City Thunder", url, {
+    team: { name: "Oklahoma City Thunder" },
+  });
+  assert.equal(teamLd.length, 2);
+  assert.equal((teamLd[1] as { "@type": string })["@type"], "SportsTeam");
+
+  const playerLd = structuredData({ kind: "player", id: 3112335, name: "Nikola Jokić" }, { label: "2026–27" }, "Nikola Jokić", url, {
+    player: { name: "Nikola Jokić", teamName: "Denver Nuggets" },
+  });
+  assert.equal(playerLd.length, 2);
+  assert.equal((playerLd[1] as { "@type": string })["@type"], "Person");
+
+  const compareLd = structuredData({ kind: "compare" }, { label: "2026–27" }, "Compare NBA players", url);
+  assert.equal(compareLd.length, 1);
+  assert.equal((compareLd[0] as { "@type": string })["@type"], "BreadcrumbList");
+});

@@ -53,3 +53,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy.yml --ref main -f source=report
+      # Optional: posts breaking >= 4% win-probability injury swings to Bluesky / Discord when secrets are set.
+      - name: Post breaking injury-swing alerts (if configured)
+        if: steps.commit.outputs.pushed == 'true'
+        continue-on-error: true
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -n "$BLUESKY_HANDLE" ] || [ -n "$DISCORD_WEBHOOK_URL" ]; then
+            node scripts/injury-alerts.ts --post
+          fi
+      # Optional: posts breaking >= 4% win-probability injury swings to X via Composio only when opted in.
+      - name: Post breaking injury-swing alerts to X (Composio)
+        if: steps.commit.outputs.pushed == 'true' && vars.SWISHRANK_AUTOPOST_X == 'true'
+        continue-on-error: true
+        env:
+          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+        run: node scripts/injury-alerts.ts --post

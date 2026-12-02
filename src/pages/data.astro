@@ -1,0 +1,117 @@
+---
+// Open NBA Data & Feeds (/data/): documents SwishRank's free, CORS-enabled JSON endpoints, daily RSS feed,
+// and /llms.txt so journalists, Substack writers, analysts, and developers can cite and build on the data.
+import Panel from "../components/Panel.astro";
+import Base from "../layouts/Base.astro";
+import { DATA_DESCRIPTION, DATA_TITLE } from "../lib/meta.ts";
+import { href, withBase } from "../lib/routes.ts";
+import { currentSeason } from "../lib/season.ts";
+
+const season = currentSeason();
+const base = (Astro.site?.href ?? "https://swishrank.com/").replace(/\/$/, "");
+const feeds = [
+  {
+    name: "Team Elo ratings",
+    path: "/api/ratings.json",
+    cadence: "Daily + every 30 min on game days",
+    what: "All 30 NBA teams with current Elo rating, rank, 7-day move, W–L record, season high/low, and league home-court edge.",
+  },
+  {
+    name: "Today's predictions & injury swings",
+    path: "/api/today.json",
+    cadence: "Every 30 min on game days",
+    what: "Active slate win probabilities, expected Elo gaps, lineup & back-to-back edges, playoff stakes, and per-player win-probability swings from the official NBA injury report.",
+  },
+  {
+    name: "Playoff, title & draft lottery odds",
+    path: "/api/odds.json",
+    cadence: "Daily",
+    what: "Projected wins (10th–90th percentile), top-6, play-in, playoffs, Finals, title, top-4 pick and No. 1 pick odds from 20,000 simulated seasons, plus conference cutoffs and likely matchups.",
+  },
+  {
+    name: "Strength of schedule",
+    path: "/api/schedule.json",
+    cadence: "Daily",
+    what: "Remaining and played SOS for all 30 teams, venue- and back-to-back-adjusted difficulty Elo, average-team expected win %, home/away split, B2Bs left, and games vs. top-10/bottom-10 teams.",
+  },
+  {
+    name: "Daily NBA RSS feed",
+    path: "/rss.xml",
+    cadence: "Daily",
+    what: "RSS 2.0 digest of today's NBA slate, biggest weekly Elo movers, title favorites, top players, and remaining schedule strength.",
+  },
+  {
+    name: "AI & LLM directory",
+    path: "/llms.txt",
+    cadence: "Daily",
+    what: "Plain-text snapshot of live league leaders, top players, injury play-rates, and structured links for AI assistants and research tools.",
+  },
+];
+---
+
+<Base title="Open NBA data & feeds" docTitle={DATA_TITLE} description={DATA_DESCRIPTION} route={{ kind: "data" }} ownHeading>
+  <div class="data-page">
+    <Panel level={1} title="Open NBA data & feeds" meta={`${season.label} season · CORS enabled`}>
+      <p class="lede">
+        SwishRank publishes its daily NBA Elo ratings, lineup-adjusted game predictions, injury-report win swings, playoff simulations, and strength of schedule as free, open JSON and RSS feeds. No API key required—just credit and link to <a class="u" href={href({ kind: "home", season })}>SwishRank</a> when publishing or citing the numbers.
+      </p>
+
+      <div class="wide">
+        <table class="ruled feed-tbl">
+          <thead>
+            <tr>
+              <th scope="col">Feed</th>
+              <th scope="col">Endpoint</th>
+              <th scope="col">Refresh</th>
+              <th scope="col">Includes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {feeds.map((f) => (
+              <tr>
+                <th scope="row">{f.name}</th>
+                <td class="ep"><a class="u num" href={withBase(f.path)}>{f.path}</a></td>
+                <td class="muted">{f.cadence}</td>
+                <td class="what">{f.what}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+
+    <Panel title="Quick examples">
+      <p class="subnote">Every endpoint returns static JSON served directly from Cloudflare's edge with <code>Access-Control-Allow-Origin: *</code>.</p>
+      <pre class="code"><code>{`# Fetch today's NBA predictions and injury swings
+curl -s ${base}/api/today.json | jq '.games[] | {away: .away.abbr, home: .home.abbr, homeWinProb: .home.winProb}'
+
+# Fetch current top 5 NBA teams by Elo
+curl -s ${base}/api/ratings.json | jq '.teams[:5] | .[] | {rank, team: .name, rating}'`}</code></pre>
+      <p class="note">
+        Looking for methodology or historical verification? Read <a class="u" href={href({ kind: "about" })}>How it works</a> and our Vegas-benchmarked <a class="u" href={href({ kind: "record" })}>Track record</a>.
+      </p>
+    </Panel>
+  </div>
+</Base>
+
+<style>
+  .data-page { display: grid; gap: var(--gap); }
+  .lede { font-size: 15px; line-height: 22px; color: var(--muted); margin-bottom: 18px; }
+  .subnote { color: var(--muted); margin-bottom: 12px; }
+  .u { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+  .u:hover { text-decoration-color: var(--text); }
+  .muted { color: var(--muted); }
+
+  .wide { overflow-x: auto; }
+  .feed-tbl th, .feed-tbl td { padding: 12px 14px 12px 0; vertical-align: top; }
+  .feed-tbl th:last-child, .feed-tbl td:last-child { padding-right: 0; }
+  .feed-tbl tbody th { font-size: var(--fs-body); font-weight: 600; color: var(--text); border-bottom-color: var(--rule); white-space: nowrap; }
+  .feed-tbl tbody tr:last-child th { border-bottom: 0; }
+  .feed-tbl td.what { white-space: normal; color: var(--muted); min-width: 280px; }
+  .ep { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: var(--fs-small); }
+
+  .code {
+    margin: 0; padding: 14px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--raised);
+    overflow-x: auto; font: 13px / 20px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: var(--text);
+  }
+</style>

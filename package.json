@@ -24,6 +24,9 @@
     "stints": "node scripts/stints.ts",
     "roster-check": "node scripts/roster-check.ts",
     "expert-check": "node scripts/expert-check.ts",
+    "brief": "node scripts/growth-brief.ts",
+    "alerts": "node scripts/injury-alerts.ts",
+    "composio": "node scripts/composio.ts",
     "typecheck": "astro sync && tsc --noEmit"
   },
   "dependencies": {

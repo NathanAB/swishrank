@@ -82,7 +82,8 @@ export function buildDirectory(
 export type SearchTeam = { a: Abbr; n: string; s: string; t: string; r: number; k: number; u: string };
 export type SearchPlayer = { n: string; a: Abbr; s: string; t: string; v: number | null; k: number | null; u: string; o?: 1 };
 export type SearchGame = { l: string; d: string; p: string; u: string };
-export type SearchIndex = { teams: SearchTeam[]; players: SearchPlayer[]; games: SearchGame[] };
+export type SearchPage = { n: string; d: string; k: string; u: string };
+export type SearchIndex = { teams: SearchTeam[]; players: SearchPlayer[]; games: SearchGame[]; pages?: SearchPage[] };
 
 /** Builds the site-wide search index from the current season and every player with a page. */
 export function buildSearchIndex(
@@ -148,7 +149,18 @@ export function buildSearchIndex(
     }),
   );
 
-  return { teams: searchTeams, players: searchPlayers, games: searchGames };
+  const pages: SearchPage[] = [
+    { n: "Today's predictions & injury swings", d: "Slate", k: "today tonight predictions picks win probabilities injury impact", u: href({ kind: "today" }) },
+    { n: "NBA injury report", d: "Live + study", k: "injury report questionable doubtful out probable play rate", u: href({ kind: "injury-report" }) },
+    { n: "Draft lottery simulator", d: "Tool", k: "draft lottery simulator odds tankathon ping pong pick", u: href({ kind: "lottery" }) },
+    { n: "Strength of schedule", d: "Table", k: "strength of schedule sos remaining hardest easiest b2b", u: href({ kind: "schedule" }) },
+    { n: "Compare NBA players", d: "Tool", k: "compare players vs head to head career chart", u: href({ kind: "compare" }) },
+    { n: "Playoff & title odds", d: "Sim", k: "playoff odds title finals cutoffs standings", u: href({ kind: "odds", season }) },
+    { n: "Track record vs. Vegas", d: "Accuracy", k: "track record accuracy vegas log loss calibration upsets", u: href({ kind: "record" }) },
+    { n: "Open NBA data & RSS", d: "API", k: "open data api json rss feed llms", u: href({ kind: "data" }) },
+  ];
+
+  return { teams: searchTeams, players: searchPlayers, games: searchGames, pages };
 }
 
 /** Accent-insensitive, lowercased search string. */
@@ -163,13 +175,14 @@ function matchScore(haystack: string, q: string): number {
   return 0;
 }
 
-export type SearchHits = { teams: SearchTeam[]; games: SearchGame[]; players: SearchPlayer[] };
+export type SearchHits = { pages: SearchPage[]; teams: SearchTeam[]; games: SearchGame[]; players: SearchPlayer[] };
 
-/** Ranks matching teams, upcoming games and players for a search query. Empty query returns top teams, games and players. */
-export function searchItems(index: SearchIndex, rawQuery: string, limits = { teams: 5, games: 4, players: 8 }): SearchHits {
+/** Ranks matching pages, teams, upcoming games and players for a search query. Empty query returns top teams, games and players. */
+export function searchItems(index: SearchIndex, rawQuery: string, limits = { pages: 4, teams: 5, games: 4, players: 8 }): SearchHits {
   const q = normQuery(rawQuery);
   if (!q) {
     return {
+      pages: (index.pages ?? []).slice(0, 4),
       teams: index.teams.slice(0, 5),
       games: index.games.slice(0, 4),
       players: index.players.slice(0, 6),
@@ -186,6 +199,13 @@ export function searchItems(index: SearchIndex, rawQuery: string, limits = { tea
     }
     return total;
   };
+
+  const pages = (index.pages ?? [])
+    .map((p) => ({ item: p, score: scoreFields([p.n, p.k, p.d]) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limits.pages)
+    .map((x) => x.item);
 
   const teams = index.teams
     .map((t) => ({ item: t, score: scoreFields([t.n, t.s, t.a]) }))
@@ -214,5 +234,5 @@ export function searchItems(index: SearchIndex, rawQuery: string, limits = { tea
     .slice(0, limits.players)
     .map((x) => x.item);
 
-  return { teams, games, players };
+  return { pages, teams, games, players };
 }

@@ -148,6 +148,7 @@ const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
 
       {lotteryTeams.length > 0 && (
         <Panel title="Draft lottery">
+          <a slot="aside" class="lot-sim-link" href={href({ kind: "lottery" })}>Simulate lottery →</a>
           <p class="subnote">Chances of landing a top-four pick or the No. 1 overall pick for the teams most often outside the playoffs.</p>
           <table class="ruled lot">
             <thead>
@@ -325,6 +326,8 @@ const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
   .lbar { display: inline-block; width: 48px; height: 5px; margin-right: 8px; border-radius: 3px; background: var(--seg-track); vertical-align: middle; overflow: hidden; }
   .lbar i { display: block; height: 100%; border-radius: 3px; background: var(--result-lottery); }
   .lpct { display: inline-block; min-width: 4ch; text-align: right; }
+  .lot-sim-link { font-size: var(--fs-small); font-weight: 500; color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent); text-underline-offset: 3px; }
+  .lot-sim-link:hover { text-decoration-color: var(--accent); }
 
   @media (max-width: 999px) {
     .picture { grid-template-columns: minmax(0, 1fr); }

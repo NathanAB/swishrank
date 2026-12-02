@@ -5,15 +5,19 @@
 import Panel from "../components/Panel.astro";
 import Base from "../layouts/Base.astro";
 import { dayKey } from "../lib/elo.ts";
-import { dayWithYear, int, pctTenth, seasonLabel } from "../lib/format.ts";
+import { dayWithYear, int, pct, pctTenth, seasonLabel, shortDay } from "../lib/format.ts";
 import { MIN_QUESTIONABLE, share, type Tally } from "../lib/injury-record.ts";
+import { reportClock } from "../lib/matchup.ts";
 import { INJURY_REPORT_TITLE, injuryReportDescription } from "../lib/meta.ts";
 import { playerName } from "../lib/names.ts";
 import { href } from "../lib/routes.ts";
 import { currentSeason, injuryRecord, playerLink } from "../lib/season.ts";
+import { todaySlate } from "../lib/season-odds.ts";
+import type { ActiveStatus } from "../lib/today.ts";
 
 const r = injuryRecord();
 const current = currentSeason();
+const slate = todaySlate();
 const since = seasonLabel(r.since);
 const name = (athlete: number) => playerName(athlete) ?? `Player ${athlete}`;
 const teamName = (abbr: string) => current.model.data.teams[abbr]?.name ?? abbr;
@@ -34,11 +38,14 @@ const description = injuryReportDescription(
   most && { name: name(most.athlete), listed: int(most.questionable.listed), played: int(most.questionable.played) },
 );
 const live = r.seasons.find((s) => s.id === current.id);
+const statusTone = (s: ActiveStatus) => (s === "Out" || s === "Doubtful" ? "out" : s === "Questionable" ? "warn" : "ok");
+const liveTop = slate.injuries.slice(0, 24);
+const liveMaxSwing = Math.max(1, ...liveTop.map((x) => x.winSwingPct));
 ---
 
-<Base title="What the injury report really means" docTitle={INJURY_REPORT_TITLE} description={description} route={{ kind: "injury-report" }} ownHeading>
+<Base title="NBA injury report" docTitle={INJURY_REPORT_TITLE} description={description} route={{ kind: "injury-report" }} ownHeading>
   <div class="injuries">
-    <Panel level={1} title="What the injury report really means">
+    <Panel level={1} title="NBA injury report: live impact & historical play rates" meta={slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : undefined}>
       <p class="lede">How often does a player listed on the NBA's injury report play that night? Over {int(r.games)} games since {since}, a player listed Questionable played {played(Questionable)} of the time.{most && <> {playerLink(most.athlete) ? <a class="who-inline" href={playerLink(most.athlete)}>{name(most.athlete)}</a> : name(most.athlete)} was listed Questionable {int(most.questionable.listed)} times, the most of anyone, and played in {int(most.questionable.played)}.</>}</p>
       <dl class="figs">
         {figs.map((f) => (
@@ -50,6 +57,50 @@ const live = r.seasons.find((s) => s.id === current.id);
         ))}
       </dl>
     </Panel>
+
+    {liveTop.length > 0 && slate.day && (
+      <Panel title={`On the ${shortDay(slate.day)} NBA injury report`} meta={slate.latestReport ? `NBA report, ${reportClock(slate.latestReport)}` : undefined}>
+        <div slot="aside">
+          <a class="who-inline" href={href({ kind: "today" })}>Full slate & predictions →</a>
+        </div>
+        <p class="key">Biggest needle-movers on the latest official NBA injury report for {shortDay(slate.day)}, ranked by exact win-probability swing if the player plays vs. sits. Refreshed every 30 minutes on game days.</p>
+        <div class="wide">
+          <table class="ruled live-tbl">
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Status</th>
+                <th scope="col">Game</th>
+                <th scope="col" class="n">Win % swing</th>
+                <th scope="col" class="n">In / Out</th>
+                <th scope="col" class="n">Career Q play rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {liveTop.map((inj) => (
+                <tr>
+                  <th scope="row">
+                    <span class="live-who">
+                      <i class="dot" style={`background: ${inj.teamTint}`} aria-hidden="true"></i>
+                      {inj.link ? <a href={inj.link}>{inj.name}</a> : <span>{inj.name}</span>}
+                      <span class="live-tm">{inj.teamShort}</span>
+                    </span>
+                  </th>
+                  <td><span class:list={["pill", statusTone(inj.status)]}>{inj.status}</span></td>
+                  <td><a class="who-inline" href={inj.gameHref}>{inj.gameLabel}</a></td>
+                  <td class="n v">
+                    <span class="sbar" aria-hidden="true"><i style={`width: ${((inj.winSwingPct / liveMaxSwing) * 100).toFixed(1)}%`}></i></span>
+                    {inj.winSwingPct.toFixed(1)}%
+                  </td>
+                  <td class="n">{pct(inj.winIfIn)} / {pct(inj.winIfOut)}</td>
+                  <td class="n">{inj.histQuestionable ? `${played(inj.histQuestionable)} (${inj.histQuestionable.played}/${inj.histQuestionable.listed})` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    )}
 
     <Panel title="When he's listed Questionable">
       <p class="key">Every player listed Questionable {MIN_QUESTIONABLE} times or more since {since}, most listings first. Under each name are the teams he was listed with. The bar shows how often he played, and the mark on it is the league's {played(Questionable)}.</p>
@@ -213,10 +264,20 @@ const live = r.seasons.find((s) => s.id === current.id);
   .bar { position: relative; display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--grid); }
   .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
   .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); }
+  .live-who { display: inline-flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .live-tm { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: var(--fs-tiny); font-weight: 600; background: var(--raised); border: 1px solid var(--border); }
+  .pill.out { color: var(--drop); border-color: color-mix(in oklab, var(--drop) 45%, var(--border)); }
+  .pill.warn { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
+  .pill.ok { color: var(--rise); border-color: color-mix(in oklab, var(--rise) 45%, var(--border)); }
+  .sbar { display: inline-block; vertical-align: middle; width: 48px; height: 6px; margin-right: 8px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+  .sbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
   @media (max-width: 640px) {
     .figs { gap: 12px 28px; }
     .figs dd { font-size: 22px; line-height: 26px; }
     thead th { white-space: normal; }
     th, td { padding-right: 8px; }
+    .sbar { display: none; }
   }
 </style>

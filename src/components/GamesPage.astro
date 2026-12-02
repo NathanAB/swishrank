@@ -61,7 +61,10 @@ const switcher = [
     : `Scores and Elo changes for every ${season.label} NBA game${season.current ? ", and the next few days' games with win chances" : ""}.`}
 >
   <Panel level={1} title={title}>
-    <SeasonMenu slot="aside" route={route} />
+    <Fragment slot="aside">
+      {season.current && <a class="today-link" href={href({ kind: "today" })}>Today's predictions & injuries →</a>}
+      <SeasonMenu route={route} />
+    </Fragment>
 
     <div class:list={["parts", { split }]}>
       {ahead && (
@@ -103,6 +106,8 @@ const switcher = [
   .months a:hover { color: var(--text); }
   .months a[aria-current="page"] { color: var(--text); }
   .months a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--accent); }
+  .today-link { font-size: var(--fs-small); font-weight: 500; color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent); text-underline-offset: 3px; white-space: nowrap; }
+  .today-link:hover { text-decoration-color: var(--accent); }
 
   @media (max-width: 640px) {
     .part-head { flex-wrap: wrap; gap: 4px 12px; }

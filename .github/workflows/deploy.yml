@@ -103,6 +103,14 @@ jobs:
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Notifies Bing, ChatGPT search, and DuckDuckGo of updated ratings, daily predictions, and injury reports.
+      - name: Ping IndexNow
+        continue-on-error: true
+        run: |
+          curl -fsS -m 15 -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d '{"host":"swishrank.com","key":"swishrankindexnow2026nbaeloratings","keyLocation":"https://swishrank.com/swishrankindexnow2026nbaeloratings.txt","urlList":["https://swishrank.com/","https://swishrank.com/today/","https://swishrank.com/injury-report/","https://swishrank.com/odds/","https://swishrank.com/lottery/","https://swishrank.com/schedule/","https://swishrank.com/players/","https://swishrank.com/players/compare/","https://swishrank.com/record/","https://swishrank.com/data/"]}' \
+            -o /dev/null -w "IndexNow HTTP %{http_code}\n"
 
   fetch-failed:
     needs: deploy

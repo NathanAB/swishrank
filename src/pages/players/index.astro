@@ -15,7 +15,7 @@ import { PLAYERS_TITLE, playersDescription } from "../../lib/meta.ts";
 import {
   axisLabels, dayView, DEFAULT_RANGE, frame, gridLines, linesFile, PLOT, rangeLabel, RANGES, runsAtTop, strip, STRIP_STEPS, tickLabels,
 } from "../../lib/player-chart.ts";
-import { withBase } from "../../lib/routes.ts";
+import { href, withBase } from "../../lib/routes.ts";
 import { playerChart, playerDirectory } from "../../lib/season.ts";
 
 const d = playerChart();
@@ -56,6 +56,7 @@ const fits = STRIP_STEPS.map((w, k) => {
           <div data-range>
             <Segmented label="Range" options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))} />
           </div>
+          <a class="cmp-cta" href={href({ kind: "compare" })}>Compare players →</a>
         </div>
         <div class="rg" tabindex="0" role="group" aria-label="Value a game over time. Left and right arrows move through time." data-chart-area>
           <div class="ticks" data-ticks set:html={tickLabels(f)} />
@@ -269,6 +270,11 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .dir .ink { color: var(--text); }
   .players .dir .up { color: var(--rise); }
   .players .dir .down { color: var(--drop); }
+  .players .cmp-cta {
+    margin-left: auto; font-size: var(--fs-small); font-weight: 500; color: var(--text);
+    text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; white-space: nowrap;
+  }
+  .players .cmp-cta:hover { text-decoration-color: var(--text); }
 
   @media (max-width: 999px) {
     .players .cols { grid-template-columns: minmax(0, 1fr); }

@@ -24,6 +24,8 @@ npm run backtest:v5  # every candidate version in scripts/candidates/ against ve
 npm run backtest:projections  # the odds' drift, chosen and scored on past seasons, for docs/projections.md
 npm run odds -- 2026-27  # a finished season's title race, for src/data/odds/
 npm run stints -- 2025-26  # rebuild a season's play-by-play record in scripts/stints/ from ESPN; every season without an id
+npm run brief   # generate daily X/Bluesky threads and weekly r/nba & r/fantasybball posts from the live model
+npm run alerts  # detect breaking >= 4% win-probability NBA injury swings against the previous commit
 npm run dev     # http://localhost:4321/
 ```
 

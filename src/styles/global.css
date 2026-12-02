@@ -1,4 +1,4 @@
-/* Tokens from the data-terminal prototype: a true neutral palette, Public Sans, and basketball-leather
+/* Tokens from the data-terminal prototype: a true neutral palette, Public Sans, and court
    orange as the one accent. The accent marks the mark, a selection (a 1px line as wide as its label), focus
    and the about page's worked examples; everything else is ink and greys, but for the charts' lines, which
    carry each team's colour. The site is dark only. Every page keeps to a 1400px column. */
@@ -15,7 +15,7 @@
   --control: #444444;
   --text: #f5f5f5;
   --muted: #999999;
-  --accent: #f08c3a;
+  --accent: #ff6b1a;
   --grid: #2a2a2a;
   --line-other: #646464;
   --bar: #737373;

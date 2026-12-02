@@ -1,0 +1,64 @@
+# SwishRank Growth Automation via Composio MCP (https://connect.composio.dev/mcp).
+# Security (public repository):
+#   - Triggered ONLY by workflow_dispatch (requires repo write access) or schedule on main — never PRs.
+#   - COMPOSIO_API_KEY is injected exclusively via env from encrypted repo secrets, masked by GitHub
+#     Actions, deleted from process.env on startup, stored in an ES private field, and never logged.
+#   - All workflow_dispatch inputs pass via env (zero ${{ inputs.* }} shell interpolation).
+#   - Scheduled daily posting stays disabled until repo variable SWISHRANK_AUTOPOST_X is set to "true".
+name: Growth automation (Composio)
+
+on:
+  schedule:
+    # 4:30 PM EST / 5:30 PM EDT — right after the NBA's afternoon injury report lands before tip-off.
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action: status | post-today | gsc-sitemap | exec"
+        type: choice
+        default: "status"
+        options:
+          - status
+          - post-today
+          - gsc-sitemap
+          - exec
+      dry_run:
+        description: "Preview without posting/mutating"
+        type: boolean
+        default: false
+      tool_slug:
+        description: "Composio tool slug (for action=exec)"
+        type: string
+        default: ""
+      args_json:
+        description: "JSON arguments (for action=exec)"
+        type: string
+        default: "{}"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: growth-composio
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.event_name == 'workflow_dispatch' || vars.SWISHRANK_AUTOPOST_X == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Run Composio growth action
+        env:
+          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+          COMPOSIO_ACTION: ${{ inputs.action || 'post-today' }}
+          COMPOSIO_DRY_RUN: ${{ inputs.dry_run }}
+          COMPOSIO_TOOL_SLUG: ${{ inputs.tool_slug }}
+          COMPOSIO_ARGS_JSON: ${{ inputs.args_json }}
+        run: node scripts/composio.ts

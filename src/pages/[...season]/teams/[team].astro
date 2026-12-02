@@ -17,8 +17,8 @@ import Base from "../../../layouts/Base.astro";
 import type { Abbr } from "../../../lib/elo.ts";
 import { fixtureDays } from "../../../lib/fixtures.ts";
 import { teamDescription, teamTitle } from "../../../lib/meta.ts";
-import type { Route } from "../../../lib/routes.ts";
-import { playerLink, TODAY, team, teamPaths, type SeasonView } from "../../../lib/season.ts";
+import { href, type Route } from "../../../lib/routes.ts";
+import { playerLink, scheduleStrength, TODAY, team, teamPaths, type SeasonView } from "../../../lib/season.ts";
 import { nextGames, teamGames } from "../../../lib/teams.ts";
 import { currentOdds } from "../../../lib/season-odds.ts";
 import { teamPaint } from "../../../lib/tint.ts";
@@ -42,6 +42,7 @@ const rows = ledger(season, abbr);
 const ahead = season.current ? fixtureDays(m, nextGames(m, abbr, TODAY)) : null;
 const odds = season.current ? currentOdds() : null;
 const projected = odds && odds.teams[abbr] ? odds : null;
+const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
 ---
 
 <Base
@@ -50,6 +51,7 @@ const projected = odds && odds.teams[abbr] ? odds : null;
   description={teamDescription(season, abbr)}
   route={route}
   ownHeading
+  schema={{ team: { name: me.name } }}
 >
   <TeamHeader season={season} abbr={abbr} route={route} paint={paint} />
 
@@ -66,6 +68,9 @@ const projected = odds && odds.teams[abbr] ? odds : null;
     {ahead && (
       <aside class="side">
         <Panel title="Coming up">
+          {sos && sos.remainingGames > 0 && (
+            <a slot="aside" class="link sos-link num" href={href({ kind: "schedule" })}>SOS #{sos.rank}</a>
+          )}
           {ahead.length === 0 ? (
             <Empty>No games scheduled.</Empty>
           ) : (
@@ -104,6 +109,8 @@ const projected = odds && odds.teams[abbr] ? odds : null;
   .main > :global(* + *) { margin-top: var(--gap); }
   .days { display: grid; gap: 16px; }
   .link { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+  .sos-link { font-size: var(--fs-small); color: var(--muted); }
+  .sos-link:hover { color: var(--text); }
   @media (max-width: 1023px) {
     .cols { grid-template-columns: minmax(0, 1fr); }
     .side { position: static; }
