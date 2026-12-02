@@ -1,8 +1,8 @@
 // npm run alerts [-- --min-swing=4 --post]:
 // Compares the previous git commit's NBA injury report archive against the current one, detects any
 // upcoming game whose win probability shifted by >= min-swing percentage points, and optionally posts
-// breaking lineup-swing alerts to Bluesky (BLUESKY_HANDLE + BLUESKY_APP_PASSWORD) and/or Discord
-// (DISCORD_WEBHOOK_URL) when those environment variables are configured.
+// breaking lineup-swing alerts to X via Composio (COMPOSIO_API_KEY), Bluesky
+// (BLUESKY_HANDLE + BLUESKY_APP_PASSWORD), and/or Discord (DISCORD_WEBHOOK_URL) when configured.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import type { DraftFile } from "../src/lib/draft.ts";
@@ -12,9 +12,20 @@ import { siteInputs } from "../src/lib/inputs.ts";
 import { reportClock } from "../src/lib/matchup.ts";
 import { parseNbaArchive, type NbaArchive } from "../src/lib/nba-report.ts";
 import { gameSlug } from "../src/lib/routes.ts";
+import { postToXViaComposio, redactSecrets } from "./composio.ts";
 
 const minSwing = Number(process.argv.find((a) => a.startsWith("--min-swing="))?.split("=")[1] ?? "4");
 const shouldPost = process.argv.includes("--post");
+
+// Capture secrets once and scrub from process.env before spawning child processes (e.g. git).
+const discordUrl = process.env.DISCORD_WEBHOOK_URL ?? "";
+const blueskyHandle = process.env.BLUESKY_HANDLE ?? "";
+const blueskyPassword = process.env.BLUESKY_APP_PASSWORD ?? "";
+const composioKey = process.env.COMPOSIO_API_KEY ?? "";
+delete process.env.DISCORD_WEBHOOK_URL;
+delete process.env.BLUESKY_HANDLE;
+delete process.env.BLUESKY_APP_PASSWORD;
+delete process.env.COMPOSIO_API_KEY;
 
 const read = (path: string): unknown => {
   const url = new URL(`../src/data/${path}`, import.meta.url);
@@ -133,7 +144,6 @@ if (alerts.length === 0) {
 for (const a of alerts) console.log(a.text);
 
 if (shouldPost) {
-  const discordUrl = process.env.DISCORD_WEBHOOK_URL;
   if (discordUrl) {
     for (const a of alerts.slice(0, 3)) {
       await fetch(discordUrl, {
@@ -145,13 +155,11 @@ if (shouldPost) {
     console.log(`Posted ${Math.min(3, alerts.length)} alert(s) to Discord.`);
   }
 
-  const handle = process.env.BLUESKY_HANDLE;
-  const password = process.env.BLUESKY_APP_PASSWORD;
-  if (handle && password) {
+  if (blueskyHandle && blueskyPassword) {
     const sessRes = await fetch("https://bsky.social/xrpc/com.atproto.server.createSession", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier: handle, password }),
+      body: JSON.stringify({ identifier: blueskyHandle, password: blueskyPassword }),
     });
     if (sessRes.ok) {
       const sess = (await sessRes.json()) as { accessJwt: string; did: string };
@@ -177,7 +185,22 @@ if (shouldPost) {
           }),
         });
       }
-      console.log(`Posted ${Math.min(3, alerts.length)} alert(s) to Bluesky (@${handle}).`);
+      console.log(`Posted ${Math.min(3, alerts.length)} alert(s) to Bluesky (@${blueskyHandle}).`);
     }
+  }
+
+  if (composioKey) {
+    let posted = 0;
+    for (const a of alerts.slice(0, 2)) {
+      try {
+        const res = await postToXViaComposio(composioKey, a.text);
+        if (res.ok) posted++;
+        console.log(`X alert via Composio: ${res.summary}`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error(`X alert via Composio failed: ${redactSecrets(msg, composioKey)}`);
+      }
+    }
+    if (posted > 0) console.log(`Posted ${posted} alert(s) to X via Composio.`);
   }
 }

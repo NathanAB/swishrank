@@ -65,3 +65,10 @@ jobs:
           if [ -n "$BLUESKY_HANDLE" ] || [ -n "$DISCORD_WEBHOOK_URL" ]; then
             node scripts/injury-alerts.ts --post
           fi
+      # Optional: posts breaking >= 4% win-probability injury swings to X via Composio only when opted in.
+      - name: Post breaking injury-swing alerts to X (Composio)
+        if: steps.commit.outputs.pushed == 'true' && vars.SWISHRANK_AUTOPOST_X == 'true'
+        continue-on-error: true
+        env:
+          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+        run: node scripts/injury-alerts.ts --post
