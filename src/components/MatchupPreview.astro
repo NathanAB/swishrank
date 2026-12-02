@@ -1,9 +1,11 @@
 ---
-// An upcoming game's pre-game pricing breakdown (lib/matchup.ts): shows the exact additive factors behind
-// tonight's win chance (team ratings, home court, back-to-back, and expected lineups/injuries), what is at
-// stake in the playoff race when meaningful, and both teams' expected rotations from the latest NBA injury
-// report.
-import { figure, signed } from "../lib/format.ts";
+// An upcoming game's pre-game pricing breakdown (lib/matchup.ts): mirrors the game page's bilateral layout
+// (away on the left, home on the right, each in its own --tint from lib/tint.ts gamePaint) across three
+// sections inside one card: the diverging factor breakdown behind tonight's expected gap, what is at stake
+// in the playoff race on each team's side when meaningful, and both teams' expected rotations from the latest
+// NBA injury report. Below 1024px the two lineup/stake columns stack and read from the left, with each team's
+// colour moving from the card's outer edges to a dot by its name, as GameBreakdown.astro and PreviousGames.astro do.
+import { signed } from "../lib/format.ts";
 import { reportClock, type MatchupPreview, type SimPlayer } from "../lib/matchup.ts";
 import type { GameStake } from "../lib/odds.ts";
 import { oddsPct } from "../lib/race.ts";
@@ -17,15 +19,13 @@ interface Props {
 const { preview, paint, stake } = Astro.props;
 const { sim, result, reportPublished } = preview;
 
-const sideFav = (v: number) => {
-  const r = Math.round(v);
-  if (r === 0) return "Even";
-  return r > 0 ? sim.home.short : sim.away.short;
+const shownFactors = result.factors.filter((f) => f.key !== "b2b" || Math.round(f.value) !== 0);
+const maxBar = Math.max(Math.abs(result.totalGap), ...shownFactors.map((f) => Math.abs(f.value)), 80);
+const barShare = (v: number) => {
+  const r = Math.abs(Math.round(v));
+  return r === 0 ? 0 : Math.max(0.04, Math.min(1, r / maxBar));
 };
-const gapText = (v: number) => {
-  const r = Math.round(v);
-  return r === 0 ? "0" : `+${Math.abs(r)}`;
-};
+const edgeText = (v: number) => `+${Math.abs(Math.round(v))}`;
 
 const statusPill = (p: SimPlayer): { text: string; tone: "out" | "warn" | "ok" | "muted" } | null => {
   if (p.status === "Out") return { text: "Out", tone: "out" };
@@ -47,19 +47,25 @@ const reportNote = reportPublished
   ? `NBA injury report, ${reportClock(reportPublished)}`
   : "No NBA injury report yet; using each team's recent rotation";
 
-const showStake = stake !== undefined && stake.maxSwing >= 0.5;
-const stakeItems = showStake
-  ? ([
-      { abbr: sim.away.abbr, short: sim.away.short, s: stake.away },
-      { abbr: sim.home.abbr, short: sim.home.short, s: stake.home },
-    ] as const)
-      .map((x) => {
-        const pSwing = Math.round((x.s.playoffsIfWin - x.s.playoffsIfLoss) * 10) / 10;
-        const tSwing = Math.round((x.s.titleIfWin - x.s.titleIfLoss) * 10) / 10;
-        return { ...x, pSwing, tSwing };
-      })
-      .filter((x) => Math.abs(x.pSwing) >= 0.5 || Math.abs(x.tSwing) >= 0.5)
-  : [];
+const stakeFor = (side: "away" | "home") => {
+  if (!stake || stake.maxSwing < 0.5) return null;
+  const s = stake[side];
+  const pSwing = Math.round((s.playoffsIfWin - s.playoffsIfLoss) * 10) / 10;
+  const tSwing = Math.round((s.titleIfWin - s.titleIfLoss) * 10) / 10;
+  const hasPlayoffs = Math.abs(pSwing) >= 0.5;
+  const hasTitle = Math.abs(tSwing) >= 0.5;
+  if (!hasPlayoffs && !hasTitle) return null;
+  return { s, hasPlayoffs, hasTitle };
+};
+
+const awayStake = stakeFor("away");
+const homeStake = stakeFor("home");
+const hasStakes = awayStake !== null || homeStake !== null;
+
+const rows = [
+  ...shownFactors.map((f) => ({ label: f.label, value: f.value, total: false })),
+  { label: "Expected gap", value: result.totalGap, total: true },
+];
 ---
 
 <section class="card" aria-labelledby="h-pricing">
@@ -67,96 +73,141 @@ const stakeItems = showStake
   <span class="edge home" style={paint[sim.home.abbr]} aria-hidden="true" />
 
   <header class="top">
-    <div class="title-row">
-      <h2 id="h-pricing">How this game is priced</h2>
-      <p class="meta">{reportNote}</p>
-    </div>
+    <h2 id="h-pricing">How this game is priced</h2>
+    <p class="meta">{reportNote}</p>
   </header>
 
-  <dl class="factors" aria-label="Expected margin breakdown">
-    {result.factors.filter((f) => f.key !== "b2b" || Math.round(f.value) !== 0).map((f) => (
-      <div class="factor">
-        <dt>{f.label}</dt>
-        <dd class="num">
-          <strong>{gapText(f.value)}</strong>
-          <span>{sideFav(f.value)}</span>
-        </dd>
-      </div>
-    ))}
-    <div class="factor total">
-      <dt>Expected gap</dt>
-      <dd class="num">
-        <strong>{gapText(result.totalGap)}</strong>
-        <span>{sideFav(result.totalGap)}</span>
-      </dd>
+  <div class="pricing" role="region" aria-label="Expected margin breakdown">
+    <div class="axis-head">
+      <span class="axis-team away" style={paint[sim.away.abbr]}>
+        <i class="dot" aria-hidden="true"></i>
+        <b>{sim.away.short}</b>
+      </span>
+      <span class="axis-mid" aria-hidden="true"></span>
+      <span class="axis-team home" style={paint[sim.home.abbr]}>
+        <b>{sim.home.short}</b>
+        <i class="dot" aria-hidden="true"></i>
+      </span>
     </div>
-  </dl>
 
-  {stakeItems.length > 0 && (
-    <div class="stakes" aria-label="Playoff stakes">
-      <span class="stakes-label">What's at stake</span>
-      <div class="stakes-list">
-        {stakeItems.map((x) => (
-          <p class="stake" style={paint[x.abbr]}>
-            <i class="dot" aria-hidden="true"></i>
-            <b>{x.short}</b>
-            {Math.abs(x.pSwing) >= 0.5 && (
-              <span class="num">Playoffs {oddsPct(x.s.playoffsIfWin)} with a win, {oddsPct(x.s.playoffsIfLoss)} with a loss</span>
+    <div class="frows">
+      {rows.map((row) => {
+        const r = Math.round(row.value);
+        const w = barShare(row.value);
+        return (
+          <div class:list={["frow", { total: row.total }]}>
+            <div class="half away" style={paint[sim.away.abbr]}>
+              {r < 0 && (
+                <>
+                  <span class="fval num">{edgeText(r)}</span>
+                  <span class="fbar" style={`--w: ${w.toFixed(4)}`} aria-hidden="true" />
+                </>
+              )}
+            </div>
+            <div class="flabel">
+              <span>{row.label}</span>
+              {r === 0 && <span class="feven num">Even</span>}
+            </div>
+            <div class="half home" style={paint[sim.home.abbr]}>
+              {r > 0 && (
+                <>
+                  <span class="fbar" style={`--w: ${w.toFixed(4)}`} aria-hidden="true" />
+                  <span class="fval num">{edgeText(r)}</span>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+
+  {hasStakes && (
+    <div class="stakes-section" role="region" aria-label="What's at stake">
+      <h3 class="sec-h">What's at stake</h3>
+      <div class="stakes-grid">
+        {([
+          { key: "away" as const, data: sim.away, st: awayStake },
+          { key: "home" as const, data: sim.home, st: homeStake },
+        ]).map(({ key, data, st }) => (
+          <div class:list={["stake-col", key, { empty: !st }]} style={paint[data.abbr]}>
+            {st && (
+              <>
+                <p class="stake-team">
+                  <i class="dot" aria-hidden="true"></i>
+                  <b>{data.short}</b>
+                </p>
+                {st.hasPlayoffs && (
+                  <p class="stake-line num">
+                    <span class="sk-lbl">Playoffs</span>
+                    <span class="sk-vals">
+                      <strong>{oddsPct(st.s.playoffsIfWin)}</strong> with a win · <span class="loss">{oddsPct(st.s.playoffsIfLoss)}</span> with a loss
+                    </span>
+                  </p>
+                )}
+                {st.hasTitle && (
+                  <p class="stake-line num">
+                    <span class="sk-lbl">Title</span>
+                    <span class="sk-vals">
+                      <strong>{oddsPct(st.s.titleIfWin)}</strong> with a win · <span class="loss">{oddsPct(st.s.titleIfLoss)}</span> with a loss
+                    </span>
+                  </p>
+                )}
+              </>
             )}
-            {Math.abs(x.tSwing) >= 0.5 && (
-              <span class="num">{Math.abs(x.pSwing) >= 0.5 ? " · " : ""}Title {oddsPct(x.s.titleIfWin)} vs. {oddsPct(x.s.titleIfLoss)}</span>
-            )}
-          </p>
+          </div>
         ))}
       </div>
     </div>
   )}
 
-  <div class="lineups-head">
-    <h3>Expected lineups</h3>
-    <p class="hint">Expected minutes from each team's recent rotation and the NBA injury report.</p>
-  </div>
+  <div class="lineups-section">
+    <div class="lineups-head">
+      <h3 class="sec-h">Expected lineups</h3>
+      <p class="hint">Expected minutes from each team's recent rotation and the NBA injury report.</p>
+    </div>
 
-  <div class="cols">
-    {sides.map(({ key, data, shift }) => {
-      const s = Math.round(shift);
-      return (
-        <div class:list={["side", key]} style={paint[data.abbr]}>
-          <div class="side-head">
-            <p class="team">
-              <i class="dot" aria-hidden="true"></i>
-              <b>{data.short}</b>
-              {!data.covered && <span class="uncovered">No report yet</span>}
-            </p>
-            <p class="shift num" title="How much tonight's expected lineup and missing-minutes penalty shift this team against its usual rating">
-              <span>vs. usual rating</span>
-              <strong class:list={[{ up: s > 0, down: s < 0 }]}>{s === 0 ? "0" : signed(s)}</strong>
-            </p>
+    <div class="cols">
+      {sides.map(({ key, data, shift }) => {
+        const s = Math.round(shift);
+        return (
+          <div class:list={["side", key]} style={paint[data.abbr]}>
+            <div class="side-head">
+              <p class="team">
+                <i class="dot" aria-hidden="true"></i>
+                <b>{data.short}</b>
+                {!data.covered && <span class="uncovered">No report yet</span>}
+              </p>
+              <p class="shift num" title="How much tonight's expected lineup and missing-minutes penalty shift this team against its usual rating">
+                <span>vs. usual rating</span>
+                <strong class:list={[{ up: s > 0, down: s < 0 }]}>{signed(s)}</strong>
+              </p>
+            </div>
+
+            <ul class="roster">
+              {data.players.map((p) => {
+                const pill = statusPill(p);
+                const val = Math.round(p.value);
+                return (
+                  <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
+                    <div class="who">
+                      {p.link ? <a class="pname" href={p.link}>{p.name}</a> : <span class="pname">{p.name}</span>}
+                      {pill && <span class:list={["pill", pill.tone]}>{pill.text}</span>}
+                    </div>
+                    <div class="mins num">
+                      <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
+                      <span class="mval">{Math.round(p.expected)}m</span>
+                      <span class="pprob" title="Chance of playing">{Math.round(p.plays * 100)}%</span>
+                    </div>
+                    <span class:list={["pval num", { up: val >= 25, down: val <= -25 }]} title="Player value per 48 minutes">{signed(val)}</span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-
-          <ul class="roster">
-            {data.players.map((p) => {
-              const pill = statusPill(p);
-              const val = Math.round(p.value);
-              return (
-                <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
-                  <div class="who">
-                    {p.link ? <a class="pname" href={p.link}>{p.name}</a> : <span class="pname">{p.name}</span>}
-                    {pill && <span class:list={["pill", pill.tone]}>{pill.text}</span>}
-                  </div>
-                  <div class="mins num">
-                    <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
-                    <span class="mval">{Math.round(p.expected)}m</span>
-                    <span class="pprob" title="Chance of playing">{Math.round(p.plays * 100)}%</span>
-                  </div>
-                  <span class:list={["pval num", { up: val >= 25, down: val <= -25 }]} title="Player value per 48 minutes">{figure(val)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      );
-    })}
+        );
+      })}
+    </div>
   </div>
 </section>
 
@@ -168,88 +219,172 @@ const stakeItems = showStake
   .edge { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--tint); }
   .edge.away { left: 0; }
   .edge.home { right: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: 0 0 auto; }
 
-  .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; }
-  .title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
-  h2 { font-size: var(--fs-card); line-height: 24px; font-weight: 600; }
-  .meta { color: var(--muted); font-size: var(--fs-small); }
+  .top { text-align: center; margin-bottom: 18px; }
+  h2 { font-size: 20px; line-height: 28px; font-weight: 700; }
+  .meta { margin-top: 2px; color: var(--muted); font-size: var(--fs-small); }
 
-  .factors {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px;
-    padding: 12px 14px; border-radius: 4px; background: var(--raised); border: 1px solid var(--rule);
+  /* Diverging factor breakdown: Away on the left (growing left from center in Away's --tint), Home on the right
+     (growing right from center in Home's --tint), factor labels centered down the spine. */
+  .pricing { padding-bottom: 4px; }
+  .axis-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) 152px minmax(0, 1fr); align-items: center;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
   }
-  .factor dt { font-size: var(--fs-tiny); line-height: 14px; color: var(--muted); margin-bottom: 3px; }
-  .factor dd { display: flex; align-items: baseline; gap: 6px; font-size: 16px; line-height: 22px; }
-  .factor dd strong { font-weight: 700; color: var(--text); }
-  .factor dd span { font-size: var(--fs-small); color: var(--muted); }
-  .factor.total { border-left: 1px solid var(--border); padding-left: 12px; }
-  .factor.total dd strong { color: var(--accent); }
+  .axis-team { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+  .axis-team.away { justify-content: flex-start; }
+  .axis-team.home { justify-content: flex-end; }
+  .axis-team b { font-weight: 600; }
 
-  .stakes {
-    display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px;
-    margin-top: 12px; padding: 10px 14px; border-radius: 4px; background: var(--raised); border: 1px solid var(--rule);
-    font-size: var(--fs-small); line-height: 18px; color: var(--muted);
+  .frows { display: grid; }
+  .frow {
+    display: grid; grid-template-columns: minmax(0, 1fr) 152px minmax(0, 1fr); align-items: center;
+    min-height: 34px; padding: 5px 0; border-bottom: 1px solid var(--rule);
   }
-  .stakes-label { font-weight: 600; color: var(--text); white-space: nowrap; }
-  .stakes-list { display: flex; flex-wrap: wrap; gap: 6px 24px; }
-  .stake { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; }
-  .stake b { color: var(--text); font-weight: 500; }
+  .frow:nth-last-child(2) { border-bottom: 0; }
+  .frow.total {
+    min-height: 40px; padding: 10px 0 4px; margin-top: 2px;
+    border-top: 1px solid var(--border); border-bottom: 0;
+  }
 
-  .lineups-head { margin: 20px 0 12px; }
-  h3 { font-size: var(--fs-body); line-height: 20px; font-weight: 600; }
-  .hint { margin-top: 3px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
+  .half { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; }
+  .half.away { justify-content: flex-end; padding-right: 12px; border-right: 1px solid var(--rule); }
+  .half.home { justify-content: flex-start; padding-left: 12px; border-left: 1px solid var(--rule); }
+  .frow.total .half.away { border-right-color: var(--border); }
+  .frow.total .half.home { border-left-color: var(--border); }
 
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 36px; position: relative; }
+  .fbar {
+    flex: 0 0 auto; height: 8px; width: calc((100% - 54px) * var(--w));
+    background: color-mix(in oklab, var(--tint) 82%, var(--surface));
+  }
+  .half.away .fbar { border-radius: 3px 0 0 3px; }
+  .half.home .fbar { border-radius: 0 3px 3px 0; }
+  .frow.total .fbar { height: 11px; background: var(--tint); }
+
+  .fval {
+    flex: 0 0 auto; font-size: var(--fs-body); line-height: 20px; font-weight: 600;
+    color: color-mix(in oklab, var(--tint) 38%, var(--text));
+  }
+  .frow.total .fval {
+    font-size: var(--fs-card); line-height: 22px; font-weight: 700;
+    color: color-mix(in oklab, var(--tint) 68%, var(--text));
+  }
+
+  .flabel {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 0 8px; text-align: center; font-size: var(--fs-small); line-height: 16px; color: var(--muted);
+  }
+  .frow.total .flabel { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+  .feven { font-size: var(--fs-tiny); color: var(--muted); }
+
+  /* Shared centered section heading inside the card. */
+  .sec-h { font-size: var(--fs-card); line-height: 22px; font-weight: 600; color: var(--text); text-align: center; }
+
+  /* What's at stake: Away on the left (left-aligned), Home on the right (right-aligned on desktop). */
+  .stakes-section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+  .stakes-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 56px; margin-top: 12px; }
+  .stake-col { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .stake-team { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); color: color-mix(in oklab, var(--tint) 58%, var(--text)); }
+  .stake-team b { font-weight: 600; }
+  .stake-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
+  .sk-lbl { font-weight: 600; color: var(--muted); min-width: 52px; }
+  .sk-vals strong { color: var(--text); font-weight: 600; }
+  .sk-vals .loss { color: var(--muted); }
+
+  /* Expected lineups: Away on the left, Home on the right (mirrored on desktop so both read from the outer edge in). */
+  .lineups-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .lineups-head { text-align: center; margin-bottom: 16px; }
+  .hint { margin-top: 2px; color: var(--muted); font-size: var(--fs-small); }
+
+  .cols { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; }
   .side { min-width: 0; }
   .side-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-    padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border);
+    padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border);
   }
-  .team { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; }
+  .team { display: flex; align-items: center; gap: 8px; font-size: var(--fs-card); }
+  .team b { font-weight: 600; color: var(--text); }
   .uncovered { font-size: var(--fs-tiny); color: var(--muted); font-weight: 400; }
-  .shift { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-small); color: var(--muted); }
+  .shift { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
   .shift strong { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+  .shift strong.up { color: var(--rise); }
+  .shift strong.down { color: var(--drop); }
 
   .roster { display: grid; }
   .prow {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; align-items: center; gap: 8px 12px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; grid-template-areas: "who mins val";
+    align-items: center; gap: 8px 12px;
     padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-small);
   }
   .prow:last-child { border-bottom: 0; }
   .prow.is-out { opacity: 0.52; }
-  .who { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+  .who { grid-area: who; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
   .pname { font-size: var(--fs-body); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   a.pname:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .pill {
-    padding: 0 5px; border-radius: 3px; font-size: var(--fs-tiny); line-height: 16px; font-weight: 500; white-space: nowrap;
-    border: 1px solid var(--border); color: var(--muted);
-  }
-  .pill.out { color: var(--drop); border-color: color-mix(in oklab, var(--drop) 45%, transparent); }
-  .pill.warn { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
-  .pill.ok { color: var(--rise); border-color: color-mix(in oklab, var(--rise) 45%, transparent); }
 
-  .mins { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
-  .mbar { display: inline-block; width: 42px; height: 5px; border-radius: 3px; background: var(--seg-track); overflow: hidden; }
-  .mbar i { display: block; height: 100%; border-radius: 3px; background: var(--bar); }
+  .pill { padding: 1px 6px; border-radius: 3px; font-size: var(--fs-tiny); line-height: 15px; font-weight: 500; white-space: nowrap; }
+  .pill.out { color: var(--drop); background: color-mix(in oklab, var(--drop) 15%, transparent); }
+  .pill.warn { color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
+  .pill.ok { color: var(--rise); background: color-mix(in oklab, var(--rise) 14%, transparent); }
+  .pill.muted { color: var(--muted); background: var(--seg-track); }
+
+  .mins { grid-area: mins; display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+  .mbar { display: flex; width: 42px; height: 5px; border-radius: 3px; background: var(--seg-track); overflow: hidden; }
+  .mbar i { display: block; height: 100%; border-radius: 3px; background: color-mix(in oklab, var(--tint) 82%, var(--surface)); }
   .mval { min-width: 28px; text-align: right; color: var(--text); font-weight: 500; }
   .pprob { min-width: 34px; text-align: right; font-size: var(--fs-tiny); }
 
-  .pval { text-align: right; color: var(--muted); font-weight: 500; }
+  .pval { grid-area: val; text-align: right; font-weight: 600; color: var(--muted); }
   .up { color: var(--rise); }
   .down { color: var(--drop); }
 
   @media (min-width: 1024px) {
-    .cols::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--border); }
+    /* On desktop the card's outer edges carry each team's colour; keep dots in the diverging axis key only. */
+    .side .team .dot, .stake-team .dot { display: none; }
+
+    /* Center vertical spine runs down What's at stake and Expected lineups, matching GameBreakdown and PreviousGames. */
+    .stakes-grid::after, .cols::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--border); }
+
+    /* Home stakes mirror Away: right-aligned to the home edge. */
+    .stake-col.home { align-items: flex-end; text-align: right; }
+    .stake-col.home .stake-line { flex-direction: row-reverse; justify-content: flex-start; }
+    .stake-col.home .sk-lbl { text-align: right; }
+
+    /* Home lineup header and rows mirror Away: team name and player names on the outer right edge,
+       vs. usual rating and player values beside the center rule. */
+    .side.away .side-head { margin-right: -28px; padding-right: 28px; }
+    .side.home .side-head { margin-left: -28px; padding-left: 28px; flex-direction: row-reverse; }
+    .side.home .team { flex-direction: row-reverse; }
+    .side.home .shift { flex-direction: row-reverse; }
+    .side.home .prow { grid-template-columns: 44px auto minmax(0, 1fr); grid-template-areas: "val mins who"; }
+    .side.home .who { flex-direction: row-reverse; justify-content: flex-start; text-align: right; }
+    .side.home .mins { flex-direction: row-reverse; }
+    .side.home .mbar { justify-content: flex-end; }
+    .side.home .mval, .side.home .pprob, .side.home .pval { text-align: left; }
   }
+
   @media (max-width: 1023px) {
     .card { padding: var(--card-pad); }
     .edge { display: none; }
-    .cols { grid-template-columns: minmax(0, 1fr); }
-    .factor.total { border-left: 0; padding-left: 0; }
+    .top, .sec-h, .lineups-head { text-align: left; }
+    .stakes-grid, .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .stake-col.empty { display: none; }
   }
+
   @media (max-width: 640px) {
+    h2 { font-size: var(--fs-card); line-height: 24px; font-weight: 600; }
+    .axis-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .frow {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: "label label" "away home";
+      row-gap: 4px; padding: 8px 0;
+    }
+    .flabel { grid-area: label; flex-direction: row; gap: 6px; padding: 0; }
+    .half.away { grid-area: away; padding-right: 8px; }
+    .half.home { grid-area: home; padding-left: 8px; }
     .mbar, .pprob { display: none; }
-    .prow { grid-template-columns: minmax(0, 1fr) auto 32px; gap: 8px; }
+    .prow { grid-template-columns: minmax(0, 1fr) auto 40px; gap: 8px; }
   }
 </style>
