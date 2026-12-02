@@ -1,0 +1,10 @@
+---
+// One season's track record at /record/<id>/: one page per season in seasons.json, rendered by RecordPage.astro.
+import RecordPage from "../../components/RecordPage.astro";
+import { recordPaths } from "../../lib/season.ts";
+
+export const getStaticPaths = recordPaths;
+const { season } = Astro.props;
+---
+
+<RecordPage season={season} />

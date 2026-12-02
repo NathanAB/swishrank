@@ -24,8 +24,8 @@ export type Route =
   | { kind: "players" }
   /** One player: his rating over his career, what it is made of, what he is worth to his team and his games. */
   | { kind: "player"; id: number; name: string }
-  /** How every pre-game chance since the first season has scored: it has no season of its own. */
-  | { kind: "record" }
+  /** How every pre-game chance has scored: all seasons together at /record/, or one season at /record/<id>/. */
+  | { kind: "record"; season?: SeasonRef }
   /** How often a player on the NBA's injury report plays, by status, player and team: it has no season of its own. */
   | { kind: "injury-report" }
   | { kind: "about" };
@@ -69,7 +69,7 @@ export function routePath(route: Route): string {
     case "player":
       return `/players/${playerSlug(route.id, route.name)}/`;
     case "record":
-      return "/record/";
+      return route.season ? `/record/${route.season.id}/` : "/record/";
     case "injury-report":
       return "/injury-report/";
     case "about":
@@ -108,10 +108,11 @@ export function shareImage(route: Route | undefined, current: SeasonRef): ShareI
     case "game":
     case "odds":
       return { kind: "season", season: route.season };
+    case "record":
+      return { kind: "season", season: route.season ?? current };
     case "seasons":
     case "players":
     case "player":
-    case "record":
     case "injury-report":
     case "about":
       return { kind: "season", season: current };
@@ -154,10 +155,11 @@ export function switchTarget(route: Route, to: SeasonRef, hasTeam: (abbr: string
   switch (route.kind) {
     case "home":
       return { ...route, season: to };
+    case "record":
+      return { kind: "record", season: to };
     case "seasons":
     case "players":
     case "player":
-    case "record":
     case "injury-report":
     case "about":
       return { kind: "home", season: to };

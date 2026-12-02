@@ -12,14 +12,16 @@ import { team, type SeasonView } from "../lib/season.ts";
 interface Props {
   season: SeasonView;
   outcome: Outcome;
+  /** Optional date or stage context shown at the foot of the tile when listed outside a dated day heading. */
+  meta?: string;
 }
 
-const { season, outcome: o } = Astro.props;
+const { season, outcome: o, meta } = Astro.props;
 const isUpset = upset(o);
 ---
 
 <li class:list={["tile", { upset: isUpset }]}>
-  <a class="cover" href={href({ kind: "game", season, game: o.result.game })} aria-label={`${matchup(team(season, o.away.abbr).short, team(season, o.home.abbr).short, o.result.game.neutral)}, ${o.away.score}–${o.home.score}`}></a>
+  <a class="cover" href={href({ kind: "game", season, game: o.result.game })} aria-label={`${matchup(team(season, o.away.abbr).short, team(season, o.home.abbr).short, o.result.game.neutral)}, ${o.away.score}–${o.home.score}${meta ? `, ${meta}` : ""}`}></a>
   {isUpset && (
     <p class="top">
       <span class="up">
@@ -35,6 +37,7 @@ const isUpset = upset(o);
       <span class:list={["ch num", { paid: isUpset && l.won }]}>{signed(l.change)}</span>
     </div>
   ))}
+  {meta && <p class="when">{meta}</p>}
 </li>
 
 <style>
@@ -57,4 +60,5 @@ const isUpset = upset(o);
   .win { color: var(--text); font-weight: 500; }
   .win .ch:not(.paid) { color: var(--muted); font-weight: 400; }
   .nm:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .when { grid-column: 1 / -1; margin-top: 4px; font-size: var(--fs-tiny); line-height: 16px; color: var(--muted); }
 </style>

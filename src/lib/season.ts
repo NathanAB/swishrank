@@ -18,6 +18,7 @@ import { buildDirectory, buildSearchIndex, type DirectoryRow, type SearchIndex }
 import { pageIds, playerView, type PlayerView, type PlayerWorld } from "./player-page.ts";
 import { keepEver, walkTimeline, type PlayerTimeline } from "./player-timeline.ts";
 import type { Athlete } from "./players.ts";
+import { trackRecord, type TrackRecord } from "./record.ts";
 import { months } from "./results.ts";
 import { conferenceSlug, gameSlug, href, playerSlug, switchTarget, teamSlug, type Route, type SeasonRef } from "./routes.ts";
 import { CONFERENCE_ORDER } from "./teams.ts";
@@ -184,9 +185,12 @@ export const gamePaths = () =>
     }),
   );
 
-/** The season a page shows; the about, seasons and players pages have none. */
+/** getStaticPaths for src/pages/record/[season].astro: one track record page per season. */
+export const recordPaths = () => allSeasons().map((season) => ({ params: { season: season.id }, props: { season } }));
+
+/** The season a page shows; the about, seasons, players and all-seasons record pages have none. */
 export const routeSeason = (route: Route): SeasonView | null =>
-  "season" in route ? (allSeasons().find((s) => s.id === route.season.id) ?? null) : null;
+  "season" in route && route.season ? (allSeasons().find((s) => s.id === route.season!.id) ?? null) : null;
 
 /** The season menu for a page: one link per season, newest first, to the same page in that season. */
 export const seasonSwitch = (route: Route) =>
@@ -285,6 +289,11 @@ export function vegasChances(id: string): Record<string, number> {
   }
   return out;
 }
+
+let recordCache: TrackRecord | undefined;
+/** Every season's pre-game chances scored together and by season (lib/record.ts), computed once per build. */
+export const allTrackRecord = (): TrackRecord =>
+  (recordCache ??= trackRecord(allSeasons().map((s) => ({ ...s, vegas: vegasChances(s.id) }))));
 
 /** What a list of games still to play says when it has none. */
 export const noGamesAhead = (season: SeasonView) =>

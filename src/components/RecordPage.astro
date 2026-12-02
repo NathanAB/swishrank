@@ -1,0 +1,661 @@
+---
+// How the model's pre-game chances have scored: either pooled across every season since 2015–16 (/record/) or for one
+// season on its own (/record/<id>/). lib/record.ts works out every figure; this component lays them out with an
+// interactive calibration plot (model vs Vegas, dot size by sample count, cross-highlighted with its table), head-to-head
+// against Vegas, the biggest upsets as clickable ResultTiles, a navigable season-by-season table, and the fine print.
+import Empty from "./Empty.astro";
+import Panel from "./Panel.astro";
+import ResultTile from "./ResultTile.astro";
+import SeasonMenu from "./SeasonMenu.astro";
+import Base from "../layouts/Base.astro";
+import { dayKey } from "../lib/elo.ts";
+import { UPSET } from "../lib/facts.ts";
+import { dayWithYear, int, MINUS, pctTenth } from "../lib/format.ts";
+import { RECORD_TITLE, recordDescription, seasonRecordDescription, seasonRecordTitle } from "../lib/meta.ts";
+import {
+  BAND_WIDTH,
+  calibrationScale,
+  dotRadius,
+  recordView,
+  type Band,
+  type Summary,
+  type UpsetGame,
+} from "../lib/record.ts";
+import { href, type Route } from "../lib/routes.ts";
+import { allSeasons, allTrackRecord, currentSeason, vegasChances, type SeasonView } from "../lib/season.ts";
+import { stage } from "../lib/teams.ts";
+
+interface Props {
+  /** One season's track record, or undefined for the all-seasons view. */
+  season?: SeasonView;
+}
+
+const { season } = Astro.props;
+const seasons = allSeasons();
+const seasonById = Object.fromEntries(seasons.map((s) => [s.id, s]));
+const current = currentSeason();
+const t = allTrackRecord();
+const view = season ? recordView([{ ...season, vegas: vegasChances(season.id) }]) : t;
+
+const route: Route = season ? { kind: "record", season } : { kind: "record" };
+const title = season ? `${season.label} track record` : "Track record";
+const docTitle = season ? seasonRecordTitle(season) : RECORD_TITLE;
+
+const fixed4 = (n: number) => n.toFixed(4);
+const signed4 = (n: number) => `${n < 0 ? MINUS : "+"}${Math.abs(n).toFixed(4)}`;
+const bandName = (lo: number) => `${lo}–${lo + BAND_WIDTH}%`;
+const won = (b: { won: number; games: number }) => b.won / b.games;
+
+const hasGames = view.all.games > 0;
+const { model, vegas } = view.same;
+const hasVegas = model.games > 0;
+const sameAll = hasVegas && model.games === view.all.games;
+const llDiff = hasVegas ? model.logLoss - vegas.logLoss : 0;
+const brierDiff = hasVegas ? model.brier - vegas.brier : 0;
+
+// Calibration plot geometry: square SVG viewBox so circles and strokes never distort, with model and Vegas on one scale.
+const SIZE = 360;
+const { lo, ticks } = calibrationScale(view.bands, view.vegasBands);
+const pctAt = (v: number) => ((v - lo) / (100 - lo)) * 100;
+const px = (v: number) => ((v - lo) / (100 - lo)) * SIZE;
+const py = (v: number) => SIZE - px(v);
+const maxGames = Math.max(1, ...view.bands.map((b) => b.games), ...view.vegasBands.map((b) => b.games));
+
+const modelByLo = new Map(view.bands.map((b) => [b.lo, b]));
+const vegasByLo = new Map(view.vegasBands.map((b) => [b.lo, b]));
+const bandLos = [...new Set([...view.bands.map((b) => b.lo), ...view.vegasBands.map((b) => b.lo)])].sort((a, b) => a - b);
+
+const polyline = (bs: readonly Band[]) => bs.map((b) => `${px(b.stated * 100).toFixed(1)},${py(won(b) * 100).toFixed(1)}`).join(" ");
+const modelLine = polyline(view.bands);
+const vegasLine = polyline(view.vegasBands);
+
+const pointOf = (b: Band) => ({
+  b,
+  x: px(b.stated * 100),
+  y: py(won(b) * 100),
+  r: dotRadius(b.games, maxGames),
+});
+const modelPts = view.bands.map(pointOf);
+const vegasPts = view.vegasBands.map(pointOf);
+
+type TipSeries = { won: string; said: string; games: string };
+type TipBand = { label: string; model?: TipSeries; vegas?: TipSeries };
+const tipData: Record<string, TipBand> = Object.fromEntries(
+  bandLos.map((bLo) => {
+    const mb = modelByLo.get(bLo);
+    const vb = vegasByLo.get(bLo);
+    return [
+      String(bLo),
+      {
+        label: `${bandName(bLo)} favorite`,
+        ...(mb && { model: { won: pctTenth(won(mb)), said: pctTenth(mb.stated), games: int(mb.games) } }),
+        ...(vb && { vegas: { won: pctTenth(won(vb)), said: pctTenth(vb.stated), games: int(vb.games) } }),
+      },
+    ];
+  }),
+);
+
+const sameRows = [
+  { name: "This model", s: model },
+  { name: "Vegas", s: vegas },
+];
+const gap = (a: Summary, b: Summary) => Math.abs(a.logLoss - b.logLoss).toFixed(4);
+const vsVegas = !hasVegas
+  ? ""
+  : vegas.logLoss < model.logLoss
+    ? `Vegas was more accurate on these games. Its favorites won ${pctTenth(vegas.favouriteWon)} of the time against this model's ${pctTenth(model.favouriteWon)}, and its log loss is lower by ${gap(vegas, model)}.`
+    : model.logLoss < vegas.logLoss
+      ? `This model was more accurate than Vegas on these games. Its favorites won ${pctTenth(model.favouriteWon)} of the time against Vegas's ${pctTenth(vegas.favouriteWon)}, and its log loss is lower by ${gap(vegas, model)}.`
+      : `This model and Vegas tied on log loss on these games, with favorites winning ${pctTenth(model.favouriteWon)} for this model and ${pctTenth(vegas.favouriteWon)} for Vegas.`;
+
+const upsetMeta = (u: UpsetGame) => {
+  const day = dayWithYear(dayKey(u.outcome.result.game.t));
+  const kind = stage(u.outcome.result.game.note).label;
+  return kind ? `${day} · ${kind}` : day;
+};
+
+const description = season
+  ? seasonRecordDescription(
+      season.label,
+      int(view.all.games),
+      hasGames ? pctTenth(view.all.favouriteWon) : undefined,
+      hasVegas ? { model: fixed4(model.logLoss), vegas: fixed4(vegas.logLoss) } : undefined,
+    )
+  : recordDescription(t.since, int(t.all.games), pctTenth(t.all.favouriteWon), { model: fixed4(model.logLoss), vegas: fixed4(vegas.logLoss) });
+
+const doc = (file: string) => `https://github.com/NathanAB/swishrank/blob/main/docs/${file}`;
+const earlyNote = hasGames && view.all.games < 400;
+const plotAria = hasGames
+  ? `Calibration plot${season ? ` for ${season.label}` : ` since ${t.since}`}: model favorite win rate across ${view.bands.length} five-point chance bands${view.vegasBands.length ? ", plotted beside Vegas" : ""}.`
+  : "";
+---
+
+<Base title={title} docTitle={docTitle} description={description} route={route} ownHeading>
+  <div class="record">
+    <Panel level={1} title={title} meta={season?.note ?? undefined}>
+      <SeasonMenu slot="aside" route={route} all={{ label: "All seasons", href: href({ kind: "record" }), active: !season }} />
+      {hasGames ? (
+        <>
+          <p class="lede">
+            {season ? (
+              <>Before every game the model gives each team a chance to win. This page scores those chances on {int(view.all.games)} games in {season.label}{season.current ? " so far" : ", regular season and playoffs"}, against how each game went.</>
+            ) : (
+              <>Before every game the model gives each team a chance to win. This page scores those chances on {int(view.all.games)} games since {t.since}, regular season and playoffs, against how each game went.</>
+            )}
+          </p>
+          <dl class="figs">
+            <div>
+              <dt>Favorite won</dt>
+              <dd class="num">{pctTenth(view.all.favouriteWon)}</dd>
+              <dd class="of">{int(view.all.games)} {view.all.games === 1 ? "game" : "games"}</dd>
+            </div>
+            <div>
+              <dt>Log loss</dt>
+              <dd class="num">{fixed4(view.all.logLoss)}</dd>
+              <dd class="of">
+                {!hasVegas
+                  ? "lower is better"
+                  : sameAll
+                    ? `Vegas ${fixed4(vegas.logLoss)}`
+                    : `${signed4(llDiff)} vs Vegas (${int(vegas.games)} lines)`}
+              </dd>
+            </div>
+            <div>
+              <dt>Brier score</dt>
+              <dd class="num">{fixed4(view.all.brier)}</dd>
+              <dd class="of">
+                {!hasVegas
+                  ? "lower is better"
+                  : sameAll
+                    ? `Vegas ${fixed4(vegas.brier)}`
+                    : `${signed4(brierDiff)} vs Vegas (${int(vegas.games)} lines)`}
+              </dd>
+            </div>
+            <div>
+              <dt>Upsets</dt>
+              <dd class="num">{int(view.all.upsets)}</dd>
+              <dd class="of">{pctTenth(view.all.upsets / view.all.games)} under {UPSET}%</dd>
+            </div>
+          </dl>
+        </>
+      ) : (
+        <p class="lede">No games have been scored in {season?.label} yet. Once games are final, this page scores every pre-game chance against how each game went.</p>
+      )}
+    </Panel>
+
+    <Panel title="Calibration" data-cal={hasGames ? "" : undefined}>
+      {hasGames ? (
+        <>
+          <p class="key">
+            If the chances are right, a team given 70% wins about 70 games in 100. Each dot groups games in one 5-point band, sized by how many games fell in it. A dot on the dashed line won as often as expected; above it won more often, below it less.
+            {earlyNote && " Early in the season, bands with only a handful of games jump around."}
+          </p>
+          <ul class="legend" aria-hidden="true">
+            <li><i class="sw sw-model"></i>This model</li>
+            {view.vegasBands.length > 0 && <li><i class="sw sw-vegas"></i>Vegas</li>}
+            <li><i class="sw sw-diag"></i>Expected</li>
+            <li class="hint">Dot size = games</li>
+          </ul>
+          <div class="cal-wrap" data-cal-wrap>
+            <div class="cal">
+              <p class="ytitle" aria-hidden="true">Favorite won</p>
+              <div class="yticks" aria-hidden="true">{ticks.map((v) => <span style={`top: ${100 - pctAt(v)}%`}>{v}%</span>)}</div>
+              <div class="plot">
+                <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={plotAria} data-cal-svg>
+                  {ticks.map((v) => (
+                    <path class="grid" d={`M0 ${py(v).toFixed(1)} H${SIZE} M${px(v).toFixed(1)} 0 V${SIZE}`} />
+                  ))}
+                  <path class="diag" d={`M0 ${SIZE} L${SIZE} 0`} />
+                  {view.vegasBands.length > 1 && <polyline class="curve vegas" points={vegasLine} />}
+                  {view.bands.length > 1 && <polyline class="curve model" points={modelLine} />}
+                  <g data-cal-layer="vegas">
+                    {vegasPts.map(({ b, x, y, r }) => (
+                      <g
+                        class="pt vegas"
+                        data-cal-pt
+                        data-series="vegas"
+                        data-band={b.lo}
+                        tabindex="0"
+                        role="button"
+                        aria-label={`Vegas ${bandName(b.lo)}: ${int(b.games)} games, said ${pctTenth(b.stated)}, favorite won ${pctTenth(won(b))}`}
+                      >
+                        <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
+                        <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
+                        <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} />
+                      </g>
+                    ))}
+                  </g>
+                  <g data-cal-layer="model">
+                    {modelPts.map(({ b, x, y, r }) => (
+                      <g
+                        class="pt model"
+                        data-cal-pt
+                        data-series="model"
+                        data-band={b.lo}
+                        tabindex="0"
+                        role="button"
+                        aria-label={`This model ${bandName(b.lo)}: ${int(b.games)} games, said ${pctTenth(b.stated)}, favorite won ${pctTenth(won(b))}`}
+                      >
+                        <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
+                        <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
+                        <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} />
+                      </g>
+                    ))}
+                  </g>
+                </svg>
+              </div>
+              <div class="xticks" aria-hidden="true">{ticks.map((v) => <span style={`left: ${pctAt(v)}%`}>{v}%</span>)}</div>
+              <p class="xtitle" aria-hidden="true">Chance given the favorite</p>
+            </div>
+            <div class="tip" data-cal-tip hidden></div>
+          </div>
+          <script type="application/json" data-cal-data set:html={JSON.stringify(tipData).replace(/</g, "\\u003c")} />
+        </>
+      ) : (
+        <Empty>No games scored yet this season.</Empty>
+      )}
+      {hasGames && (
+        <div class="wide" slot="side">
+          <table class="ruled cal-table">
+            <thead>
+              <tr>
+                <th scope="col">Favorite's chance</th>
+                <th scope="col" class="n">Games</th>
+                <th scope="col" class="n">Said</th>
+                <th scope="col" class="n">Won</th>
+                {view.vegasBands.length > 0 && <th scope="col" class="n">Vegas won</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {bandLos.map((bLo) => {
+                const mb = modelByLo.get(bLo);
+                const vb = vegasByLo.get(bLo);
+                return (
+                  <tr data-cal-row data-band={bLo} tabindex="0">
+                    <th scope="row">{bandName(bLo)}</th>
+                    <td class="n">{mb ? int(mb.games) : "–"}</td>
+                    <td class="n">{mb ? pctTenth(mb.stated) : "–"}</td>
+                    <td class="n v">{mb ? pctTenth(won(mb)) : "–"}</td>
+                    {view.vegasBands.length > 0 && <td class="n">{vb ? pctTenth(won(vb)) : "–"}</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p class="note">Hover or focus any dot or row to compare model and Vegas in that band.</p>
+        </div>
+      )}
+    </Panel>
+
+    <Panel title="Against Vegas">
+      {hasVegas ? (
+        <>
+          <p class="key">The same {int(model.games)} games for both: every game with a betting line on file. Vegas is the sportsbooks' moneylines with their cut taken out.</p>
+          <div class="wide">
+            <table class="ruled">
+              <thead>
+                <tr>
+                  <th scope="col">Chances from</th>
+                  <th scope="col" class="n">Games</th>
+                  <th scope="col" class="n">Favorite won</th>
+                  <th scope="col" class="n">Log loss (lower is better)</th>
+                  <th scope="col" class="n">Brier score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sameRows.map((r) => (
+                  <tr>
+                    <th scope="row">{r.name}</th>
+                    <td class="n">{int(r.s.games)}</td>
+                    <td class="n">{pctTenth(r.s.favouriteWon)}</td>
+                    <td class="n v">{fixed4(r.s.logLoss)}</td>
+                    <td class="n">{fixed4(r.s.brier)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="say">{vsVegas}</p>
+          <p class="note">Log loss grades each chance by how much it gave the team that won, so a confident miss costs the most. Brier score is the mean squared error of the chances, also lower is better. The favorite's record ignores how sure each chance was.</p>
+        </>
+      ) : (
+        <Empty>No betting lines on file for this season yet.</Empty>
+      )}
+    </Panel>
+
+    <Panel title="Biggest upsets">
+      {view.upsets.length > 0 ? (
+        <>
+          <p class="key">
+            The wins with the lowest pre-game chances{season ? ` in ${season.label}` : ` since ${t.since}`}. Every win by a team given under {UPSET}% is marked as an upset; click any game for its breakdown.
+          </p>
+          <ol class="upsets">
+            {view.upsets.map((u) => (
+              <ResultTile season={seasonById[u.seasonId]} outcome={u.outcome} meta={upsetMeta(u)} />
+            ))}
+          </ol>
+        </>
+      ) : (
+        <Empty>No upsets under {UPSET}% yet{season ? " this season" : ""}.</Empty>
+      )}
+    </Panel>
+
+    <Panel title="Season by season">
+      <p class="key">Pick any season to inspect its calibration, Vegas comparison and biggest upsets.</p>
+      <div class="wide">
+        <table class="ruled seasons-table">
+          <thead>
+            <tr>
+              <th scope="col">Season</th>
+              <th scope="col" class="n">Games</th>
+              <th scope="col" class="n">Favorite won</th>
+              <th scope="col" class="n">Log loss</th>
+              <th scope="col" class="n">Vegas</th>
+              <th scope="col"><span class="sr">Status</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class:list={["all-row", { active: !season }]}>
+              <th scope="row">
+                <a class="go" href={href({ kind: "record" })} aria-current={!season ? "page" : undefined}>All seasons</a>
+              </th>
+              <td class="n">{int(t.all.games)}</td>
+              <td class="n">{pctTenth(t.all.favouriteWon)}</td>
+              <td class="n v">{fixed4(t.all.logLoss)}</td>
+              <td class="n">{t.same.vegas.games ? fixed4(t.same.vegas.logLoss) : "–"}</td>
+              <td class="state">since {t.since}</td>
+            </tr>
+            {t.seasons.map((s) => {
+              const active = season?.id === s.id;
+              return (
+                <tr class:list={[{ active }]}>
+                  <th scope="row">
+                    <a class="go" href={href({ kind: "record", season: s })} aria-current={active ? "page" : undefined}>{s.label}</a>
+                    {s.current && <span class="live-m">in progress</span>}
+                  </th>
+                  <td class="n">{int(s.games)}</td>
+                  <td class="n">{s.games ? pctTenth(s.favouriteWon) : "–"}</td>
+                  <td class="n v">{s.games ? fixed4(s.logLoss) : "–"}</td>
+                  <td class="n">{s.same.vegas.games ? fixed4(s.same.vegas.logLoss) : "–"}</td>
+                  <td class="state">{s.current && "scored as it is played"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+
+    <Panel title="Fine print">
+      <div class="print">
+        <p>A pre-game chance here is the chance the model gives a game from what was known before tip-off: the results of earlier games, and who was expected to play.</p>
+        <p>For a finished season these are the chances today's model gives each game, worked out again with today's settings, not chances the site published at the time. Those settings were chosen on every finished season, 2015–16 to 2025–26. Every finished season on this page was therefore seen while the model was built, so its scores flatter it. The current version's write-up scores each season with settings chosen from the seasons before it alone.</p>
+        <p>{current.label} is scored as it is played. When the model changes, this season's earlier games are worked out again too, so its figures also come from today's model. The model has also been changed during this season, with its games already seen, so this season is not a clean test either.</p>
+        <p>How the model was chosen and tested: <a href={doc("model.md")}>the first version's backtest</a> and <a href={doc("model-v6.md")}>the current version's test on past seasons</a>. <a href={href({ kind: "about" })}>How the ratings work</a>.</p>
+      </div>
+    </Panel>
+  </div>
+</Base>
+
+<script>
+  import { placeTip, type Pointer } from "../scripts/tip.ts";
+
+  type TipSeries = { won: string; said: string; games: string };
+  type TipBand = { label: string; model?: TipSeries; vegas?: TipSeries };
+
+  const el = (tag: string, text: string, className?: string) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-cal]")) {
+    const wrap = root.querySelector<HTMLElement>("[data-cal-wrap]");
+    const tip = root.querySelector<HTMLElement>("[data-cal-tip]");
+    const dataNode = root.querySelector<HTMLScriptElement>("[data-cal-data]");
+    if (!wrap || !tip || !dataNode) continue;
+
+    const bands = JSON.parse(dataNode.textContent ?? "{}") as Record<string, TipBand>;
+    const pts = [...root.querySelectorAll<SVGGElement>("[data-cal-pt]")];
+    const rows = [...root.querySelectorAll<HTMLTableRowElement>("tr[data-cal-row]")];
+
+    let activeBand: string | null = null;
+
+    function renderTip(band: string, at: Pointer) {
+      const d = bands[band];
+      if (!d || !tip || !wrap) return;
+      const lines: HTMLElement[] = [el("span", d.label, "who")];
+      if (d.model) {
+        const row = el("span", "", "part");
+        const sw = el("i", "");
+        sw.style.background = "var(--accent)";
+        row.append(sw, el("strong", d.model.won), el("b", `Model · said ${d.model.said} (${d.model.games})`));
+        lines.push(row);
+      }
+      if (d.vegas) {
+        const row = el("span", "", "part");
+        const sw = el("i", "");
+        sw.style.background = "var(--surface)";
+        sw.style.boxShadow = "inset 0 0 0 1.5px var(--text)";
+        row.append(sw, el("strong", d.vegas.won), el("b", `Vegas · said ${d.vegas.said} (${d.vegas.games})`));
+        lines.push(row);
+      }
+      tip.replaceChildren(...lines);
+      tip.hidden = false;
+      placeTip({ tip, area: wrap, at, side: "above-or-below" });
+    }
+
+    function anchorFor(band: string): Pointer | null {
+      const target =
+        pts.find((p) => p.dataset.band === band && p.dataset.series === "model") ??
+        pts.find((p) => p.dataset.band === band);
+      const dot = target?.querySelector(".dot");
+      if (!dot) return null;
+      const box = dot.getBoundingClientRect();
+      return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    }
+
+    function activate(band: string, at?: Pointer) {
+      activeBand = band;
+      root.setAttribute("data-active", band);
+      for (const p of pts) p.classList.toggle("active", p.dataset.band === band);
+      for (const r of rows) r.classList.toggle("active", r.dataset.band === band);
+      const point = at ?? anchorFor(band);
+      if (point) renderTip(band, point);
+    }
+
+    function clear() {
+      if (activeBand === null) return;
+      activeBand = null;
+      root.removeAttribute("data-active");
+      for (const p of pts) p.classList.remove("active");
+      for (const r of rows) r.classList.remove("active");
+      if (tip) tip.hidden = true;
+    }
+
+    for (const p of pts) {
+      const band = p.dataset.band;
+      if (!band) continue;
+      p.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "touch") activate(band, e);
+      });
+      p.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "touch") activate(band, e);
+      });
+      p.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch") {
+          e.stopPropagation();
+          const a = anchorFor(band);
+          activate(band, a ? { ...a, pointerType: "touch" } : e);
+        }
+      });
+      p.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activate(band);
+      });
+      p.addEventListener("pointerleave", (e) => {
+        if (e.pointerType !== "touch") clear();
+      });
+      p.addEventListener("focus", () => activate(band));
+      p.addEventListener("blur", () => {
+        requestAnimationFrame(() => {
+          if (!root.contains(document.activeElement)) clear();
+        });
+      });
+    }
+
+    for (const r of rows) {
+      const band = r.dataset.band;
+      if (!band) continue;
+      r.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "touch") activate(band);
+      });
+      r.addEventListener("pointerleave", (e) => {
+        if (e.pointerType !== "touch") clear();
+      });
+      r.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activate(band);
+      });
+      r.addEventListener("focus", () => activate(band));
+      r.addEventListener("blur", () => {
+        requestAnimationFrame(() => {
+          if (!root.contains(document.activeElement)) clear();
+        });
+      });
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      if (!(e.target instanceof Element && root.contains(e.target))) clear();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") clear();
+    });
+  }
+</script>
+
+<style>
+  .record { display: grid; gap: var(--gap); }
+  .lede { font-size: 15px; line-height: 22px; color: var(--muted); }
+  .figs { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-top: 18px; }
+  .figs dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
+  .figs dd { font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+  .figs .of { margin-top: 3px; font-size: var(--fs-small); line-height: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+  .key { margin-bottom: 16px; color: var(--muted); }
+  .say { margin-top: 14px; }
+  .print { display: grid; gap: 10px; color: var(--muted); }
+  .print a { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+
+  /* Calibration legend and interactive SVG plot. */
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 14px; font-size: var(--fs-small); line-height: 18px; color: var(--text); }
+  .legend li { display: inline-flex; align-items: center; gap: 7px; }
+  .legend .hint { color: var(--muted); }
+  .sw { display: inline-block; flex: none; }
+  .sw-model { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .sw-vegas { width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 1.75px solid var(--text); }
+  .sw-diag { width: 16px; height: 0; border-top: 1.5px dashed var(--muted); }
+
+  .cal-wrap { position: relative; --tip-figure: 44px; }
+  .cal { display: grid; grid-template-columns: 36px minmax(0, 1fr); width: 100%; max-width: 420px; }
+  .ytitle, .xtitle { grid-column: 2; font-size: var(--fs-small); color: var(--muted); }
+  .ytitle { margin-bottom: 8px; }
+  .xtitle { margin-top: 4px; }
+  .yticks { position: relative; }
+  .yticks span { position: absolute; right: 8px; transform: translateY(-50%); }
+  .plot { position: relative; aspect-ratio: 1; }
+  .plot svg { width: 100%; height: 100%; overflow: visible; }
+  .plot :is(path, polyline) { fill: none; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .diag { stroke: var(--control); stroke-width: 1.25; stroke-dasharray: 4 4; }
+  .curve { stroke-linejoin: round; stroke-linecap: round; transition: opacity 140ms ease; }
+  .curve.model { stroke: var(--accent); stroke-width: 2; }
+  .curve.vegas { stroke: var(--muted); stroke-width: 1.5; }
+
+  .pt { cursor: pointer; outline: none; transition: opacity 140ms ease; }
+  .pt .hit { fill: transparent; stroke: none; }
+  .pt .halo { fill: none; stroke-width: 1.5; opacity: 0; transition: opacity 140ms ease; }
+  .pt.model .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .pt.model .halo { stroke: var(--accent); }
+  .pt.vegas .dot { fill: var(--surface); stroke: var(--text); stroke-opacity: 0.78; stroke-width: 1.75; }
+  .pt.vegas .halo { stroke: var(--text); }
+  .pt:focus-visible .halo, .pt.active .halo { opacity: 1; }
+  .pt.vegas.active .dot { stroke-opacity: 1; stroke-width: 2.25; }
+
+  /* Dim non-active points and curves while a band is inspected so the active pair pops. */
+  [data-cal][data-active] .curve { opacity: 0.45; }
+  [data-cal][data-active] .pt:not(.active) { opacity: 0.3; }
+
+  .xticks { grid-column: 2; position: relative; height: 20px; }
+  .xticks span { position: absolute; top: 4px; transform: translateX(-50%); }
+  .xticks span:first-child { transform: translateX(0); }
+  .xticks span:last-child { transform: translateX(-100%); }
+  :is(.yticks, .xticks) span { font-size: var(--fs-tiny); line-height: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Biggest upsets grid: exact 3x2 on desktop, 2x3 on tablet, 1x6 on mobile so no orphan tiles sit alone. */
+  .upsets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 960px) {
+    .upsets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .upsets { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  }
+
+  /* Tables: a phone scrolls a wide one inside its card, never the page. */
+  .wide { overflow-x: auto; }
+  th, td { height: 36px; padding: 0 12px 0 0; }
+  th:last-child, td:last-child { padding-right: 0; }
+  th { font-size: var(--fs-small); }
+  /* A row's heading is ruled as its cells are, not as the column headings. */
+  tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
+  tbody tr:last-child th { border-bottom: 0; }
+  .n { text-align: right; }
+  .v { color: var(--text); font-weight: 600; }
+  .state { width: 100%; padding-left: 16px; text-align: right; }
+  .live-m { display: none; font-size: var(--fs-tiny); font-weight: 400; color: var(--muted); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Calibration table cross-highlighting. */
+  .cal-table tbody tr { cursor: pointer; transition: background-color 120ms ease; }
+  .cal-table tbody tr :is(th, td):first-child { padding-left: 8px; }
+  .cal-table tbody tr :is(th, td):last-child { padding-right: 8px; }
+  .cal-table thead th:first-child { padding-left: 8px; }
+  .cal-table thead th:last-child { padding-right: 8px; }
+  .cal-table tbody tr.active { background: color-mix(in oklab, var(--accent) 12%, transparent); }
+  .cal-table tbody tr.active th { box-shadow: inset 2px 0 0 var(--accent); }
+  .cal-table tbody tr.active td { color: var(--text); }
+  .cal-table tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* Season-by-season navigable rows, matching seasons.astro. */
+  .seasons-table tbody tr { position: relative; transition: background-color 120ms ease; }
+  .seasons-table tbody tr :is(th, td):first-child { padding-left: 8px; }
+  .seasons-table tbody tr :is(th, td):last-child { padding-right: 8px; }
+  .seasons-table thead th:first-child { padding-left: 8px; }
+  .seasons-table thead th:last-child { padding-right: 8px; }
+  .seasons-table .all-row :is(th, td) { border-bottom-color: var(--border); }
+  .seasons-table .go { color: var(--text); font-weight: 500; }
+  .seasons-table .go::before { content: ""; position: absolute; inset: 0; }
+  .seasons-table tbody tr:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
+  .seasons-table tbody tr:hover .go { text-decoration: underline; text-underline-offset: 3px; }
+  .seasons-table tbody tr.active { background: color-mix(in oklab, var(--accent) 10%, transparent); }
+  .seasons-table tbody tr.active th { box-shadow: inset 2px 0 0 var(--accent); }
+  .seasons-table .go:focus-visible { outline: none; }
+  .seasons-table tbody tr:has(.go:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  @media (max-width: 640px) {
+    .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+    .figs dd { font-size: 22px; line-height: 26px; }
+    .figs .of { font-size: var(--fs-tiny); line-height: 15px; }
+    thead th { white-space: normal; }
+    th, td { padding-right: 8px; }
+    /* Drop the trailing status lane and tighten cell padding on narrow phones so all five figure columns fit cleanly. */
+    .seasons-table { font-size: 13px; }
+    .seasons-table tbody th { font-size: 13px; }
+    .seasons-table th, .seasons-table td { padding-right: 6px; }
+    .seasons-table tbody tr :is(th, td):first-child, .seasons-table thead th:first-child { padding-left: 6px; }
+    .seasons-table thead th:last-child, .seasons-table .state { display: none; }
+    .seasons-table tbody tr td:nth-last-child(2), .seasons-table thead th:nth-last-child(2) { padding-right: 6px; }
+    .live-m { display: block; font-size: 10px; line-height: 12px; }
+    .seasons-table tbody tr:has(.live-m) :is(th, td) { height: 42px; }
+  }
+</style>

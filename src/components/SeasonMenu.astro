@@ -9,16 +9,19 @@ import type { Route } from "../lib/routes.ts";
 interface Props {
   /** The page the menu sits on: each option leads to this page in that season. */
   route: Route;
+  /** An optional leading choice ahead of every season, such as "All seasons" on Track record. */
+  all?: { label: string; href: string; active: boolean };
 }
 
-const { route } = Astro.props;
-const options = routeSeason(route) ? seasonSwitch(route) : [];
+const { route, all } = Astro.props;
+const seasons = all || routeSeason(route) ? seasonSwitch(route).map((o) => ({ label: o.season.label, href: o.href, active: o.active })) : [];
+const options = all ? [all, ...seasons] : seasons;
 ---
 
 {options.length > 1 && (
   <div class="menu">
     <select aria-label="Season" data-season-menu>
-      {options.map((o) => <option value={o.href} selected={o.active}>{o.season.label}</option>)}
+      {options.map((o) => <option value={o.href} selected={o.active}>{o.label}</option>)}
     </select>
     <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
   </div>
