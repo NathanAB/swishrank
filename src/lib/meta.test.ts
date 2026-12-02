@@ -68,6 +68,11 @@ test("a page's structured data names the site on the current home, and gives a t
     structuredData({ kind: "player", id: 4067017, name: "A.J. Lawson" }, { label: "2026–27" }, "A.J. Lawson", url),
     trail(item(1, "Players", "https://swishrank.com/players/"), item(2, "A.J. Lawson", "https://swishrank.com/players/a-j-lawson-4067017/")),
   );
+  assert.deepEqual(
+    structuredData({ kind: "record", season: then }, { label: "2015–16" }, "2015–16 track record", url),
+    trail(item(1, "Track record", "https://swishrank.com/record/"), item(2, "2015–16 track record", "https://swishrank.com/record/2015-16/")),
+  );
+  assert.deepEqual(structuredData({ kind: "record" }, { label: "2026–27" }, "Track record", url), []);
 });
 
 test("a game page's document title gives the score once it is played, away team first, and before that says it is a prediction", () => {
@@ -77,4 +82,21 @@ test("a game page's document title gives the score once it is played, away team 
   const model = compute({ season: "2015-16", teams: { CHI: team("Bulls"), CLE: team("Cavaliers") }, games: [played, ahead] });
   assert.equal(gameTitle({ model }, gameView(model, played)), "Cavaliers 95, Bulls 97, Oct 27, 2015");
   assert.equal(gameTitle({ model }, gameView(model, ahead)), "Cavaliers vs Bulls prediction and win probability, Dec 2, 2015");
+});
+
+test("a per-season track record description handles played seasons with Vegas, without Vegas, and young seasons with no games", async () => {
+  const { seasonRecordTitle, seasonRecordDescription } = await import("./meta.ts");
+  assert.equal(seasonRecordTitle({ label: "2025–26" }), "2025–26 NBA prediction accuracy and track record");
+  assert.equal(
+    seasonRecordDescription("2025–26", "1,322", "66.5%", { model: "0.6010", vegas: "0.5940" }),
+    "How SwishRank's pre-game win chances scored on 1,322 NBA games in 2025–26: the favorite won 66.5%. On the games Vegas priced, the model's log loss is 0.6010 and Vegas's 0.5940, where lower is better.",
+  );
+  assert.equal(
+    seasonRecordDescription("2026–27", "15", "60.0%"),
+    "How SwishRank's pre-game win chances scored on 15 NBA games in 2026–27: the favorite won 60.0%.",
+  );
+  assert.equal(
+    seasonRecordDescription("2026–27", "0"),
+    "How SwishRank's pre-game win chances score in the 2026–27 NBA season.",
+  );
 });

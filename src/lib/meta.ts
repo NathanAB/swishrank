@@ -117,9 +117,19 @@ export const ABOUT_TITLE = "How NBA Elo ratings work";
 /** The track record page's document title, led by the words people search for. */
 export const RECORD_TITLE = "NBA prediction accuracy and track record";
 
+/** One season's track record document title. */
+export const seasonRecordTitle = (season: Pick<SeasonView, "label">) => `${season.label} NBA prediction accuracy and track record`;
+
 /** "How SwishRank's pre-game win chances score on 13,452 NBA games since 2015–16 …", with the figures the page shows. */
 export const recordDescription = (since: string, games: string, won: string, logLoss: { model: string; vegas: string }) =>
   `How SwishRank's pre-game win chances score on ${games} NBA games since ${since}: the favorite won ${won}. On the games Vegas priced, the model's log loss is ${logLoss.model} and Vegas's ${logLoss.vegas}, where lower is better.`;
+
+/** One season's track record description, handling young seasons with no games or no Vegas lines yet. */
+export const seasonRecordDescription = (label: string, games: string, won?: string, logLoss?: { model: string; vegas: string }) => {
+  if (!won) return `How SwishRank's pre-game win chances score in the ${label} NBA season.`;
+  const vegas = logLoss ? ` On the games Vegas priced, the model's log loss is ${logLoss.model} and Vegas's ${logLoss.vegas}, where lower is better.` : "";
+  return `How SwishRank's pre-game win chances scored on ${games} NBA games in ${label}: the favorite won ${won}.${vegas}`;
+};
 
 /** The injury report page's document title, led by the words people search for. */
 export const INJURY_REPORT_TITLE = "NBA injury report: how often Questionable players actually play";
@@ -139,8 +149,8 @@ export const playersDescription = (since: string, lead: { name: string; total: s
 
 /**
  * What a page tells a search engine about itself as schema.org JSON-LD: the site's name on the current season's
- * home (https://developers.google.com/search/docs/appearance/site-names), and on a team, game or player page the
- * trail of pages above it (https://developers.google.com/search/docs/appearance/structured-data/breadcrumb).
+ * home (https://developers.google.com/search/docs/appearance/site-names), and on a team, game, player or season
+ * track record page the trail of pages above it (https://developers.google.com/search/docs/appearance/structured-data/breadcrumb).
  * `title` is the page's h1 and `url` makes a page's absolute URL.
  */
 export function structuredData(route: Route | undefined, season: Pick<SeasonView, "label">, title: string, url: (route: Route) => string): object[] {
@@ -158,7 +168,9 @@ export function structuredData(route: Route | undefined, season: Pick<SeasonView
           ]
         : route.kind === "player"
           ? [{ name: "Players", route: { kind: "players" } }]
-          : [];
+          : route.kind === "record" && route.season
+            ? [{ name: "Track record", route: { kind: "record" } }]
+            : [];
   if (trail.length === 0) return [];
   return [
     {

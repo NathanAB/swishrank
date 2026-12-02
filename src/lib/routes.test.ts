@@ -56,10 +56,14 @@ test("a player's page lives under /players/ at his name and id, and shares the c
   assert.deepEqual(switchTarget({ kind: "player", id: 1, name: "A" }, past, anyTeam), { kind: "home", season: past });
 });
 
-test("the track record lives at /record/, shares the current season's picture, and picking a season from it goes to that season's home", () => {
+test("the track record lives at /record/ for all seasons and /record/<id>/ for one season, and switching seasons stays on track record", () => {
   assert.equal(routePath({ kind: "record" }), "/record/");
+  assert.equal(routePath({ kind: "record", season: now }), "/record/2026-27/");
+  assert.equal(routePath({ kind: "record", season: past }), "/record/2025-26/");
   assert.equal(sharePath(shareImage({ kind: "record" }, now)), "/share/2026-27.png");
-  assert.deepEqual(switchTarget({ kind: "record" }, past, anyTeam), { kind: "home", season: past });
+  assert.equal(sharePath(shareImage({ kind: "record", season: past }, now)), "/share/2025-26.png");
+  assert.deepEqual(switchTarget({ kind: "record" }, past, anyTeam), { kind: "record", season: past });
+  assert.deepEqual(switchTarget({ kind: "record", season: past }, now, anyTeam), { kind: "record", season: now });
 });
 
 test("the injury report page lives at /injury-report/, shares the current season's picture, and picking a season from it goes to that season's home", () => {
