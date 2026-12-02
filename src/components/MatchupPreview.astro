@@ -1,10 +1,11 @@
 ---
-// An upcoming game's pre-game pricing breakdown (lib/matchup.ts): mirrors the game page's bilateral layout
-// (away on the left, home on the right, each in its own --tint from lib/tint.ts gamePaint) across three
-// sections inside one card: the diverging factor breakdown behind tonight's expected gap, what is at stake
-// in the playoff race on each team's side when meaningful, and both teams' expected rotations from the latest
-// NBA injury report. Below 1024px the two lineup/stake columns stack and read from the left, with each team's
-// colour moving from the card's outer edges to a dot by its name, as GameBreakdown.astro and PreviousGames.astro do.
+// An upcoming game's pre-game pricing breakdown and expected lineups (lib/matchup.ts), split into two spacious
+// cards that follow the game page's bilateral layout (away on the left, home on the right, each in its own --tint
+// from lib/tint.ts gamePaint):
+//   1. "How this game is priced": diverging factor bars behind tonight's expected gap, plus each team's playoff
+//      and title stakes on its own side when meaningful.
+//   2. "Expected lineups": each team's main rotation and notable absences from the latest NBA injury report,
+//      with deep bench players tucked behind a collapsible toggle so the core matchup reads at a glance.
 import { signed } from "../lib/format.ts";
 import { reportClock, type MatchupPreview, type SimPlayer } from "../lib/matchup.ts";
 import type { GameStake } from "../lib/odds.ts";
@@ -27,20 +28,36 @@ const barShare = (v: number) => {
 };
 const edgeText = (v: number) => `+${Math.abs(Math.round(v))}`;
 
+/** Formats a player's injury or absence badge, including play chance only when uncertain. */
 const statusPill = (p: SimPlayer): { text: string; tone: "out" | "warn" | "ok" | "muted" } | null => {
+  const pct = Math.round(p.plays * 100);
+  const uncertain = pct > 0 && pct < 90 ? ` · ${pct}%` : "";
   if (p.status === "Out") return { text: "Out", tone: "out" };
-  if (p.status === "Doubtful") return { text: "Doubtful", tone: "out" };
-  if (p.status === "Questionable") return { text: "Questionable", tone: "warn" };
+  if (p.status === "Doubtful") return { text: `Doubtful${uncertain}`, tone: "out" };
+  if (p.status === "Questionable") return { text: `Questionable${uncertain}`, tone: "warn" };
   if (p.status === "Probable") return { text: "Probable", tone: "ok" };
   if (p.status === "Available") return { text: "Available", tone: "ok" };
-  if (p.missed >= 2) return { text: `Missed ${p.missed} games`, tone: "muted" };
-  if (p.missed === 1) return { text: "Missed 1 game", tone: "muted" };
+  if (p.missed >= 2) return { text: `Missed ${p.missed} games${uncertain}`, tone: "muted" };
+  if (p.missed === 1) return { text: `Missed 1 game${uncertain}`, tone: "muted" };
   return null;
 };
 
+/** Splits a roster into the core rotation + notable absences vs. deep bench players. */
+function splitRoster(players: readonly SimPlayer[]): { main: SimPlayer[]; bench: SimPlayer[] } {
+  const main: SimPlayer[] = [];
+  const bench: SimPlayer[] = [];
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i];
+    const notableAbsence = (p.status === "Out" || p.status === "Doubtful" || p.status === "Questionable") && p.usual >= 10;
+    if (p.expected >= 8 || notableAbsence || i < 8) main.push(p);
+    else bench.push(p);
+  }
+  return { main, bench };
+}
+
 const sides = [
-  { key: "away" as const, data: sim.away, shift: result.awayShift },
-  { key: "home" as const, data: sim.home, shift: result.homeShift },
+  { key: "away" as const, data: sim.away, shift: result.awayShift, ...splitRoster(sim.away.players) },
+  { key: "home" as const, data: sim.home, shift: result.homeShift, ...splitRoster(sim.home.players) },
 ];
 
 const reportNote = reportPublished
@@ -160,54 +177,87 @@ const rows = [
       </div>
     </div>
   )}
+</section>
 
-  <div class="lineups-section">
-    <div class="lineups-head">
-      <h3 class="sec-h">Expected lineups</h3>
-      <p class="hint">Expected minutes from each team's recent rotation and the NBA injury report.</p>
-    </div>
+<section class="card" aria-labelledby="h-lineups">
+  <span class="edge away" style={paint[sim.away.abbr]} aria-hidden="true" />
+  <span class="edge home" style={paint[sim.home.abbr]} aria-hidden="true" />
 
-    <div class="cols">
-      {sides.map(({ key, data, shift }) => {
-        const s = Math.round(shift);
-        return (
-          <div class:list={["side", key]} style={paint[data.abbr]}>
-            <div class="side-head">
-              <p class="team">
-                <i class="dot" aria-hidden="true"></i>
-                <b>{data.short}</b>
-                {!data.covered && <span class="uncovered">No report yet</span>}
-              </p>
-              <p class="shift num" title="How much tonight's expected lineup and missing-minutes penalty shift this team against its usual rating">
-                <span>vs. usual rating</span>
-                <strong class:list={[{ up: s > 0, down: s < 0 }]}>{signed(s)}</strong>
-              </p>
-            </div>
+  <header class="top">
+    <h2 id="h-lineups">Expected lineups</h2>
+    <p class="meta">Expected minutes from each team's recent rotation and the NBA injury report</p>
+  </header>
 
-            <ul class="roster">
-              {data.players.map((p) => {
-                const pill = statusPill(p);
-                const val = Math.round(p.value);
-                return (
-                  <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
-                    <div class="who">
-                      {p.link ? <a class="pname" href={p.link}>{p.name}</a> : <span class="pname">{p.name}</span>}
-                      {pill && <span class:list={["pill", pill.tone]}>{pill.text}</span>}
-                    </div>
-                    <div class="mins num">
-                      <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
-                      <span class="mval">{Math.round(p.expected)}m</span>
-                      <span class="pprob" title="Chance of playing">{Math.round(p.plays * 100)}%</span>
-                    </div>
-                    <span class:list={["pval num", { up: val >= 25, down: val <= -25 }]} title="Player value per 48 minutes">{signed(val)}</span>
-                  </li>
-                );
-              })}
-            </ul>
+  <div class="cols">
+    {sides.map(({ key, data, shift, main, bench }) => {
+      const s = Math.round(shift);
+      return (
+        <div class:list={["side", key]} style={paint[data.abbr]}>
+          <div class="side-head">
+            <p class="team">
+              <i class="dot" aria-hidden="true"></i>
+              <b>{data.short}</b>
+              {!data.covered && <span class="uncovered">No report yet</span>}
+            </p>
+            <p class="shift num" title="How much tonight's expected lineup and missing-minutes penalty shift this team against its usual rating">
+              <span>vs. usual rating</span>
+              <strong class:list={[{ up: s > 0, down: s < 0 }]}>{signed(s)}</strong>
+            </p>
           </div>
-        );
-      })}
-    </div>
+
+          <div class="col-keys" aria-hidden="true">
+            <span class="ck-who">Player</span>
+            <span class="ck-min">Min</span>
+            <span class="ck-val">Value/48</span>
+          </div>
+
+          <ul class="roster">
+            {main.map((p) => {
+              const pill = statusPill(p);
+              const val = Math.round(p.value);
+              return (
+                <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
+                  <div class="who">
+                    {p.link ? <a class="pname" href={p.link}>{p.name}</a> : <span class="pname">{p.name}</span>}
+                    {pill && <span class:list={["pill", pill.tone]}>{pill.text}</span>}
+                  </div>
+                  <div class="mins num">
+                    <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
+                    <span class="mval">{Math.round(p.expected)}m</span>
+                  </div>
+                  <span class:list={["pval num", { up: val >= 25, down: val <= -25 }]} title="Player value per 48 minutes">{signed(val)}</span>
+                </li>
+              );
+            })}
+          </ul>
+
+          {bench.length > 0 && (
+            <details class="bench">
+              <summary>Show {bench.length} more bench {bench.length === 1 ? "player" : "players"}</summary>
+              <ul class="roster">
+                {bench.map((p) => {
+                  const pill = statusPill(p);
+                  const val = Math.round(p.value);
+                  return (
+                    <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
+                      <div class="who">
+                        {p.link ? <a class="pname" href={p.link}>{p.name}</a> : <span class="pname">{p.name}</span>}
+                        {pill && <span class:list={["pill", pill.tone]}>{pill.text}</span>}
+                      </div>
+                      <div class="mins num">
+                        <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
+                        <span class="mval">{Math.round(p.expected)}m</span>
+                      </div>
+                      <span class:list={["pval num", { up: val >= 25, down: val <= -25 }]} title="Player value per 48 minutes">{signed(val)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
+        </div>
+      );
+    })}
   </div>
 </section>
 
@@ -220,125 +270,139 @@ const rows = [
   .edge.away { left: 0; }
   .edge.home { right: 0; }
   .num { font-variant-numeric: tabular-nums; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: 0 0 auto; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tint); flex: 0 0 auto; }
 
-  .top { text-align: center; margin-bottom: 18px; }
-  h2 { font-size: 20px; line-height: 28px; font-weight: 700; }
-  .meta { margin-top: 2px; color: var(--muted); font-size: var(--fs-small); }
+  .top { text-align: center; margin-bottom: 20px; }
+  h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
+  .meta { margin-top: 4px; color: var(--muted); font-size: var(--fs-body); }
 
   /* Diverging factor breakdown: Away on the left (growing left from center in Away's --tint), Home on the right
      (growing right from center in Home's --tint), factor labels centered down the spine. */
   .pricing { padding-bottom: 4px; }
   .axis-head {
-    display: grid; grid-template-columns: minmax(0, 1fr) 152px minmax(0, 1fr); align-items: center;
-    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr); align-items: center;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border);
   }
-  .axis-team { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+  .axis-team { display: inline-flex; align-items: center; gap: 9px; font-size: var(--fs-card); font-weight: 600; color: var(--text); }
   .axis-team.away { justify-content: flex-start; }
   .axis-team.home { justify-content: flex-end; }
   .axis-team b { font-weight: 600; }
 
   .frows { display: grid; }
   .frow {
-    display: grid; grid-template-columns: minmax(0, 1fr) 152px minmax(0, 1fr); align-items: center;
-    min-height: 34px; padding: 5px 0; border-bottom: 1px solid var(--rule);
+    display: grid; grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr); align-items: center;
+    min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--rule);
   }
   .frow:nth-last-child(2) { border-bottom: 0; }
   .frow.total {
-    min-height: 40px; padding: 10px 0 4px; margin-top: 2px;
+    min-height: 50px; padding: 12px 0 4px; margin-top: 2px;
     border-top: 1px solid var(--border); border-bottom: 0;
   }
 
-  .half { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; }
-  .half.away { justify-content: flex-end; padding-right: 12px; border-right: 1px solid var(--rule); }
-  .half.home { justify-content: flex-start; padding-left: 12px; border-left: 1px solid var(--rule); }
+  .half { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 26px; }
+  .half.away { justify-content: flex-end; padding-right: 14px; border-right: 1px solid var(--rule); }
+  .half.home { justify-content: flex-start; padding-left: 14px; border-left: 1px solid var(--rule); }
   .frow.total .half.away { border-right-color: var(--border); }
   .frow.total .half.home { border-left-color: var(--border); }
 
   .fbar {
-    flex: 0 0 auto; height: 8px; width: calc((100% - 54px) * var(--w));
+    flex: 0 0 auto; height: 10px; width: calc((100% - 62px) * var(--w));
     background: color-mix(in oklab, var(--tint) 82%, var(--surface));
   }
   .half.away .fbar { border-radius: 3px 0 0 3px; }
   .half.home .fbar { border-radius: 0 3px 3px 0; }
-  .frow.total .fbar { height: 11px; background: var(--tint); }
+  .frow.total .fbar { height: 14px; background: var(--tint); }
 
   .fval {
-    flex: 0 0 auto; font-size: var(--fs-body); line-height: 20px; font-weight: 600;
+    flex: 0 0 auto; font-size: 16px; line-height: 22px; font-weight: 600;
     color: color-mix(in oklab, var(--tint) 38%, var(--text));
   }
   .frow.total .fval {
-    font-size: var(--fs-card); line-height: 22px; font-weight: 700;
+    font-size: 18px; line-height: 24px; font-weight: 700;
     color: color-mix(in oklab, var(--tint) 68%, var(--text));
   }
 
   .flabel {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 0 8px; text-align: center; font-size: var(--fs-small); line-height: 16px; color: var(--muted);
+    padding: 0 10px; text-align: center; font-size: var(--fs-body); line-height: 20px;
+    color: color-mix(in oklab, var(--text) 72%, var(--muted));
   }
-  .frow.total .flabel { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
-  .feven { font-size: var(--fs-tiny); color: var(--muted); }
-
-  /* Shared centered section heading inside the card. */
-  .sec-h { font-size: var(--fs-card); line-height: 22px; font-weight: 600; color: var(--text); text-align: center; }
+  .frow.total .flabel { font-size: 16px; font-weight: 600; color: var(--text); }
+  .feven { font-size: var(--fs-small); color: var(--muted); }
 
   /* What's at stake: Away on the left (left-aligned), Home on the right (right-aligned on desktop). */
-  .stakes-section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
-  .stakes-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 56px; margin-top: 12px; }
-  .stake-col { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .stake-team { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); color: color-mix(in oklab, var(--tint) 58%, var(--text)); }
+  .stakes-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .sec-h { font-size: var(--fs-card); line-height: 24px; font-weight: 600; color: var(--text); text-align: center; }
+  .stakes-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 56px; margin-top: 14px; }
+  .stake-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .stake-team { display: flex; align-items: center; gap: 8px; font-size: 16px; color: color-mix(in oklab, var(--tint) 58%, var(--text)); }
   .stake-team b { font-weight: 600; }
-  .stake-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
-  .sk-lbl { font-weight: 600; color: var(--muted); min-width: 52px; }
+  .stake-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-body); line-height: 22px; color: var(--muted); }
+  .sk-lbl { font-weight: 600; color: var(--muted); min-width: 64px; }
   .sk-vals strong { color: var(--text); font-weight: 600; }
   .sk-vals .loss { color: var(--muted); }
 
   /* Expected lineups: Away on the left, Home on the right (mirrored on desktop so both read from the outer edge in). */
-  .lineups-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
-  .lineups-head { text-align: center; margin-bottom: 16px; }
-  .hint { margin-top: 2px; color: var(--muted); font-size: var(--fs-small); }
-
-  .cols { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; }
+  .cols { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 56px; }
   .side { min-width: 0; }
   .side-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-    padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border);
+    padding-bottom: 12px; border-bottom: 1px solid var(--border);
   }
-  .team { display: flex; align-items: center; gap: 8px; font-size: var(--fs-card); }
+  .team { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 24px; }
   .team b { font-weight: 600; color: var(--text); }
-  .uncovered { font-size: var(--fs-tiny); color: var(--muted); font-weight: 400; }
-  .shift { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
-  .shift strong { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+  .uncovered { font-size: var(--fs-small); color: var(--muted); font-weight: 400; }
+  .shift { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+  .shift strong { font-size: var(--fs-card); font-weight: 600; color: var(--text); }
   .shift strong.up { color: var(--rise); }
   .shift strong.down { color: var(--drop); }
 
+  .col-keys {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto 58px; grid-template-areas: "who mins val";
+    align-items: center; gap: 12px; padding: 10px 0 6px;
+    font-size: var(--fs-small); color: var(--muted); border-bottom: 1px solid var(--rule);
+  }
+  .ck-who { grid-area: who; }
+  .ck-min { grid-area: mins; text-align: right; min-width: 96px; }
+  .ck-val { grid-area: val; text-align: right; }
+
   .roster { display: grid; }
   .prow {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; grid-template-areas: "who mins val";
-    align-items: center; gap: 8px 12px;
-    padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-small);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto 58px; grid-template-areas: "who mins val";
+    align-items: center; gap: 8px 12px; min-height: 44px;
+    padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-body);
   }
   .prow:last-child { border-bottom: 0; }
-  .prow.is-out { opacity: 0.52; }
-  .who { grid-area: who; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+  .prow.is-out { opacity: 0.56; }
+  .who { grid-area: who; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
   .pname { font-size: var(--fs-body); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   a.pname:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
 
-  .pill { padding: 1px 6px; border-radius: 3px; font-size: var(--fs-tiny); line-height: 15px; font-weight: 500; white-space: nowrap; }
+  .pill { padding: 2px 7px; border-radius: 3px; font-size: var(--fs-tiny); line-height: 16px; font-weight: 500; white-space: nowrap; }
   .pill.out { color: var(--drop); background: color-mix(in oklab, var(--drop) 15%, transparent); }
   .pill.warn { color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
   .pill.ok { color: var(--rise); background: color-mix(in oklab, var(--rise) 14%, transparent); }
   .pill.muted { color: var(--muted); background: var(--seg-track); }
 
-  .mins { grid-area: mins; display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
-  .mbar { display: flex; width: 42px; height: 5px; border-radius: 3px; background: var(--seg-track); overflow: hidden; }
+  .mins { grid-area: mins; display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
+  .mbar { display: flex; width: 52px; height: 6px; border-radius: 3px; background: var(--seg-track); overflow: hidden; }
   .mbar i { display: block; height: 100%; border-radius: 3px; background: color-mix(in oklab, var(--tint) 82%, var(--surface)); }
-  .mval { min-width: 28px; text-align: right; color: var(--text); font-weight: 500; }
-  .pprob { min-width: 34px; text-align: right; font-size: var(--fs-tiny); }
+  .mval { min-width: 36px; text-align: right; color: var(--text); font-weight: 500; }
 
   .pval { grid-area: val; text-align: right; font-weight: 600; color: var(--muted); }
   .up { color: var(--rise); }
   .down { color: var(--drop); }
+
+  .bench { margin-top: 4px; border-top: 1px solid var(--rule); }
+  .bench summary {
+    padding: 10px 0; font-size: var(--fs-small); font-weight: 500; color: var(--muted);
+    cursor: pointer; list-style: none; user-select: none;
+  }
+  .bench summary::-webkit-details-marker { display: none; }
+  .bench summary:hover { color: var(--text); }
+  .bench summary::before { content: "+ "; }
+  .bench[open] summary::before { content: "− "; }
+  .bench .roster { border-top: 1px solid var(--rule); }
 
   @media (min-width: 1024px) {
     /* On desktop the card's outer edges carry each team's colour; keep dots in the diverging axis key only. */
@@ -352,39 +416,42 @@ const rows = [
     .stake-col.home .stake-line { flex-direction: row-reverse; justify-content: flex-start; }
     .stake-col.home .sk-lbl { text-align: right; }
 
-    /* Home lineup header and rows mirror Away: team name and player names on the outer right edge,
-       vs. usual rating and player values beside the center rule. */
+    /* Home lineup header, column keys, rows and bench toggle mirror Away. */
     .side.away .side-head { margin-right: -28px; padding-right: 28px; }
     .side.home .side-head { margin-left: -28px; padding-left: 28px; flex-direction: row-reverse; }
     .side.home .team { flex-direction: row-reverse; }
     .side.home .shift { flex-direction: row-reverse; }
-    .side.home .prow { grid-template-columns: 44px auto minmax(0, 1fr); grid-template-areas: "val mins who"; }
+    .side.home .col-keys, .side.home .prow { grid-template-columns: 58px auto minmax(0, 1fr); grid-template-areas: "val mins who"; }
+    .side.home .ck-who { text-align: right; }
+    .side.home .ck-min, .side.home .ck-val { text-align: left; }
     .side.home .who { flex-direction: row-reverse; justify-content: flex-start; text-align: right; }
     .side.home .mins { flex-direction: row-reverse; }
     .side.home .mbar { justify-content: flex-end; }
-    .side.home .mval, .side.home .pprob, .side.home .pval { text-align: left; }
+    .side.home .mval, .side.home .pval { text-align: left; }
+    .side.home .bench summary { text-align: right; }
   }
 
   @media (max-width: 1023px) {
     .card { padding: var(--card-pad); }
     .edge { display: none; }
-    .top, .sec-h, .lineups-head { text-align: left; }
-    .stakes-grid, .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .top, .sec-h { text-align: left; }
+    .stakes-grid, .cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     .stake-col.empty { display: none; }
   }
 
   @media (max-width: 640px) {
-    h2 { font-size: var(--fs-card); line-height: 24px; font-weight: 600; }
+    h2 { font-size: 18px; line-height: 24px; font-weight: 600; }
     .axis-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
     .frow {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       grid-template-areas: "label label" "away home";
-      row-gap: 4px; padding: 8px 0;
+      row-gap: 6px; padding: 10px 0;
     }
     .flabel { grid-area: label; flex-direction: row; gap: 6px; padding: 0; }
-    .half.away { grid-area: away; padding-right: 8px; }
-    .half.home { grid-area: home; padding-left: 8px; }
-    .mbar, .pprob { display: none; }
-    .prow { grid-template-columns: minmax(0, 1fr) auto 40px; gap: 8px; }
+    .half.away { grid-area: away; padding-right: 10px; }
+    .half.home { grid-area: home; padding-left: 10px; }
+    .mbar { display: none; }
+    .ck-min { min-width: 36px; }
+    .col-keys, .prow { grid-template-columns: minmax(0, 1fr) auto 52px; gap: 8px; }
   }
 </style>
