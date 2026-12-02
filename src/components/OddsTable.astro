@@ -87,7 +87,8 @@ const cuts = conference ? [6, 10] : [];
   .strong { font-weight: 600; }
   .head button { width: 100%; color: inherit; font-size: inherit; text-align: inherit; }
   .head button:hover, .head button[aria-sort] { color: var(--text); }
-  .head button[aria-sort]::after { content: " ▾"; }
+  .head button[aria-sort="descending"]::after { content: " ▾"; }
+  .head button[aria-sort="ascending"]::after { content: " ▴"; }
   .team { display: flex; align-items: center; gap: 8px; }
   .team:hover .name { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--control); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
