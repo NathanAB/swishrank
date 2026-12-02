@@ -11,7 +11,7 @@ import PostHog from "../components/PostHog.astro";
 import SearchModal from "../components/SearchModal.astro";
 import { SHARE_SIZE, SITE_NAME, structuredData, type StructuredExtra } from "../lib/meta.ts";
 import { canonicalRoute, href, shareImage, sharePath, withBase, type Route } from "../lib/routes.ts";
-import { BUILT_AT, currentSeason, routeSeason, shareScope, type SeasonView } from "../lib/season.ts";
+import { BUILT_AT, activeShareGameKeys, currentSeason, routeSeason, topSharePlayerIds, type SeasonView } from "../lib/season.ts";
 
 interface Props {
   /** The page's h1, unless it draws its own; and the document title, unless `docTitle` says otherwise. */
@@ -55,7 +55,13 @@ const absolute = (r: Route) => new URL(href(r), Astro.site).href;
 const canonical = route && absolute(canonicalRoute(route));
 // A "<" written as its escape, so a name can never close the script element it sits in.
 const jsonLd = structuredData(route, season, title, absolute, schema).map((data) => JSON.stringify(data).replace(/</g, "\\u003c"));
-const image = new URL(withBase(sharePath(shareImage(route, currentSeason(), shareScope()))), Astro.site).href;
+const scope =
+  route?.kind === "game" && route.season.current
+    ? { activeGames: activeShareGameKeys() }
+    : route?.kind === "player"
+      ? { topPlayers: topSharePlayerIds() }
+      : undefined;
+const image = new URL(withBase(sharePath(shareImage(route, currentSeason(), scope))), Astro.site).href;
 const rss = new URL(withBase("/rss.xml"), Astro.site).href;
 ---
 

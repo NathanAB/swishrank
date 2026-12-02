@@ -242,49 +242,53 @@ function todayCard(): El {
   const sub = slate.games.length
     ? `${slate.games.length} games · Lineup-adjusted Elo${slate.latestReport ? ` · Injury report ${reportClock(slate.latestReport)}` : ""}`
     : "Live NBA win probabilities and injury-report swings";
-  const shown = slate.games.slice(0, 5);
+  const shown = slate.games.slice(0, 4);
   return frame(
     title,
     sub,
     "swishrank.com/today",
     h(
       "div",
-      { style: { display: "flex", flexDirection: "column", gap: 14, marginTop: 30 } },
+      { style: { display: "flex", flexDirection: "column", gap: 16, marginTop: 32 } },
       ...shown.map((g) => {
         const [away, home] = g.fixture.lines;
         const shift = Math.round(g.lineupsEdge);
-        const shiftTxt = Math.abs(shift) >= 6 ? `Lineups +${Math.abs(shift)} ${shift > 0 ? g.homeShort : g.awayShort}` : "";
+        const shiftTxt = Math.abs(shift) >= 8 ? `+${Math.abs(shift)} ${shift > 0 ? g.homeShort : g.awayShort}` : "";
         return h(
           "div",
           {
             style: {
               display: "flex",
               alignItems: "center",
-              justifyContent: "space-between",
-              padding: "14px 20px",
+              padding: "16px 22px",
               borderRadius: 8,
               background: token("--raised"),
               border: `1px solid ${token("--border")}`,
+              gap: 16,
             },
           },
           h(
             "div",
-            { style: { display: "flex", alignItems: "center", gap: 14, width: 320 } },
-            h("div", { style: { width: 14, height: 14, borderRadius: 99, background: g.awayTint } }),
-            h("div", { style: { display: "flex", fontSize: 26, fontWeight: g.fixture.fav === "a" ? 700 : 500, color: g.fixture.fav === "a" ? token("--text") : token("--muted") } }, `${g.awayShort} ${pct(away.chance)}`),
+            { style: { display: "flex", alignItems: "center", gap: 12, width: 250 } },
+            h("div", { style: { width: 14, height: 14, borderRadius: 99, background: g.awayTint, flexShrink: 0 } }),
+            h("div", { style: { display: "flex", fontSize: 25, fontWeight: g.fixture.fav === "a" ? 700 : 500, color: g.fixture.fav === "a" ? token("--text") : token("--muted") } }, `${g.awayShort} ${pct(away.chance)}`),
           ),
           h(
             "div",
-            { style: { display: "flex", flexGrow: 1, height: 10, borderRadius: 6, overflow: "hidden", margin: "0 20px", gap: 4 } },
-            h("div", { style: { width: `${Math.round(away.chance * 100)}%`, height: 10, background: g.awayTint, borderRadius: 4 } }),
+            { style: { display: "flex", flexGrow: 1, height: 10, borderRadius: 6, overflow: "hidden", gap: 4 } },
+            h("div", { style: { width: `${Math.max(4, Math.min(96, Math.round(away.chance * 100)))}%`, height: 10, background: g.awayTint, borderRadius: 4 } }),
             h("div", { style: { flexGrow: 1, height: 10, background: g.homeTint, borderRadius: 4 } }),
           ),
           h(
             "div",
-            { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 14, width: 320 } },
-            ...(shiftTxt ? [h("div", { style: { display: "flex", fontSize: 18, color: token("--accent"), fontWeight: 600 } }, shiftTxt)] : []),
-            h("div", { style: { display: "flex", fontSize: 26, fontWeight: g.fixture.fav === "h" ? 700 : 500, color: g.fixture.fav === "h" ? token("--text") : token("--muted") } }, `${pct(home.chance)} ${g.homeShort}`),
-            h("div", { style: { width: 14, height: 14, borderRadius: 99, background: g.homeTint } }),
+            { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 12, width: 250 } },
+            h("div", { style: { display: "flex", fontSize: 25, fontWeight: g.fixture.fav === "h" ? 700 : 500, color: g.fixture.fav === "h" ? token("--text") : token("--muted") } }, `${pct(home.chance)} ${g.homeShort}`),
+            h("div", { style: { width: 14, height: 14, borderRadius: 99, background: g.homeTint, flexShrink: 0 } }),
+          ),
+          h(
+            "div",
+            { style: { display: "flex", justifyContent: "flex-end", width: 165, fontSize: 18, fontWeight: 600, color: shiftTxt ? token("--accent") : token("--muted") } },
+            shiftTxt || "Even lineups",
           ),
         );
       }),
@@ -314,15 +318,15 @@ function oddsCard(season: SeasonView): El {
         h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 18 } },
-          h("div", { style: { width: 14, height: 14, borderRadius: 99, background: r.tint } }),
-          h("div", { style: { display: "flex", width: 290, fontSize: 26, fontWeight: 600 } }, r.name),
+          h("div", { style: { width: 14, height: 14, borderRadius: 99, background: r.tint, flexShrink: 0 } }),
+          h("div", { style: { display: "flex", width: 340, fontSize: 25, fontWeight: 600 } }, r.name),
           h(
             "div",
             { style: { display: "flex", flexGrow: 1, height: 16, borderRadius: 6, background: token("--grid"), overflow: "hidden" } },
             h("div", { style: { width: `${Math.max(4, Math.round((r.title / maxVal) * 100))}%`, height: 16, background: r.tint, borderRadius: 6 } }),
           ),
-          h("div", { style: { display: "flex", width: 110, justifyContent: "flex-end", fontSize: 26, fontWeight: 700 } }, oddsPct(r.title)),
-          h("div", { style: { display: "flex", width: 120, justifyContent: "flex-end", fontSize: 22, color: token("--muted") } }, `${r.wins.toFixed(1)} W`),
+          h("div", { style: { display: "flex", width: 96, justifyContent: "flex-end", fontSize: 25, fontWeight: 700 } }, oddsPct(r.title)),
+          h("div", { style: { display: "flex", width: 112, justifyContent: "flex-end", fontSize: 22, color: token("--muted") } }, `${r.wins.toFixed(1)} W`),
         ),
       ),
     ),
@@ -345,7 +349,7 @@ function playersCard(): El {
           "div",
           { style: { display: "flex", alignItems: "center", gap: 16 } },
           h("div", { style: { display: "flex", width: 42, fontSize: 24, fontWeight: 700, color: p.rank === 1 ? token("--accent") : token("--muted") } }, `#${p.rank}`),
-          h("div", { style: { width: 14, height: 14, borderRadius: 99, background: p.tint } }),
+          h("div", { style: { width: 14, height: 14, borderRadius: 99, background: p.tint, flexShrink: 0 } }),
           h("div", { style: { display: "flex", width: 340, fontSize: 26, fontWeight: 600 } }, p.name),
           h("div", { style: { display: "flex", width: 140, fontSize: 22, color: token("--muted") } }, p.teamShort),
           h(
@@ -386,16 +390,16 @@ function injuryCard(): El {
   const r = injuryRecord();
   const played = (t: { listed: number; played: number }) => pctTenth(share(t));
   return frame(
-    "NBA Injury Report: What Each Status Means",
-    `Live tonight's impact + ${int(r.games)} games tracked since ${r.since.replace("-", "–")}.`,
+    "NBA Injury Report Play Rates",
+    `How often each status actually plays (${int(r.games)} games since ${r.since.replace("-", "–")}) + live tonight's impact.`,
     "swishrank.com/injury-report",
     h(
       "div",
-      { style: { display: "flex", gap: 20, marginTop: 42 } },
-      statBox("Probable played", played(r.statuses.Probable), `${int(r.statuses.Probable.played)} of ${int(r.statuses.Probable.listed)}`),
-      statBox("Questionable played", played(r.statuses.Questionable), `${int(r.statuses.Questionable.played)} of ${int(r.statuses.Questionable.listed)}`, true),
-      statBox("Doubtful played", played(r.statuses.Doubtful), `${int(r.statuses.Doubtful.played)} of ${int(r.statuses.Doubtful.listed)}`),
-      statBox("Out played", played(r.statuses.Out), `${int(r.statuses.Out.played)} of ${int(r.statuses.Out.listed)}`),
+      { style: { display: "flex", gap: 20, marginTop: 48 } },
+      statBox("Probable", played(r.statuses.Probable), `${int(r.statuses.Probable.played)} of ${int(r.statuses.Probable.listed)}`),
+      statBox("Questionable", played(r.statuses.Questionable), `${int(r.statuses.Questionable.played)} of ${int(r.statuses.Questionable.listed)}`, true),
+      statBox("Doubtful", played(r.statuses.Doubtful), `${int(r.statuses.Doubtful.played)} of ${int(r.statuses.Doubtful.listed)}`),
+      statBox("Out", played(r.statuses.Out), `${int(r.statuses.Out.played)} of ${int(r.statuses.Out.listed)}`),
     ),
   );
 }

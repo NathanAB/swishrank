@@ -354,13 +354,16 @@ export function activeShareGames(): Game[] {
 export const TOP_SHARE_PLAYERS = 50;
 export const topSharePlayers = (): DirectoryRow[] => playerDirectory().slice(0, TOP_SHARE_PLAYERS);
 
-let scopeCache: ShareScope | undefined;
-/** Share-image scope (active matchup keys + top 50 ranked player ids), built once per build. */
-export const shareScope = (): ShareScope =>
-  (scopeCache ??= {
-    activeGames: new Set(activeShareGames().map(gameShareKey)),
-    topPlayers: new Set(topSharePlayers().map((p) => p.id)),
-  });
+let activeGamesCache: Set<string> | undefined;
+/** Keys of active current-season games that get bespoke matchup share PNGs, cached once per build. */
+export const activeShareGameKeys = (): Set<string> => (activeGamesCache ??= new Set(activeShareGames().map(gameShareKey)));
+
+let topPlayersCache: Set<number> | undefined;
+/** Athlete ids of the top 50 ranked players who get bespoke player share PNGs, cached once per build. */
+export const topSharePlayerIds = (): Set<number> => (topPlayersCache ??= new Set(topSharePlayers().map((p) => p.id)));
+
+/** Share-image scope (active matchup keys + top 50 ranked player ids), built lazily per kind. */
+export const shareScope = (): ShareScope => ({ activeGames: activeShareGameKeys(), topPlayers: topSharePlayerIds() });
 
 /** Builds one player's view on demand (for top-player share cards). */
 export const playerViewById = (id: Athlete): PlayerView => playerView(playerWorld(), id);
