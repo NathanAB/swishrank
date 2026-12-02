@@ -77,7 +77,9 @@ export function teamDescription(season: Pick<SeasonView, "model" | "current">, a
   const m = season.model;
   const [W, L] = standingsRecord(m, abbr);
   const name = `The ${m.data.teams[abbr].short}`;
-  const holds = season.current ? "Playoff and title odds, rating chart, rating history and next games." : "Rating chart and rating history.";
+  const holds = season.current
+    ? "Top player ratings, playoff and title odds, strength of schedule, rating chart and next games."
+    : "Top player ratings, rating chart and rating history.";
   if (W + L === 0) return `${name} have not played yet, so they are rated on their preseason odds. ${holds}`;
   return `${name} ${season.current ? "are" : "finished"} ${place(m, abbr)} of ${m.abbrs.length} at ${rating(m.r[abbr])} with a ${record(W, L)} record. ${holds}`;
 }

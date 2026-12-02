@@ -18,6 +18,11 @@ test("the sitemap lists a page unless its head says noindex or names another pag
   assert.equal(listed(own, head(`<link rel="canonical" href="${own}" />`)), true);
   assert.equal(listed(own, head(`<meta name="robots" content="noindex" /><link rel="canonical" href="${own}" />`)), false);
   assert.equal(listed("https://swishrank.com/east/", head(`<link rel="canonical" href="https://swishrank.com/" />`)), false);
+  // Finished-season individual game pages stay live via links, but are excluded from the XML sitemap to protect crawl budget.
+  assert.equal(listed("https://swishrank.com/2015-16/games/2015-11-06/det-at-phx/", head("")), false);
+  assert.equal(listed("https://swishrank.com/2015-16/games/", head("")), true);
+  assert.equal(listed("https://swishrank.com/2015-16/teams/bos/", head("")), true);
+  assert.equal(listed("https://swishrank.com/games/2026-12-02/den-at-phi/", head("")), true);
   // The not-found page has no canonical, and a page with no file of its own has no head at all.
   assert.equal(listed("https://swishrank.com/x/", head("")), true);
   assert.equal(listed("https://swishrank.com/x/", ""), true);

@@ -307,6 +307,7 @@ export function summarizeExecution(res: { text: string; parsed: unknown }, apiKe
   if (idMatch) parts.push(`id=${idMatch[1]}`);
   if (urlMatch) parts.push(`url=${urlMatch[1]}`);
   if (failed && errMatch) parts.push(`reason=${redactSecrets(errMatch[1], apiKey)}`);
+  else if (failed) parts.push(`detail=${redactSecrets(res.text.replace(/\s+/g, " ").slice(0, 180), apiKey)}`);
   return { ok: !failed, summary: parts.join(" ") };
 }
 
