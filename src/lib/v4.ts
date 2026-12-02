@@ -8,6 +8,7 @@ import { finalDays, type Abbr, type Game, type SeasonData } from "./elo.ts";
 import { topPick, type DraftFile } from "./draft.ts";
 import type { NbaArchive, NbaStatus, SideReport } from "./nba-report.ts";
 import { gameScore, ROTATION, scaled, UNKNOWN, type Athlete, type BoxLine, type Lineup, type SeasonBox, type Sides } from "./players.ts";
+import type { PricedProspect } from "./roster-lineups.ts";
 
 export const V4 = {
   /** Statuses that take a player out of the lineup. */
@@ -39,7 +40,12 @@ export type LineupRule = Pick<typeof V4, "out" | "questionable" | "back" | "wind
 export const SITE_RULE: LineupRule = { ...V4, unlisted: 25 };
 
 /** A season's version 4 lineups by game id, played and to come, each game's extra term (fill times the sides' missing minutes), and the missing minutes, as shares of 48. */
-export type Availability = { lineups: Map<string, Sides<Lineup>>; extra: Map<string, number>; missing: Map<string, Sides<number>> };
+export type Availability = {
+  lineups: Map<string, Sides<Lineup>>;
+  extra: Map<string, number>;
+  missing: Map<string, Sides<number>>;
+  prospects?: Map<string, Sides<readonly PricedProspect[]>>;
+};
 
 const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 

@@ -240,7 +240,8 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
   const firstRound = new Map<string, number>();
   const finalsPairs = new Map<string, number>();
   const cut = Object.fromEntries((["East", "West"] as const).map((c) => [c, { 6: new Array(maxGames).fill(0), 8: new Array(maxGames).fill(0), 10: new Array(maxGames).fill(0) }])) as Projection["cut"];
-  const watchIdx = watch.map((id) => fixtures.findIndex((f) => f.id === id));
+  const watchOf = new Int32Array(fx.length).fill(-1);
+  watch.forEach((id, w) => { const k = fixtures.findIndex((f) => f.id === id); if (k >= 0) watchOf[k] = w; });
   const watched = watch.length ? { ids: watch, homeWon: watch.map(() => new Uint8Array(runs)), made: new Uint8Array(runs * n), title: new Uint8Array(runs * n) } : undefined;
 
   const t: Tables = { wins: new Int32Array(n), games: new Int32Array(n), h2h: new Int32Array(n * n), confW: new Int32Array(n), confG: new Int32Array(n), divW: new Int32Array(n), divG: new Int32Array(n) };
@@ -260,7 +261,7 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
       const gap = f.rh - f.ra + f.edge + shift[f.h] - shift[f.a] + (walkStep[f.h] - walkStep[f.a]) * f.root;
       const homeWon = u() < phi(gap / ELO_PER_SIGMA);
       record(t, homeWon ? f.h : f.a, homeWon ? f.a : f.h);
-      if (watched) { const w = watchIdx.indexOf(k); if (w >= 0) watched.homeWon[w][run] = homeWon ? 1 : 0; }
+      if (watched) { const w = watchOf[k]; if (w >= 0) watched.homeWon[w][run] = homeWon ? 1 : 0; }
     }
     for (let i = 0; i < n; i++) odds[i].wins[t.wins[i]]++;
     const carry = setup.drift.playoff ?? 1;

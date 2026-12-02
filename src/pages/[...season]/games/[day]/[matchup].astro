@@ -5,6 +5,7 @@
 // /<id>/games/... every other season's; a game at a neutral site reads <away>-vs-<home>.
 import Base from "../../../../layouts/Base.astro";
 import LocalTime from "../../../../components/LocalTime.astro";
+import MatchupPreview from "../../../../components/MatchupPreview.astro";
 import Panel from "../../../../components/Panel.astro";
 import PreviousGames from "../../../../components/PreviousGames.astro";
 import RatingChart from "../../../../components/RatingChart.astro";
@@ -13,9 +14,12 @@ import GameBreakdown from "../../../../components/history/GameBreakdown.astro";
 import type { Game } from "../../../../lib/elo.ts";
 import { longDay, matchup } from "../../../../lib/format.ts";
 import { blockShare, gameView } from "../../../../lib/game.ts";
+import { matchupPreview } from "../../../../lib/matchup.ts";
 import { gameDescription, gameTitle } from "../../../../lib/meta.ts";
+import { playerName } from "../../../../lib/names.ts";
 import type { Route } from "../../../../lib/routes.ts";
-import { gamePaths, team, type SeasonView } from "../../../../lib/season.ts";
+import { gamePaths, nbaReportFor, playerLink, seasonInputs, team, type SeasonView } from "../../../../lib/season.ts";
+import { currentOdds } from "../../../../lib/season-odds.ts";
 import { gamePaint } from "../../../../lib/tint.ts";
 
 export function getStaticPaths() {
@@ -34,6 +38,13 @@ const [awayPaint, homePaint] = gamePaint(team(season, game.away), team(season, g
 const paint = { [game.away]: awayPaint, [game.home]: homePaint };
 const title = matchup(team(season, game.away).short, team(season, game.home).short, game.neutral);
 const meta = [view.stage.label, view.series].filter(Boolean).join(" · ");
+const preview = !view.played
+  ? matchupPreview(season.model, seasonInputs(season.id), nbaReportFor(season.id, game.id), game, {
+      nameOf: (id) => playerName(id) ?? `Player ${id}`,
+      linkOf: playerLink,
+    })
+  : null;
+const stake = !view.played && season.current ? currentOdds()?.stakes[game.id] : undefined;
 ---
 
 <Base title={title} docTitle={gameTitle(season, view)} description={gameDescription(season, view)} route={route} ownHeading>
@@ -43,12 +54,13 @@ const meta = [view.stage.label, view.series].filter(Boolean).join(" · ");
         <h1 id="h-game">{title}</h1>
         <p class="when">{longDay(view.day)} · <LocalTime at={game.t} />{meta && ` · ${meta}`}</p>
       </header>
-      <div class="blocks" style={`--n: ${Math.min(blockShare(view, view.away), blockShare(view, view.home)).toFixed(3)}`}>
+      <div class="blocks" style={`--n: ${Math.min(blockShare(view, view.away), blockShare(view, view.home)).toFixed(3)}`} data-sim-blocks={!view.played ? "" : undefined}>
         <div class="pair">
           {[view.away, view.home].map((side) => <TeamBlock season={season} view={view} side={side} paint={paint[side.abbr]} />)}
         </div>
       </div>
     </section>
+    {preview && <MatchupPreview preview={preview} paint={paint} stake={stake} />}
     <Panel title="Rating this season" meta="Point at the chart for any day's ratings">
       <RatingChart season={season} focus={[game.away, game.home]} paint={paint} mark={view.played ? { day: view.day, label: "This game" } : undefined} />
     </Panel>

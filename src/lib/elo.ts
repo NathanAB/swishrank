@@ -4,6 +4,7 @@
 // 1000, and nothing re-centres them, so the league's average floats. docs/model.md and docs/model-v2.md hold the
 // backtests behind every setting.
 import type { Athlete, BoxRatings, Lineup, SeasonBox, SeasonRotations, Sides } from "./players.ts";
+import type { PricedProspect } from "./roster-lineups.ts";
 import { SITE } from "./site.ts";
 
 export const START = 1000;
@@ -570,6 +571,8 @@ export type Season = {
   b2b: Record<string, number>;
   /** The lineup each team's shown rating counts, slot by slot: 1000, its team part and their `adds` make up `r`. */
   players: Record<Abbr, PlayerPart[]>;
+  /** The latest fit, in margin units: each team's team part, home edge and each player's value. */
+  fit: Fit;
 };
 
 /**
@@ -579,7 +582,7 @@ export type Season = {
  */
 export type ModelInputs = SeasonInputs & {
   home?: number;
-  players?: { rotation: SeasonRotations };
+  players?: { rotation: SeasonRotations; prospects?: ReadonlyMap<string, Sides<readonly PricedProspect[]>> };
 };
 
 /** The site's fit rule for a season: PARAMS with the season's home edge, in margin units, when its inputs have one. */
@@ -719,6 +722,7 @@ export function compute(data: SeasonData, inputs: ModelInputs = {}): Season {
     data, abbrs, r, gaps, home: latest.home * scale, rank: ranksOf(r), log, results, series, stats, order, upcoming,
     b2b: Object.fromEntries(data.games.map((g) => [g.id, b2bTerm(PARAMS, second.get(g.id)!) * scale])),
     players: parts,
+    fit: latest,
   };
 }
 

@@ -26,10 +26,30 @@ const move = (key: "title" | "playoffs") => moveWords(odds.history, abbr, key);
 const pick = o.firstPick > o.title;
 const whose = me.short.endsWith("s") ? `${me.short}'` : `${me.short}'s`;
 const figures = [
-  { label: "Projected record", value: record(wins, 82 - wins), note: { text: `Now ${record(...standingsRecord(season.model, abbr))}`, sign: 0 } },
+  { label: "Projected record", value: record(wins, 82 - wins), note: { text: `Now ${record(...standingsRecord(season.model, abbr))} (${o.winsLow}–${o.winsHigh} wins)`, sign: 0 } },
   { label: "Make the playoffs", value: oddsPct(o.playoffs), note: move("playoffs") },
-  pick ? { label: "No. 1 draft pick", value: oddsPct(o.firstPick), note: null } : { label: "Win the title", value: oddsPct(o.title), note: move("title") },
+  pick ? { label: "No. 1 draft pick", value: oddsPct(o.firstPick), note: { text: `Top-4 pick ${oddsPct(o.top4Pick)}`, sign: 0 } } : { label: "Win the title", value: oddsPct(o.title), note: move("title") },
 ];
+const maxSeed = Math.max(1, ...o.seed);
+const bestSeed = 1 + o.seed.indexOf(Math.max(...o.seed));
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
+const seedColor = (s: number) => (s <= 6 ? "var(--result-top6)" : s <= 10 ? "var(--result-playin)" : "var(--result-lottery)");
+const lottery = Math.max(0, Math.round((100 - o.playoffs) * 10) / 10);
+const rounds = pick
+  ? [
+      { label: "Playoffs", value: o.playoffs },
+      { label: "Lottery", value: lottery },
+      { label: "Top-4 pick", value: o.top4Pick },
+      { label: "No. 1 pick", value: o.firstPick },
+    ]
+  : [
+      { label: "Top 6", value: o.top6 },
+      { label: "Playoffs", value: o.playoffs },
+      { label: "2nd round", value: o.round2 },
+      { label: "Conf. finals", value: o.confFinals },
+      { label: "Finals", value: o.finals },
+      { label: "Title", value: o.title },
+    ];
 ---
 
 <Panel title="Projections">
@@ -44,6 +64,43 @@ const figures = [
       ))}
     </dl>
     <div class="beside"><slot /></div>
+  </div>
+
+  <div class="detail">
+    <div class="seeds">
+      <div class="dhead">
+        <span>Conference seed odds</span>
+        <span class="dmeta num">Likeliest {ordinal(bestSeed)} · {oddsPct(o.seed[bestSeed - 1])}</span>
+      </div>
+      <div class="hist" role="img" aria-label={`Conference seed odds for the ${me.short}: likeliest ${ordinal(bestSeed)} at ${oddsPct(o.seed[bestSeed - 1])}`}>
+        {o.seed.map((pctVal, idx) => {
+          const s = idx + 1;
+          const h = pctVal > 0 ? Math.max(2, (pctVal / maxSeed) * 100) : 0;
+          return (
+            <div class:list={["col", { cut: s === 6 || s === 10, peak: s === bestSeed, zero: pctVal <= 0 }]} title={`${ordinal(s)} seed: ${oddsPct(pctVal)}`}>
+              <span class="bar-wrap">
+                {s === bestSeed && <span class="top-pct num">{oddsPct(pctVal)}</span>}
+                {h > 0 && <i style={`height: ${h.toFixed(1)}%; background: ${seedColor(s)}`}></i>}
+              </span>
+              <span class="slbl num">{s}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+
+    <div class="path">
+      <div class="dhead"><span>{pick ? "Draft & playoff odds" : "Round-by-round"}</span></div>
+      <dl class="rounds">
+        {rounds.map((r) => (
+          <div>
+            <dt>{r.label}</dt>
+            <dd class="num">{oddsPct(r.value)}</dd>
+            <dd class="rbar" aria-hidden="true"><i style={`width: ${Math.min(100, r.value).toFixed(1)}%`}></i></dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   </div>
 </Panel>
 
@@ -62,14 +119,46 @@ const figures = [
   .note.down { color: var(--drop); }
   .beside { min-width: 0; }
 
+  /* Minimal editorial footer: open baseline histogram beside a clean typographic round strip (no nested boxes). */
+  .detail {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px 48px; align-items: start;
+    margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule);
+  }
+  .dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; font-size: var(--fs-small); line-height: 16px; color: var(--muted); }
+  .dhead > span:first-child { color: var(--text); font-weight: 500; }
+  .dmeta { font-size: var(--fs-small); color: var(--muted); }
+
+  .hist { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 5px; align-items: end; }
+  .col { display: flex; flex-direction: column; align-items: center; position: relative; }
+  .col.cut::after { content: ""; position: absolute; top: 14px; bottom: 18px; right: -3px; border-right: 1px dashed var(--control); }
+  .bar-wrap {
+    position: relative; display: flex; align-items: flex-end; width: 100%; height: 40px; padding-top: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bar-wrap i { display: block; width: 100%; border-radius: 2px 2px 0 0; opacity: 0.9; transition: opacity 120ms ease; }
+  .col:hover .bar-wrap i { opacity: 1; }
+  .top-pct { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: 10px; line-height: 12px; color: var(--text); font-weight: 600; white-space: nowrap; }
+  .slbl { margin-top: 5px; font-size: var(--fs-tiny); line-height: 12px; color: var(--muted); }
+  .col.zero .slbl { opacity: 0.45; }
+  .col.peak .slbl { color: var(--text); font-weight: 600; }
+
+  .rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 12px 20px; }
+  .rounds > div { min-width: 0; }
+  .rounds dt { margin-bottom: 2px; font-size: var(--fs-tiny); line-height: 14px; color: var(--muted); white-space: nowrap; }
+  .rounds dd { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--text); }
+  .rounds .rbar { height: 2px; margin-top: 6px; background: var(--rule); border-radius: 1px; overflow: hidden; }
+  .rounds .rbar i { display: block; height: 100%; background: var(--result-playin); border-radius: 1px; }
+
   /* On a tablet or a phone the figures run across, three abreast, and the slot stands under them. */
   @media (max-width: 900px) {
     .projections { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     .figs { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .fig, .fig:first-child, .fig:last-child { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0; border: 0; }
     .note { padding-bottom: 0; }
+    .detail { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 640px) {
     .value { font-size: 26px; line-height: 30px; }
+    .rounds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 </style>

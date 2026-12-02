@@ -4,6 +4,7 @@ import FixtureTile from "./FixtureTile.astro";
 import GameDay from "./GameDay.astro";
 import type { FixtureDay } from "../lib/fixtures.ts";
 import { longDay, nearDay, weekdayDay } from "../lib/format.ts";
+import type { GameStake } from "../lib/odds.ts";
 import { TODAY, type SeasonView } from "../lib/season.ts";
 
 interface Props {
@@ -11,12 +12,14 @@ interface Props {
   day: FixtureDay;
   /** The week ahead's first day, which stands out. */
   lead?: boolean;
+  /** Optional playoff/title stakes by game id. */
+  stakes?: Readonly<Record<string, GameStake>>;
 }
 
-const { season, day, lead = false } = Astro.props;
+const { season, day, lead = false, stakes } = Astro.props;
 const near = nearDay(day.day, TODAY);
 ---
 
 <GameDay heading={near ?? weekdayDay(day.day)} meta={near ? weekdayDay(day.day) : undefined} label={`Games on ${longDay(day.day)}`} lead={lead}>
-  {day.fixtures.map((f) => <FixtureTile season={season} fixture={f} />)}
+  {day.fixtures.map((f) => <FixtureTile season={season} fixture={f} stake={stakes?.[f.game.id]} />)}
 </GameDay>

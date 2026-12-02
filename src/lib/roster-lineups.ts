@@ -221,17 +221,37 @@ function rate(rates: Tally, name: TableName, p: Prospect): number {
   return TABLES[name].otherwise;
 }
 
+/** One priced prospect before tip-off: his roster state plus his learned play chance, minutes multiplier, expected minutes of 240 and regular flag. */
+export type PricedProspect = Prospect & { plays: number; minMult: number; expected: number; regular: boolean };
+
+/** Pure lineup pricing from each prospect's play chance and minutes multiplier, shared by the model and the game page's simulator. */
+export function priceProspects(prospects: readonly { athlete: Athlete; usual: number; plays: number; minMult: number; regular: boolean }[]): {
+  lineup: Lineup;
+  missing: number;
+  expected: Map<Athlete, number>;
+} {
+  const raw = prospects.map((p) => ({ athlete: p.athlete, min: p.plays * p.minMult * Math.max(p.usual, RULE.floor) }));
+  const lineup = scaled(raw.filter((x) => x.min > 0));
+  const expected = new Map<Athlete, number>(lineup.map((p) => [p.athlete, p.share * 48]));
+  const regulars = prospects.filter((p) => p.regular);
+  const usual = sum(regulars.map((p) => p.usual));
+  return { lineup, missing: (5 * sum(regulars.map((p) => p.usual * (1 - p.plays)))) / Math.max(usual, 1), expected };
+}
+
 /**
  * A side priced from its prospects alone: each at plays x minutes x max(usual, RULE.floor), scaled to 240 in roster
  * order, those at 0 left out. `missing`, for the fill term, is over regulars who missed at most the latest game:
  * 5 x sum(usual x (1 - plays)) / sum(usual), with the sum at least 1.
  */
-function priceSide(rates: Tally, prospects: readonly Prospect[]): { lineup: Lineup; missing: number } {
-  const priced = prospects.map((p) => ({ p, plays: rate(rates, "plays", p) }));
-  const lineup = scaled(priced.map(({ p, plays }) => ({ athlete: p.athlete, min: plays * rate(rates, "minutes", p) * Math.max(p.usual, RULE.floor) })).filter((x) => x.min > 0));
-  const regulars = priced.filter(({ p }) => p.usual >= RULE.regular && p.missed <= 1);
-  const usual = sum(regulars.map(({ p }) => p.usual));
-  return { lineup, missing: (5 * sum(regulars.map(({ p, plays }) => p.usual * (1 - plays)))) / Math.max(usual, 1) };
+function priceSide(rates: Tally, prospects: readonly Prospect[]): { lineup: Lineup; missing: number; priced: PricedProspect[] } {
+  const base = prospects.map((p) => ({
+    ...p,
+    plays: rate(rates, "plays", p),
+    minMult: rate(rates, "minutes", p),
+    regular: p.usual >= RULE.regular && p.missed <= 1,
+  }));
+  const { lineup, missing, expected } = priceProspects(base);
+  return { lineup, missing, priced: base.map((p) => ({ ...p, expected: expected.get(p.athlete) ?? 0 })) };
 }
 
 /** Indices of the walked seasons whose tallies price season `i`, or none when `rule` leaves it on version 4. */
@@ -244,7 +264,7 @@ function sourcesOf(walked: readonly SeasonSeen[], i: number, archives: ReadonlyM
 /**
  * Every season's roster-based lineups, in version 4's shape so modelInputs() swaps them whole. A season with no source
  * season under `rule` takes `v4`'s entry itself. A game's extra term is fill x (home missing - away missing), set only
- * when the two differ, as version 4 does.
+ * when the two differ, as version 4 does. Upcoming games also carry their priced prospects for the game page.
  */
 export function rosterAvailability(
   seasons: readonly { data: SeasonData; box: SeasonBox }[],
@@ -259,11 +279,13 @@ export function rosterAvailability(
     const sources = sourcesOf(walked, i, archives, rule);
     if (!sources.length) return [seen.season, v4.get(seen.season)!];
     const rates = merge(sources.map(tallyOf));
-    const out: Availability = { lineups: new Map(), extra: new Map(), missing: new Map() };
+    const prospects = new Map<string, Sides<readonly PricedProspect[]>>();
+    const out: Availability = { lineups: new Map(), extra: new Map(), missing: new Map(), prospects };
     for (const [id, sides] of seen.games) {
       const home = priceSide(rates, sides.home.prospects), away = priceSide(rates, sides.away.prospects);
       out.lineups.set(id, { home: home.lineup, away: away.lineup });
       out.missing.set(id, { home: home.missing, away: away.missing });
+      if (!sides.home.played && !sides.away.played) prospects.set(id, { home: home.priced, away: away.priced });
       if (home.missing !== away.missing) out.extra.set(id, rule.fill * (home.missing - away.missing));
     }
     return [seen.season, out];

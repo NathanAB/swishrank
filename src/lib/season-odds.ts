@@ -5,7 +5,7 @@
 import { addDays, dayKey, fitModel, shownLineups, type SeasonData } from "./elo.ts";
 import { parseArchive } from "./injuries.ts";
 import { longAbsences } from "./inputs.ts";
-import { daySeed, historyDay, oddsDay, parseHistory, RUNS, teamOdds, type OddsDay, type SeasonOdds } from "./odds.ts";
+import { conferenceCuts, daySeed, gameStakes, historyDay, matchupOdds, oddsDay, parseHistory, RUNS, teamOdds, type OddsDay, type SeasonOdds } from "./odds.ts";
 import { parseBox, usualRotations, type SeasonBox } from "./players.ts";
 import { DRIFT, setupAt, simulate } from "./project.ts";
 import { minutesTable, returnsOutlook } from "./returns.ts";
@@ -58,10 +58,20 @@ export function currentOdds(): SeasonOdds | null {
     end,
   };
   const setup = (day: string) => setupAt(m, day, DRIFT, { outlook: returnsOutlook(returns, day), extra });
+  const horizon = addDays(today, 14);
+  const upcomingStandings = m.upcoming.filter((g) => stage(g.note).standings && dayKey(g.t) < horizon);
+  const watch = upcomingStandings.map((g) => g.id);
 
-  const now = simulate(setup(today), RUNS, daySeed(today));
+  const now = simulate(setup(today), RUNS, daySeed(today), watch);
   const history: OddsDay[] = [...days.slice(0, -1).map((day) => historyDay(season.id, setup(day), daySeed(day))), oddsDay(today, now)];
-  return (current = { day: today, teams: teamOdds(now), history });
+  return (current = {
+    day: today,
+    teams: teamOdds(now),
+    history,
+    matchups: matchupOdds(now, m.r, m.home),
+    cuts: conferenceCuts(now),
+    stakes: gameStakes(now, m.abbrs, upcomingStandings),
+  });
 }
 
 /** A season's title race, day by day: the season in progress's worked out, a finished one's from its file, if it has one. */

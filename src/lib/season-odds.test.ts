@@ -8,7 +8,7 @@ after(() => server.close());
 const { allSeasons, currentSeason } = (await server.ssrLoadModule("/src/lib/season.ts")) as typeof import("./season.ts");
 const { currentOdds, oddsHistory } = (await server.ssrLoadModule("/src/lib/season-odds.ts")) as typeof import("./season-odds.ts");
 
-test("the season in progress has odds for every team, after its latest day, its title race ending on them", () => {
+test("the season in progress has odds for every team, after its latest day, its title race ending on them", async () => {
   const season = currentSeason();
   const odds = currentOdds();
   assert.ok(odds);
@@ -19,6 +19,18 @@ test("the season in progress has odds for every team, after its latest day, its 
   assert.equal(last.day, odds.day);
   for (const [a, o] of Object.entries(odds.teams)) assert.equal(last.title[a], o.title);
   assert.ok(odds.history.every((d, i) => i === 0 || d.day > odds.history[i - 1].day));
+  assert.ok(odds.matchups.finals.length > 0 && odds.matchups.firstRound.East.length > 0 && odds.matchups.firstRound.West.length > 0);
+  assert.ok(odds.cuts.East.top6.p50 >= odds.cuts.East.playIn.p50);
+  assert.ok(odds.cuts.West.top6.p50 >= odds.cuts.West.playIn.p50);
+
+  // Verify pre-game matchup anatomy matches model.gaps on upcoming games without starting a second Vite server.
+  const { seasonInputs } = (await server.ssrLoadModule("/src/lib/season.ts")) as typeof import("./season.ts");
+  const { matchupPreview } = (await server.ssrLoadModule("/src/lib/matchup.ts")) as typeof import("./matchup.ts");
+  const inputs = seasonInputs(season.id);
+  for (const game of season.model.upcoming.slice(0, 6)) {
+    const p = matchupPreview(season.model, inputs, undefined, game, { nameOf: (id) => `P${id}`, linkOf: () => undefined });
+    assert.ok(p && Math.abs(p.result.totalGap - season.model.gaps[game.id]) < 0.6, `gap agrees for ${game.id}`);
+  }
 });
 
 test("every finished season has its title race on file, through its regular season", () => {

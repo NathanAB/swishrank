@@ -10,13 +10,14 @@ import Panel from "../../components/Panel.astro";
 import Segmented from "../../components/Segmented.astro";
 import Base from "../../layouts/Base.astro";
 import { contentVersion } from "../../lib/chart.ts";
+import { figure, signed } from "../../lib/format.ts";
 import { PLAYERS_TITLE, playersDescription } from "../../lib/meta.ts";
 import {
   axisLabels, dayView, DEFAULT_RANGE, frame, gridLines, linesFile, PLOT, rangeLabel, RANGES, runsAtTop, strip, STRIP_STEPS, tickLabels,
 } from "../../lib/player-chart.ts";
 import { AVAILABLE, MIN_MINUTES } from "../../lib/player-total.ts";
 import { withBase } from "../../lib/routes.ts";
-import { playerChart } from "../../lib/season.ts";
+import { playerChart, playerDirectory } from "../../lib/season.ts";
 
 const d = playerChart();
 const f = frame(d, DEFAULT_RANGE);
@@ -25,6 +26,9 @@ const view = dayView(d, f, runs, f.to);
 const lines = withBase(`/players/lines.svg?v=${contentVersion(linesFile(d))}#lines`);
 const src = withBase(`/players/timeline.json?v=${contentVersion(JSON.stringify(d))}`);
 const description = playersDescription(d.seasons[0].label, { name: view.lead.name, total: view.lead.total, from: view.lead.since });
+const directory = playerDirectory();
+const maxTotal = Math.max(1, ...directory.map((r) => r.total));
+const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team, r.teamShort])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
 // A strip name, or a season label under it, shows where the strip is at least one of the widths it fits at
 // (lib/player-chart.ts fitSteps, rowSteps), and narrower than the next width, which lays the row out again.
 const fits = STRIP_STEPS.map((w, k) => {
@@ -76,6 +80,79 @@ const fits = STRIP_STEPS.map((w, k) => {
         </ol>
       </Panel>
     </div>
+
+    {directory.length > 0 && (
+      <Panel title="Every ranked player" meta={`${directory.length} players`} class="dir-card" data-dir>
+        <div class="dir-tools" data-dir-tools hidden>
+          <label class="dir-find">
+            <span class="sr">Find a player or team</span>
+            <input type="search" placeholder="Find a player or team" autocomplete="off" spellcheck="false" data-dir-query />
+          </label>
+          <label class="dir-team">
+            <span class="sr">Filter by team</span>
+            <select data-dir-team>
+              <option value="">All teams</option>
+              {dirTeams.map(([abbr, short]) => <option value={abbr}>{short}</option>)}
+            </select>
+          </label>
+          <button type="button" class="dir-out" aria-pressed="false" data-dir-hide-out>Hide out</button>
+          <span class="dir-count num" data-dir-count>{directory.length} shown</span>
+        </div>
+        <div class="dir-scroll">
+          <table class="ruled dir" data-dir-table>
+            <thead>
+              <tr>
+                <th scope="col" class="n rk">#</th>
+                <th scope="col">Player</th>
+                <th scope="col" class="n"><button type="button" data-dsort="total" aria-sort="descending">Value a game</button></th>
+                <th scope="col" class="n"><button type="button" data-dsort="value">Per 48</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="box">Box</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="onCourt">Plus-minus</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="minutes">Min</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="seasonChange">Season</button></th>
+              </tr>
+            </thead>
+            <tbody>
+              {directory.map((r) => (
+                <tr
+                  data-drow
+                  data-name={r.name}
+                  data-team={r.team}
+                  data-team-short={r.teamShort}
+                  data-out={r.out ? "1" : "0"}
+                  data-total={r.total.toFixed(2)}
+                  data-value={r.value.toFixed(2)}
+                  data-box={r.box === null ? "-9999" : r.box.toFixed(2)}
+                  data-on-court={r.onCourt === null ? "-9999" : r.onCourt.toFixed(2)}
+                  data-minutes={r.minutes === null ? "-1" : String(r.minutes)}
+                  data-season-change={r.seasonChange === null ? "-9999" : String(r.seasonChange)}
+                  class:list={{ out: r.out }}
+                  style={`--tint: ${r.tint}`}
+                >
+                  <td class="n rk" data-drank>{r.rank}</td>
+                  <td class="who">
+                    <i class="dot" aria-hidden="true"></i>
+                    <a class="p-link" href={r.link}>{r.name}</a>
+                    <span class="tm">{r.teamShort}</span>
+                    {r.out && <em class="tag">Out</em>}
+                  </td>
+                  <td class="n val">
+                    <span class="vbar" aria-hidden="true"><i style={`width: ${Math.max(0, Math.min(100, (r.total / maxTotal) * 100)).toFixed(1)}%`}></i></span>
+                    <strong>{figure(Math.round(r.total))}</strong>
+                  </td>
+                  <td class="n ink">{figure(Math.round(r.value))}</td>
+                  <td class="n hide-sm">{r.box === null ? "–" : figure(Math.round(r.box))}</td>
+                  <td class="n hide-sm">{r.onCourt === null ? "–" : signed(Math.round(r.onCourt))}</td>
+                  <td class="n hide-sm">{r.minutes === null ? "–" : r.minutes}</td>
+                  <td class:list={["n hide-sm", { up: (r.seasonChange ?? 0) > 0, down: (r.seasonChange ?? 0) < 0 }]}>{r.seasonChange === null ? "–" : signed(r.seasonChange)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="note" data-dir-empty hidden>No ranked players match that filter.</p>
+      </Panel>
+    )}
   </div>
 </Base>
 
@@ -147,6 +224,51 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .board li.out .bar i { opacity: 0.45; }
   .players .board li:first-child .nm { font-weight: 700; }
 
+  /* Every ranked player directory: searchable, filterable and sortable below the chart. */
+  .players .dir-card { margin-top: var(--gap); }
+  .players .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .players .dir-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 6px 0 14px; }
+  .players .dir-tools[hidden] { display: none; }
+  .players .dir-find input, .players .dir-team select {
+    height: var(--control-h); padding: 0 12px; border: 0; border-radius: 8px;
+    background: var(--seg-track); color: var(--text); font: inherit;
+  }
+  .players .dir-find input { width: 240px; }
+  .players .dir-find input::placeholder { color: var(--muted); }
+  .players .dir-out {
+    height: var(--control-h); padding: 0 12px; border-radius: 8px; background: var(--seg-track); color: var(--muted);
+    font-size: var(--fs-small); transition: background-color 120ms ease, color 120ms ease;
+  }
+  .players .dir-out:hover { color: var(--text); }
+  .players .dir-out[aria-pressed="true"] { background: var(--seg-pill); color: var(--text); font-weight: 500; }
+  .players .dir-count { margin-left: auto; font-size: var(--fs-small); color: var(--muted); }
+  .players .dir-scroll { overflow-x: auto; }
+  .players .dir th, .players .dir td { height: 36px; padding: 0 10px; }
+  .players .dir th:first-child, .players .dir td:first-child { padding-left: 0; }
+  .players .dir th:last-child, .players .dir td:last-child { padding-right: 0; }
+  .players .dir .n { text-align: right; }
+  .players .dir .rk { width: 36px; color: var(--muted); }
+  .players .dir th button { color: inherit; font-size: inherit; }
+  .players .dir th button:hover, .players .dir th button[aria-sort] { color: var(--text); }
+  .players .dir th button[aria-sort]::after { content: " ▾"; }
+  .players .dir .who { display: flex; align-items: center; gap: 8px; min-width: 180px; color: var(--text); }
+  .players .dir .dot { position: static; margin: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); box-shadow: none; flex: none; }
+  .players .dir .p-link { font-weight: 500; }
+  .players .dir .p-link:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+  .players .dir .tm { color: var(--muted); font-size: var(--fs-small); }
+  .players .dir .tag {
+    padding: 0 5px; border: 1px solid var(--border); border-radius: 3px;
+    font-size: var(--fs-tiny); line-height: 15px; font-style: normal; color: var(--muted);
+  }
+  .players .dir tr.out { opacity: 0.65; }
+  .players .dir .val { color: var(--text); }
+  .players .dir .val strong { font-weight: 600; }
+  .players .dir .vbar { display: inline-block; width: 56px; height: 5px; margin-right: 10px; border-radius: 3px; background: var(--seg-track); vertical-align: middle; overflow: hidden; }
+  .players .dir .vbar i { display: block; height: 100%; border-radius: 3px; background: var(--tint); }
+  .players .dir .ink { color: var(--text); }
+  .players .dir .up { color: var(--rise); }
+  .players .dir .down { color: var(--drop); }
+
   @media (max-width: 999px) {
     .players .cols { grid-template-columns: minmax(0, 1fr); }
     .players .top { grid-template-areas: "when when" "name name" "figs figs"; }
@@ -156,5 +278,9 @@ const fits = STRIP_STEPS.map((w, k) => {
     .players .name { font-size: 30px; line-height: 34px; }
     .players .name .team { display: block; margin: 2px 0 0; font-size: 15px; line-height: 20px; }
     .players .figs dd { font-size: 22px; line-height: 26px; }
+    .players .dir-find { flex: 1 1 100%; }
+    .players .dir-find input { width: 100%; }
+    .players .dir .hide-sm, .players .dir .vbar { display: none; }
+    .players .dir th, .players .dir td { padding: 0 6px; }
   }
 </style>

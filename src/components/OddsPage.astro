@@ -12,8 +12,9 @@ import { oddsDescription, oddsTitle, SITE_NAME } from "../lib/meta.ts";
 import type { SeasonOdds } from "../lib/odds.ts";
 import { oddsPct } from "../lib/race.ts";
 import { href, type Route } from "../lib/routes.ts";
-import { seasonSwitch, team, type SeasonView } from "../lib/season.ts";
+import { team, seasonSwitch, type SeasonView } from "../lib/season.ts";
 import { CONFERENCE_ORDER, standings, type Conference } from "../lib/teams.ts";
+import { tintStyles } from "../lib/tint.ts";
 
 interface Props {
   season: SeasonView;
@@ -23,6 +24,7 @@ interface Props {
 
 const { season, odds, conference } = Astro.props;
 const route: Route = { kind: "odds", season, conference };
+const tint = tintStyles(season.model.data.teams);
 const title = Object.fromEntries(Object.entries(odds.teams).map(([a, o]) => [a, o.title]));
 const heading = (c?: Conference) => (c ? `${season.label} odds · ${c}` : `${season.label} odds`);
 /** "The Spurs have the best chance to win the title, at 25%. The Thunder are next at 14%." */
@@ -37,6 +39,19 @@ const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
   href: href({ kind: "odds", season, conference: c }),
   current: c === conference,
 }));
+
+const matchupTabs = [
+  { id: "finals", label: "Finals", rows: odds.matchups.finals },
+  { id: "east", label: "East R1", rows: odds.matchups.firstRound.East },
+  { id: "west", label: "West R1", rows: odds.matchups.firstRound.West },
+];
+const defaultTab = conference === "East" ? "east" : conference === "West" ? "west" : "finals";
+const lotteryTeams = [...season.model.abbrs]
+  .map((abbr) => ({ abbr, o: odds.teams[abbr] }))
+  .filter((x) => x.o.firstPick > 0 || x.o.top4Pick >= 0.5)
+  .sort((a, b) => b.o.firstPick - a.o.firstPick || b.o.top4Pick - a.o.top4Pick)
+  .slice(0, 8);
+const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
 ---
 
 <Base title={heading(conference)} docTitle={oddsTitle(season, conference)} description={oddsDescription(season, title, conference)} route={route} ownHeading>
@@ -68,6 +83,97 @@ const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
       <div class="tip" data-odds-tip hidden></div>
     </div>
   </Panel>
+
+  <div class="picture">
+    <Panel title="Most likely playoff matchups" data-matchup-card>
+      <div slot="aside" data-matchup-tabs>
+        <Segmented label="Round" options={matchupTabs.map((t) => ({ label: t.label, value: t.id, pressed: t.id === defaultTab }))} />
+      </div>
+      <p class="subnote">The pairings that came up most often across 20,000 simulated seasons, beside each series's best-of-seven favorite on today's ratings.</p>
+      {matchupTabs.map((tab) => (
+        <div data-matchup-pane={tab.id} hidden={tab.id !== defaultTab}>
+          <table class="ruled pairs">
+            <thead>
+              <tr>
+                <th scope="col">Matchup</th>
+                <th scope="col" class="r">Chance</th>
+                <th scope="col" class="r">Series favorite</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tab.rows.map((m) => {
+                const fav = m.series >= 50 ? { abbr: m.hi, pct: m.series } : { abbr: m.lo, pct: Math.round((100 - m.series) * 10) / 10 };
+                return (
+                  <tr>
+                    <td class="pair">
+                      <a href={href({ kind: "team", season, abbr: m.hi })} style={tint[m.hi]}><i class="dot"></i>{team(season, m.hi).short}</a>
+                      <span class="vs">vs</span>
+                      <a href={href({ kind: "team", season, abbr: m.lo })} style={tint[m.lo]}><i class="dot"></i>{team(season, m.lo).short}</a>
+                    </td>
+                    <td class="r num strong">{oddsPct(m.chance)}</td>
+                    <td class="r num">{team(season, fav.abbr).short} {oddsPct(fav.pct)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </Panel>
+
+    <div class="right-col">
+      <Panel title="Playoff cutoffs">
+        <p class="subnote">Median wins needed to finish in the top 6 or reach the play-in, with the middle half of simulated seasons in parentheses.</p>
+        <div class="cuts">
+          {CONFERENCE_ORDER.map((c) => {
+            const cut = odds.cuts[c];
+            return (
+              <div class="cut-box">
+                <h3>{c}ern Conference</h3>
+                <dl>
+                  <div>
+                    <dt>Top 6 seed</dt>
+                    <dd class="num"><strong>{cut.top6.p50} wins</strong><span>({cut.top6.p25}–{cut.top6.p75})</span></dd>
+                  </div>
+                  <div>
+                    <dt>Play-in (10th)</dt>
+                    <dd class="num"><strong>{cut.playIn.p50} wins</strong><span>({cut.playIn.p25}–{cut.playIn.p75})</span></dd>
+                  </div>
+                </dl>
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
+
+      {lotteryTeams.length > 0 && (
+        <Panel title="Draft lottery">
+          <p class="subnote">Chances of landing a top-four pick or the No. 1 overall pick for the teams most often outside the playoffs.</p>
+          <table class="ruled lot">
+            <thead>
+              <tr>
+                <th scope="col">Team</th>
+                <th scope="col" class="r">Top 4</th>
+                <th scope="col" class="r">No. 1</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lotteryTeams.map(({ abbr, o }) => (
+                <tr style={tint[abbr]}>
+                  <td class="lteam"><a href={href({ kind: "team", season, abbr })}><i class="dot"></i>{team(season, abbr).short}</a></td>
+                  <td class="r num">
+                    <span class="lbar" aria-hidden="true"><i style={`width: ${((o.top4Pick / maxTop4) * 100).toFixed(1)}%`}></i></span>
+                    <span>{oddsPct(o.top4Pick)}</span>
+                  </td>
+                  <td class="r num strong">{oddsPct(o.firstPick)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
+    </div>
+  </div>
 </Base>
 
 <script>
@@ -102,6 +208,20 @@ const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
     });
   }
   addEventListener("popstate", () => show(location.pathname) || location.reload());
+
+  // Matchup card round switch (Finals / East R1 / West R1).
+  const mCard = document.querySelector<HTMLElement>("[data-matchup-card]");
+  if (mCard) {
+    const mBtns = [...mCard.querySelectorAll<HTMLButtonElement>("[data-matchup-tabs] button[data-value]")];
+    const panes = [...mCard.querySelectorAll<HTMLElement>("[data-matchup-pane]")];
+    for (const b of mBtns) {
+      b.addEventListener("click", () => {
+        const val = b.dataset.value;
+        for (const o of mBtns) o.setAttribute("aria-pressed", String(o === b));
+        for (const p of panes) p.hidden = p.dataset.matchupPane !== val;
+      });
+    }
+  }
 
   // Sorting: a header puts its table's rows in that column's order, highest first, and renumbers them. The cut lines
   // after the 6th and 10th rows of a conference stand only in projected order.
@@ -173,7 +293,39 @@ const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
   .legend span { display: inline-flex; align-items: center; gap: 8px; }
   .legend i { width: 14px; height: 14px; border-radius: 3px; flex: none; }
   .views { position: relative; }
+
+  .picture { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--gap); align-items: start; margin-top: var(--gap); }
+  .right-col { display: grid; gap: var(--gap); }
+  .subnote { margin: 2px 0 12px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
+
+  .pairs th, .pairs td, .lot th, .lot td { height: 38px; padding: 0 10px 0 0; }
+  .pairs th:last-child, .pairs td:last-child, .lot th:last-child, .lot td:last-child { padding-right: 0; }
+  .r { text-align: right; }
+  .strong { color: var(--text); font-weight: 600; }
+  .pair { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .pair a, .lteam a { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-weight: 500; }
+  .pair a:hover, .lteam a:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+  .vs { color: var(--muted); font-size: var(--fs-small); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; }
+
+  .cuts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .cut-box { padding: 12px 14px; border-radius: 4px; background: var(--raised); border: 1px solid var(--rule); }
+  .cut-box h3 { font-size: var(--fs-small); line-height: 16px; font-weight: 600; margin-bottom: 10px; }
+  .cut-box dl { display: grid; gap: 8px; }
+  .cut-box dt { font-size: var(--fs-tiny); line-height: 14px; color: var(--muted); }
+  .cut-box dd { display: flex; align-items: baseline; gap: 6px; margin-top: 1px; }
+  .cut-box dd strong { font-size: 16px; font-weight: 600; color: var(--text); }
+  .cut-box dd span { font-size: var(--fs-small); color: var(--muted); }
+
+  .lbar { display: inline-block; width: 48px; height: 5px; margin-right: 8px; border-radius: 3px; background: var(--seg-track); vertical-align: middle; overflow: hidden; }
+  .lbar i { display: block; height: 100%; border-radius: 3px; background: var(--result-lottery); }
+
+  @media (max-width: 999px) {
+    .picture { grid-template-columns: minmax(0, 1fr); }
+  }
   @media (max-width: 640px) {
     .lead { font-size: 15px; }
+    .cuts { grid-template-columns: minmax(0, 1fr); }
+    .lbar { display: none; }
   }
 </style>
