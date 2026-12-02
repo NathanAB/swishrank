@@ -54,7 +54,7 @@ const stake = !view.played && season.current ? currentOdds()?.stakes[game.id] : 
         <h1 id="h-game">{title}</h1>
         <p class="when">{longDay(view.day)} · <LocalTime at={game.t} />{meta && ` · ${meta}`}</p>
       </header>
-      <div class="blocks" style={`--n: ${Math.min(blockShare(view, view.away), blockShare(view, view.home)).toFixed(3)}`} data-sim-blocks={!view.played ? "" : undefined}>
+      <div class="blocks" style={`--n: ${Math.min(blockShare(view, view.away), blockShare(view, view.home)).toFixed(3)}`}>
         <div class="pair">
           {[view.away, view.home].map((side) => <TeamBlock season={season} view={view} side={side} paint={paint[side.abbr]} />)}
         </div>
