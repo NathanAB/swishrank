@@ -69,7 +69,7 @@ const switcher = [
         <section class="part" aria-labelledby="ahead">
           <div class="part-head">
             <h2 id="ahead">Coming up</h2>
-            <p class="meta">The next {AHEAD_DAYS} game days. Chances use today's ratings, and each team's page lists its next {NEXT_GAMES} games.</p>
+            <p class="meta">The next {AHEAD_DAYS} game days. Chances use today's ratings; a swing marks games where the result moves a team's playoff or title odds by 8 points or more. Each team's page lists its next {NEXT_GAMES} games.</p>
           </div>
           {ahead.length === 0 ? <Empty>{noGamesAhead(season)}</Empty> : ahead.map((d, i) => <FixtureList season={season} day={d} lead={i === 0} stakes={stakes} />)}
         </section>
