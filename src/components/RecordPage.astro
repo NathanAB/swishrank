@@ -10,7 +10,7 @@ import SeasonMenu from "./SeasonMenu.astro";
 import Base from "../layouts/Base.astro";
 import { dayKey } from "../lib/elo.ts";
 import { UPSET } from "../lib/facts.ts";
-import { dayWithYear, int, MINUS, pctTenth } from "../lib/format.ts";
+import { dayWithYear, int, pctTenth } from "../lib/format.ts";
 import { RECORD_TITLE, recordDescription, seasonRecordDescription, seasonRecordTitle } from "../lib/meta.ts";
 import {
   BAND_WIDTH,
@@ -42,16 +42,13 @@ const title = season ? `${season.label} track record` : "Track record";
 const docTitle = season ? seasonRecordTitle(season) : RECORD_TITLE;
 
 const fixed4 = (n: number) => n.toFixed(4);
-const signed4 = (n: number) => `${n < 0 ? MINUS : "+"}${Math.abs(n).toFixed(4)}`;
 const bandName = (lo: number) => `${lo}–${lo + BAND_WIDTH}%`;
 const won = (b: { won: number; games: number }) => b.won / b.games;
 
 const hasGames = view.all.games > 0;
 const { model, vegas } = view.same;
 const hasVegas = model.games > 0;
-const sameAll = hasVegas && model.games === view.all.games;
-const llDiff = hasVegas ? model.logLoss - vegas.logLoss : 0;
-const brierDiff = hasVegas ? model.brier - vegas.brier : 0;
+const favWins = hasGames ? Math.round(view.all.favouriteWon * view.all.games) : 0;
 
 // Calibration plot geometry: square SVG viewBox so circles and strokes never distort, with model and Vegas on one scale.
 const SIZE = 360;
@@ -78,7 +75,7 @@ const pointOf = (b: Band) => ({
 const modelPts = view.bands.map(pointOf);
 const vegasPts = view.vegasBands.map(pointOf);
 
-type TipSeries = { won: string; said: string; games: string };
+type TipSeries = { pct: string; wins: string; games: string };
 type TipBand = { label: string; model?: TipSeries; vegas?: TipSeries };
 const tipData: Record<string, TipBand> = Object.fromEntries(
   bandLos.map((bLo) => {
@@ -88,8 +85,8 @@ const tipData: Record<string, TipBand> = Object.fromEntries(
       String(bLo),
       {
         label: `${bandName(bLo)} favorite`,
-        ...(mb && { model: { won: pctTenth(won(mb)), said: pctTenth(mb.stated), games: int(mb.games) } }),
-        ...(vb && { vegas: { won: pctTenth(won(vb)), said: pctTenth(vb.stated), games: int(vb.games) } }),
+        ...(mb && { model: { pct: pctTenth(won(mb)), wins: int(mb.won), games: int(mb.games) } }),
+        ...(vb && { vegas: { pct: pctTenth(won(vb)), wins: int(vb.won), games: int(vb.games) } }),
       },
     ];
   }),
@@ -100,6 +97,13 @@ const sameRows = [
   { name: "Vegas", s: vegas },
 ];
 const gap = (a: Summary, b: Summary) => Math.abs(a.logLoss - b.logLoss).toFixed(4);
+const llDelta = !hasVegas
+  ? "lower is better"
+  : vegas.logLoss < model.logLoss
+    ? `${gap(vegas, model)} behind Vegas`
+    : model.logLoss < vegas.logLoss
+      ? `${gap(vegas, model)} ahead of Vegas`
+      : "tied with Vegas";
 const vsVegas = !hasVegas
   ? ""
   : vegas.logLoss < model.logLoss
@@ -144,36 +148,24 @@ const plotAria = hasGames
           </p>
           <dl class="figs">
             <div>
+              <dt>Games scored</dt>
+              <dd class="num">{int(view.all.games)}</dd>
+              <dd class="of">{season ? (season.current ? `${season.label} so far` : season.label) : `since ${t.since}`}</dd>
+            </div>
+            <div>
               <dt>Favorite won</dt>
               <dd class="num">{pctTenth(view.all.favouriteWon)}</dd>
-              <dd class="of">{int(view.all.games)} {view.all.games === 1 ? "game" : "games"}</dd>
+              <dd class="of">{int(favWins)} of {int(view.all.games)}</dd>
             </div>
             <div>
               <dt>Log loss</dt>
               <dd class="num">{fixed4(view.all.logLoss)}</dd>
-              <dd class="of">
-                {!hasVegas
-                  ? "lower is better"
-                  : sameAll
-                    ? `Vegas ${fixed4(vegas.logLoss)}`
-                    : `${signed4(llDiff)} vs Vegas (${int(vegas.games)} lines)`}
-              </dd>
-            </div>
-            <div>
-              <dt>Brier score</dt>
-              <dd class="num">{fixed4(view.all.brier)}</dd>
-              <dd class="of">
-                {!hasVegas
-                  ? "lower is better"
-                  : sameAll
-                    ? `Vegas ${fixed4(vegas.brier)}`
-                    : `${signed4(brierDiff)} vs Vegas (${int(vegas.games)} lines)`}
-              </dd>
+              <dd class="of">{llDelta}</dd>
             </div>
             <div>
               <dt>Upsets</dt>
               <dd class="num">{int(view.all.upsets)}</dd>
-              <dd class="of">{pctTenth(view.all.upsets / view.all.games)} under {UPSET}%</dd>
+              <dd class="of">{pctTenth(view.all.upsets / view.all.games)} won under {UPSET}%</dd>
             </div>
           </dl>
         </>
@@ -216,7 +208,7 @@ const plotAria = hasGames
                         data-band={b.lo}
                         tabindex="0"
                         role="button"
-                        aria-label={`Vegas ${bandName(b.lo)}: ${int(b.games)} games, said ${pctTenth(b.stated)}, favorite won ${pctTenth(won(b))}`}
+                        aria-label={`Vegas ${bandName(b.lo)}: favorite won ${pctTenth(won(b))} (${int(b.won)} of ${int(b.games)} games)`}
                       >
                         <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
                         <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
@@ -233,7 +225,7 @@ const plotAria = hasGames
                         data-band={b.lo}
                         tabindex="0"
                         role="button"
-                        aria-label={`This model ${bandName(b.lo)}: ${int(b.games)} games, said ${pctTenth(b.stated)}, favorite won ${pctTenth(won(b))}`}
+                        aria-label={`This model ${bandName(b.lo)}: favorite won ${pctTenth(won(b))} (${int(b.won)} of ${int(b.games)} games)`}
                       >
                         <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
                         <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
@@ -260,8 +252,7 @@ const plotAria = hasGames
               <tr>
                 <th scope="col">Favorite's chance</th>
                 <th scope="col" class="n">Games</th>
-                <th scope="col" class="n">Said</th>
-                <th scope="col" class="n">Won</th>
+                <th scope="col" class="n">Model won</th>
                 {view.vegasBands.length > 0 && <th scope="col" class="n">Vegas won</th>}
               </tr>
             </thead>
@@ -273,7 +264,6 @@ const plotAria = hasGames
                   <tr data-cal-row data-band={bLo} tabindex="0">
                     <th scope="row">{bandName(bLo)}</th>
                     <td class="n">{mb ? int(mb.games) : "–"}</td>
-                    <td class="n">{mb ? pctTenth(mb.stated) : "–"}</td>
                     <td class="n v">{mb ? pctTenth(won(mb)) : "–"}</td>
                     {view.vegasBands.length > 0 && <td class="n">{vb ? pctTenth(won(vb)) : "–"}</td>}
                   </tr>
@@ -399,7 +389,7 @@ const plotAria = hasGames
 <script>
   import { placeTip, type Pointer } from "../scripts/tip.ts";
 
-  type TipSeries = { won: string; said: string; games: string };
+  type TipSeries = { pct: string; wins: string; games: string };
   type TipBand = { label: string; model?: TipSeries; vegas?: TipSeries };
 
   const el = (tag: string, text: string, className?: string) => {
@@ -429,7 +419,7 @@ const plotAria = hasGames
         const row = el("span", "", "part");
         const sw = el("i", "");
         sw.style.background = "var(--accent)";
-        row.append(sw, el("strong", d.model.won), el("b", `Model · said ${d.model.said} (${d.model.games})`));
+        row.append(sw, el("strong", d.model.pct), el("b", `Model won (${d.model.wins} of ${d.model.games})`));
         lines.push(row);
       }
       if (d.vegas) {
@@ -437,7 +427,7 @@ const plotAria = hasGames
         const sw = el("i", "");
         sw.style.background = "var(--surface)";
         sw.style.boxShadow = "inset 0 0 0 1.5px var(--text)";
-        row.append(sw, el("strong", d.vegas.won), el("b", `Vegas · said ${d.vegas.said} (${d.vegas.games})`));
+        row.append(sw, el("strong", d.vegas.pct), el("b", `Vegas won (${d.vegas.wins} of ${d.vegas.games})`));
         lines.push(row);
       }
       tip.replaceChildren(...lines);
