@@ -3,7 +3,6 @@
 // sentence or two with a drawing of real games the reader can play with (components/explain/), then the fine
 // print. Every figure is worked out from the season's games by lib/, so the page cannot disagree with the ratings,
 // and docs/model.md to docs/model-v5.md hold the backtests behind each setting.
-import DayOff from "../components/explain/DayOff.astro";
 import GapAnswer from "../components/explain/GapAnswer.astro";
 import GapCurve from "../components/explain/GapCurve.astro";
 import Matchup from "../components/explain/Matchup.astro";
@@ -19,7 +18,7 @@ import { int, pct, placeLabel, signed, weekdayDay } from "../lib/format.ts";
 import { AVAILABLE, LOAD_GAMES, REPLACEMENT_RANKS } from "../lib/player-total.ts";
 import { href } from "../lib/routes.ts";
 import { ABOUT_TITLE } from "../lib/meta.ts";
-import { examples, offDay, upsetRatio } from "../lib/method.ts";
+import { examples, upsetRatio } from "../lib/method.ts";
 import { allSeasons, team } from "../lib/season.ts";
 
 const season = allSeasons().find((s) => s.model.results.length > 0) ?? null;
@@ -37,7 +36,6 @@ const upsetSay = upsetTimes >= 2
   ? `An underdog's win earns about ${TIMES[upsetTimes] ?? `${upsetTimes} times`} what a favorite's does, because it was unexpected.`
   : "An underdog's win earns more than a favorite's, because it was unexpected.";
 
-const rest = model && offDay(model.results, model.series);
 const game = opener && {
   day: weekdayDay(opener.result.day),
   score: [opener.winner, opener.loser].map((s) => `${name(s.abbr)} ${s.score}`).join(", "),
@@ -88,7 +86,7 @@ const game = opener && {
     <li><Panel title="Every rating is redone each game day">
       <p class="say">Each time a team plays, its rating is worked out again from all of its games so far. Each game counts the opponent as it was rated going in, so nothing that opponent does later changes an old result. A team that doesn't play keeps its rating.</p>
       <Fragment slot="side">
-        {rest ? <DayOff season={season!} /> : game && (
+        {game && (
           <div class="game">
             <p class="day">Opening night, {game.day}</p>
             <p class="score">{game.score}</p>
@@ -181,8 +179,7 @@ const game = opener && {
   .say { line-height: 22px; }
   b { color: var(--text); font-weight: 500; }
 
-  /* Step 4, before a season has a team that rose without playing: the opener's day and score, then each team's
-     rating before and after. */
+  /* Step 4: the opener's day and score, then each team's rating before and after. */
   .day { font-size: var(--fs-small); line-height: 16px; color: var(--muted); margin-bottom: 4px; }
   .score { font-size: var(--fs-card); line-height: 24px; font-weight: 600; margin-bottom: 8px; }
   .moves { border-collapse: collapse; font-variant-numeric: tabular-nums; }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compute, type Game, type Result } from "./elo.ts";
-import { examples, offDay, upsetRatio } from "./method.ts";
+import type { Game, Result } from "./elo.ts";
+import { examples, upsetRatio } from "./method.ts";
 
 const game = (id: string, away: string, home: string, as: number, hs: number, neutral = false): Game => ({
   id, t: "2026-10-20T23:00Z", home, away, hs, as, final: true, neutral, note: null,
@@ -88,30 +88,4 @@ test("leaves out a kind with no game yet", () => {
   assert.deepEqual(examples([]), { opener: null, contrasts: [] });
   const { contrasts } = examples(results([game("fav by 5", "A", "B", 100, 105)]));
   assert.deepEqual(contrasts.map((c) => c.kind), ["close", "blowout"]);
-});
-
-test("names no team that rose on a day it did not play: under the site's model a team that rests keeps its rating", () => {
-  // A beats B, D beats C and I beats H; two days later B, C, D and I all win while A and H rest. K and L open the
-  // season a year earlier, so by these days the pull toward each team's seed has faded and one game moves a rating.
-  // A and H still have a game to come, so their seasons are not over.
-  const dayTwo = (g: Game): Game => ({ ...g, t: "2026-10-22T23:00Z" });
-  const m = compute({
-    season: "x",
-    teams: Object.fromEntries([..."ABCDEFGHIJKL"].map((a) => [a, { name: a, short: a, color: "000000", alternateColor: "ffffff" }])),
-    games: [
-      { ...game("K beats L", "L", "K", 100, 101, true), t: "2025-10-20T23:00Z" },
-      game("A beats B", "B", "A", 100, 101, true),
-      game("D beats C", "C", "D", 100, 101, true),
-      game("I beats H", "H", "I", 100, 101, true),
-      dayTwo(game("B beats E", "E", "B", 100, 120, true)),
-      dayTwo(game("C beats F", "F", "C", 100, 130, true)),
-      dayTwo(game("D beats G", "G", "D", 100, 140, true)),
-      dayTwo(game("I beats J", "J", "I", 100, 160, true)),
-      { ...game("A and H to come", "H", "A", 0, 0), t: "2026-10-24T23:00Z", hs: null, as: null, final: false },
-    ],
-  });
-  // Under the plain re-fit, A rose 12 that day for B's win over E. Since 2026-11-01 a team moves only on its game days.
-  assert.equal(offDay(m.results, m.series), null);
-  const rated = (day: string) => m.series.find((x) => x.day === day)!.r.A;
-  assert.equal(rated("2026-10-22"), rated("2026-10-20"));
 });
