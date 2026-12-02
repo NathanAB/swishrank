@@ -14,13 +14,17 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "Action: status | post-today | gsc-sitemap | exec"
+        description: "Action: status | schemas | gsc-report | gsc-sitemap | reddit-rules | reddit-post | post-today | exec"
         type: choice
         default: "status"
         options:
           - status
-          - post-today
+          - schemas
+          - gsc-report
           - gsc-sitemap
+          - reddit-rules
+          - reddit-post
+          - post-today
           - exec
       dry_run:
         description: "Preview without posting/mutating"

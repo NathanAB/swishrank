@@ -4,6 +4,7 @@ import { inspect } from "node:util";
 import {
   ComposioMcpClient,
   extractToolkitStatuses,
+  filterSwishRankSites,
   parseMcpBody,
   redactSecrets,
   summarizeExecution,
@@ -94,4 +95,24 @@ test("summarizeExecution never leaks raw tokens or emails in failure reasons", (
   assert.equal(out.ok, false);
   assert.ok(!out.summary.includes(fakeKey));
   assert.ok(!out.summary.includes("owner@example.com"));
+});
+
+test("filterSwishRankSites keeps only swishrank.com GSC properties and drops unrelated private sites", () => {
+  const sample = {
+    data: {
+      siteEntry: [
+        { siteUrl: "sc-domain:private-client.com", permissionLevel: "siteOwner" },
+        { siteUrl: "https://swishrank.com/", permissionLevel: "siteOwner" },
+        { siteUrl: "sc-domain:swishrank.com", permissionLevel: "siteOwner" },
+        { siteUrl: "https://evil-swishrank.com/", permissionLevel: "siteOwner" },
+      ],
+    },
+  };
+  const kept = filterSwishRankSites(sample);
+  assert.deepEqual(kept, [
+    { siteUrl: "https://swishrank.com/", permissionLevel: "siteOwner" },
+    { siteUrl: "sc-domain:swishrank.com", permissionLevel: "siteOwner" },
+  ]);
+  assert.ok(!JSON.stringify(kept).includes("private-client"));
+  assert.ok(!JSON.stringify(kept).includes("evil-swishrank"));
 });
