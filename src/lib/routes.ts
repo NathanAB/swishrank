@@ -20,14 +20,24 @@ export type Route =
   | { kind: "game"; season: SeasonRef; game: GameRef }
   /** Every season as a plain link to its home: the season menu's fallback without script. */
   | { kind: "seasons" }
+  /** Today's (or next game day's) NBA predictions, injury swings and playoff stakes. */
+  | { kind: "today" }
   /** The best players in the league and how that changed, across every season: it has no season of its own. */
   | { kind: "players" }
+  /** Side-by-side NBA player comparison across 2015–16 to today. */
+  | { kind: "compare" }
   /** One player: his rating over his career, what it is made of, what he is worth to his team and his games. */
   | { kind: "player"; id: number; name: string }
   /** How every pre-game chance has scored: all seasons together at /record/, or one season at /record/<id>/. */
   | { kind: "record"; season?: SeasonRef }
-  /** How often a player on the NBA's injury report plays, by status, player and team: it has no season of its own. */
+  /** How often a player on the NBA's injury report plays, plus tonight's live injury report and impact. */
   | { kind: "injury-report" }
+  /** Interactive NBA Draft Lottery simulator and exact pick odds. */
+  | { kind: "lottery" }
+  /** Remaining and played NBA Strength of Schedule for all 30 teams. */
+  | { kind: "schedule" }
+  /** Open NBA data feeds (JSON endpoints and RSS). */
+  | { kind: "data" }
   | { kind: "about" };
 
 /** What a game's URL is made of. */
@@ -38,6 +48,12 @@ export const teamSlug = (abbr: string) => abbr.toLowerCase();
 
 /** A game's place under its season's games: its US Eastern day, then the two teams, 2026-01-23/ind-at-okc. */
 export const gameSlug = (g: GameRef) => ({ day: dayKey(g.t), matchup: `${teamSlug(g.away)}-${between(g.neutral)}-${teamSlug(g.home)}` });
+
+/** A game's compact share-image key: 2026-01-23-ind-at-okc. */
+export const gameShareKey = (g: GameRef) => {
+  const { day, matchup } = gameSlug(g);
+  return `${day}-${matchup}`;
+};
 
 /** A player's URL segment: his name without accents, then his ESPN id, which tells apart two players of one name. */
 export const playerSlug = (id: number, name: string) => `${slugify(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))}-${id}`;
@@ -64,14 +80,24 @@ export function routePath(route: Route): string {
     }
     case "seasons":
       return "/seasons/";
+    case "today":
+      return "/today/";
     case "players":
       return "/players/";
+    case "compare":
+      return "/players/compare/";
     case "player":
       return `/players/${playerSlug(route.id, route.name)}/`;
     case "record":
       return route.season ? `/record/${route.season.id}/` : "/record/";
     case "injury-report":
       return "/injury-report/";
+    case "lottery":
+      return "/lottery/";
+    case "schedule":
+      return "/schedule/";
+    case "data":
+      return "/data/";
     case "about":
       return "/about/";
     default: {
@@ -91,29 +117,64 @@ export function canonicalRoute(route: Route): Route {
   return route;
 }
 
-/** A link preview's picture: a season's whole-league rating chart, or one team's line on it. */
-export type ShareImage = { kind: "season"; season: SeasonRef } | { kind: "team"; season: SeasonRef; abbr: string };
+/** A link preview's picture: season or team chart, bespoke flagship card, active game matchup, or top player card. */
+export type ShareImage =
+  | { kind: "season"; season: SeasonRef }
+  | { kind: "team"; season: SeasonRef; abbr: string }
+  | { kind: "today" }
+  | { kind: "odds" }
+  | { kind: "players" }
+  | { kind: "compare" }
+  | { kind: "injury-report" }
+  | { kind: "record" }
+  | { kind: "lottery" }
+  | { kind: "schedule" }
+  | { kind: "game"; season: SeasonRef; game: GameRef }
+  | { kind: "player"; id: number; name: string };
+
+export type ShareScope = {
+  /** Game share keys (gameShareKey) that have bespoke matchup PNGs built for the current season. */
+  activeGames?: ReadonlySet<string>;
+  /** Athlete ids that have bespoke player PNGs built. */
+  topPlayers?: ReadonlySet<number>;
+};
 
 /**
- * The picture a page shares. A page without a season of its own, or with no route at all such as the
- * not-found page, shares `current`'s, the season in progress.
+ * The picture a page shares. Flagship pages get bespoke cards, active current-season games and top ranked
+ * players get dedicated cards when present in `scope`, and fallback pages share their season's chart.
  */
-export function shareImage(route: Route | undefined, current: SeasonRef): ShareImage {
+export function shareImage(route: Route | undefined, current: SeasonRef, scope?: ShareScope): ShareImage {
   if (!route) return { kind: "season", season: current };
   switch (route.kind) {
     case "team":
       return { kind: "team", season: route.season, abbr: route.abbr };
     case "home":
     case "games":
-    case "game":
-    case "odds":
       return { kind: "season", season: route.season };
-    case "record":
-      return { kind: "season", season: route.season ?? current };
-    case "seasons":
+    case "game":
+      return route.season.current && scope?.activeGames?.has(gameShareKey(route.game))
+        ? { kind: "game", season: route.season, game: route.game }
+        : { kind: "season", season: route.season };
+    case "odds":
+      return route.season.current ? { kind: "odds" } : { kind: "season", season: route.season };
+    case "today":
+      return { kind: "today" };
     case "players":
+      return { kind: "players" };
+    case "compare":
+      return { kind: "compare" };
     case "player":
+      return scope?.topPlayers?.has(route.id) ? { kind: "player", id: route.id, name: route.name } : { kind: "players" };
+    case "record":
+      return route.season ? { kind: "season", season: route.season } : { kind: "record" };
     case "injury-report":
+      return { kind: "injury-report" };
+    case "lottery":
+      return { kind: "lottery" };
+    case "schedule":
+      return { kind: "schedule" };
+    case "seasons":
+    case "data":
     case "about":
       return { kind: "season", season: current };
     default: {
@@ -123,13 +184,26 @@ export function shareImage(route: Route | undefined, current: SeasonRef): ShareI
   }
 }
 
-/** A share image's file name without .png, the param of src/pages/share/[image].png.ts: 2025-26 or 2025-26-okc. */
+/** A share image's file name without .png, the param of src/pages/share/[image].png.ts. */
 export function shareName(image: ShareImage): string {
   switch (image.kind) {
     case "season":
       return image.season.id;
     case "team":
       return `${image.season.id}-${teamSlug(image.abbr)}`;
+    case "today":
+    case "odds":
+    case "players":
+    case "compare":
+    case "injury-report":
+    case "record":
+    case "lottery":
+    case "schedule":
+      return image.kind;
+    case "game":
+      return `game-${gameShareKey(image.game)}`;
+    case "player":
+      return `player-${playerSlug(image.id, image.name)}`;
     default: {
       const _exhaustive: never = image;
       return _exhaustive;
@@ -158,9 +232,14 @@ export function switchTarget(route: Route, to: SeasonRef, hasTeam: (abbr: string
     case "record":
       return { kind: "record", season: to };
     case "seasons":
+    case "today":
     case "players":
+    case "compare":
     case "player":
     case "injury-report":
+    case "lottery":
+    case "schedule":
+    case "data":
     case "about":
       return { kind: "home", season: to };
     case "games":
@@ -189,6 +268,21 @@ export type Guesses = {
   months: Record<string, string>;
 };
 
+const SHORTCUTS: Record<string, string> = {
+  predictions: "/today/",
+  picks: "/today/",
+  tonight: "/today/",
+  injuries: "/injury-report/",
+  sos: "/schedule/",
+  "strength-of-schedule": "/schedule/",
+  "draft-lottery": "/lottery/",
+  draft: "/lottery/",
+  tankathon: "/lottery/",
+  compare: "/players/compare/",
+  api: "/data/",
+  feeds: "/data/",
+};
+
 /**
  * The page a path with no page most likely meant, or null when there is no better guess: the not-found page
  * sends the reader there. Case is ignored, a season may be written with the en dash the site shows, the
@@ -205,6 +299,10 @@ export function guessPath(path: string, { current, aliases, months }: Guesses): 
     return null;
   }
   if (parts[0] === current) parts.shift();
+  if (parts.length === 1 && parts[0] in SHORTCUTS) {
+    const target = SHORTCUTS[parts[0]];
+    return target === path ? null : target;
+  }
   const t = parts.indexOf("teams");
   if (t >= 0 && parts[t + 1]) parts[t + 1] = aliases[slugify(parts[t + 1])] ?? parts[t + 1];
   const g = parts.indexOf("games");

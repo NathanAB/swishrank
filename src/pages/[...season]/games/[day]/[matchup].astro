@@ -45,9 +45,27 @@ const preview = !view.played
     })
   : null;
 const stake = !view.played && season.current ? currentOdds()?.stakes[game.id] : undefined;
+const description = gameDescription(season, view);
 ---
 
-<Base title={title} docTitle={gameTitle(season, view)} description={gameDescription(season, view)} route={route} ownHeading>
+<Base
+  title={title}
+  docTitle={gameTitle(season, view)}
+  description={description}
+  route={route}
+  ownHeading
+  schema={{
+    game: {
+      awayName: team(season, game.away).name,
+      homeName: team(season, game.home).name,
+      startDate: game.t,
+      final: view.played,
+      awayScore: view.away.line?.score ?? null,
+      homeScore: view.home.line?.score ?? null,
+      description,
+    },
+  }}
+>
   <div class="game">
     <section aria-labelledby="h-game">
       <header class="title">

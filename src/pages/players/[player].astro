@@ -12,7 +12,7 @@ import { impactStrip, shown as num, waterfall, type Bar, type Unranked } from ".
 import { MIN_MINUTES } from "../../lib/player-total.ts";
 import { gameScore } from "../../lib/players.ts";
 import { currentSeason, playerPaths, type PlayerPageProps } from "../../lib/season.ts";
-import { href, type Route } from "../../lib/routes.ts";
+import { href, playerSlug, type Route } from "../../lib/routes.ts";
 import type { ChartIn } from "../../scripts/player.ts";
 
 export function getStaticPaths() {
@@ -68,6 +68,9 @@ const chart: ChartIn | null = view.series.length
   : null;
 // A rookie short of the minutes to be rated has games but no rating after any of them.
 const rated = games.some((g) => g.after !== null);
+const docTitle = R.kind === "ranked"
+  ? `${view.name} NBA player rating & impact (#${R.rank})`
+  : `${view.name} NBA player rating & career impact`;
 const description = R.kind === "ranked"
   ? `${view.name}${team ? ` of the ${team.name}` : ""} adds ${num(R.total)} rating points a game over a replacement-level player, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
   : view.now
@@ -75,14 +78,24 @@ const description = R.kind === "ranked"
     : view.peak
       ? `${view.name}'s NBA rating over his career, a high of ${num(view.peak.value)} on ${dayWithYear(view.peak.day)}.`
       : `${view.name}${team ? ` of the ${team.name}` : ""}: his games this season and what he is worth to his team.`;
+const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerSlug(view.id, view.name))}`;
 ---
 
-<Base title={view.name} docTitle={`${view.name} rating`} description={description} route={route} ownHeading noindex={!W}>
+<Base
+  title={view.name}
+  docTitle={docTitle}
+  description={description}
+  route={route}
+  ownHeading
+  noindex={!W && view.series.length < 15}
+  schema={{ player: { name: view.name, teamName: team?.name } }}
+>
   <header class="top" style={`--tint: ${team?.tint ?? "var(--line-other)"}`}>
     <div class="who">
       <p class="crumb">
         {W && team ? <a href={href({ kind: "team", season, abbr: W.team })}>{team.name}</a> : "No team"}
         {W?.out && <span class="status">Out</span>}
+        <a class="cmp-link" href={compareHref}>Compare →</a>
       </p>
       <h1>{view.name}</h1>
       {R.kind === "unranked" && <p class="unranked">Not ranked: {WHY[R.why]}</p>}
@@ -95,11 +108,19 @@ const description = R.kind === "ranked"
   <div class:list={["cols", { solo: !fall && !impact }]}>
     {chart && (
       <Panel title="Rating per 48" class="chart-card" data-player-chart>
-        {seasonFrom && (
-          <div slot="aside">
+        <div slot="aside" class="chart-aside">
+          {seasonFrom && (
             <Segmented label="Range" options={[{ label: season.label, value: "season", pressed: true }, { label: "Career", value: "career", pressed: false }]} />
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            class="save-btn"
+            data-player-png
+            data-title={view.name}
+            data-sub={`${team ? `${team.name} · ` : ""}Rating per 48 minutes`}
+            data-file={`swishrank-${playerSlug(view.id, view.name)}.png`}
+          >Save PNG</button>
+        </div>
         <div class="chart" data-chart>
           <div class="tip" data-tip hidden></div>
         </div>
@@ -198,14 +219,37 @@ const description = R.kind === "ranked"
 
 <script>
   import "../../scripts/player.ts";
+  import { exportSvgCard } from "../../scripts/share-card.ts";
+
+  const btn = document.querySelector<HTMLButtonElement>("[data-player-png]");
+  btn?.addEventListener("click", () => {
+    const svg = document.querySelector<SVGSVGElement>("[data-player-chart] [data-chart] svg");
+    if (!svg) return;
+    exportSvgCard({
+      svg,
+      title: btn.dataset.title ?? "Player rating",
+      subtitle: btn.dataset.sub ?? "",
+      filename: btn.dataset.file ?? "swishrank-player.png",
+      source: "player_page",
+    });
+  });
 </script>
 
 <style>
   /* His name and figures on the page, as a team's are (TeamHeader.astro), on a rule in his team's colour. */
   .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 48px; padding-bottom: 16px; border-bottom: 2px solid var(--tint); }
-  .crumb { margin-bottom: 4px; color: var(--muted); font-size: var(--fs-small); }
+  .crumb { margin-bottom: 4px; color: var(--muted); font-size: var(--fs-small); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .crumb a { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .status { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; color: var(--drop); font-weight: 600; }
+  .cmp-link { color: var(--muted); font-weight: 500; }
+  .cmp-link:hover { color: var(--text); }
+  .chart-aside { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .save-btn {
+    height: var(--control-h); padding: 0 10px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--raised); color: var(--muted); font-size: var(--fs-small); font-weight: 500;
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+  .save-btn:hover { color: var(--text); border-color: var(--control); }
+  .status { display: inline-block; padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; color: var(--drop); font-weight: 600; }
   h1 { font-size: clamp(34px, 3.2vw, 48px); line-height: 1.04; font-weight: 800; letter-spacing: -0.02em; }
   .unranked { margin-top: 6px; color: var(--muted); font-size: var(--fs-small); }
   .figs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 40px; }

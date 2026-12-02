@@ -1,0 +1,263 @@
+// Client-side dark-mode PNG exporter for SwishRank charts and interactive tools: turns any inline SVG chart
+// or structured card into a crisp 1200x675 (2x retina) dark-mode PNG stamped with SwishRank's basketball mark
+// and URL, so fans and analysts can drop charts straight into X, Bluesky, Reddit, or Discord.
+import { track } from "./analytics.ts";
+
+const BRAND_BG = "#191919";
+const BRAND_BORDER = "#2e2e2e";
+const BRAND_TEXT = "#f5f5f5";
+const BRAND_MUTED = "#999999";
+const BRAND_ACCENT = "#f08c3a";
+const FONT_STACK = 'Public Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+function drawBasketballMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  const s = size / 20;
+  ctx.scale(s, s);
+  ctx.strokeStyle = BRAND_ACCENT;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(10, 10, 8.25, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(1.75, 10);
+  ctx.lineTo(18.25, 10);
+  ctx.moveTo(10, 1.75);
+  ctx.lineTo(10, 18.25);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(4.6, 3.9);
+  ctx.bezierCurveTo(7, 7.2, 7, 12.8, 4.6, 16.1);
+  ctx.moveTo(15.4, 3.9);
+  ctx.bezierCurveTo(13, 7.2, 13, 12.8, 15.4, 16.1);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawChrome(ctx: CanvasRenderingContext2D, w: number, h: number, title: string, subtitle: string, urlLabel: string) {
+  ctx.fillStyle = BRAND_BG;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = BRAND_BORDER;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, w - 2, h - 2);
+
+  // Header brand
+  drawBasketballMark(ctx, 48, 36, 26);
+  ctx.fillStyle = BRAND_TEXT;
+  ctx.font = `700 22px ${FONT_STACK}`;
+  ctx.fillText("SwishRank", 84, 57);
+
+  ctx.fillStyle = BRAND_MUTED;
+  ctx.font = `500 16px ${FONT_STACK}`;
+  const urlW = ctx.measureText(urlLabel).width;
+  ctx.fillText(urlLabel, w - 48 - urlW, 55);
+
+  // Title & subtitle
+  ctx.fillStyle = BRAND_TEXT;
+  ctx.font = `700 36px ${FONT_STACK}`;
+  ctx.fillText(title, 48, 114);
+
+  if (subtitle) {
+    ctx.fillStyle = BRAND_MUTED;
+    ctx.font = `400 18px ${FONT_STACK}`;
+    ctx.fillText(subtitle, 48, 146);
+  }
+}
+
+function inlineSvgStyles(svg: SVGSVGElement): string {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  const srcEls = [svg, ...svg.querySelectorAll("*")];
+  const dstEls = [clone, ...clone.querySelectorAll("*")];
+  const props = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "opacity", "font-family", "font-size", "font-weight"];
+  srcEls.forEach((el, i) => {
+    const cs = getComputedStyle(el);
+    const dst = dstEls[i] as SVGElement;
+    for (const p of props) {
+      const v = cs.getPropertyValue(p);
+      if (v && v !== "none" && v !== "normal") dst.style.setProperty(p, v);
+      else if ((p === "fill" || p === "stroke") && v === "none") dst.style.setProperty(p, "none");
+    }
+  });
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const box = svg.getBoundingClientRect();
+  clone.setAttribute("width", String(Math.max(1, Math.round(box.width))));
+  clone.setAttribute("height", String(Math.max(1, Math.round(box.height))));
+  return new XMLSerializer().serializeToString(clone);
+}
+
+function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, "image/png");
+}
+
+export type SvgExportOpts = {
+  svg: SVGSVGElement;
+  title: string;
+  subtitle?: string;
+  legend?: { label: string; color: string }[];
+  filename: string;
+  source: string;
+};
+
+/** Exports an inline SVG chart inside a branded dark-mode SwishRank PNG card. */
+export async function exportSvgCard(opts: SvgExportOpts): Promise<void> {
+  const W = 1200;
+  const H = 675;
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.scale(scale, scale);
+
+  const path = location.pathname.replace(/\/$/, "");
+  drawChrome(ctx, W, H, opts.title, opts.subtitle ?? "", `swishrank.com${path}`);
+
+  // Optional legend pills
+  let plotTop = opts.subtitle ? 176 : 146;
+  if (opts.legend?.length) {
+    let lx = 48;
+    ctx.font = `600 16px ${FONT_STACK}`;
+    for (const item of opts.legend) {
+      ctx.fillStyle = item.color;
+      ctx.beginPath();
+      ctx.arc(lx + 6, plotTop + 8, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = BRAND_TEXT;
+      ctx.fillText(item.label, lx + 18, plotTop + 14);
+      lx += 36 + ctx.measureText(item.label).width;
+    }
+    plotTop += 34;
+  }
+
+  const plotW = W - 96;
+  const plotH = H - plotTop - 48;
+
+  // Rasterize SVG onto the plot area
+  const xml = inlineSvgStyles(opts.svg);
+  const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const ratio = Math.min(plotW / Math.max(1, img.width), plotH / Math.max(1, img.height));
+    const drawW = img.width * ratio;
+    const drawH = img.height * ratio;
+    const dx = 48 + (plotW - drawW) / 2;
+    const dy = plotTop + (plotH - drawH) / 2;
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+
+  downloadCanvas(canvas, opts.filename);
+  track("share_card_export", { source: opts.source, filename: opts.filename });
+}
+
+export type TableCardRow = {
+  left: string;
+  color?: string;
+  mid?: string;
+  right: string;
+  badge?: string;
+  badgeAccent?: boolean;
+};
+
+/** Exports a crisp dark-mode SwishRank data card (e.g. lottery sim result or today's predictions) to PNG. */
+export function exportRowsCard(opts: {
+  title: string;
+  subtitle?: string;
+  rows: TableCardRow[];
+  filename: string;
+  source: string;
+}): void {
+  const W = 1200;
+  const rowH = 38;
+  const topY = opts.subtitle ? 180 : 150;
+  const H = Math.max(630, topY + opts.rows.length * rowH + 48);
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.scale(scale, scale);
+
+  const path = location.pathname.replace(/\/$/, "");
+  drawChrome(ctx, W, H, opts.title, opts.subtitle ?? "", `swishrank.com${path}`);
+
+  opts.rows.forEach((r, i) => {
+    const y = topY + i * rowH;
+    if (i > 0) {
+      ctx.strokeStyle = "#242424";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(48, y - 6);
+      ctx.lineTo(W - 48, y - 6);
+      ctx.stroke();
+    }
+    let lx = 48;
+    if (r.color) {
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.arc(lx + 6, y + 12, 6, 0, Math.PI * 2);
+      ctx.fill();
+      lx += 22;
+    }
+    ctx.fillStyle = BRAND_TEXT;
+    ctx.font = `600 18px ${FONT_STACK}`;
+    ctx.fillText(r.left, lx, y + 18);
+
+    if (r.mid) {
+      ctx.fillStyle = BRAND_MUTED;
+      ctx.font = `400 16px ${FONT_STACK}`;
+      ctx.fillText(r.mid, 520, y + 18);
+    }
+
+    ctx.font = `600 18px ${FONT_STACK}`;
+    const rw = ctx.measureText(r.right).width;
+    ctx.fillStyle = BRAND_TEXT;
+    ctx.fillText(r.right, W - 48 - rw, y + 18);
+
+    if (r.badge) {
+      ctx.font = `700 16px ${FONT_STACK}`;
+      const bw = ctx.measureText(r.badge).width;
+      ctx.fillStyle = r.badgeAccent ? BRAND_ACCENT : BRAND_MUTED;
+      ctx.fillText(r.badge, W - 48 - rw - 24 - bw, y + 18);
+    }
+  });
+
+  downloadCanvas(canvas, opts.filename);
+  track("share_card_export", { source: opts.source, filename: opts.filename });
+}
+
+/** Copies text to clipboard and flashes a button's label briefly. */
+export async function copyWithFlash(btn: HTMLButtonElement, text: string, doneLabel = "Copied", source?: string): Promise<void> {
+  const prev = btn.textContent ?? "";
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = doneLabel;
+    if (source) track("share_copy", { source });
+    setTimeout(() => {
+      btn.textContent = prev;
+    }, 1600);
+  } catch {
+    // Ignore clipboard rejection in restricted contexts.
+  }
+}

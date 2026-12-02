@@ -9,9 +9,9 @@ import "../styles/global.css";
 import LocalTime from "../components/LocalTime.astro";
 import PostHog from "../components/PostHog.astro";
 import SearchModal from "../components/SearchModal.astro";
-import { SHARE_SIZE, SITE_NAME, structuredData } from "../lib/meta.ts";
+import { SHARE_SIZE, SITE_NAME, structuredData, type StructuredExtra } from "../lib/meta.ts";
 import { canonicalRoute, href, shareImage, sharePath, withBase, type Route } from "../lib/routes.ts";
-import { BUILT_AT, currentSeason, routeSeason, type SeasonView } from "../lib/season.ts";
+import { BUILT_AT, currentSeason, routeSeason, shareScope, type SeasonView } from "../lib/season.ts";
 
 interface Props {
   /** The page's h1, unless it draws its own; and the document title, unless `docTitle` says otherwise. */
@@ -29,18 +29,23 @@ interface Props {
   ownHeading?: boolean;
   /** The page asks search engines to leave it out: it holds too little to be worth a result. */
   noindex?: boolean;
+  /** Optional entity details for schema.org SportsEvent, SportsTeam, or Person JSON-LD. */
+  schema?: StructuredExtra;
 }
 
-const { title, docTitle = title, description = "Elo ratings for all 30 NBA teams. Every team starts the season from its preseason odds.", route, ownHeading = false, noindex = false } = Astro.props;
+const { title, docTitle = title, description = "Elo ratings for all 30 NBA teams. Every team starts the season from its preseason odds.", route, ownHeading = false, noindex = false, schema } = Astro.props;
 
 const season = (route && routeSeason(route)) ?? currentSeason();
 const NAV: { label: string; kinds: Route["kind"][]; to: (s: SeasonView) => Route }[] = [
   { label: "Teams", kinds: ["home"], to: (s) => ({ kind: "home", season: s }) },
-  { label: "Players", kinds: ["players", "player"], to: () => ({ kind: "players" }) },
+  { label: "Today", kinds: ["today"], to: () => ({ kind: "today" }) },
   { label: "Games", kinds: ["games", "game"], to: (s) => ({ kind: "games", season: s }) },
   // Only the season in progress has odds, so from a finished season the tab goes to the current one's.
   { label: "Odds", kinds: ["odds"], to: (s) => ({ kind: "odds", season: s.current ? s : currentSeason() }) },
-  { label: "How it works", kinds: ["about"], to: () => ({ kind: "about" }) },
+  { label: "Players", kinds: ["players", "player", "compare"], to: () => ({ kind: "players" }) },
+  { label: "Injuries", kinds: ["injury-report"], to: () => ({ kind: "injury-report" }) },
+  { label: "Schedule", kinds: ["schedule"], to: () => ({ kind: "schedule" }) },
+  { label: "Lottery", kinds: ["lottery"], to: () => ({ kind: "lottery" }) },
 ];
 const home = href({ kind: "home", season: currentSeason() });
 
@@ -49,8 +54,9 @@ if (!Astro.site) throw new Error("astro.config.mjs has no site to make the canon
 const absolute = (r: Route) => new URL(href(r), Astro.site).href;
 const canonical = route && absolute(canonicalRoute(route));
 // A "<" written as its escape, so a name can never close the script element it sits in.
-const jsonLd = structuredData(route, season, title, absolute).map((data) => JSON.stringify(data).replace(/</g, "\\u003c"));
-const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), Astro.site).href;
+const jsonLd = structuredData(route, season, title, absolute, schema).map((data) => JSON.stringify(data).replace(/</g, "\\u003c"));
+const image = new URL(withBase(sharePath(shareImage(route, currentSeason(), shareScope()))), Astro.site).href;
+const rss = new URL(withBase("/rss.xml"), Astro.site).href;
 ---
 
 <!doctype html>
@@ -63,6 +69,7 @@ const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), A
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
     {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} NBA`} href={rss} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={docTitle} />
@@ -120,9 +127,11 @@ const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), A
           {season.current ? <>Updated <LocalTime at={BUILT_AT.toISOString()} kind="stamp" />.</> : <>The {season.label} season is over.</>} Not affiliated with the NBA or its teams.
         </p>
         <a class="foot-link" href={href({ kind: "seasons" })}>Every season</a>
-        <a class="foot-link" href={href({ kind: "about" })}>How it works</a>
+        <a class="foot-link" href={href({ kind: "compare" })}>Compare players</a>
         <a class="foot-link" href={href({ kind: "record" })}>Track record</a>
         <a class="foot-link" href={href({ kind: "injury-report" })}>Injury report</a>
+        <a class="foot-link" href={href({ kind: "data" })}>Open data & RSS</a>
+        <a class="foot-link" href={href({ kind: "about" })}>How it works</a>
       </div>
     </footer>
     <SearchModal />
@@ -139,13 +148,13 @@ const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), A
   .bar { border-bottom: 1px solid var(--border); background: var(--ground); }
   .bar-in {
     max-width: calc(var(--col) + 2 * var(--pad)); height: var(--bar-height); margin: 0 auto; padding: 0 var(--pad);
-    display: flex; align-items: center; gap: 32px;
+    display: flex; align-items: center; gap: 28px;
   }
   .brand { align-self: stretch; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.01em; white-space: nowrap; }
   .brand svg { width: 24px; height: 24px; color: var(--accent); flex: none; }
   /* On a screen too narrow for every item the row scrolls inside itself, never the page. It reaches 1px
      past the bar onto its rule, so the scroller does not clip the accent line that marks the page. */
-  .nav { flex: 1 1 auto; display: flex; gap: 28px; font-size: 15px; height: calc(100% + 1px); margin-bottom: -1px; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+  .nav { flex: 1 1 auto; display: flex; gap: 22px; font-size: 14px; height: calc(100% + 1px); margin-bottom: -1px; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
   .nav a { position: relative; flex: none; display: flex; align-items: center; color: var(--muted); transition: color 150ms ease; }
   .nav a:hover { color: var(--text); }
   .nav a[aria-current="page"] { color: var(--text); }

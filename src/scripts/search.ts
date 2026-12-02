@@ -55,6 +55,21 @@ if (dialog && triggers.length) {
     const hits = searchItems(index, q);
     const groups: HTMLElement[] = [];
 
+    if (hits.pages.length) {
+      const sec = el("div", "group");
+      sec.append(el("p", "ghead", q.trim() ? "Tools & pages" : "Tools"));
+      for (const p of hits.pages) {
+        const a = el("a", "hit") as HTMLAnchorElement;
+        a.href = p.u;
+        a.dataset.hit = "";
+        const left = el("span", "left");
+        left.append(el("span", "nm", p.n));
+        a.append(left, el("span", "right", p.d));
+        sec.append(a);
+      }
+      groups.push(sec);
+    }
+
     if (hits.teams.length) {
       const sec = el("div", "group");
       sec.append(el("p", "ghead", q.trim() ? "Teams" : "Top teams"));

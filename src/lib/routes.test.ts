@@ -43,16 +43,17 @@ test("the season switch keeps the page but not a month, and a team the other sea
   assert.deepEqual(switchTarget({ kind: "team", season: now, abbr: "SEA" }, past, () => false), { kind: "home", season: past });
 });
 
-test("the players page lives at /players/, shares the current season's picture, and picking a season from it goes to that season's home", () => {
+test("the players page lives at /players/, shares its bespoke picture, and picking a season from it goes to that season's home", () => {
   assert.equal(routePath({ kind: "players" }), "/players/");
-  assert.equal(sharePath(shareImage({ kind: "players" }, now)), "/share/2026-27.png");
+  assert.equal(sharePath(shareImage({ kind: "players" }, now)), "/share/players.png");
   assert.deepEqual(switchTarget({ kind: "players" }, past, anyTeam), { kind: "home", season: past });
 });
 
-test("a player's page lives under /players/ at his name and id, and shares the current season's picture", () => {
+test("a player's page lives under /players/ at his name and id, shares a dedicated card when top-ranked else players.png", () => {
   assert.equal(routePath({ kind: "player", id: 4278073, name: "Shai Gilgeous-Alexander" }), "/players/shai-gilgeous-alexander-4278073/");
   assert.equal(routePath({ kind: "player", id: 1, name: "Nikola Jokić" }), "/players/nikola-jokic-1/");
-  assert.equal(sharePath(shareImage({ kind: "player", id: 1, name: "A" }, now)), "/share/2026-27.png");
+  assert.equal(sharePath(shareImage({ kind: "player", id: 1, name: "Nikola Jokić" }, now)), "/share/players.png");
+  assert.equal(sharePath(shareImage({ kind: "player", id: 1, name: "Nikola Jokić" }, now, { topPlayers: new Set([1]) })), "/share/player-nikola-jokic-1.png");
   assert.deepEqual(switchTarget({ kind: "player", id: 1, name: "A" }, past, anyTeam), { kind: "home", season: past });
 });
 
@@ -60,16 +61,32 @@ test("the track record lives at /record/ for all seasons and /record/<id>/ for o
   assert.equal(routePath({ kind: "record" }), "/record/");
   assert.equal(routePath({ kind: "record", season: now }), "/record/2026-27/");
   assert.equal(routePath({ kind: "record", season: past }), "/record/2025-26/");
-  assert.equal(sharePath(shareImage({ kind: "record" }, now)), "/share/2026-27.png");
+  assert.equal(sharePath(shareImage({ kind: "record" }, now)), "/share/record.png");
   assert.equal(sharePath(shareImage({ kind: "record", season: past }, now)), "/share/2025-26.png");
   assert.deepEqual(switchTarget({ kind: "record" }, past, anyTeam), { kind: "record", season: past });
   assert.deepEqual(switchTarget({ kind: "record", season: past }, now, anyTeam), { kind: "record", season: now });
 });
 
-test("the injury report page lives at /injury-report/, shares the current season's picture, and picking a season from it goes to that season's home", () => {
+test("the injury report page lives at /injury-report/, shares its bespoke picture, and picking a season from it goes to that season's home", () => {
   assert.equal(routePath({ kind: "injury-report" }), "/injury-report/");
-  assert.equal(sharePath(shareImage({ kind: "injury-report" }, now)), "/share/2026-27.png");
+  assert.equal(sharePath(shareImage({ kind: "injury-report" }, now)), "/share/injury-report.png");
   assert.deepEqual(switchTarget({ kind: "injury-report" }, past, anyTeam), { kind: "home", season: past });
+});
+
+test("the growth tool routes resolve cleanly with bespoke share cards and helpful shortcuts", () => {
+  assert.equal(routePath({ kind: "today" }), "/today/");
+  assert.equal(routePath({ kind: "lottery" }), "/lottery/");
+  assert.equal(routePath({ kind: "schedule" }), "/schedule/");
+  assert.equal(routePath({ kind: "compare" }), "/players/compare/");
+  assert.equal(routePath({ kind: "data" }), "/data/");
+  assert.equal(sharePath(shareImage({ kind: "today" }, now)), "/share/today.png");
+  assert.equal(sharePath(shareImage({ kind: "lottery" }, now)), "/share/lottery.png");
+  assert.equal(sharePath(shareImage({ kind: "schedule" }, now)), "/share/schedule.png");
+  assert.equal(sharePath(shareImage({ kind: "compare" }, now)), "/share/compare.png");
+  assert.equal(guessPath("/predictions/", { current: now.id, aliases: {}, months: {} }), "/today/");
+  assert.equal(guessPath("/sos/", { current: now.id, aliases: {}, months: {} }), "/schedule/");
+  assert.equal(guessPath("/compare/", { current: now.id, aliases: {}, months: {} }), "/players/compare/");
+  assert.equal(guessPath("/tankathon/", { current: now.id, aliases: {}, months: {} }), "/lottery/");
 });
 
 test("a mistyped path leads to the page it meant: any case, the current season by its id, a team by its name", () => {
@@ -107,9 +124,13 @@ test("a game lives under its season's games at its day and its two teams, vs at 
   assert.equal(routePath({ kind: "game", season: now, game: { ...game, neutral: true } }), "/games/2026-01-23/ind-vs-okc/");
 });
 
-test("a game's page shares its season's picture", () => {
+test("a game's page shares a bespoke matchup card when active, and its season's picture otherwise", () => {
   const game = { t: "2026-01-24T01:00Z", home: "OKC", away: "IND", neutral: false };
   assert.equal(sharePath(shareImage({ kind: "game", season: past, game }, now)), "/share/2025-26.png");
+  assert.equal(
+    sharePath(shareImage({ kind: "game", season: now, game }, now, { activeGames: new Set(["2026-01-23-ind-at-okc"]) })),
+    "/share/game-2026-01-23-ind-at-okc.png",
+  );
 });
 
 test("a game's link from its season at the root finds it under that season once the next one starts", () => {
@@ -120,7 +141,7 @@ test("a game's link from its season at the root finds it under that season once 
 test("the odds live at /odds/, a conference's under it, and a finished season's menu entry leads to its home", () => {
   assert.equal(routePath({ kind: "odds", season: now }), "/odds/");
   assert.equal(routePath({ kind: "odds", season: now, conference: "East" }), "/odds/east/");
-  assert.equal(sharePath(shareImage({ kind: "odds", season: now }, now)), "/share/2026-27.png");
+  assert.equal(sharePath(shareImage({ kind: "odds", season: now }, now)), "/share/odds.png");
   assert.deepEqual(switchTarget({ kind: "odds", season: now, conference: "West" }, past, anyTeam), { kind: "home", season: past, conference: "West" });
   assert.deepEqual(switchTarget({ kind: "odds", season: now }, now, anyTeam), { kind: "odds", season: now });
 });

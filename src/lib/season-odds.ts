@@ -6,12 +6,17 @@ import { addDays, dayKey, fitModel, shownLineups, type SeasonData } from "./elo.
 import { parseArchive } from "./injuries.ts";
 import { longAbsences } from "./inputs.ts";
 import { conferenceCuts, daySeed, gameStakes, historyDay, matchupOdds, oddsDay, parseHistory, RUNS, teamOdds, type OddsDay, type SeasonOdds } from "./odds.ts";
+import { buildLotteryBoard, type LotteryBoard } from "./lottery.ts";
+import { playerName } from "./names.ts";
 import { parseBox, usualRotations, type SeasonBox } from "./players.ts";
 import { DRIFT, setupAt, simulate } from "./project.ts";
 import { minutesTable, returnsOutlook } from "./returns.ts";
+import { href } from "./routes.ts";
 import { fillSeason, parseSchedule, scheduledFixtures } from "./schedule.ts";
-import { allSeasons, currentSeason, seasonInputs, type SeasonView } from "./season.ts";
+import { allSeasons, currentSeason, injuryRecord, nbaReportFor, playerLink, seasonInputs, TODAY, type SeasonView } from "./season.ts";
 import { regularSeasonEnd, stage } from "./teams.ts";
+import { lineColor } from "./tint.ts";
+import { buildTodaySlate, type TodaySlate } from "./today.ts";
 
 const SCHEDULE_FILES = import.meta.glob<unknown>("../data/schedule/*.json", { eager: true, import: "default" });
 const ODDS_FILES = import.meta.glob<unknown>("../data/odds/*.json", { eager: true, import: "default" });
@@ -78,4 +83,39 @@ export function currentOdds(): SeasonOdds | null {
 export function oddsHistory(season: SeasonView): OddsDay[] | null {
   if (season.current) return currentOdds()?.history ?? null;
   return parseHistory(ODDS_FILES[`../data/odds/${season.id}.json`], season.id) ?? null;
+}
+
+let slateCache: TodaySlate | undefined;
+/** Today's (or the next game day's) slate with win probabilities, injury swings and playoff stakes, built once per build. */
+export function todaySlate(): TodaySlate {
+  if (slateCache) return slateCache;
+  const season = currentSeason();
+  const m = season.model;
+  return (slateCache = buildTodaySlate(
+    m,
+    TODAY,
+    seasonInputs(season.id),
+    (gameId) => nbaReportFor(season.id, gameId),
+    currentOdds()?.stakes,
+    injuryRecord(),
+    {
+      nameOf: (id) => playerName(id) ?? `Player ${id}`,
+      linkOf: playerLink,
+      teamHref: (abbr) => href({ kind: "team", season, abbr }),
+      gameHref: (game) => href({ kind: "game", season, game }),
+      tintOf: (abbr) => lineColor(m.data.teams[abbr]),
+    },
+  ));
+}
+
+let lotteryCache: LotteryBoard | undefined;
+/** Projected and current 14-team NBA Draft Lottery boards for the current season, built once per build. */
+export function lotteryBoard(): LotteryBoard {
+  if (lotteryCache) return lotteryCache;
+  const season = currentSeason();
+  const m = season.model;
+  return (lotteryCache = buildLotteryBoard(m, currentOdds(), (abbr) => ({
+    tint: lineColor(m.data.teams[abbr]),
+    href: href({ kind: "team", season, abbr }),
+  })));
 }

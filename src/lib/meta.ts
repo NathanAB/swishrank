@@ -132,7 +132,7 @@ export const seasonRecordDescription = (label: string, games: string, won?: stri
 };
 
 /** The injury report page's document title, led by the words people search for. */
-export const INJURY_REPORT_TITLE = "NBA injury report: how often Questionable players actually play";
+export const INJURY_REPORT_TITLE = "NBA injury report today & how often Questionable players play";
 
 /** "How often an NBA player on the injury report plays that night … LeBron James was listed Questionable 177 times and played in 161.", with the figures the page shows. */
 export const injuryReportDescription = (
@@ -141,19 +141,72 @@ export const injuryReportDescription = (
   played: { probable: string; questionable: string; doubtful: string; out: string },
   most?: { name: string; listed: string; played: string },
 ) =>
-  `How often an NBA player on the injury report plays that night, over ${games} games since ${since}: Probable ${played.probable} of the time, Questionable ${played.questionable}, Doubtful ${played.doubtful} and Out ${played.out}.${most ? ` ${most.name} was listed Questionable ${most.listed} times, the most of any player, and played in ${most.played}.` : ""}`;
+  `Live NBA injury report impact for tonight's slate plus how often each status actually plays over ${games} games since ${since}: Probable ${played.probable}, Questionable ${played.questionable}, Doubtful ${played.doubtful} and Out ${played.out}.${most ? ` ${most.name} was listed Questionable ${most.listed} times and played in ${most.played}.` : ""}`;
 
 /** "Every NBA player's rating since 2015–16 … Nikola Jokic is No. 1 at 99, as he has been since Mar 2023." */
 export const playersDescription = (since: string, lead: { name: string; total: string; from: string }) =>
   `Every NBA player ranked since ${since} by the rating points a game he adds over a replacement-level player, and who was No. 1 when. ${lead.name} is No. 1 at ${lead.total}, as he has been since ${lead.from}.`;
 
+/** Today's slate document title and description. */
+export const todayTitle = (dayLabel?: string | null) =>
+  dayLabel ? `NBA predictions, win probabilities & injury impact · ${dayLabel}` : "NBA predictions, win probabilities & injury impact today";
+
+export const todayDescription = (count: number, dayLabel: string | null, topGame?: string, injuriesCount = 0) => {
+  if (!count || !dayLabel) return "Daily NBA game predictions, lineup-adjusted win probabilities, injury swings and playoff stakes from SwishRank's Elo model.";
+  const inj = injuriesCount > 0 ? ` ${injuriesCount} players tracked on the official NBA injury report with exact win-probability swings.` : "";
+  return `${count} NBA ${count === 1 ? "game" : "games"} on ${dayLabel}: live win probabilities, Elo gaps and lineup-adjusted injury impact${topGame ? `, led by ${topGame}` : ""}.${inj}`;
+};
+
+/** Draft lottery simulator document title and description. */
+export const lotteryTitle = (season: Pick<SeasonView, "label">) => `NBA Draft Lottery simulator & odds ${season.label}`;
+
+export const lotteryDescription = (season: Pick<SeasonView, "label">, topTeam?: string) =>
+  `Simulate the ${season.label} NBA Draft Lottery with official ping-pong ball odds, exact 1–14 pick probabilities, and SwishRank's 20,000-season projected standings.${topTeam ? ` ${topTeam} currently lead the lottery race.` : ""}`;
+
+/** Strength of schedule document title and description. */
+export const scheduleTitle = (season: Pick<SeasonView, "label">) => `NBA strength of schedule ${season.label}: hardest & easiest remaining`;
+
+export const scheduleDescription = (season: Pick<SeasonView, "label">, hardest?: string, easiest?: string) =>
+  `Remaining and played NBA strength of schedule for all 30 teams in ${season.label}, adjusted for opponent Elo, home/away splits and back-to-backs.${hardest && easiest ? ` The ${hardest} face the toughest path left; the ${easiest} have the easiest.` : ""}`;
+
+/** Player comparison tool document title and description. */
+export const COMPARE_TITLE = "Compare NBA players: career rating curves & impact (2015–2027)";
+export const COMPARE_DESCRIPTION =
+  "Compare any two to four NBA players side by side since 2015–16: career rating-per-48 and value-over-replacement curves, box score vs. plus-minus breakdowns, and team impact.";
+
+/** Open data & feeds page title and description. */
+export const DATA_TITLE = "Open NBA data, JSON feeds & RSS";
+export const DATA_DESCRIPTION =
+  "Free, daily-updated NBA Elo ratings, game predictions, playoff odds, and strength of schedule JSON feeds and RSS from SwishRank.";
+
+/** Optional page-specific entity metadata emitted alongside breadcrumbs as schema.org JSON-LD. */
+export type StructuredExtra = {
+  game?: {
+    awayName: string;
+    homeName: string;
+    startDate: string;
+    final: boolean;
+    awayScore: number | null;
+    homeScore: number | null;
+    description?: string;
+  };
+  team?: { name: string };
+  player?: { name: string; teamName?: string };
+};
+
 /**
  * What a page tells a search engine about itself as schema.org JSON-LD: the site's name on the current season's
- * home (https://developers.google.com/search/docs/appearance/site-names), and on a team, game, player or season
- * track record page the trail of pages above it (https://developers.google.com/search/docs/appearance/structured-data/breadcrumb).
+ * home (https://developers.google.com/search/docs/appearance/site-names), breadcrumb trails on nested pages,
+ * and rich SportsEvent / SportsTeam / Person entities when provided.
  * `title` is the page's h1 and `url` makes a page's absolute URL.
  */
-export function structuredData(route: Route | undefined, season: Pick<SeasonView, "label">, title: string, url: (route: Route) => string): object[] {
+export function structuredData(
+  route: Route | undefined,
+  season: Pick<SeasonView, "label">,
+  title: string,
+  url: (route: Route) => string,
+  extra?: StructuredExtra,
+): object[] {
   if (!route) return [];
   if (route.kind === "home") {
     return route.season.current && !route.conference ? [{ "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: url(route) }] : [];
@@ -166,17 +219,59 @@ export function structuredData(route: Route | undefined, season: Pick<SeasonView
             { name: homeHeading(season), route: { kind: "home", season: route.season } },
             { name: "Games", route: { kind: "games", season: route.season } },
           ]
-        : route.kind === "player"
+        : route.kind === "player" || route.kind === "compare"
           ? [{ name: "Players", route: { kind: "players" } }]
           : route.kind === "record" && route.season
             ? [{ name: "Track record", route: { kind: "record" } }]
             : [];
-  if (trail.length === 0) return [];
-  return [
-    {
+
+  const blocks: object[] = [];
+  if (trail.length > 0) {
+    blocks.push({
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
-      itemListElement: [...trail, { name: title, route }].map((crumb, i) => ({ "@type": "ListItem", position: i + 1, name: crumb.name, item: url(crumb.route) })),
-    },
-  ];
+      itemListElement: [...trail, { name: title, route }].map((crumb, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: crumb.name,
+        item: url(crumb.route),
+      })),
+    });
+  }
+
+  if (route.kind === "game" && extra?.game) {
+    const g = extra.game;
+    blocks.push({
+      "@context": "https://schema.org",
+      "@type": "SportsEvent",
+      name: `${g.awayName} vs ${g.homeName}`,
+      sport: "Basketball",
+      startDate: g.startDate,
+      eventStatus: g.final ? "https://schema.org/EventCompleted" : "https://schema.org/EventScheduled",
+      url: url(route),
+      awayTeam: { "@type": "SportsTeam", name: g.awayName, sport: "Basketball" },
+      homeTeam: { "@type": "SportsTeam", name: g.homeName, sport: "Basketball" },
+      ...(g.description ? { description: g.description } : {}),
+    });
+  } else if (route.kind === "team" && extra?.team) {
+    blocks.push({
+      "@context": "https://schema.org",
+      "@type": "SportsTeam",
+      name: extra.team.name,
+      sport: "Basketball",
+      url: url(route),
+      memberOf: { "@type": "SportsOrganization", name: "National Basketball Association" },
+    });
+  } else if (route.kind === "player" && extra?.player) {
+    blocks.push({
+      "@context": "https://schema.org",
+      "@type": "Person",
+      name: extra.player.name,
+      jobTitle: "NBA Basketball Player",
+      url: url(route),
+      ...(extra.player.teamName ? { affiliation: { "@type": "SportsTeam", name: extra.player.teamName, sport: "Basketball" } } : {}),
+    });
+  }
+
+  return blocks;
 }

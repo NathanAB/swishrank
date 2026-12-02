@@ -7,20 +7,23 @@
 import draft from "../data/draft.json" with { type: "json" };
 import list from "../data/seasons.json" with { type: "json" };
 import type { DraftFile } from "./draft.ts";
-import { compute, dayKey, type Abbr, type Game, type ModelInputs, type Season, type SeasonData, type Team } from "./elo.ts";
+import { addDays, compute, dayKey, type Abbr, type Game, type ModelInputs, type Season, type SeasonData, type Team } from "./elo.ts";
 import { seasonLabel } from "./format.ts";
 import { injuryRecordOf, listingsOf, type InjuryRecord } from "./injury-record.ts";
 import { siteInputs } from "./inputs.ts";
 import { parseNbaArchive, type GameReport, type NbaArchive } from "./nba-report.ts";
 import { playerName } from "./names.ts";
 import type { ChartData, TeamLook } from "./player-chart.ts";
+import { buildCompareDataset, type CompareDataset } from "./player-compare.ts";
 import { buildDirectory, buildSearchIndex, type DirectoryRow, type SearchIndex } from "./player-directory.ts";
 import { pageIds, playerView, type PlayerView, type PlayerWorld } from "./player-page.ts";
 import { keepEver, walkTimeline, type PlayerTimeline } from "./player-timeline.ts";
 import type { Athlete } from "./players.ts";
 import { trackRecord, type TrackRecord } from "./record.ts";
 import { months } from "./results.ts";
-import { conferenceSlug, gameSlug, href, playerSlug, switchTarget, teamSlug, type Route, type SeasonRef } from "./routes.ts";
+import { conferenceSlug, gameShareKey, gameSlug, href, playerSlug, switchTarget, teamSlug, type Route, type SeasonRef, type ShareScope } from "./routes.ts";
+import { parseSchedule } from "./schedule.ts";
+import { scheduleStrengthOf, type ScheduleStrength } from "./sos.ts";
 import { CONFERENCE_ORDER } from "./teams.ts";
 import { coloursOf, lineColor } from "./tint.ts";
 
@@ -47,6 +50,7 @@ const BOX_FILES = import.meta.glob<unknown>("../data/box/*.json", { eager: true,
 const PRESEASON_FILES = import.meta.glob<unknown>("../data/preseason/*.json", { eager: true, import: "default" });
 const INJURY_FILES = import.meta.glob<unknown>("../data/injuries/*.json", { eager: true, import: "default" });
 const NBA_REPORT_FILES = import.meta.glob<unknown>("../data/nba-reports/*.json", { eager: true, import: "default" });
+const SCHEDULE_FILES = import.meta.glob<unknown>("../data/schedule/*.json", { eager: true, import: "default" });
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNumOrNull = (v: unknown): v is number | null => v === null || typeof v === "number";
@@ -316,9 +320,47 @@ let directory: DirectoryRow[] | undefined;
 export const playerDirectory = (): DirectoryRow[] => (directory ??= buildDirectory(playerWorld(), teamLooks(), playerLink));
 
 let search: SearchIndex | undefined;
-/** The site-wide quick-jump index (teams, players, upcoming games), built once per build. */
+/** The site-wide quick-jump index (teams, players, upcoming games, tools), built once per build. */
 export const searchIndex = (): SearchIndex => {
   if (search) return search;
   const w = playerWorld();
   return (search = buildSearchIndex(currentSeason(), TODAY, w, teamLooks(), pageIds(w), playerLink));
 };
+
+let sosCache: ScheduleStrength | undefined;
+/** Remaining and played Strength of Schedule for the current season, built once per build. */
+export const scheduleStrength = (): ScheduleStrength => {
+  if (sosCache) return sosCache;
+  const season = currentSeason();
+  const sched = parseSchedule(file(SCHEDULE_FILES, "schedule", season.id), season.id);
+  return (sosCache = scheduleStrengthOf(season.model, sched));
+};
+
+let compareCache: CompareDataset | undefined;
+/** Compact player comparison dataset across 2015–16 to today, built once per build. */
+export const compareDataset = (): CompareDataset => (compareCache ??= buildCompareDataset(playerWorld(), teamLooks(), playerLink));
+
+/** Current-season games within [TODAY - 2d, TODAY + 4d] that get bespoke matchup share PNGs. */
+export function activeShareGames(): Game[] {
+  const from = addDays(TODAY, -2);
+  const to = addDays(TODAY, 4);
+  return currentSeason().model.data.games.filter((g) => {
+    const d = dayKey(g.t);
+    return d >= from && d <= to;
+  });
+}
+
+/** Top N currently ranked players who get bespoke player share PNGs. */
+export const TOP_SHARE_PLAYERS = 50;
+export const topSharePlayers = (): DirectoryRow[] => playerDirectory().slice(0, TOP_SHARE_PLAYERS);
+
+let scopeCache: ShareScope | undefined;
+/** Share-image scope (active matchup keys + top 50 ranked player ids), built once per build. */
+export const shareScope = (): ShareScope =>
+  (scopeCache ??= {
+    activeGames: new Set(activeShareGames().map(gameShareKey)),
+    topPlayers: new Set(topSharePlayers().map((p) => p.id)),
+  });
+
+/** Builds one player's view on demand (for top-player share cards). */
+export const playerViewById = (id: Athlete): PlayerView => playerView(playerWorld(), id);
