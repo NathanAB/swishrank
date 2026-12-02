@@ -7,21 +7,27 @@ import ChanceBar from "./ChanceBar.astro";
 import LocalTime from "./LocalTime.astro";
 import type { Fixture } from "../lib/fixtures.ts";
 import { between, matchup } from "../lib/format.ts";
+import type { GameStake } from "../lib/odds.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
 
 interface Props {
   season: SeasonView;
   fixture: Fixture;
+  stake?: GameStake;
 }
 
-const { season, fixture: f } = Astro.props;
+const { season, fixture: f, stake } = Astro.props;
 const [away, home] = f.lines;
+const highStakes = stake !== undefined && stake.maxSwing >= 8;
 ---
 
 <li class="tile">
   <a class="cover" href={href({ kind: "game", season, game: f.game })} aria-label={matchup(team(season, away.abbr).short, team(season, home.abbr).short, f.game.neutral)}></a>
-  <p class="top num"><LocalTime at={f.game.t} /></p>
+  <div class="top num">
+    <span><LocalTime at={f.game.t} /></span>
+    {highStakes && <span class="stakes" title="Playoff or title odds swing from this game">±{Math.round(stake.maxSwing)}% stakes</span>}
+  </div>
   <div class="teams">
     {f.lines.map((l) => (
       <span class:list={{ fav: f.fav === l.side }}>{l.side === "h" && `${between(f.game.neutral)} `}<a class="nm" href={href({ kind: "team", season, abbr: l.abbr })}>{team(season, l.abbr).short}</a></span>
@@ -31,7 +37,8 @@ const [away, home] = f.lines;
 </li>
 
 <style>
-  .top { min-height: 18px; font-size: var(--fs-small); line-height: 16px; color: var(--muted); }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 18px; font-size: var(--fs-small); line-height: 16px; color: var(--muted); }
+  .stakes { font-size: var(--fs-tiny); color: var(--accent); font-weight: 500; white-space: nowrap; }
   .teams { display: flex; align-items: center; justify-content: space-between; gap: 12px; line-height: 22px; color: var(--muted); }
   .teams > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fav { color: var(--text); font-weight: 500; }

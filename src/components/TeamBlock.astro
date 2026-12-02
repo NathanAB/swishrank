@@ -29,10 +29,10 @@ const { season, view, side: s, paint } = Astro.props;
 const share = blockShare(view, s);
 ---
 
-<a class:list={["block", s.side, { dim: s.line?.won === false }]} href={href({ kind: "team", season, abbr: s.abbr })} style={`${paint}; --w: ${share.toFixed(3)}`}>
+<a class:list={["block", s.side, { dim: s.line?.won === false }]} href={href({ kind: "team", season, abbr: s.abbr })} style={`${paint}; --w: ${share.toFixed(3)}`} data-sim-side={!view.played ? s.side : undefined}>
   <span class="in">
     <span class="id"><span class="ab">{s.abbr}</span><span class="nm">{team(season, s.abbr).name}</span></span>
-    <span class="big num">{s.line ? s.line.score : pct(s.chance)}</span>
+    <span class="big num" data-sim-chance={!view.played ? "" : undefined}>{s.line ? s.line.score : pct(s.chance)}</span>
     <dl class="stats">
       {view.played && (
         <div><dt>Win chance</dt><dd class="num">{pct(s.chance)}{s.upset && <UpsetBadge />}</dd></div>

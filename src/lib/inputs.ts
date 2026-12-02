@@ -218,6 +218,7 @@ export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<Dra
         lineups: priced.get(data.season)!.lineups,
         rotation: archive ? withLongAbsences(data, rotations.get(data.season)!, longAbsences(data, box, archive)) : rotations.get(data.season)!,
         rookies: rookies.get(data.season),
+        prospects: priced.get(data.season)!.prospects,
       },
       extra: priced.get(data.season)!.extra,
     };

@@ -11,9 +11,10 @@ import { compute, dayKey, type Abbr, type Game, type ModelInputs, type Season, t
 import { seasonLabel } from "./format.ts";
 import { injuryRecordOf, listingsOf, type InjuryRecord } from "./injury-record.ts";
 import { siteInputs } from "./inputs.ts";
-import { parseNbaArchive } from "./nba-report.ts";
+import { parseNbaArchive, type GameReport, type NbaArchive } from "./nba-report.ts";
 import { playerName } from "./names.ts";
 import type { ChartData, TeamLook } from "./player-chart.ts";
+import { buildDirectory, buildSearchIndex, type DirectoryRow, type SearchIndex } from "./player-directory.ts";
 import { pageIds, playerView, type PlayerView, type PlayerWorld } from "./player-page.ts";
 import { keepEver, walkTimeline, type PlayerTimeline } from "./player-timeline.ts";
 import type { Athlete } from "./players.ts";
@@ -288,3 +289,27 @@ export function vegasChances(id: string): Record<string, number> {
 /** What a list of games still to play says when it has none. */
 export const noGamesAhead = (season: SeasonView) =>
   season.current ? "No games in the next seven days." : `The ${season.label} season is over.`;
+
+const nbaArchiveCache = new Map<string, NbaArchive | null>();
+/** The NBA injury report saved for one game of a season, or undefined when none covers it. */
+export function nbaReportFor(seasonId: string, gameId: string): GameReport | undefined {
+  let archive = nbaArchiveCache.get(seasonId);
+  if (archive === undefined) {
+    const raw = file(NBA_REPORT_FILES, "nba-reports", seasonId);
+    archive = raw === undefined ? null : parseNbaArchive(raw, seasonId);
+    nbaArchiveCache.set(seasonId, archive);
+  }
+  return archive?.games[gameId];
+}
+
+let directory: DirectoryRow[] | undefined;
+/** Every currently ranked player for the players page's searchable directory, built once per build. */
+export const playerDirectory = (): DirectoryRow[] => (directory ??= buildDirectory(playerWorld(), teamLooks(), playerLink));
+
+let search: SearchIndex | undefined;
+/** The site-wide quick-jump index (teams, players, upcoming games), built once per build. */
+export const searchIndex = (): SearchIndex => {
+  if (search) return search;
+  const w = playerWorld();
+  return (search = buildSearchIndex(currentSeason(), TODAY, w, teamLooks(), pageIds(w), playerLink));
+};

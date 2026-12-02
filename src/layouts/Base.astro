@@ -8,6 +8,7 @@ import { Font } from "astro:assets";
 import "../styles/global.css";
 import LocalTime from "../components/LocalTime.astro";
 import PostHog from "../components/PostHog.astro";
+import SearchModal from "../components/SearchModal.astro";
 import { SHARE_SIZE, SITE_NAME, structuredData } from "../lib/meta.ts";
 import { canonicalRoute, href, shareImage, sharePath, withBase, type Route } from "../lib/routes.ts";
 import { BUILT_AT, currentSeason, routeSeason, type SeasonView } from "../lib/season.ts";
@@ -91,6 +92,14 @@ const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), A
             <a href={href(item.to(season))} aria-current={route && item.kinds.includes(route.kind) ? "page" : undefined}>{item.label}</a>
           ))}
         </nav>
+        <button type="button" class="jump" aria-label="Search teams, players and games" data-search-open>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="8.75" cy="8.75" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <span class="jump-text">Search</span>
+          <kbd>/</kbd>
+        </button>
       </div>
     </header>
 
@@ -116,6 +125,7 @@ const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), A
         <a class="foot-link" href={href({ kind: "injury-report" })}>Injury report</a>
       </div>
     </footer>
+    <SearchModal />
     <script>
       import "../scripts/highlight.ts";
       import "../scripts/local-time.ts";
@@ -140,6 +150,17 @@ const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), A
   .nav a:hover { color: var(--text); }
   .nav a[aria-current="page"] { color: var(--text); }
   .nav a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--accent); }
+  .jump {
+    flex: none; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 9px;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted);
+    font-size: var(--fs-small); transition: border-color 120ms ease, color 120ms ease;
+  }
+  .jump:hover { color: var(--text); border-color: var(--control); }
+  .jump svg { width: 14px; height: 14px; flex: none; }
+  .jump kbd {
+    padding: 0 5px; border-radius: 3px; border: 1px solid var(--border); background: var(--ground);
+    font: var(--fs-tiny) / 16px var(--font); color: var(--muted);
+  }
 
   .canvas { flex: 1 0 auto; width: 100%; max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: var(--pad); }
   .title { min-width: 0; margin-bottom: var(--gap); }
@@ -171,13 +192,16 @@ const image = new URL(withBase(sharePath(shareImage(route, currentSeason()))), A
     .nav a:first-child { margin-left: auto; }
     .brand { font-size: 16px; }
     .brand svg { width: 22px; height: 22px; }
+    .jump-text, .jump kbd { display: none; }
+    .jump { padding: 0 7px; }
   }
-  /* A phone has no room for the name and every link in one row, so the bar takes two: the name, then the links
+  /* A phone has no room for the name and every link in one row, so the bar takes two: the name and search, then the links
      spread from edge to edge, in line with the cards under them. Narrower than the links, the row scrolls. */
   @media (max-width: 560px) {
     .bar-in { height: auto; flex-wrap: wrap; gap: 0; }
-    .brand { align-self: auto; height: 42px; }
-    .nav { flex: 0 0 100%; height: 41px; gap: 12px; justify-content: space-between; font-size: 14px; }
+    .brand { align-self: auto; height: 42px; order: 1; }
+    .jump { order: 2; margin-left: auto; }
+    .nav { order: 3; flex: 0 0 100%; height: 41px; gap: 12px; justify-content: space-between; font-size: 14px; }
     .nav a:first-child { margin-left: 0; }
   }
   @media (max-width: 399px) {

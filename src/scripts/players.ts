@@ -129,3 +129,80 @@ function start(root: HTMLElement, d: ChartData) {
     });
   }
 }
+
+// Every ranked player directory: instant search, team filter, hide-out toggle and column sorting.
+const dirRoot = document.querySelector<HTMLElement>("[data-dir]");
+if (dirRoot) {
+  const tools = dirRoot.querySelector<HTMLElement>("[data-dir-tools]");
+  const query = dirRoot.querySelector<HTMLInputElement>("[data-dir-query]");
+  const teamSelect = dirRoot.querySelector<HTMLSelectElement>("[data-dir-team]");
+  const hideOutBtn = dirRoot.querySelector<HTMLButtonElement>("[data-dir-hide-out]");
+  const countEl = dirRoot.querySelector<HTMLElement>("[data-dir-count]");
+  const emptyEl = dirRoot.querySelector<HTMLElement>("[data-dir-empty]");
+  const tbody = dirRoot.querySelector<HTMLTableSectionElement>("[data-dir-table] tbody");
+  const sortBtns = [...dirRoot.querySelectorAll<HTMLButtonElement>("button[data-dsort]")];
+  const rows = [...dirRoot.querySelectorAll<HTMLTableRowElement>("tr[data-drow]")];
+
+  if (tools && query && teamSelect && hideOutBtn && tbody) {
+    tools.hidden = false;
+    const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const haystacks = new Map(rows.map((r) => [r, norm(`${r.dataset.name ?? ""} ${r.dataset.teamShort ?? ""} ${r.dataset.team ?? ""}`)]));
+    let sortKey = "total";
+    let hideOut = false;
+
+    const metric = (r: HTMLTableRowElement, key: string) => Number(r.dataset[key] ?? -9999);
+
+    function apply() {
+      const q = norm(query!.value);
+      const team = teamSelect!.value;
+      const sorted = [...rows].sort((a, b) => metric(b, sortKey) - metric(a, sortKey) || metric(b, "total") - metric(a, "total"));
+      tbody!.append(...sorted);
+      let shown = 0;
+      for (const r of sorted) {
+        const match =
+          (!q || (haystacks.get(r)?.includes(q) ?? false)) &&
+          (!team || r.dataset.team === team) &&
+          (!hideOut || r.dataset.out !== "1");
+        r.hidden = !match;
+        if (match) {
+          shown++;
+          if (sortKey !== "total" || q || team || hideOut) {
+            const rk = r.querySelector("[data-drank]");
+            if (rk) rk.textContent = String(shown);
+          }
+        }
+      }
+      if (sortKey === "total" && !q && !team && !hideOut) {
+        // Restore true competition rank numbers when unfiltered in default order.
+        let prev = Number.NaN, prevRank = 1;
+        sorted.forEach((r, idx) => {
+          const v = metric(r, "total");
+          const rkVal = idx > 0 && v === prev ? prevRank : idx + 1;
+          prev = v; prevRank = rkVal;
+          const rk = r.querySelector("[data-drank]");
+          if (rk) rk.textContent = String(rkVal);
+        });
+      }
+      if (countEl) countEl.textContent = `${shown} shown`;
+      if (emptyEl) emptyEl.hidden = shown > 0;
+    }
+
+    query.addEventListener("input", apply);
+    teamSelect.addEventListener("change", apply);
+    hideOutBtn.addEventListener("click", () => {
+      hideOut = !hideOut;
+      hideOutBtn.setAttribute("aria-pressed", String(hideOut));
+      apply();
+    });
+    for (const btn of sortBtns) {
+      btn.addEventListener("click", () => {
+        sortKey = btn.dataset.dsort ?? "total";
+        for (const o of sortBtns) {
+          if (o === btn) o.setAttribute("aria-sort", "descending");
+          else o.removeAttribute("aria-sort");
+        }
+        apply();
+      });
+    }
+  }
+}

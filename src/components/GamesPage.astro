@@ -14,6 +14,7 @@ import { monthName, monthShort } from "../lib/format.ts";
 import { monthRoute, months, recentDays } from "../lib/results.ts";
 import { href, type Route } from "../lib/routes.ts";
 import { TODAY, noGamesAhead, type SeasonView } from "../lib/season.ts";
+import { currentOdds } from "../lib/season-odds.ts";
 import { NEXT_GAMES } from "../lib/teams.ts";
 
 interface Props {
@@ -38,6 +39,7 @@ const days = shown ? shown.days : recentDays(m, WEEK);
 // on a phone pushes last night's results thousands of pixels down; each team's page lists its own week.
 const AHEAD_DAYS = 3;
 const ahead = month === undefined && season.current ? nextDays(m, TODAY, WEEK).slice(0, AHEAD_DAYS) : null;
+const stakes = ahead?.length ? currentOdds()?.stakes : undefined;
 // Side by side only when both have games, so a week ahead with none never stands as a column of its own.
 const split = Boolean(ahead?.length) && days.length > 0;
 
@@ -69,7 +71,7 @@ const switcher = [
             <h2 id="ahead">Coming up</h2>
             <p class="meta">The next {AHEAD_DAYS} game days. Chances use today's ratings, and each team's page lists its next {NEXT_GAMES} games.</p>
           </div>
-          {ahead.length === 0 ? <Empty>{noGamesAhead(season)}</Empty> : ahead.map((d, i) => <FixtureList season={season} day={d} lead={i === 0} />)}
+          {ahead.length === 0 ? <Empty>{noGamesAhead(season)}</Empty> : ahead.map((d, i) => <FixtureList season={season} day={d} lead={i === 0} stakes={stakes} />)}
         </section>
       )}
 
