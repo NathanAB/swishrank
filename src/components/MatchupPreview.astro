@@ -61,8 +61,6 @@ const stakeItems = showStake
       })
       .filter((x) => Math.abs(x.pSwing) >= 0.5 || Math.abs(x.tSwing) >= 0.5)
   : [];
-
-const favLabel = result.pHome >= 0.5 ? `${sim.home.short} ${pct(result.pHome)}` : `${sim.away.short} ${pct(result.pAway)}`;
 ---
 
 <section class="card" aria-labelledby="h-pricing" data-matchup-preview>
@@ -94,10 +92,6 @@ const favLabel = result.pHome >= 0.5 ? `${sim.home.short} ${pct(result.pHome)}` 
         <strong data-total-val>{gapText(result.totalGap)}</strong>
         <span data-total-fav>{sideFav(result.totalGap)}</span>
       </dd>
-    </div>
-    <div class="factor chance">
-      <dt>Favorite</dt>
-      <dd class="num"><strong data-chance-summary>{favLabel}</strong></dd>
     </div>
   </dl>
 

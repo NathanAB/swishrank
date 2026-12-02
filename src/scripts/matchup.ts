@@ -17,7 +17,6 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-matchup-preview
   const lineupsFav = root.querySelector<HTMLElement>('[data-factor="lineups"] [data-factor-fav]');
   const totalVal = root.querySelector<HTMLElement>("[data-total-val]");
   const totalFav = root.querySelector<HTMLElement>("[data-total-fav]");
-  const chanceSummary = root.querySelector<HTMLElement>("[data-chance-summary]");
 
   // Hero TeamBlocks at the top of the game page, if present.
   const blocks = document.querySelector<HTMLElement>("[data-sim-blocks]");
@@ -55,10 +54,6 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-matchup-preview
     if (lineupsFav) lineupsFav.textContent = sideFav(res.lineupsEdge);
     if (totalVal) totalVal.textContent = gapText(res.totalGap);
     if (totalFav) totalFav.textContent = sideFav(res.totalGap);
-    if (chanceSummary) {
-      const fav = res.pHome >= 0.5 ? `${sim.home.short} ${pct(res.pHome)}` : `${sim.away.short} ${pct(res.pAway)}`;
-      chanceSummary.textContent = fav;
-    }
 
     // Update hero TeamBlocks proportionally.
     if (blocks && awayBlock && homeBlock) {
