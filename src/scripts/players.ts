@@ -148,16 +148,28 @@ if (dirRoot) {
     const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const haystacks = new Map(rows.map((r) => [r, norm(`${r.dataset.name ?? ""} ${r.dataset.teamShort ?? ""} ${r.dataset.team ?? ""}`)]));
     let sortKey = "total";
+    let sortDir: "descending" | "ascending" = "descending";
     let hideOut = false;
 
-    const metric = (r: HTMLTableRowElement, key: string) => Number(r.dataset[key] ?? -9999);
+    const metric = (r: HTMLTableRowElement, key: string): number | null => {
+      const raw = r.dataset[key];
+      return raw === undefined || raw === "" ? null : Number(raw);
+    };
 
     function apply() {
       const q = norm(query!.value);
       const team = teamSelect!.value;
-      const sorted = [...rows].sort((a, b) => metric(b, sortKey) - metric(a, sortKey) || metric(b, "total") - metric(a, "total"));
+      const mult = sortDir === "descending" ? -1 : 1;
+      const sorted = [...rows].sort((a, b) => {
+        const av = metric(a, sortKey), bv = metric(b, sortKey);
+        if (av === null && bv === null) return (metric(b, "total") ?? 0) - (metric(a, "total") ?? 0);
+        if (av === null) return 1;
+        if (bv === null) return -1;
+        return (av - bv) * mult || (metric(b, "total") ?? 0) - (metric(a, "total") ?? 0);
+      });
       tbody!.append(...sorted);
       let shown = 0;
+      const defaultOrder = sortKey === "total" && sortDir === "descending" && !q && !team && !hideOut;
       for (const r of sorted) {
         const match =
           (!q || (haystacks.get(r)?.includes(q) ?? false)) &&
@@ -166,17 +178,17 @@ if (dirRoot) {
         r.hidden = !match;
         if (match) {
           shown++;
-          if (sortKey !== "total" || q || team || hideOut) {
+          if (!defaultOrder) {
             const rk = r.querySelector("[data-drank]");
             if (rk) rk.textContent = String(shown);
           }
         }
       }
-      if (sortKey === "total" && !q && !team && !hideOut) {
+      if (defaultOrder) {
         // Restore true competition rank numbers when unfiltered in default order.
         let prev = Number.NaN, prevRank = 1;
         sorted.forEach((r, idx) => {
-          const v = metric(r, "total");
+          const v = metric(r, "total") ?? 0;
           const rkVal = idx > 0 && v === prev ? prevRank : idx + 1;
           prev = v; prevRank = rkVal;
           const rk = r.querySelector("[data-drank]");
@@ -196,9 +208,11 @@ if (dirRoot) {
     });
     for (const btn of sortBtns) {
       btn.addEventListener("click", () => {
-        sortKey = btn.dataset.dsort ?? "total";
+        const nextKey = btn.dataset.dsort ?? "total";
+        if (nextKey === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
+        else { sortKey = nextKey; sortDir = "descending"; }
         for (const o of sortBtns) {
-          if (o === btn) o.setAttribute("aria-sort", "descending");
+          if (o === btn) o.setAttribute("aria-sort", sortDir);
           else o.removeAttribute("aria-sort");
         }
         apply();

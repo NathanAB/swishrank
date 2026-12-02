@@ -42,8 +42,8 @@ const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
 
 const matchupTabs = [
   { id: "finals", label: "Finals", rows: odds.matchups.finals },
-  { id: "east", label: "East R1", rows: odds.matchups.firstRound.East },
-  { id: "west", label: "West R1", rows: odds.matchups.firstRound.West },
+  { id: "east", label: "East 1st round", rows: odds.matchups.firstRound.East },
+  { id: "west", label: "West 1st round", rows: odds.matchups.firstRound.West },
 ];
 const defaultTab = conference === "East" ? "east" : conference === "West" ? "west" : "finals";
 const lotteryTeams = [...season.model.abbrs]
@@ -223,25 +223,30 @@ const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
     }
   }
 
-  // Sorting: a header puts its table's rows in that column's order, highest first, and renumbers them. The cut lines
-  // after the 6th and 10th rows of a conference stand only in projected order.
+  // Sorting: clicking a header sorts that column descending, and clicking the active header flips direction.
+  // The cut lines after the 6th and 10th rows of a conference stand only in projected descending order.
   for (const table of document.querySelectorAll<HTMLElement>("[data-odds]")) {
     const rows = [...table.querySelectorAll<HTMLElement>(".row:not(.head)")];
     const cuts = rows.map((r, i) => (r.classList.contains("cut") ? i : -1)).filter((i) => i >= 0);
     const buttons = [...table.querySelectorAll<HTMLButtonElement>("button[data-sort]")];
     const value = (r: HTMLElement, key: string) => Number(r.dataset[key]);
+    let sortKey = "wins";
+    let sortDir: "descending" | "ascending" = "descending";
     for (const b of buttons) {
       b.addEventListener("click", () => {
         const key = b.dataset.sort ?? "wins";
-        const sorted = [...rows].sort((x, y) => value(y, key) - value(x, key) || value(y, "wins") - value(x, "wins"));
+        if (key === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
+        else { sortKey = key; sortDir = "descending"; }
+        const mult = sortDir === "descending" ? -1 : 1;
+        const sorted = [...rows].sort((x, y) => (value(x, key) - value(y, key)) * mult || value(y, "wins") - value(x, "wins"));
         table.append(...sorted);
         sorted.forEach((r, i) => {
           const rank = r.querySelector("[data-rank]");
           if (rank) rank.textContent = String(i + 1);
-          r.classList.toggle("cut", key === "wins" && cuts.includes(i));
+          r.classList.toggle("cut", key === "wins" && sortDir === "descending" && cuts.includes(i));
         });
         for (const o of buttons) {
-          if (o === b) o.setAttribute("aria-sort", "descending");
+          if (o === b) o.setAttribute("aria-sort", sortDir);
           else o.removeAttribute("aria-sort");
         }
       });

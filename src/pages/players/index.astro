@@ -15,7 +15,6 @@ import { PLAYERS_TITLE, playersDescription } from "../../lib/meta.ts";
 import {
   axisLabels, dayView, DEFAULT_RANGE, frame, gridLines, linesFile, PLOT, rangeLabel, RANGES, runsAtTop, strip, STRIP_STEPS, tickLabels,
 } from "../../lib/player-chart.ts";
-import { AVAILABLE, MIN_MINUTES } from "../../lib/player-total.ts";
 import { withBase } from "../../lib/routes.ts";
 import { playerChart, playerDirectory } from "../../lib/season.ts";
 
@@ -52,11 +51,12 @@ const fits = STRIP_STEPS.map((w, k) => {
     </header>
 
     <div class="cols">
-      <Panel title="The best players over time, and who was No. 1">
-        <div slot="aside" data-range>
-          <Segmented label="Range" options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))} />
+      <section class="chart-panel" aria-label="Value a game over time">
+        <div class="chart-head">
+          <div data-range>
+            <Segmented label="Range" options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))} />
+          </div>
         </div>
-        <p class="key">Players are ranked by value a game: the rating points each adds to his team over a replacement-level player, the kind a team can sign at any time, counting the minutes he plays. Move across the chart to see any day, and click to hold it.</p>
         <div class="rg" tabindex="0" role="group" aria-label="Value a game over time. Left and right arrows move through time." data-chart-area>
           <div class="ticks" data-ticks set:html={tickLabels(f)} />
           <div class="plot" style={`height: ${PLOT.h}px`} data-plot-area>
@@ -72,8 +72,7 @@ const fits = STRIP_STEPS.map((w, k) => {
           <div class="strip" data-strip set:html={strip(d, f, runs)} />
           <div class="xs" data-axis set:html={axisLabels(d, f)} />
         </div>
-        <p class="note">Finished seasons are read once a week. A player is ranked once he has played {MIN_MINUTES} minutes. After missing {AVAILABLE.out} straight team games this season his line turns dashed and he is marked Out; after {AVAILABLE.drop} in a row he leaves the chart until he plays again. Before a season's first game, everyone is ranked.</p>
-      </Panel>
+      </section>
       <Panel title="Top 10" meta={view.date} data-board-card>
         <ol class="board" data-board>
           {view.board.map((row) => <li data-p={row.id} class:list={{ out: row.out }} style={`--tint: ${row.tint}`} set:html={row.row} />)}
@@ -95,7 +94,7 @@ const fits = STRIP_STEPS.map((w, k) => {
               {dirTeams.map(([abbr, short]) => <option value={abbr}>{short}</option>)}
             </select>
           </label>
-          <button type="button" class="dir-out" aria-pressed="false" data-dir-hide-out>Hide out</button>
+          <button type="button" class="dir-out" aria-pressed="false" data-dir-hide-out>Active only</button>
           <span class="dir-count num" data-dir-count>{directory.length} shown</span>
         </div>
         <div class="dir-scroll">
@@ -122,10 +121,10 @@ const fits = STRIP_STEPS.map((w, k) => {
                   data-out={r.out ? "1" : "0"}
                   data-total={r.total.toFixed(2)}
                   data-value={r.value.toFixed(2)}
-                  data-box={r.box === null ? "-9999" : r.box.toFixed(2)}
-                  data-on-court={r.onCourt === null ? "-9999" : r.onCourt.toFixed(2)}
-                  data-minutes={r.minutes === null ? "-1" : String(r.minutes)}
-                  data-season-change={r.seasonChange === null ? "-9999" : String(r.seasonChange)}
+                  data-box={r.box === null ? "" : r.box.toFixed(2)}
+                  data-on-court={r.onCourt === null ? "" : r.onCourt.toFixed(2)}
+                  data-minutes={r.minutes === null ? "" : String(r.minutes)}
+                  data-season-change={r.seasonChange === null ? "" : String(r.seasonChange)}
                   class:list={{ out: r.out }}
                   style={`--tint: ${r.tint}`}
                 >
@@ -177,7 +176,8 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .figs dd { font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
 
   .players .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: var(--gap); align-items: start; margin-top: var(--gap); }
-  .players .key { margin-bottom: 16px; color: var(--muted); }
+  .players .chart-panel { min-width: 0; padding: var(--card-pad); background: var(--surface); border: var(--panel-edge); border-radius: var(--radius-card); }
+  .players .chart-head { display: flex; justify-content: flex-end; margin-bottom: 14px; }
 
   /* The chart: the tick lane, then the plot, the strip of who was No. 1 and the season labels, one over the next. */
   .players .rg { display: grid; grid-template-columns: 40px minmax(0, 1fr); border-radius: 4px; }
@@ -250,7 +250,8 @@ const fits = STRIP_STEPS.map((w, k) => {
   .players .dir .rk { width: 36px; color: var(--muted); }
   .players .dir th button { color: inherit; font-size: inherit; }
   .players .dir th button:hover, .players .dir th button[aria-sort] { color: var(--text); }
-  .players .dir th button[aria-sort]::after { content: " ▾"; }
+  .players .dir th button[aria-sort="descending"]::after { content: " ▾"; }
+  .players .dir th button[aria-sort="ascending"]::after { content: " ▴"; }
   .players .dir .who { display: flex; align-items: center; gap: 8px; min-width: 180px; color: var(--text); }
   .players .dir .dot { position: static; margin: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); box-shadow: none; flex: none; }
   .players .dir .p-link { font-weight: 500; }
