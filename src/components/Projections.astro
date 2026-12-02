@@ -124,28 +124,28 @@ const rounds = pick
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px 48px; align-items: start;
     margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule);
   }
-  .dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; font-size: var(--fs-small); line-height: 16px; color: var(--muted); }
-  .dhead > span:first-child { color: var(--text); font-weight: 500; }
+  .dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; font-size: var(--fs-body); line-height: 20px; color: var(--muted); }
+  .dhead > span:first-child { color: var(--text); font-weight: 600; }
   .dmeta { font-size: var(--fs-small); color: var(--muted); }
 
   .hist { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 5px; align-items: end; }
   .col { display: flex; flex-direction: column; align-items: center; position: relative; }
-  .col.cut::after { content: ""; position: absolute; top: 14px; bottom: 18px; right: -3px; border-right: 1px dashed var(--control); }
+  .col.cut::after { content: ""; position: absolute; top: 18px; bottom: 22px; right: -3px; border-right: 1px dashed var(--control); }
   .bar-wrap {
-    position: relative; display: flex; align-items: flex-end; width: 100%; height: 40px; padding-top: 14px;
+    position: relative; display: flex; align-items: flex-end; width: 100%; height: 48px; padding-top: 18px;
     border-bottom: 1px solid var(--border);
   }
   .bar-wrap i { display: block; width: 100%; border-radius: 2px 2px 0 0; opacity: 0.9; transition: opacity 120ms ease; }
   .col:hover .bar-wrap i { opacity: 1; }
-  .top-pct { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: 10px; line-height: 12px; color: var(--text); font-weight: 600; white-space: nowrap; }
-  .slbl { margin-top: 5px; font-size: var(--fs-tiny); line-height: 12px; color: var(--muted); }
+  .top-pct { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: var(--fs-tiny); line-height: 14px; color: var(--text); font-weight: 600; white-space: nowrap; }
+  .slbl { margin-top: 6px; font-size: var(--fs-tiny); line-height: 16px; color: var(--muted); }
   .col.zero .slbl { opacity: 0.45; }
   .col.peak .slbl { color: var(--text); font-weight: 600; }
 
-  .rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 12px 20px; }
+  .rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 14px 20px; }
   .rounds > div { min-width: 0; }
-  .rounds dt { margin-bottom: 2px; font-size: var(--fs-tiny); line-height: 14px; color: var(--muted); white-space: nowrap; }
-  .rounds dd { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--text); }
+  .rounds dt { margin-bottom: 3px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); white-space: nowrap; }
+  .rounds dd { font-size: 20px; line-height: 26px; font-weight: 600; color: var(--text); }
   .rounds .rbar { height: 2px; margin-top: 6px; background: var(--rule); border-radius: 1px; overflow: hidden; }
   .rounds .rbar i { display: block; height: 100%; background: var(--result-playin); border-radius: 1px; }
 

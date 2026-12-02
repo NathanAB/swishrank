@@ -271,7 +271,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ESCAPES[c]);
 const pct = (px: number) => `${((px / PLOT.w) * 100).toFixed(3)}%`;
 const look = (d: ChartData, abbr: Abbr | undefined): TeamLook => (abbr && d.teams[abbr]) || { short: abbr ?? "", tint: "var(--line-other)" };
 /** A strip name's and a season label's size in px, as global.css sets --fs-tiny and --fs-small: a label is measured at the size it is set. */
-export const LABEL_PX = { tiny: 11, small: 12 } as const;
+export const LABEL_PX = { tiny: 12, small: 13 } as const;
 const fit = (steps: readonly number[]) => (steps.length ? ` data-fit="${steps.join(" ")}"` : "");
 
 /** Every kept player's line in grey, one polyline per stretch: the league-lines file's and the plot's background. */
