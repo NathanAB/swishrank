@@ -7,7 +7,7 @@ import { lastmod, listed } from './src/lib/sitemap.ts';
 const publicSans = {
   provider: fontProviders.google(),
   name: 'Public Sans',
-  weights: /** @type {[number, ...number[]]} */ ([400, 500, 600, 700]),
+  weights: /** @type {[number, ...number[]]} */ ([400, 500, 600, 700, 800]),
 };
 
 // The pages that only redirect an old URL to its new page, in every season that had them: graph.astro,

@@ -4,36 +4,68 @@
 import { track } from "./analytics.ts";
 
 const BRAND_BG = "#191919";
+const BRAND_GROUND = "#0c0c0c";
 const BRAND_BORDER = "#2e2e2e";
 const BRAND_TEXT = "#f5f5f5";
 const BRAND_MUTED = "#999999";
-const BRAND_ACCENT = "#f08c3a";
+const BRAND_ACCENT = "#ff6b1a";
 const FONT_STACK = 'Public Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
-function drawBasketballMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+function drawEloSphereMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
   ctx.translate(x, y);
-  const s = size / 20;
+  const s = size / 32;
   ctx.scale(s, s);
-  ctx.strokeStyle = BRAND_ACCENT;
-  ctx.lineWidth = 1.5;
-  ctx.lineCap = "round";
+
+  // Orange basketball sphere
+  ctx.fillStyle = BRAND_ACCENT;
   ctx.beginPath();
-  ctx.arc(10, 10, 8.25, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.arc(16, 16, 13.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Clip seams and Elo signal curve to the sphere
   ctx.beginPath();
-  ctx.moveTo(1.75, 10);
-  ctx.lineTo(18.25, 10);
-  ctx.moveTo(10, 1.75);
-  ctx.lineTo(10, 18.25);
-  ctx.stroke();
+  ctx.arc(16, 16, 13.4, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.strokeStyle = BRAND_GROUND;
+  ctx.lineWidth = 2.3;
   ctx.beginPath();
-  ctx.moveTo(4.6, 3.9);
-  ctx.bezierCurveTo(7, 7.2, 7, 12.8, 4.6, 16.1);
-  ctx.moveTo(15.4, 3.9);
-  ctx.bezierCurveTo(13, 7.2, 13, 12.8, 15.4, 16.1);
+  ctx.moveTo(7.4, 2.5);
+  ctx.bezierCurveTo(12.8, 9.8, 12.8, 22.2, 7.4, 29.5);
+  ctx.moveTo(24.6, 2.5);
+  ctx.bezierCurveTo(19.2, 9.8, 19.2, 22.2, 24.6, 29.5);
   ctx.stroke();
+
+  const traceSignal = () => {
+    ctx.beginPath();
+    ctx.moveTo(1, 23.2);
+    ctx.lineTo(11.4, 15.8);
+    ctx.lineTo(16.6, 19.1);
+    ctx.lineTo(29.5, 6.8);
+  };
+
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = BRAND_GROUND;
+  ctx.lineWidth = 5.2;
+  traceSignal();
+  ctx.stroke();
+
+  ctx.strokeStyle = BRAND_TEXT;
+  ctx.lineWidth = 2.6;
+  traceSignal();
+  ctx.stroke();
+
   ctx.restore();
+}
+
+function drawSpacedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, tracking: number): number {
+  let cursor = x;
+  for (const ch of text) {
+    ctx.fillText(ch, cursor, y);
+    cursor += ctx.measureText(ch).width + tracking;
+  }
+  return cursor;
 }
 
 function drawChrome(ctx: CanvasRenderingContext2D, w: number, h: number, title: string, subtitle: string, urlLabel: string) {
@@ -43,11 +75,13 @@ function drawChrome(ctx: CanvasRenderingContext2D, w: number, h: number, title: 
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, w - 2, h - 2);
 
-  // Header brand
-  drawBasketballMark(ctx, 48, 36, 26);
+  // Header brand: Elo Sphere + heavy editorial caps SWISHRANK
+  drawEloSphereMark(ctx, 48, 34, 28);
+  ctx.font = `800 20px ${FONT_STACK}`;
   ctx.fillStyle = BRAND_TEXT;
-  ctx.font = `700 22px ${FONT_STACK}`;
-  ctx.fillText("SwishRank", 84, 57);
+  const afterSwish = drawSpacedText(ctx, "SWISH", 86, 55, 1.2);
+  ctx.fillStyle = BRAND_ACCENT;
+  drawSpacedText(ctx, "RANK", afterSwish, 55, 1.2);
 
   ctx.fillStyle = BRAND_MUTED;
   ctx.font = `500 16px ${FONT_STACK}`;

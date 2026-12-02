@@ -15,7 +15,7 @@ import { compareDataset } from "../../lib/season.ts";
 const dataset = compareDataset();
 const initial = resolveCompared(dataset, [], 2);
 const src = withBase(`/players/compare.json?v=${contentVersion(JSON.stringify(dataset.seasons))}`);
-const PALETTE = ["#f08c3a", "#3987e5", "#4cc38a", "#e06c9f"];
+const PALETTE = ["#ff6b1a", "#3987e5", "#4cc38a", "#e06c9f"];
 const fmtVal = (n: number | null) => (n === null ? "—" : n < 0 ? `−${Math.abs(n)}` : String(n));
 const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
 ---

@@ -15,7 +15,7 @@ import { dayWithYear, int, pct, pctTenth, rating, record, shortDay, signed } fro
 import { gameView } from "../../lib/game.ts";
 import { share } from "../../lib/injury-record.ts";
 import { reportClock } from "../../lib/matchup.ts";
-import { homeHeading, leaders, SHARE_SIZE, SITE_NAME } from "../../lib/meta.ts";
+import { homeHeading, leaders, SHARE_SIZE } from "../../lib/meta.ts";
 import { oddsPct } from "../../lib/race.ts";
 import { shareImage, shareName, type Route, type ShareImage } from "../../lib/routes.ts";
 import {
@@ -118,6 +118,21 @@ const LABEL = 88;
 
 const extractTint = (style: string) => /--tint:\s*([^;]+)/.exec(style)?.[1]?.trim() ?? token("--accent");
 
+/** Shared Elo Sphere + heavy editorial caps SWISHRANK lockup. */
+function brandLockup(iconSize: number, fontSize: number): El {
+  return h(
+    "div",
+    { style: { display: "flex", alignItems: "center", gap: 14, fontSize, fontWeight: 800, letterSpacing: "0.06em" } },
+    h("img", { src: `data:image/svg+xml,${encodeURIComponent(mark)}`, width: iconSize, height: iconSize }),
+    h(
+      "div",
+      { style: { display: "flex", alignItems: "baseline" } },
+      h("span", { style: { color: token("--text"), fontWeight: 800 } }, "SWISH"),
+      h("span", { style: { color: token("--accent"), fontWeight: 800 } }, "RANK"),
+    ),
+  );
+}
+
 /** Shared outer frame with SwishRank wordmark, heading, and subtitle. */
 function frame(heading: string, sub: string, rightTag: string | null, ...body: El[]): El {
   return h(
@@ -129,12 +144,7 @@ function frame(heading: string, sub: string, rightTag: string | null, ...body: E
       h(
         "div",
         { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } },
-        h(
-          "div",
-          { style: { display: "flex", alignItems: "center", gap: 14, fontSize: 28, fontWeight: 700, letterSpacing: "-0.01em" } },
-          h("img", { src: `data:image/svg+xml,${encodeURIComponent(mark)}`, width: 32, height: 32 }),
-          SITE_NAME,
-        ),
+        brandLockup(34, 26),
         ...(rightTag
           ? [h("div", { style: { display: "flex", fontSize: 22, fontWeight: 500, color: token("--muted") } }, rightTag)]
           : []),
@@ -202,12 +212,7 @@ function seasonOrTeamCard(season: SeasonView, own: Abbr | null): El {
     h(
       "div",
       { style: { flexGrow: 1, display: "flex", flexDirection: "column", margin: `52px ${PAD}px 36px` } },
-      h(
-        "div",
-        { style: { display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 700, letterSpacing: "-0.01em" } },
-        h("img", { src: `data:image/svg+xml,${encodeURIComponent(mark)}`, width: 34, height: 34 }),
-        SITE_NAME,
-      ),
+      brandLockup(36, 28),
       h("div", { style: { display: "flex", marginTop: 30, fontSize: 60, lineHeight: "68px", fontWeight: 700, letterSpacing: "-0.015em" } }, heading),
       h("div", { style: { display: "flex", marginTop: 6, fontSize: 32, lineHeight: "40px", fontWeight: 500, color: token("--muted") } }, fact),
       ...(m.series.length > 1 ? [chart(season, own)] : []),

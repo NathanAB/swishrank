@@ -5,7 +5,7 @@ import { resolveCompared, searchComparePlayers, type CompareDataset, type Compar
 import { track } from "./analytics.ts";
 import { copyWithFlash, exportSvgCard } from "./share-card.ts";
 
-const PALETTE = ["#f08c3a", "#3987e5", "#4cc38a", "#e06c9f"] as const;
+const PALETTE = ["#ff6b1a", "#3987e5", "#4cc38a", "#e06c9f"] as const;
 const MAX_PLAYERS = 4;
 
 const root = document.querySelector<HTMLElement>("[data-compare]");
