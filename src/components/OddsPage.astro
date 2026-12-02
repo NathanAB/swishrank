@@ -163,7 +163,7 @@ const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
                   <td class="lteam"><a href={href({ kind: "team", season, abbr })}><i class="dot"></i>{team(season, abbr).short}</a></td>
                   <td class="r num">
                     <span class="lbar" aria-hidden="true"><i style={`width: ${((o.top4Pick / maxTop4) * 100).toFixed(1)}%`}></i></span>
-                    <span>{oddsPct(o.top4Pick)}</span>
+                    <span class="lpct">{oddsPct(o.top4Pick)}</span>
                   </td>
                   <td class="r num strong">{oddsPct(o.firstPick)}</td>
                 </tr>
@@ -319,6 +319,7 @@ const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
 
   .lbar { display: inline-block; width: 48px; height: 5px; margin-right: 8px; border-radius: 3px; background: var(--seg-track); vertical-align: middle; overflow: hidden; }
   .lbar i { display: block; height: 100%; border-radius: 3px; background: var(--result-lottery); }
+  .lpct { display: inline-block; min-width: 4ch; text-align: right; }
 
   @media (max-width: 999px) {
     .picture { grid-template-columns: minmax(0, 1fr); }
