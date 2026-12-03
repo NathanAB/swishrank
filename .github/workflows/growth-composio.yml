@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "Action: status | schemas | gsc-report | gsc-sitemap | reddit-rules | reddit-post | post-today | exec"
+        description: "Action: status | schemas | gsc-report | gsc-sitemap | posthog-report | reddit-check | daily-report | reddit-rules | reddit-post | post-today | exec"
         type: choice
         default: "status"
         options:
@@ -22,6 +22,9 @@ on:
           - schemas
           - gsc-report
           - gsc-sitemap
+          - posthog-report
+          - reddit-check
+          - daily-report
           - reddit-rules
           - reddit-post
           - post-today

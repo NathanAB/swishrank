@@ -4,14 +4,17 @@
 //     invisible to JSON.stringify / Object.keys / util.inspect, and NEVER printed.
 //   - Every log line and thrown error passes through redactSecrets() to strip keys, tokens,
 //     session/account IDs, OAuth redirect URLs, and email addresses before reaching stdout/stderr.
-//   - Google Search Console outputs are filtered strictly to swishrank.com properties (never printing
-//     any other websites connected to the owner's Google account).
+//   - Google Search Console and PostHog outputs are filtered strictly to swishrank.com / SwishRank's
+//     public project token (never printing any other websites, organizations, or projects).
 //
 // CLI usage:
 //   node scripts/composio.ts status
 //   node scripts/composio.ts schemas --tool=SLUG1,SLUG2
 //   node scripts/composio.ts gsc-report [--inspect=/today/,/injury-report/]
 //   node scripts/composio.ts gsc-sitemap [--dry-run]
+//   node scripts/composio.ts posthog-report
+//   node scripts/composio.ts reddit-check [--args='{"posts":[{"subreddit":"nba","id":"1ybbtqh"}]}']
+//   node scripts/composio.ts daily-report
 //   node scripts/composio.ts reddit-rules [--args='{"subreddits":["nba","fantasybball"]}']
 //   node scripts/composio.ts reddit-post --args='{"subreddit":"nba","title":"...","text":"...","flair_id":"..."}' [--dry-run]
 //   node scripts/composio.ts post-today [--dry-run]
@@ -156,6 +159,185 @@ export function extractToolkitStatuses(parsed: unknown): { toolkit: string; conn
   };
   visit(parsed);
   return [...seen.entries()].map(([toolkit, connected]) => ({ toolkit, connected }));
+}
+
+/** Public PostHog project ingestion token from src/components/PostHog.astro (used strictly to identify SwishRank's own project). */
+export const SWISHRANK_POSTHOG_TOKEN = "phc_y8L9yxguhk9NucrNxFDTRfZ9fcCyrktNjZQnJpGDah6F";
+
+/** Filters PostHog project listings strictly to SwishRank's project so unrelated orgs/projects never appear in public logs. */
+export function filterSwishRankPostHogProject(
+  parsed: unknown,
+  publicToken = SWISHRANK_POSTHOG_TOKEN,
+): { id: string; matchedBy: "token" | "name" } | null {
+  let byName: { id: string; matchedBy: "name" } | null = null;
+  let byToken: { id: string; matchedBy: "token" } | null = null;
+  const visit = (node: unknown, depth = 0): void => {
+    if (depth > 10 || !node || typeof node !== "object" || byToken) return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    const rawId = rec.id ?? rec.project_id ?? rec.team_id;
+    const id = typeof rawId === "number" || (typeof rawId === "string" && /^\d+$/.test(rawId)) ? String(rawId) : null;
+    if (id) {
+      if (typeof rec.api_token === "string" && rec.api_token === publicToken) {
+        byToken = { id, matchedBy: "token" };
+        return;
+      }
+      if (!byName && typeof rec.name === "string" && /\bswishrank\b/i.test(rec.name)) {
+        byName = { id, matchedBy: "name" };
+      }
+    }
+    for (const val of Object.values(rec)) visit(val, depth + 1);
+  };
+  visit(parsed);
+  return byToken ?? byName;
+}
+
+/** Extracts { columns, results } from a PostHog Query API / HogQL response. */
+export function extractHogQlTable(parsed: unknown): { columns: string[]; results: unknown[][] } | null {
+  const visit = (node: unknown, depth = 0): { columns: string[]; results: unknown[][] } | null => {
+    if (depth > 8 || !node || typeof node !== "object") return null;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const hit = visit(item, depth + 1);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    const rec = node as Record<string, unknown>;
+    if (Array.isArray(rec.results) && Array.isArray(rec.columns)) {
+      return {
+        columns: rec.columns.map((c) => String(c)),
+        results: rec.results.filter(Array.isArray) as unknown[][],
+      };
+    }
+    for (const val of Object.values(rec)) {
+      const hit = visit(val, depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return visit(parsed);
+}
+
+/** Extracts ONLY public aggregate metrics for a Reddit post (never user emails or private tokens). */
+export function extractRedditPostMetrics(parsed: unknown, expectedId?: string): {
+  id: string;
+  subreddit: string;
+  title: string;
+  score: number;
+  upvoteRatio: number | null;
+  numComments: number;
+  removedByCategory: string | null;
+  locked: boolean;
+  permalink: string;
+} | null {
+  let best: ReturnType<typeof extractRedditPostMetrics> = null;
+  const visit = (node: unknown, depth = 0): void => {
+    if (depth > 12 || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    const id = typeof rec.id === "string" ? rec.id : null;
+    const hasPostFields =
+      typeof rec.score === "number" &&
+      (typeof rec.num_comments === "number" || typeof rec.upvote_ratio === "number" || typeof rec.title === "string");
+    if (id && hasPostFields && (!expectedId || id === expectedId || rec.name === `t3_${expectedId}`)) {
+      const cand = {
+        id,
+        subreddit: String(rec.subreddit ?? "?"),
+        title: String(rec.title ?? "").slice(0, 120),
+        score: rec.score as number,
+        upvoteRatio: typeof rec.upvote_ratio === "number" ? rec.upvote_ratio : null,
+        numComments: typeof rec.num_comments === "number" ? rec.num_comments : 0,
+        removedByCategory: typeof rec.removed_by_category === "string" ? rec.removed_by_category : null,
+        locked: rec.locked === true,
+        permalink: typeof rec.permalink === "string" ? rec.permalink : "",
+      };
+      if (!best || (expectedId && cand.id === expectedId)) best = cand;
+    }
+    for (const val of Object.values(rec)) visit(val, depth + 1);
+  };
+  visit(parsed);
+  return best;
+}
+
+/** Extracts top public comment snippets (score + redacted text, no usernames) from a Reddit comments payload. */
+export function extractRedditTopComments(parsed: unknown, limit = 8): { score: number; snippet: string }[] {
+  const seen = new Set<string>();
+  const comments: { score: number; snippet: string }[] = [];
+  const visit = (node: unknown, depth = 0): void => {
+    if (depth > 14 || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    if (typeof rec.body === "string" && typeof rec.score === "number" && typeof rec.title !== "string") {
+      const cid = String(rec.id ?? rec.name ?? rec.body.slice(0, 40));
+      const clean = rec.body.replace(/\s+/g, " ").trim();
+      if (clean && clean !== "[deleted]" && clean !== "[removed]" && !seen.has(cid)) {
+        seen.add(cid);
+        comments.push({ score: rec.score, snippet: clean.slice(0, 180) });
+      }
+    }
+    for (const val of Object.values(rec)) visit(val, depth + 1);
+  };
+  visit(parsed);
+  return comments.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+/** Extracts parameter schemas keyed by uppercase tool slug from Composio GET_TOOL_SCHEMAS or SEARCH_TOOLS payloads. */
+export function extractToolSchemas(
+  parsed: unknown,
+  wantedSlugs?: string[],
+): Record<string, { required: string[]; props: Record<string, string> }> {
+  const wanted = wantedSlugs?.length ? new Set(wantedSlugs) : null;
+  const summaries: Record<string, { required: string[]; props: Record<string, string> }> = {};
+  const recordSchema = (slug: string, schema: unknown) => {
+    if (!SAFE_TOOL_SLUG.test(slug)) return;
+    if (wanted && !wanted.has(slug)) return;
+    if (!schema || typeof schema !== "object") return;
+    const s = schema as { required?: unknown; properties?: Record<string, { type?: unknown }> };
+    if (!s.properties || typeof s.properties !== "object") return;
+    const props: Record<string, string> = {};
+    for (const [k, v] of Object.entries(s.properties)) props[k] = String(v?.type ?? "any");
+    summaries[slug] = {
+      required: Array.isArray(s.required) ? s.required.map(String) : [],
+      props,
+    };
+  };
+  const visit = (node: unknown, depth = 0): void => {
+    if (depth > 10 || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    const slug =
+      typeof rec.slug === "string"
+        ? rec.slug
+        : typeof rec.tool_slug === "string"
+          ? rec.tool_slug
+          : typeof rec.name === "string"
+            ? rec.name
+            : null;
+    const schema = rec.input_schema ?? rec.input_parameters ?? rec.inputSchema ?? rec.parameters;
+    if (slug && schema) recordSchema(slug, schema);
+    for (const [key, val] of Object.entries(rec)) {
+      if (SAFE_TOOL_SLUG.test(key) && val && typeof val === "object") {
+        const inner = val as Record<string, unknown>;
+        recordSchema(key, inner.input_schema ?? inner.input_parameters ?? inner.inputSchema ?? inner.parameters ?? inner);
+      }
+      visit(val, depth + 1);
+    }
+  };
+  visit(parsed);
+  return summaries;
 }
 
 /** Walks a parsed MCP tool response to locate the first array under any of the candidate key names. */
@@ -390,6 +572,237 @@ function isoDateDaysAgo(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function isoHoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
+}
+
+function cleanPath(raw: unknown): string {
+  const s = String(raw ?? "/").split("?")[0].split("#")[0].trim();
+  return s || "/";
+}
+
+/** Runs SwishRank-only PostHog analytics (strictly filtered to SwishRank's public project token; never logs other projects/orgs/PII). */
+async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Promise<void> {
+  const discovered = await client.searchTools([
+    {
+      use_case:
+        "PostHog list all projects across organizations, create query in project by id with HogQL, list and filter project events",
+    },
+  ]);
+  const sessionId = extractSessionId(discovered.text);
+
+  // Resolve SwishRank's own project strictly in memory (never log unrelated orgs/projects/tokens).
+  let project: { id: string; matchedBy: "token" | "name" } | null = null;
+  for (const slug of ["POSTHOG_LIST_ALL_PROJECTS_ACROSS_ORGANIZATIONS", "POSTHOG_RETRIEVE_USER_PROFILE_AND_TEAM_DETAILS"]) {
+    try {
+      const res = await client.execute(slug, {}, sessionId);
+      project = filterSwishRankPostHogProject(res.parsed);
+      if (project) break;
+    } catch {
+      // Try next discovery endpoint.
+    }
+  }
+  if (!project) {
+    console.log("PostHog: could not match SwishRank project token/name (no unrelated projects printed).");
+    return;
+  }
+  console.log(`PostHog: SwishRank project resolved (matched=${project.matchedBy})`);
+
+  const schemaRes = await client
+    .getToolSchemas(["POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID", "POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS"], sessionId)
+    .catch(() => ({ text: "", parsed: {} }));
+  const schemas = {
+    ...extractToolSchemas(discovered.parsed),
+    ...extractToolSchemas(schemaRes.parsed),
+  };
+  const querySchema = schemas.POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID;
+  const projectIdVal = querySchema?.props?.project_id === "integer" ? Number(project.id) : project.id;
+
+  const hogQueries: { label: string; sql: string; cleanFirstCol?: boolean }[] = [
+    {
+      label: "PostHog Daily Pageviews (last 7d)",
+      sql: "SELECT toDate(timestamp) AS day, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 7 DAY GROUP BY day ORDER BY day DESC",
+    },
+    {
+      label: "PostHog Hourly Pageviews (last 36h UTC)",
+      sql: "SELECT formatDateTime(toStartOfHour(timestamp), '%Y-%m-%d %H:00') AS hour_utc, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 36 HOUR GROUP BY hour_utc ORDER BY hour_utc ASC",
+    },
+    {
+      label: "PostHog Top Pages (last 48h)",
+      sql: "SELECT properties.$pathname AS path, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY path ORDER BY views DESC LIMIT 15",
+      cleanFirstCol: true,
+    },
+    {
+      label: "PostHog Top Referrers (last 48h)",
+      sql: "SELECT coalesce(nullIf(properties.$referring_domain, ''), '(direct)') AS ref, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY ref ORDER BY views DESC LIMIT 15",
+    },
+    {
+      label: "PostHog Custom Events (last 48h)",
+      sql: "SELECT event, count() AS total, uniq(distinct_id) AS users FROM events WHERE event NOT LIKE '$%' AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY event ORDER BY total DESC LIMIT 15",
+    },
+  ];
+
+  let hogWorked = false;
+  for (const q of hogQueries) {
+    try {
+      const res = await client.execute(
+        "POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID",
+        { project_id: projectIdVal, query: { kind: "HogQLQuery", query: q.sql } },
+        sessionId,
+      );
+      const table = extractHogQlTable(res.parsed);
+      if (table) {
+        hogWorked = true;
+        console.log(`\n${q.label} (${table.results.length} rows):`);
+        for (const row of table.results) {
+          const k = q.cleanFirstCol ? cleanPath(row[0]) : String(row[0] ?? "?");
+          const restCols = row.slice(1).map((v) => String(v ?? 0)).join("  ");
+          console.log(`  ${redactSecrets(k.padEnd(36), apiKey)} ${restCols}`);
+        }
+      } else if (!hogWorked) {
+        console.log(
+          `PostHog HogQL query note (${q.label}): ${summarizeExecution(res, apiKey).summary} schemaProps=${Object.keys(querySchema?.props ?? {}).join(",")}`,
+        );
+        break;
+      }
+    } catch (err) {
+      console.log(`PostHog HogQL error (${q.label}): ${redactSecrets(err instanceof Error ? err.message : String(err), apiKey)}`);
+      break;
+    }
+  }
+
+  // Fallback: pull recent events via POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS and aggregate safely in memory.
+  if (!hogWorked) {
+    const eventsSchema = schemas.POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS;
+    const evProjId = eventsSchema?.props?.project_id === "integer" ? Number(project.id) : project.id;
+    const evRes = await client.execute(
+      "POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS",
+      { project_id: evProjId, after: isoHoursAgo(48), limit: 100 },
+      sessionId,
+    );
+    const events = findNestedArray(evRes.parsed, ["results", "events"]);
+    if (!events.length) {
+      console.log(`PostHog fallback events: 0 (${summarizeExecution(evRes, apiKey).summary})`);
+      return;
+    }
+    const byEvent = new Map<string, number>();
+    const byPath = new Map<string, number>();
+    const byRef = new Map<string, number>();
+    const visitors = new Set<string>();
+    for (const item of events) {
+      if (!item || typeof item !== "object") continue;
+      const e = item as { event?: string; distinct_id?: string; properties?: Record<string, unknown> };
+      const name = String(e.event ?? "?");
+      byEvent.set(name, (byEvent.get(name) ?? 0) + 1);
+      if (e.distinct_id) visitors.add(e.distinct_id);
+      if (name === "$pageview") {
+        const p = cleanPath(e.properties?.$pathname);
+        byPath.set(p, (byPath.get(p) ?? 0) + 1);
+        const ref = String(e.properties?.$referring_domain || "(direct)");
+        byRef.set(ref, (byRef.get(ref) ?? 0) + 1);
+      }
+    }
+    console.log(`\nPostHog Recent Events Fallback (sample=${events.length}, uniqVisitors=${visitors.size}):`);
+    console.log("  Events:", [...byEvent.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(", "));
+    console.log("  Top paths:", [...byPath.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k}=${v}`).join(", "));
+    console.log("  Top referrers:", [...byRef.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k}=${v}`).join(", "));
+  }
+}
+
+/** Fetches live public metrics & top comment snippets for SwishRank Reddit posts. */
+async function runRedditCheck(
+  client: ComposioMcpClient,
+  apiKey: string,
+  posts: { subreddit: string; id: string }[],
+): Promise<void> {
+  const discovered = await client.searchTools([
+    { use_case: "Reddit retrieve post details and retrieve post comments by post id" },
+  ]);
+  const sessionId = extractSessionId(discovered.text);
+  const schemaRes = await client
+    .getToolSchemas(["REDDIT_RETRIEVE_REDDIT_POST", "REDDIT_RETRIEVE_POST_COMMENTS"], sessionId)
+    .catch(() => ({ text: "", parsed: {} }));
+  const schemas = {
+    ...extractToolSchemas(discovered.parsed),
+    ...extractToolSchemas(schemaRes.parsed),
+  };
+
+  const buildArgs = (
+    slug: string,
+    post: { subreddit: string; id: string },
+    withPrefix: boolean,
+  ): Record<string, unknown> => {
+    const props = Object.keys(schemas[slug]?.props ?? {});
+    const val = withPrefix ? `t3_${post.id}` : post.id;
+    if (!props.length) return { post_id: val, subreddit: post.subreddit };
+    const args: Record<string, unknown> = {};
+    for (const k of props) {
+      if (k === "subreddit") args[k] = post.subreddit;
+      else if (k === "post_id" || k === "article" || k === "id" || k === "link_id" || k === "thing_id") args[k] = val;
+    }
+    if (!Object.keys(args).length) args.post_id = val;
+    return args;
+  };
+
+  console.log("\nReddit Post Metrics:");
+  for (const post of posts.slice(0, 6)) {
+    let metrics: ReturnType<typeof extractRedditPostMetrics> = null;
+    let comments: { score: number; snippet: string }[] = [];
+
+    // Try REDDIT_RETRIEVE_POST_COMMENTS first because Reddit's comments endpoint returns BOTH live post metrics AND comments.
+    for (const withPrefix of [false, true]) {
+      try {
+        const cRes = await client.execute("REDDIT_RETRIEVE_POST_COMMENTS", buildArgs("REDDIT_RETRIEVE_POST_COMMENTS", post, withPrefix), sessionId);
+        const m = extractRedditPostMetrics(cRes.parsed, post.id);
+        const c = extractRedditTopComments(cRes.parsed, 8);
+        if (m) metrics = m;
+        if (c.length) comments = c;
+        if (metrics || comments.length) break;
+      } catch {
+        // Fallback to post endpoint below.
+      }
+    }
+
+    if (!metrics) {
+      for (const withPrefix of [false, true]) {
+        try {
+          const pRes = await client.execute("REDDIT_RETRIEVE_REDDIT_POST", buildArgs("REDDIT_RETRIEVE_REDDIT_POST", post, withPrefix), sessionId);
+          const m = extractRedditPostMetrics(pRes.parsed, post.id);
+          if (m) {
+            metrics = m;
+            break;
+          }
+          if (withPrefix) {
+            console.log(`  r/${post.subreddit} (${post.id}): unavailable (${summarizeExecution(pRes, apiKey).summary})`);
+          }
+        } catch (err) {
+          if (withPrefix) {
+            console.log(`  r/${post.subreddit} (${post.id}): error (${redactSecrets(err instanceof Error ? err.message : String(err), apiKey)})`);
+          }
+        }
+      }
+    }
+
+    if (metrics) {
+      const ratio = metrics.upvoteRatio != null ? `${Math.round(metrics.upvoteRatio * 100)}%` : "?";
+      const status = metrics.removedByCategory
+        ? `REMOVED(${metrics.removedByCategory})`
+        : metrics.locked
+          ? "LOCKED"
+          : "LIVE";
+      console.log(
+        `  r/${metrics.subreddit} (${metrics.id}) [${status}]: score=${metrics.score} upvote_ratio=${ratio} comments=${metrics.numComments}`,
+      );
+      if (comments.length) {
+        console.log(`  Top comments on r/${metrics.subreddit} (${metrics.id}):`);
+        for (const c of comments.slice(0, 6)) {
+          console.log(`    [${c.score}] ${redactSecrets(c.snippet, apiKey)}`);
+        }
+      }
+    }
+  }
+}
+
 async function main() {
   const [argCmd, ...rest] = process.argv.slice(2);
   const cmd = argCmd || process.env.COMPOSIO_ACTION || "status";
@@ -438,27 +851,50 @@ async function main() {
       if (!rawSlugs.length || rawSlugs.some((s) => !SAFE_TOOL_SLUG.test(s))) {
         throw new Error("Provide comma-separated uppercase tool slugs via --tool / COMPOSIO_TOOL_SLUG");
       }
-      const res = await client.getToolSchemas(rawSlugs);
-      // Print only parameter names, types, and required flags (public API schema metadata).
-      const summaries: Record<string, { required: string[]; props: Record<string, string> }> = {};
-      const walk = (node: unknown, depth = 0): void => {
-        if (depth > 8 || !node || typeof node !== "object") return;
-        if (Array.isArray(node)) {
-          for (const item of node) walk(item, depth + 1);
-          return;
-        }
-        const rec = node as Record<string, unknown>;
-        const slug = typeof rec.slug === "string" ? rec.slug : typeof rec.tool_slug === "string" ? rec.tool_slug : typeof rec.name === "string" ? rec.name : null;
-        const schema = (rec.input_parameters ?? rec.inputSchema ?? rec.parameters) as { required?: string[]; properties?: Record<string, { type?: string }> } | undefined;
-        if (slug && rawSlugs.includes(slug) && schema && typeof schema === "object") {
-          const props: Record<string, string> = {};
-          for (const [k, v] of Object.entries(schema.properties ?? {})) props[k] = String(v?.type ?? "any");
-          summaries[slug] = { required: Array.isArray(schema.required) ? schema.required : [], props };
-        }
-        for (const val of Object.values(rec)) walk(val, depth + 1);
+      const discovered = await client.searchTools([{ use_case: rawSlugs.join(" ") }]);
+      const sessionId = extractSessionId(discovered.text);
+      const res = await client.getToolSchemas(rawSlugs, sessionId);
+      const summaries = {
+        ...extractToolSchemas(discovered.parsed, rawSlugs),
+        ...extractToolSchemas(res.parsed, rawSlugs),
       };
-      walk(res.parsed);
       console.log("Tool schemas:", redactSecrets(JSON.stringify(summaries), apiKey));
+      return;
+    }
+
+    if (cmd === "posthog-report") {
+      await runPostHogReport(client, apiKey);
+      return;
+    }
+
+    if (cmd === "reddit-check") {
+      const args = JSON.parse(flag("args") ?? process.env.COMPOSIO_ARGS_JSON ?? "{}") as {
+        posts?: { subreddit: string; id: string }[];
+      };
+      const posts =
+        Array.isArray(args.posts) && args.posts.length
+          ? args.posts
+          : [
+              { subreddit: "nbadiscussion", id: "1ybbsbk" },
+              { subreddit: "nba", id: "1ybbtqh" },
+            ];
+      await runRedditCheck(client, apiKey, posts);
+      return;
+    }
+
+    if (cmd === "daily-report") {
+      const args = JSON.parse(flag("args") ?? process.env.COMPOSIO_ARGS_JSON ?? "{}") as {
+        posts?: { subreddit: string; id: string }[];
+      };
+      const posts =
+        Array.isArray(args.posts) && args.posts.length
+          ? args.posts
+          : [
+              { subreddit: "nbadiscussion", id: "1ybbsbk" },
+              { subreddit: "nba", id: "1ybbtqh" },
+            ];
+      await runPostHogReport(client, apiKey);
+      await runRedditCheck(client, apiKey, posts);
       return;
     }
 

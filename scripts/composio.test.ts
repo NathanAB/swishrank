@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { inspect } from "node:util";
 import {
   ComposioMcpClient,
+  SWISHRANK_POSTHOG_TOKEN,
+  extractHogQlTable,
+  extractRedditPostMetrics,
+  extractRedditTopComments,
+  extractToolSchemas,
   extractToolkitStatuses,
+  filterSwishRankPostHogProject,
   filterSwishRankSites,
   parseMcpBody,
   redactSecrets,
@@ -115,4 +121,86 @@ test("filterSwishRankSites keeps only swishrank.com GSC properties and drops unr
   ]);
   assert.ok(!JSON.stringify(kept).includes("private-client"));
   assert.ok(!JSON.stringify(kept).includes("evil-swishrank"));
+});
+
+test("filterSwishRankPostHogProject matches strictly by SwishRank token or name and ignores unrelated projects", () => {
+  const sample = {
+    data: {
+      results: [
+        { id: 101, name: "Private SaaS App", api_token: "phc_private_other_123" },
+        { id: 202, name: "Default project", api_token: SWISHRANK_POSTHOG_TOKEN },
+        { id: 303, name: "Another Private Org", api_token: "phc_other_999" },
+      ],
+    },
+  };
+  const hit = filterSwishRankPostHogProject(sample);
+  assert.deepEqual(hit, { id: "202", matchedBy: "token" });
+
+  const nameOnly = { results: [{ id: 404, name: "SwishRank Prod" }, { id: 505, name: "Secret Project" }] };
+  assert.deepEqual(filterSwishRankPostHogProject(nameOnly), { id: "404", matchedBy: "name" });
+  assert.equal(filterSwishRankPostHogProject({ results: [{ id: 606, name: "Unrelated" }] }), null);
+});
+
+test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and extractToolSchemas parse real shapes", () => {
+  const hog = extractHogQlTable({
+    data: { columns: ["day", "views", "visitors"], results: [["2026-12-02", 420, 180]] },
+  });
+  assert.deepEqual(hog, { columns: ["day", "views", "visitors"], results: [["2026-12-02", 420, 180]] });
+
+  const redditPayload = [
+    {
+      data: {
+        children: [
+          {
+            data: {
+              id: "1ybbtqh",
+              subreddit: "nba",
+              title: "[OC] Injury report study",
+              score: 142,
+              upvote_ratio: 0.94,
+              num_comments: 39,
+              removed_by_category: null,
+              locked: false,
+              permalink: "/r/nba/comments/1ybbtqh/oc/",
+            },
+          },
+        ],
+      },
+    },
+    {
+      data: {
+        children: [
+          { data: { id: "c1", author: "private_user_name", score: 45, body: "Great analysis on LeBron questionable!" } },
+          { data: { id: "c2", author: "another_user", score: 12, body: "[deleted]" } },
+        ],
+      },
+    },
+  ];
+  const metrics = extractRedditPostMetrics(redditPayload, "1ybbtqh");
+  assert.equal(metrics?.score, 142);
+  assert.equal(metrics?.numComments, 39);
+  assert.equal(metrics?.removedByCategory, null);
+
+  const comments = extractRedditTopComments(redditPayload, 5);
+  assert.deepEqual(comments, [{ score: 45, snippet: "Great analysis on LeBron questionable!" }]);
+  assert.ok(!JSON.stringify(comments).includes("private_user_name"));
+
+  const schemas = extractToolSchemas(
+    {
+      data: {
+        tool_schemas: {
+          POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID: {
+            input_schema: { required: ["project_id"], properties: { project_id: { type: "string" }, query: { type: "object" } } },
+          },
+        },
+      },
+    },
+    ["POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID"],
+  );
+  assert.deepEqual(schemas, {
+    POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID: {
+      required: ["project_id"],
+      props: { project_id: "string", query: "object" },
+    },
+  });
 });
