@@ -581,29 +581,123 @@ function cleanPath(raw: unknown): string {
   return s || "/";
 }
 
-/** Runs SwishRank-only PostHog analytics (strictly filtered to SwishRank's public project token; never logs other projects/orgs/PII). */
+/** Collects candidate { id, organizationId } project refs strictly in memory (never logged). */
+function extractCandidateProjects(parsed: unknown): { id: string; orgId?: string }[] {
+  const out: { id: string; orgId?: string }[] = [];
+  const seen = new Set<string>();
+  const visit = (node: unknown, depth = 0): void => {
+    if (depth > 10 || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    const rawId = rec.id ?? rec.project_id ?? rec.team_id;
+    const id = typeof rawId === "number" || (typeof rawId === "string" && /^\d+$/.test(rawId)) ? String(rawId) : null;
+    const orgId =
+      typeof rec.organization_id === "string"
+        ? rec.organization_id
+        : typeof rec.organization === "string"
+          ? rec.organization
+          : undefined;
+    // Heuristic: only collect objects that look like PostHog project/team entries.
+    if (id && !seen.has(id) && ("name" in rec || "api_token" in rec || "organization_id" in rec || "product_description" in rec)) {
+      seen.add(id);
+      out.push({ id, orgId });
+    }
+    for (const val of Object.values(rec)) visit(val, depth + 1);
+  };
+  visit(parsed);
+  return out;
+}
+
+/** Runs SwishRank-only PostHog analytics (strictly filtered to SwishRank's public project token / host; never logs other projects/orgs/PII). */
 async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Promise<void> {
   const discovered = await client.searchTools([
     {
       use_case:
-        "PostHog list all projects across organizations, create query in project by id with HogQL, list and filter project events",
+        "PostHog list all projects across organizations, retrieve user profile and team details, retrieve organization project details, create query in project by id with HogQL, list and filter project events",
     },
   ]);
   const sessionId = extractSessionId(discovered.text);
 
+  const diag: string[] = [];
+  const candidates = new Map<string, { id: string; orgId?: string }>();
+  const addCandidates = (parsed: unknown) => {
+    for (const c of extractCandidateProjects(parsed)) {
+      if (!candidates.has(c.id)) candidates.set(c.id, c);
+    }
+  };
+
   // Resolve SwishRank's own project strictly in memory (never log unrelated orgs/projects/tokens).
-  let project: { id: string; matchedBy: "token" | "name" } | null = null;
-  for (const slug of ["POSTHOG_LIST_ALL_PROJECTS_ACROSS_ORGANIZATIONS", "POSTHOG_RETRIEVE_USER_PROFILE_AND_TEAM_DETAILS"]) {
+  let project: { id: string; matchedBy: "token" | "name" | "host" } | null = null;
+  const discoveryCalls: { slug: string; args: Record<string, unknown> }[] = [
+    { slug: "POSTHOG_RETRIEVE_USER_PROFILE_AND_TEAM_DETAILS", args: { uuid: "@me" } },
+    { slug: "POSTHOG_LIST_ALL_PROJECTS_ACROSS_ORGANIZATIONS", args: {} },
+  ];
+  for (const call of discoveryCalls) {
     try {
-      const res = await client.execute(slug, {}, sessionId);
+      const res = await client.execute(call.slug, call.args, sessionId);
+      const summary = summarizeExecution(res, apiKey);
+      if (!summary.ok) diag.push(`${call.slug}:${summary.summary}`);
       project = filterSwishRankPostHogProject(res.parsed);
+      addCandidates(res.parsed);
       if (project) break;
-    } catch {
-      // Try next discovery endpoint.
+    } catch (err) {
+      diag.push(`${call.slug}:err(${redactSecrets(err instanceof Error ? err.message : String(err), apiKey).slice(0, 80)})`);
     }
   }
+
+  // If project listing omitted api_token (e.g. /api/projects/ environments list), inspect project details in memory.
+  if (!project && candidates.size > 0) {
+    for (const cand of [...candidates.values()].slice(0, 8)) {
+      if (cand.orgId) {
+        try {
+          const det = await client.execute(
+            "POSTHOG_RETRIEVE_ORGANIZATION_PROJECT_DETAILS",
+            { id: Number(cand.id), organization_id: cand.orgId },
+            sessionId,
+          );
+          project = filterSwishRankPostHogProject(det.parsed);
+          if (project) break;
+        } catch {
+          // Continue to host check below.
+        }
+      }
+    }
+  }
+
+  // Final strict match: verify which candidate project actually ingests swishrank.com events (never logs other hosts/projects).
+  if (!project && candidates.size > 0) {
+    for (const cand of [...candidates.values()].slice(0, 6)) {
+      try {
+        const probe = await client.execute(
+          "POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID",
+          {
+            project_id: cand.id,
+            query: {
+              kind: "HogQLQuery",
+              query: "SELECT count() FROM events WHERE properties.$host LIKE '%swishrank.com%' AND timestamp >= now() - INTERVAL 30 DAY",
+            },
+          },
+          sessionId,
+        );
+        const table = extractHogQlTable(probe.parsed);
+        const cnt = Number(table?.results?.[0]?.[0] ?? 0);
+        if (cnt > 0) {
+          project = { id: cand.id, matchedBy: "host" };
+          break;
+        }
+      } catch {
+        // Continue checking remaining candidates.
+      }
+    }
+  }
+
   if (!project) {
-    console.log("PostHog: could not match SwishRank project token/name (no unrelated projects printed).");
+    console.log(
+      `PostHog: could not match SwishRank project (candidates=${candidates.size}, diag=${diag.join(" | ") || "none"}).`,
+    );
     return;
   }
   console.log(`PostHog: SwishRank project resolved (matched=${project.matchedBy})`);
@@ -617,28 +711,29 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
   };
   const querySchema = schemas.POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID;
   const projectIdVal = querySchema?.props?.project_id === "integer" ? Number(project.id) : project.id;
+  const hostFilter = "properties.$host LIKE '%swishrank.com%'";
 
   const hogQueries: { label: string; sql: string; cleanFirstCol?: boolean }[] = [
     {
       label: "PostHog Daily Pageviews (last 7d)",
-      sql: "SELECT toDate(timestamp) AS day, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 7 DAY GROUP BY day ORDER BY day DESC",
+      sql: `SELECT toDate(timestamp) AS day, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 7 DAY GROUP BY day ORDER BY day DESC`,
     },
     {
       label: "PostHog Hourly Pageviews (last 36h UTC)",
-      sql: "SELECT formatDateTime(toStartOfHour(timestamp), '%Y-%m-%d %H:00') AS hour_utc, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 36 HOUR GROUP BY hour_utc ORDER BY hour_utc ASC",
+      sql: `SELECT formatDateTime(toStartOfHour(timestamp), '%Y-%m-%d %H:00') AS hour_utc, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 36 HOUR GROUP BY hour_utc ORDER BY hour_utc ASC`,
     },
     {
       label: "PostHog Top Pages (last 48h)",
-      sql: "SELECT properties.$pathname AS path, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY path ORDER BY views DESC LIMIT 15",
+      sql: `SELECT properties.$pathname AS path, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY path ORDER BY views DESC LIMIT 15`,
       cleanFirstCol: true,
     },
     {
       label: "PostHog Top Referrers (last 48h)",
-      sql: "SELECT coalesce(nullIf(properties.$referring_domain, ''), '(direct)') AS ref, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY ref ORDER BY views DESC LIMIT 15",
+      sql: `SELECT coalesce(nullIf(properties.$referring_domain, ''), '(direct)') AS ref, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY ref ORDER BY views DESC LIMIT 15`,
     },
     {
       label: "PostHog Custom Events (last 48h)",
-      sql: "SELECT event, count() AS total, uniq(distinct_id) AS users FROM events WHERE event NOT LIKE '$%' AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY event ORDER BY total DESC LIMIT 15",
+      sql: `SELECT event, count() AS total, uniq(distinct_id) AS users FROM events WHERE event NOT LIKE '$%' AND ${hostFilter} AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY event ORDER BY total DESC LIMIT 15`,
     },
   ];
 
