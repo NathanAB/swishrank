@@ -1,9 +1,9 @@
 ---
-// One player's page (lib/player-page.ts): his name, his team and his headline figures, led by the points a game he adds
-// over a replacement player that the players page ranks by, or why he isn't ranked; his rating per 48 over this season
-// or his career, what that rating is made of, what he is worth to his team today, and his games this season. A player out
-// of the league keeps his career chart and his last and best ratings. The chart is drawn in the browser at its card's
-// size by scripts/player.ts; everything else is written here.
+// One player's page (lib/player-page.ts): his name, his team and his headline figures, led by his rating (points a game
+// over a replacement player), or why he isn't ranked; his rating over this season or his career, what that rating is
+// made of, what he is worth to his team today, and his games this season. A player out of the league keeps his career
+// chart and his last and best ratings. The chart is drawn in the browser at its card's size by scripts/player.ts;
+// everything else is written here.
 import Panel from "../../components/Panel.astro";
 import Segmented from "../../components/Segmented.astro";
 import Base from "../../layouts/Base.astro";
@@ -33,17 +33,12 @@ const WHY: Record<Unranked, string> = { lately: "hasn't played lately", minutes:
 const figures: { label: string; value: string; small?: string; cls?: string }[] = [
   ...(R.kind === "ranked"
     ? [
-        { label: "Value a game", value: num(R.total) },
+        { label: "Rating", value: num(R.total) },
         { label: "Rank", value: placeLabel(R.rank, false), small: `of ${R.of}` },
-      ]
-    : []),
-  ...(view.now
-    ? [
-        { label: "Rating per 48", value: num(view.now.value) },
-        ...(view.now.change === null ? [] : [{ label: "This season", value: signed(view.now.change), cls: trend(view.now.change) }]),
+        ...(view.now?.change === null || view.now === null ? [] : [{ label: "This season", value: signed(view.now.change), cls: trend(view.now.change) }]),
       ]
     : view.last
-      ? [{ label: "Last rating per 48", value: num(view.last.value), small: dayWithYear(view.last.day) }]
+      ? [{ label: "Last rating", value: num(view.last.value), small: dayWithYear(view.last.day) }]
       : []),
   ...(view.peak ? [{ label: "Career high", value: num(view.peak.value), small: dayWithYear(view.peak.day) }] : []),
   ...(W ? [{ label: "Minutes", value: String(Math.round(W.minutes)) }] : []),
@@ -72,12 +67,10 @@ const docTitle = R.kind === "ranked"
   ? `${view.name} NBA player rating (#${R.rank})`
   : `${view.name} NBA player rating`;
 const description = R.kind === "ranked"
-  ? `${view.name}${team ? ` of the ${team.name}` : ""} adds ${num(R.total)} rating points a game over a replacement-level player, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
-  : view.now
-    ? `${view.name}${team ? ` of the ${team.name}` : ""} is rated ${num(view.now.value)} per 48 minutes. Not ranked: ${WHY[R.why]}.`
-    : view.peak
-      ? `${view.name}'s NBA rating over his career, a high of ${num(view.peak.value)} on ${dayWithYear(view.peak.day)}.`
-      : `${view.name}${team ? ` of the ${team.name}` : ""}: his games this season and what he is worth to his team.`;
+  ? `${view.name}${team ? ` of the ${team.name}` : ""} has a rating of ${num(R.total)}, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
+  : view.peak
+    ? `${view.name}'s NBA rating over his career, a high of ${num(view.peak.value)} on ${dayWithYear(view.peak.day)}.`
+    : `${view.name}${team ? ` of the ${team.name}` : ""}: his games this season and what he is worth to his team.`;
 const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerSlug(view.id, view.name))}`;
 ---
 
@@ -107,7 +100,7 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
 
   <div class:list={["cols", { solo: !fall && !impact }]}>
     {chart && (
-      <Panel title="Rating per 48" class="chart-card" data-player-chart>
+      <Panel title="Rating" class="chart-card" data-player-chart>
         <div slot="aside" class="chart-aside">
           {seasonFrom && (
             <Segmented label="Range" options={[{ label: season.label, value: "season", pressed: true }, { label: "Career", value: "career", pressed: false }]} />
@@ -117,7 +110,7 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
             class="save-btn"
             data-player-png
             data-title={view.name}
-            data-sub={`${team ? `${team.name} · ` : ""}Rating per 48 minutes`}
+            data-sub={`${team ? `${team.name} · ` : ""}Rating`}
             data-file={`swishrank-${playerSlug(view.id, view.name)}.png`}
           >Save PNG</button>
         </div>
@@ -133,7 +126,7 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
     {(fall || impact) && (
       <div class="side">
         {fall && (
-          <Panel title="Breakdown of his rating per 48">
+          <Panel title="Breakdown of his rating">
             <div class="fall">
               {fall.steps.map((s) => (
                 <>
@@ -143,7 +136,7 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
                 </>
               ))}
               <span class="sep"></span>
-              <span class="total">Rating per 48</span>
+              <span class="total">Rating</span>
               <div class="lane total"><span class="zero" style={`left: ${fall.zero.toFixed(2)}%`}></span><i style={bar(fall.total)}></i></div>
               <b class="num">{num(view.parts!.value)}</b>
             </div>

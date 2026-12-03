@@ -7,7 +7,7 @@
 // (lib/player-page.ts); keepEver cuts it to the table.
 import { addDays, ELO_PER_SIGMA, fitModel, PARAMS, type Abbr, type Fit, type ModelInputs, type SeasonData } from "./elo.ts";
 import { ranking } from "./player-chart.ts";
-import { ledger } from "./player-total.ts";
+import { ledger, replacement } from "./player-total.ts";
 import type { Athlete } from "./players.ts";
 
 /** A player as the players page draws him: what it ranks him by, his teams, and the samples where he is out. */
@@ -34,6 +34,8 @@ export type PlayerTimeline<P extends ChartPlayer = TimelinePlayer> = {
   /** Each season's first and last sample. */
   seasons: { id: string; label: string; from: number; to: number }[];
   players: P[];
+  /** Replacement level and each player's 20-game minutes load at the latest sample, for per-game rating breakdowns. */
+  latest?: { repl: number; loads: Record<Athlete, number> };
 };
 
 /** The table keeps every player who was this high in the ranking at any sample, and nobody else. */
@@ -60,10 +62,13 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
   const stints = new Map<Athlete, [number, Abbr][]>();
   const outs = new Map<Athlete, number[]>();
   const book = ledger();
+  let lastRepl = 0;
 
   const sample = (day: string, fit: Fit) => {
     const i = days.push(day) - 1;
     const rates = new Map([...fit.v].map(([a, v]) => [a, v * SCALE]));
+    const poolRates = [...rates].filter(([a]) => book.rated(a)).map(([, r]) => r);
+    lastRepl = replacement(poolRates);
     const total = book.totals(rates);
     for (const [a, r] of rates) {
       const series = values.get(a) ?? values.set(a, []).get(a)!;
@@ -96,9 +101,13 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
     spans.push({ id: s.id, label: s.label, from, to: days.length - 1 });
   }
 
+  const loads: Record<Athlete, number> = {};
+  for (const id of values.keys()) loads[id] = book.load(id);
+
   return {
     days,
     seasons: spans,
+    latest: { repl: lastRepl, loads },
     players: [...values].map(([id, series]) => {
       const injured = outs.get(id);
       return {

@@ -24,8 +24,10 @@ export type SimPlayer = {
   minMult: number;
   /** Expected minutes of 240 under the model's current report. */
   expected: number;
-  /** Fitted player value per 48 minutes, on the Elo scale. */
+  /** Fitted player value per 48 minutes, on the Elo scale (used for lineup math). */
   value: number;
+  /** Unified player rating (points a game over replacement), or null when unranked. */
+  rating?: number | null;
   regular: boolean;
 };
 
@@ -137,7 +139,7 @@ export function matchupPreview(
   inputs: ModelInputs | undefined,
   report: GameReport | undefined,
   game: Game,
-  opts: { nameOf: (id: Athlete) => string; linkOf: (id: Athlete) => string | undefined },
+  opts: { nameOf: (id: Athlete) => string; linkOf: (id: Athlete) => string | undefined; ratingOf?: (id: Athlete) => number | null },
 ): MatchupPreview | null {
   if (game.final) return null;
   const both = inputs?.players?.prospects?.get(game.id);
@@ -166,6 +168,7 @@ export function matchupPreview(
         minMult: Math.round(p.minMult * 1000) / 1000,
         expected: Math.round(p.expected * 10) / 10,
         value: Math.round((model.fit.v.get(p.athlete) ?? 0) * SCALE * 10) / 10,
+        ...(opts.ratingOf ? { rating: opts.ratingOf(p.athlete) } : {}),
         regular: p.regular,
       }))
       .sort((a, b) => b.expected - a.expected || b.usual - a.usual),

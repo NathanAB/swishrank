@@ -69,7 +69,7 @@ export const GET: APIRoute = ({ site }) => {
       title: `NBA player ratings · ${TODAY}`,
       link: `${base}/players/`,
       guid: `${base}/players/#${TODAY}`,
-      description: `Top 5 by value a game over replacement: ${topPlayers}.`,
+      description: `Top 5 NBA players by rating: ${topPlayers}.`,
     });
   }
 

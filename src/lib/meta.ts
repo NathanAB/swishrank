@@ -174,7 +174,7 @@ export const scheduleDescription = (season: Pick<SeasonView, "label">, hardest?:
 /** Player comparison tool document title and description. */
 export const COMPARE_TITLE = "Compare NBA players since 2015–16";
 export const COMPARE_DESCRIPTION =
-  "Put up to four NBA players side by side since 2015–16: value over replacement, rating per 48, box score and plus-minus parts, and team impact.";
+  "Put up to four NBA players side by side since 2015–16: player ratings, box score and plus-minus parts, career highs, and team impact.";
 
 /** Open data and feeds page title and description. */
 export const DATA_TITLE = "NBA Elo data, JSON feeds and RSS";

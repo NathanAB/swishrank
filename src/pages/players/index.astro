@@ -52,14 +52,14 @@ const fits = STRIP_STEPS.map((w, k) => {
     </header>
 
     <div class="cols">
-      <section class="chart-panel" aria-label="Value a game over time">
+      <section class="chart-panel" aria-label="Rating over time">
         <div class="chart-head">
           <div data-range>
             <Segmented label="Range" options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))} />
           </div>
           <a class="cmp-cta" href={href({ kind: "compare" })}>Compare players →</a>
         </div>
-        <div class="rg" tabindex="0" role="group" aria-label="Value a game over time. Left and right arrows move through time." data-chart-area>
+        <div class="rg" tabindex="0" role="group" aria-label="Rating over time. Left and right arrows move through time." data-chart-area>
           <div class="ticks" data-ticks set:html={tickLabels(f)} />
           <div class="plot" style={`height: ${PLOT.h}px`} data-plot-area>
             <svg viewBox={`0 0 ${PLOT.w} ${PLOT.h}`} preserveAspectRatio="none" height={PLOT.h} aria-hidden="true">
@@ -103,8 +103,7 @@ const fits = STRIP_STEPS.map((w, k) => {
               <tr>
                 <th scope="col" class="n rk">#</th>
                 <th scope="col">Player</th>
-                <th scope="col" class="n"><button type="button" data-dsort="total" aria-sort="descending">Value a game</button></th>
-                <th scope="col" class="n"><button type="button" data-dsort="value">Per 48</button></th>
+                <th scope="col" class="n"><button type="button" data-dsort="total" aria-sort="descending">Rating</button></th>
                 <th scope="col" class="n hide-sm"><button type="button" data-dsort="box">Box</button></th>
                 <th scope="col" class="n hide-sm"><button type="button" data-dsort="onCourt">Plus-minus</button></th>
                 <th scope="col" class="n hide-sm"><button type="button" data-dsort="minutes">Min</button></th>
@@ -120,7 +119,6 @@ const fits = STRIP_STEPS.map((w, k) => {
                   data-team-short={r.teamShort}
                   data-out={r.out ? "1" : "0"}
                   data-total={r.total.toFixed(2)}
-                  data-value={r.value.toFixed(2)}
                   data-box={r.box === null ? "" : r.box.toFixed(2)}
                   data-on-court={r.onCourt === null ? "" : r.onCourt.toFixed(2)}
                   data-minutes={r.minutes === null ? "" : String(r.minutes)}
@@ -141,8 +139,7 @@ const fits = STRIP_STEPS.map((w, k) => {
                     <span class="vbar" aria-hidden="true"><i style={`width: ${Math.max(0, Math.min(100, (r.total / maxTotal) * 100)).toFixed(1)}%`}></i></span>
                     <strong>{figure(Math.round(r.total))}</strong>
                   </td>
-                  <td class="n ink">{figure(Math.round(r.value))}</td>
-                  <td class="n hide-sm">{r.box === null ? "–" : figure(Math.round(r.box))}</td>
+                  <td class="n hide-sm">{r.box === null ? "–" : signed(Math.round(r.box))}</td>
                   <td class="n hide-sm">{r.onCourt === null ? "–" : signed(Math.round(r.onCourt))}</td>
                   <td class="n hide-sm">{r.minutes === null ? "–" : r.minutes}</td>
                   <td class:list={["n hide-sm", { up: (r.seasonChange ?? 0) > 0, down: (r.seasonChange ?? 0) < 0 }]}>{r.seasonChange === null ? "–" : signed(r.seasonChange)}</td>

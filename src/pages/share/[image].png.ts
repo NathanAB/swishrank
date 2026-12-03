@@ -11,7 +11,7 @@ import mark from "../../../public/favicon.svg?raw";
 import css from "../../styles/global.css?raw";
 import { dateTicks, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
 import type { Abbr, Game } from "../../lib/elo.ts";
-import { dayWithYear, int, pct, pctTenth, rating, record, shortDay, signed } from "../../lib/format.ts";
+import { dayWithYear, figure, int, pct, pctTenth, rating, record, shortDay, signed } from "../../lib/format.ts";
 import { gameView } from "../../lib/game.ts";
 import { share } from "../../lib/injury-record.ts";
 import { reportClock } from "../../lib/matchup.ts";
@@ -344,7 +344,7 @@ function playersCard(): El {
   const maxT = Math.max(1, ...dir.map((p) => p.total));
   return frame(
     "Best NBA Players Right Now",
-    top ? `${top.name} (${top.teamShort}) leads the league at ${Math.round(top.total)} value points a game over replacement.` : "Ranked by value a game over replacement since 2015–16",
+    top ? `${top.name} (${top.teamShort}) leads the league with a ${Math.round(top.total)} rating.` : "Ranked by player rating since 2015–16",
     "swishrank.com/players",
     h(
       "div",
@@ -373,7 +373,7 @@ function compareCard(): El {
   const dir = playerDirectory().slice(0, 2);
   return frame(
     "Compare NBA Players",
-    "Put career rating per 48 and value a game side by side since 2015–16.",
+    "Put career player ratings side by side since 2015–16.",
     "swishrank.com/players/compare",
     h(
       "div",
@@ -382,7 +382,7 @@ function compareCard(): El {
         statBox(
           `#${p.rank} · ${p.teamShort}`,
           p.name,
-          `Value a game: ${Math.round(p.total)} · Per 48: ${signed(Math.round(p.value))}`,
+          `Rating: ${Math.round(p.total)}`,
           idx === 0,
           36,
         ),
@@ -568,9 +568,9 @@ function playerCard(season: SeasonView, id: number): El {
   const team = view.worth ? m.data.teams[view.worth.team] : null;
   const color = team ? lineColor(team) : token("--accent");
   const rankStr = view.rank.kind === "ranked" ? `#${view.rank.rank} of ${view.rank.of}` : "Career";
-  const valStr = view.rank.kind === "ranked" ? String(Math.round(view.rank.total)) : "—";
-  const rateStr = view.now ? signed(Math.round(view.now.value)) : view.last ? signed(Math.round(view.last.value)) : "—";
-  const peakStr = view.peak ? signed(Math.round(view.peak.value)) : "—";
+  const valStr = view.rank.kind === "ranked" ? figure(Math.round(view.rank.total)) : view.last ? figure(Math.round(view.last.value)) : "—";
+  const changeStr = view.now?.change !== null && view.now !== null ? signed(view.now.change) : null;
+  const peakStr = view.peak ? figure(Math.round(view.peak.value)) : "—";
 
   // Compact career SVG sparkline
   const pts = view.series;
@@ -594,8 +594,8 @@ function playerCard(season: SeasonView, id: number): El {
     h(
       "div",
       { style: { display: "flex", gap: 20, marginTop: 22 } },
-      statBox("Value a game", valStr, rankStr, true),
-      statBox("Rating per 48", rateStr, "Points over avg per 48"),
+      statBox(view.rank.kind === "ranked" ? "Rating" : "Last rating", valStr, view.rank.kind === "ranked" ? rankStr : view.last ? dayWithYear(view.last.day) : "", true),
+      ...(changeStr !== null ? [statBox("This season", changeStr, season.label)] : []),
       statBox("Career high", peakStr, view.peak ? dayWithYear(view.peak.day) : ""),
     ),
     ...(polyline

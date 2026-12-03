@@ -6,7 +6,7 @@
 //      and title stakes on its own side when meaningful.
 //   2. "Expected lineups": each team's main rotation and notable absences from the latest NBA injury report,
 //      with deep bench players tucked behind a collapsible toggle so the core matchup reads at a glance.
-import { signed } from "../lib/format.ts";
+import { figure, signed } from "../lib/format.ts";
 import { reportClock, type MatchupPreview, type SimPlayer } from "../lib/matchup.ts";
 import type { GameStake } from "../lib/odds.ts";
 import { oddsPct } from "../lib/race.ts";
@@ -208,13 +208,13 @@ const rows = [
           <div class="col-keys" aria-hidden="true">
             <span class="ck-who">Player</span>
             <span class="ck-min">Min</span>
-            <span class="ck-val">Value/48</span>
+            <span class="ck-val">Rating</span>
           </div>
 
           <ul class="roster">
             {main.map((p) => {
               const pill = statusPill(p);
-              const val = Math.round(p.value);
+              const val = p.rating !== undefined && p.rating !== null ? Math.round(p.rating) : null;
               return (
                 <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
                   <div class="who">
@@ -225,7 +225,7 @@ const rows = [
                     <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
                     <span class="mval">{Math.round(p.expected)}m</span>
                   </div>
-                  <span class:list={["pval num", { up: val >= 25, down: val <= -25 }]} title="Player value per 48 minutes">{signed(val)}</span>
+                  <span class:list={["pval num", { up: val !== null && val >= 60, down: val !== null && val < 0 }]} title="Player rating">{val === null ? "–" : figure(val)}</span>
                 </li>
               );
             })}
@@ -237,7 +237,7 @@ const rows = [
               <ul class="roster">
                 {bench.map((p) => {
                   const pill = statusPill(p);
-                  const val = Math.round(p.value);
+                  const val = p.rating !== undefined && p.rating !== null ? Math.round(p.rating) : null;
                   return (
                     <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
                       <div class="who">
@@ -248,7 +248,7 @@ const rows = [
                         <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
                         <span class="mval">{Math.round(p.expected)}m</span>
                       </div>
-                      <span class:list={["pval num", { up: val >= 25, down: val <= -25 }]} title="Player value per 48 minutes">{signed(val)}</span>
+                      <span class:list={["pval num", { up: val !== null && val >= 60, down: val !== null && val < 0 }]} title="Player rating">{val === null ? "–" : figure(val)}</span>
                     </li>
                   );
                 })}

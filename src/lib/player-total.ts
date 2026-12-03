@@ -45,6 +45,8 @@ export type Ledger = {
   rated(athlete: Athlete): boolean;
   /** He has missed at least AVAILABLE.out consecutive team games this season, and fewer than AVAILABLE.drop. */
   out(athlete: Athlete): boolean;
+  /** His average minutes a game over his most recent LOAD_GAMES games. */
+  load(athlete: Athlete): number;
   /**
    * Each rated player's points a game over replacement, given every player's rate on one day: (rate − replacement)
    * × load ÷ 48, or null when he has missed AVAILABLE.drop consecutive team games. Replacement is taken over the rated
@@ -104,6 +106,7 @@ export function ledger(): Ledger {
     team: (a) => teams.get(a),
     rated,
     out,
+    load,
     totals(rates) {
       const pool = [...rates].filter(([a]) => rated(a));
       const repl = replacement(pool.map(([, r]) => r));

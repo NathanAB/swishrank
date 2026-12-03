@@ -14,17 +14,15 @@ const mk = (id: number, name: string, team: string, rank: number | null): Compar
   rank,
   of: 300,
   total: rank ? 100 - rank * 5 : null,
-  value: rank ? 120 - rank * 5 : null,
-  peakValue: 130,
-  peakDay: "2026-11-01",
   peakTotal: 99,
   peakTotalDay: "2026-11-01",
-  box: 60,
-  onCourt: 30,
-  games: 10,
+  base: 30,
+  box: 40,
+  onCourt: 20,
+  games: 5,
   minutes: 36,
   teamDrop: 40,
-  pts: [[0, 100, 80]],
+  pts: [[0, 80]],
 });
 
 const dataset: CompareDataset = {

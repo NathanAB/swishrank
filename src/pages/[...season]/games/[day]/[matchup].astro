@@ -18,7 +18,7 @@ import { matchupPreview } from "../../../../lib/matchup.ts";
 import { gameDescription, gameTitle } from "../../../../lib/meta.ts";
 import { playerName } from "../../../../lib/names.ts";
 import type { Route } from "../../../../lib/routes.ts";
-import { gamePaths, nbaReportFor, playerLink, seasonInputs, team, type SeasonView } from "../../../../lib/season.ts";
+import { gamePaths, nbaReportFor, playerLink, playerRating, seasonInputs, team, type SeasonView } from "../../../../lib/season.ts";
 import { currentOdds } from "../../../../lib/season-odds.ts";
 import { gamePaint } from "../../../../lib/tint.ts";
 
@@ -42,6 +42,7 @@ const preview = !view.played
   ? matchupPreview(season.model, seasonInputs(season.id), nbaReportFor(season.id, game.id), game, {
       nameOf: (id) => playerName(id) ?? `Player ${id}`,
       linkOf: playerLink,
+      ratingOf: playerRating,
     })
   : null;
 const stake = !view.played && season.current ? currentOdds()?.stakes[game.id] : undefined;

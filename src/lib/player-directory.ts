@@ -6,7 +6,7 @@ import { dayKey } from "./elo.ts";
 import { matchup, pct, rating, shortDay } from "./format.ts";
 import { nextDays } from "./fixtures.ts";
 import { isOut, teamAt, type TeamLook } from "./player-chart.ts";
-import { partsOf, standings, worthOf, type PlayerWorld } from "./player-page.ts";
+import { latestScale, partsOf, standings, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { Athlete } from "./players.ts";
 import { href, type SeasonRef } from "./routes.ts";
 import type { Season } from "./elo.ts";
@@ -20,15 +20,13 @@ export type DirectoryRow = {
   teamShort: string;
   tint: string;
   out: boolean;
-  /** Value a game (points a game over replacement). */
+  /** Player rating (points a game over replacement). */
   total: number;
-  /** Rating per 48 minutes. */
-  value: number;
-  /** Box score part of rating per 48 (against 1x box rating). */
+  /** Box score part of rating (against 1x box rating). */
   box: number | null;
-  /** Plus-minus adjustment of rating per 48. */
+  /** Plus-minus adjustment of rating. */
   onCourt: number | null;
-  /** Change in rating per 48 since the season's opening sample. */
+  /** Change in rating since the season's opening sample. */
   seasonChange: number | null;
   /** Expected minutes a game, from his team's shown rotation, or null if not in one. */
   minutes: number | null;
@@ -48,15 +46,14 @@ export function buildDirectory(
   const rows: DirectoryRow[] = [];
   for (const p of w.full.players) {
     const total = p.total[at];
-    const value = p.v[at];
     const place = ranks.get(p.id);
-    if (total === null || value === null || !place) continue;
+    if (total === null || !place) continue;
     const link = linkOf(p.id);
     if (!link) continue;
     const abbr = teamAt(p, at) ?? "";
     const look = teams[abbr] ?? { short: abbr, tint: "var(--line-other)" };
-    const parts = partsOf(w.ratings, p.id, value, lastDay);
-    const opening = p.v[season.from];
+    const parts = partsOf(w.ratings, p.id, total, lastDay, latestScale(w.full, p.id));
+    const opening = p.total[season.from];
     const worth = worthOf(w.model, p.id, abbr || undefined);
     rows.push({
       rank: place.rank,
@@ -68,10 +65,9 @@ export function buildDirectory(
       tint: look.tint,
       out: isOut(p, at),
       total,
-      value,
       box: parts ? parts.box : null,
       onCourt: parts ? parts.onCourt : null,
-      seasonChange: opening === null ? null : Math.round(value) - Math.round(opening),
+      seasonChange: opening === null ? null : Math.round(total) - Math.round(opening),
       minutes: worth ? Math.round(worth.minutes) : null,
     });
   }

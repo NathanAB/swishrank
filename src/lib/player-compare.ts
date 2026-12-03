@@ -3,12 +3,12 @@
 // any 2–4 NBA players from 2015–16 to today with zero server round-trips.
 import type { Abbr } from "./elo.ts";
 import { isOut, teamAt, type TeamLook } from "./player-chart.ts";
-import { partsOf, standings, worthOf, type PlayerWorld } from "./player-page.ts";
+import { latestScale, partsOf, standings, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { Athlete } from "./players.ts";
 import { playerSlug } from "./routes.ts";
 
-/** One sample point for a player: [dayIndex, ratingPer48Rounded, valueAGameRoundedOrNull]. */
-export type ComparePoint = [i: number, v: number, t: number | null];
+/** One sample point for a player: [dayIndex, ratingRounded]. */
+export type ComparePoint = [i: number, r: number];
 
 export type ComparePlayer = {
   id: Athlete;
@@ -21,15 +21,12 @@ export type ComparePlayer = {
   out: boolean;
   rank: number | null;
   of: number;
-  /** Current value a game over replacement (rounded), or null if unranked. */
+  /** Current rating (rounded), or null if unranked. */
   total: number | null;
-  /** Current rating per 48 minutes (rounded), or null if not active. */
-  value: number | null;
-  peakValue: number | null;
-  peakDay: string | null;
   peakTotal: number | null;
   peakTotalDay: string | null;
-  /** Current rating/48 decomposition (rounded): box score, plus-minus, team results. */
+  /** Current rating decomposition (rounded): playing time over replacement, box score, plus-minus, team results. */
+  base: number | null;
   box: number | null;
   onCourt: number | null;
   games: number | null;
@@ -79,23 +76,14 @@ export function buildCompareDataset(
     const link = linkOf(p.id);
     if (!link) continue;
     const pts: ComparePoint[] = [];
-    let peakValue: number | null = null;
-    let peakDay: string | null = null;
     let peakTotal: number | null = null;
     let peakTotalDay: string | null = null;
 
-    for (let i = 0; i < p.v.length; i++) {
-      const v = p.v[i];
-      if (v === null) continue;
-      const t = p.total[i] ?? null;
-      const rv = Math.round(v);
-      const rt = t === null ? null : Math.round(t);
-      pts.push([i, rv, rt]);
-      if (peakValue === null || v > peakValue) {
-        peakValue = v;
-        peakDay = full.days[i];
-      }
-      if (t !== null && (peakTotal === null || t > peakTotal)) {
+    for (let i = 0; i < p.total.length; i++) {
+      const t = p.total[i];
+      if (t === null) continue;
+      pts.push([i, Math.round(t)]);
+      if (peakTotal === null || t > peakTotal) {
         peakTotal = t;
         peakTotalDay = full.days[i];
       }
@@ -107,9 +95,8 @@ export function buildCompareDataset(
 
     const abbr = (at >= 0 ? teamAt(p, at) : p.stints.at(-1)?.[1]) ?? p.stints.at(-1)?.[1] ?? "";
     const look = teams[abbr] ?? { short: abbr, tint: "var(--line-other)" };
-    const curV = at >= 0 ? p.v[at] : null;
     const curT = at >= 0 ? p.total[at] : null;
-    const parts = curV !== null && lastDay ? partsOf(w.ratings, p.id, curV, lastDay) : null;
+    const parts = curT !== null && lastDay ? partsOf(w.ratings, p.id, curT, lastDay, latestScale(full, p.id)) : null;
     const worth = worthOf(w.model, p.id, abbr || undefined);
     const teamDrop = worth ? Math.round(worth.league[worth.team] - worth.without) : null;
 
@@ -125,11 +112,9 @@ export function buildCompareDataset(
       rank: place?.rank ?? null,
       of: totalRanked,
       total: curT === null ? null : Math.round(curT),
-      value: curV === null ? null : Math.round(curV),
-      peakValue: peakValue === null ? null : Math.round(peakValue),
-      peakDay,
       peakTotal: peakTotal === null ? null : Math.round(peakTotal),
       peakTotalDay,
+      base: parts ? Math.round(parts.base) : null,
       box: parts ? Math.round(parts.box) : null,
       onCourt: parts ? Math.round(parts.onCourt) : null,
       games: parts ? Math.round(parts.games) : null,
@@ -143,7 +128,7 @@ export function buildCompareDataset(
     if (a.rank !== null && b.rank !== null) return a.rank - b.rank || (b.total ?? -999) - (a.total ?? -999);
     if (a.rank !== null) return -1;
     if (b.rank !== null) return 1;
-    return (b.peakTotal ?? -999) - (a.peakTotal ?? -999) || (b.peakValue ?? -999) - (a.peakValue ?? -999) || a.name.localeCompare(b.name);
+    return (b.peakTotal ?? -999) - (a.peakTotal ?? -999) || a.name.localeCompare(b.name);
   });
 
   const featured: FeaturedMatchup[] = [];

@@ -17,7 +17,6 @@ if (root) {
   const chartBox = root.querySelector<HTMLElement>("[data-cmp-chart]")!;
   const tipEl = root.querySelector<HTMLElement>("[data-cmp-tip]")!;
   const tableEl = root.querySelector<HTMLElement>("[data-cmp-table]")!;
-  const metricBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-cmp-metric] button[data-value]")];
   const rangeBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-cmp-range] button[data-value]")];
   const presetBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-cmp-preset]")];
   const copyBtn = root.querySelector<HTMLButtonElement>("[data-cmp-copy]")!;
@@ -25,7 +24,6 @@ if (root) {
 
   let data: CompareDataset | null = null;
   let selected: ComparePlayer[] = [];
-  let metric: "total" | "v" = "total";
   let range: "season" | "3y" | "career" = "career";
 
   const fmtDate = (iso: string) => {
@@ -43,7 +41,6 @@ if (root) {
   function syncUrl(push = false) {
     const params = new URLSearchParams();
     if (selected.length) params.set("p", selected.map((p) => p.slug).join(","));
-    if (metric !== "total") params.set("m", metric);
     if (range !== "career") params.set("r", range);
     const qs = params.toString();
     const next = `${location.pathname}${qs ? `?${qs}` : ""}`;
@@ -112,10 +109,9 @@ if (root) {
     // Collect visible series per player
     const seriesList = selected.map((p, idx) => {
       const pts: { i: number; val: number }[] = [];
-      for (const [i, v, t] of p.pts) {
+      for (const [i, val] of p.pts) {
         if (i < from || i > to) continue;
-        const val = metric === "total" ? t : v;
-        if (val !== null) pts.push({ i, val });
+        pts.push({ i, val });
       }
       return { player: p, color: colorFor(idx), pts, byDay: new Map(pts.map((x) => [x.i, x.val])) };
     });
@@ -125,7 +121,7 @@ if (root) {
       chartBox.replaceChildren();
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "No rated samples in this date range. Try switching to Career or Rating per 48.";
+      empty.textContent = "No rated samples in this date range. Try switching to Career.";
       chartBox.append(empty);
       return;
     }
@@ -283,13 +279,12 @@ if (root) {
     };
     const rows: RowDef[] = [
       { label: "Rank", values: selected.map((p) => p.rank), format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
-      { label: "Value a game", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
-      { label: "Rating per 48", values: selected.map((p) => p.value), format: (p) => fmtSigned(p.value) },
+      { label: "Rating", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
+      { label: "Playing time", values: selected.map((p) => p.base), format: (p) => fmtVal(p.base) },
       { label: "Box score", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
       { label: "Plus-minus", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
       { label: "Team results", values: selected.map((p) => p.games), format: (p) => fmtSigned(p.games) },
-      { label: "Career high (value a game)", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
-      { label: "Career high (per 48)", values: selected.map((p) => p.peakValue), format: (p) => (p.peakValue !== null ? `${fmtSigned(p.peakValue)}${p.peakDay ? ` · ${fmtDate(p.peakDay)}` : ""}` : "—") },
+      { label: "Career high", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
       { label: "Minutes", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },
       { label: "Team impact", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} Elo` : "—") },
     ];
@@ -422,15 +417,6 @@ if (root) {
     if (!menuEl.contains(e.target as Node) && e.target !== input) menuEl.hidden = true;
   });
 
-  for (const b of metricBtns) {
-    b.addEventListener("click", () => {
-      metric = b.dataset.value === "v" ? "v" : "total";
-      for (const o of metricBtns) o.setAttribute("aria-pressed", String(o === b));
-      syncUrl(false);
-      renderChart();
-    });
-  }
-
   for (const b of rangeBtns) {
     b.addEventListener("click", () => {
       const v = b.dataset.value;
@@ -462,7 +448,7 @@ if (root) {
     exportSvgCard({
       svg,
       title: selected.map((p) => p.name).join(" vs "),
-      subtitle: `${metric === "total" ? "Value a game over replacement" : "Rating per 48 minutes"} · ${range === "season" ? "This season" : range === "3y" ? "Last 3 seasons" : "Career (2015–2027)"}`,
+      subtitle: `Player rating · ${range === "season" ? "This season" : range === "3y" ? "Last 3 seasons" : "Career (2015–2027)"}`,
       legend: selected.map((p, idx) => ({
         label: `${p.name}${p.rank ? ` (#${p.rank})` : ""}`,
         color: colorFor(idx),
@@ -476,11 +462,8 @@ if (root) {
     if (!data) return;
     const params = new URLSearchParams(location.search);
     const raw = (params.get("p") ?? "").split(",").filter(Boolean);
-    const m = params.get("m");
     const r = params.get("r");
-    metric = m === "v" ? "v" : "total";
     range = r === "season" ? "season" : r === "3y" ? "3y" : "career";
-    for (const o of metricBtns) o.setAttribute("aria-pressed", String(o.dataset.value === metric));
     for (const o of rangeBtns) o.setAttribute("aria-pressed", String(o.dataset.value === range));
     selected = resolveCompared(data, raw, MAX_PLAYERS);
     renderAll();

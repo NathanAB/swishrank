@@ -231,6 +231,17 @@ const playerLinks = () =>
 /** The link to a player's page, or undefined when he has none. */
 export const playerLink = (id: Athlete): string | undefined => playerLinks().get(id);
 
+let ratingMap: Map<Athlete, number | null> | undefined;
+/** A player's current unified rating (points a game over replacement), or null if unranked. */
+export const playerRating = (id: Athlete): number | null => {
+  if (!ratingMap) {
+    const { full } = playerWorld();
+    const at = full.days.length - 1;
+    ratingMap = new Map(full.players.map((p) => [p.id, at >= 0 ? p.total[at] : null]));
+  }
+  return ratingMap.get(id) ?? null;
+};
+
 /** Every team any season names, in its newest season's names and line colour. */
 const teamLooks = () => {
   const teams: Record<Abbr, TeamLook & { name: string }> = {};
@@ -250,7 +261,7 @@ export const playerChart = (): ChartData =>
     const teams = Object.fromEntries(Object.entries(teamLooks()).map(([a, t]) => [a, { short: t.short, tint: t.tint }]));
     // Only what the page draws: its ranking, not each player's rating, which would double the fetched table.
     const drawn = kept.players.map((p) => ({ id: p.id, name: p.name, total: p.total, stints: p.stints, ...(p.out?.length ? { out: p.out } : {}) }));
-    return { ...kept, players: drawn, teams, links: Object.fromEntries(kept.players.flatMap((p) => { const l = playerLink(p.id); return l ? [[p.id, l]] : []; })) };
+    return { days: kept.days, seasons: kept.seasons, players: drawn, teams, links: Object.fromEntries(kept.players.flatMap((p) => { const l = playerLink(p.id); return l ? [[p.id, l]] : []; })) };
   })());
 
 /** One player's page: what it shows, and each team it names. */

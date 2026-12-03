@@ -1,6 +1,6 @@
 ---
-// Interactive NBA Player Comparison tool (/players/compare/): overlays career rating-per-48 and
-// value-a-game curves for any 2 to 4 players from 2015–16 to today, with side-by-side breakdowns,
+// Interactive NBA Player Comparison tool (/players/compare/): overlays career player rating
+// curves for any 2 to 4 players from 2015–16 to today, with side-by-side breakdowns,
 // shareable URLs (?p=slug1,slug2), and branded PNG export.
 import Panel from "../../components/Panel.astro";
 import Segmented from "../../components/Segmented.astro";
@@ -61,15 +61,6 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
       )}
 
       <div class="chart-bar">
-        <div data-cmp-metric>
-          <Segmented
-            label="Metric"
-            options={[
-              { label: "Value a game", value: "total", pressed: true },
-              { label: "Rating per 48", value: "v", pressed: false },
-            ]}
-          />
-        </div>
         <div data-cmp-range>
           <Segmented
             label="Range"
@@ -110,12 +101,8 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
               {initial.map((p) => <td class="r num">{p.rank ? `#${p.rank} of ${p.of}` : "Unranked"}</td>)}
             </tr>
             <tr>
-              <th scope="row">Value a game</th>
+              <th scope="row">Rating</th>
               {initial.map((p) => <td class="r num">{fmtVal(p.total)}</td>)}
-            </tr>
-            <tr>
-              <th scope="row">Rating per 48</th>
-              {initial.map((p) => <td class="r num">{fmtSigned(p.value)}</td>)}
             </tr>
             <tr>
               <th scope="row">Box score</th>
@@ -126,12 +113,8 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
               {initial.map((p) => <td class="r num">{fmtSigned(p.onCourt)}</td>)}
             </tr>
             <tr>
-              <th scope="row">Career high (value a game)</th>
+              <th scope="row">Career high</th>
               {initial.map((p) => <td class="r num">{p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${dayWithYear(p.peakTotalDay)}` : ""}` : "—"}</td>)}
-            </tr>
-            <tr>
-              <th scope="row">Career high (per 48)</th>
-              {initial.map((p) => <td class="r num">{p.peakValue !== null ? `${fmtSigned(p.peakValue)}${p.peakDay ? ` · ${dayWithYear(p.peakDay)}` : ""}` : "—"}</td>)}
             </tr>
           </tbody>
         </table>
