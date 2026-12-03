@@ -117,7 +117,8 @@ export const RECENT = 10;
 /** Expected minutes of a player with no appearances. */
 export const UNKNOWN = 15;
 /** A team's games its usual rotation reads. */
-const USUAL = 10;
+/** Games in a team's usual-rotation window. */
+export const USUAL = 10;
 /**
  * Games a player's minutes per game last season count for in his team's rotation until it has played USUAL games,
  * times the share of the window's games he has played in, at no more than his most minutes in one of them.
