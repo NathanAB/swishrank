@@ -196,6 +196,7 @@ const liveTop = slate.injuries.slice(0, 10);
 
 <script>
   // Without script the field stays hidden and the whole table shows.
+  import { track } from "../scripts/analytics.ts";
   const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const field = document.querySelector<HTMLLabelElement>("[data-find]");
   const input = field?.querySelector("input");
@@ -204,6 +205,8 @@ const liveTop = slate.injuries.slice(0, 10);
   if (field && input) {
     field.hidden = false;
     const names = rows.map((row) => strip(row.querySelector(".who")?.textContent ?? ""));
+    let timer = 0;
+    let lastTracked = "";
     input.addEventListener("input", () => {
       const q = strip(input.value);
       let shown = 0;
@@ -212,8 +215,27 @@ const liveTop = slate.injuries.slice(0, 10);
         if (!row.hidden) shown++;
       });
       if (none) none.hidden = shown > 0;
+      window.clearTimeout(timer);
+      if (q.length >= 2 && q !== lastTracked) {
+        timer = window.setTimeout(() => {
+          lastTracked = q;
+          track("injury_report_filter", { query: q, matches: shown });
+        }, 600);
+      }
     });
   }
+  document.querySelector(".injuries")?.addEventListener("click", (e) => {
+    const link = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[href]");
+    if (!link) return;
+    const section = link.closest(".live-tbl")
+      ? "live"
+      : link.closest(".players")
+        ? "questionable"
+        : link.closest("table")
+          ? "team"
+          : null;
+    if (section) track("injury_report_click", { section, target: link.getAttribute("href") });
+  });
 </script>
 
 <style>

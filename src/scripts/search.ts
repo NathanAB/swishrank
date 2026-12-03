@@ -2,6 +2,7 @@
 // filters teams, upcoming games and players with searchItems() (src/lib/player-directory.ts), and supports full
 // keyboard navigation (/, Cmd/Ctrl+K, ArrowUp/Down, Enter, Escape).
 import { searchItems, type SearchIndex } from "../lib/player-directory.ts";
+import { track } from "./analytics.ts";
 
 const dialog = document.querySelector<HTMLDialogElement>("[data-search-dialog]");
 const triggers = [...document.querySelectorAll<HTMLButtonElement>("[data-search-open]")];
@@ -61,7 +62,7 @@ if (dialog && triggers.length) {
       for (const p of hits.pages) {
         const a = el("a", "hit") as HTMLAnchorElement;
         a.href = p.u;
-        a.dataset.hit = "";
+        a.dataset.hit = "page";
         const left = el("span", "left");
         left.append(el("span", "nm", p.n));
         a.append(left, el("span", "right", p.d));
@@ -76,7 +77,7 @@ if (dialog && triggers.length) {
       for (const t of hits.teams) {
         const a = el("a", "hit") as HTMLAnchorElement;
         a.href = t.u;
-        a.dataset.hit = "";
+        a.dataset.hit = "team";
         const left = el("span", "left");
         const dot = el("i", "dot");
         dot.style.background = t.t;
@@ -94,7 +95,7 @@ if (dialog && triggers.length) {
       for (const g of hits.games) {
         const a = el("a", "hit") as HTMLAnchorElement;
         a.href = g.u;
-        a.dataset.hit = "";
+        a.dataset.hit = "game";
         const left = el("span", "left");
         left.append(el("span", "nm", g.l), el("span", "sub", g.d));
         a.append(left, el("span", "right num", g.p));
@@ -109,7 +110,7 @@ if (dialog && triggers.length) {
       for (const p of hits.players) {
         const a = el("a", "hit") as HTMLAnchorElement;
         a.href = p.u;
-        a.dataset.hit = "";
+        a.dataset.hit = "player";
         const left = el("span", "left");
         const dot = el("i", "dot");
         dot.style.background = p.t;
@@ -132,9 +133,21 @@ if (dialog && triggers.length) {
     highlight(0);
   }
 
-  async function open() {
+  function recordSelect(target: HTMLAnchorElement, method: "click" | "enter") {
+    track("search_select", {
+      kind: target.dataset.hit || "unknown",
+      target: target.getAttribute("href"),
+      queried: Boolean(input.value.trim()),
+      method,
+    });
+  }
+
+  async function open(trigger: "button" | "shortcut") {
     if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      track("search_open", { trigger });
+    }
     input.value = "";
     input.focus();
     render();
@@ -142,10 +155,14 @@ if (dialog && triggers.length) {
     render();
   }
 
-  for (const btn of triggers) btn.addEventListener("click", open);
+  for (const btn of triggers) btn.addEventListener("click", () => open("button"));
   closeBtn?.addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) dialog.close();
+  });
+  results.addEventListener("click", (e) => {
+    const target = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[data-hit]");
+    if (target) recordSelect(target, "click");
   });
   input.addEventListener("input", render);
   input.addEventListener("keydown", (e) => {
@@ -159,6 +176,7 @@ if (dialog && triggers.length) {
       const target = links()[active];
       if (target) {
         e.preventDefault();
+        recordSelect(target, "enter");
         location.href = target.href;
       }
     }
@@ -168,13 +186,13 @@ if (dialog && triggers.length) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       if (dialog.open) dialog.close();
-      else open();
+      else open("shortcut");
       return;
     }
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || dialog.open) return;
     const t = e.target;
     if (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
     e.preventDefault();
-    open();
+    open("shortcut");
   });
 }

@@ -828,8 +828,8 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
       sql: `SELECT toDate(timestamp) AS day, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 7 DAY GROUP BY day ORDER BY day DESC`,
     },
     {
-      label: "PostHog Hourly Pageviews (last 36h UTC)",
-      sql: `SELECT formatDateTime(toStartOfHour(timestamp), '%Y-%m-%d %H:00') AS hour_utc, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 36 HOUR GROUP BY hour_utc ORDER BY hour_utc ASC`,
+      label: "PostHog Hourly Pageviews (last 36h ET)",
+      sql: `SELECT formatDateTime(toStartOfHour(timestamp), '%Y-%m-%d %H:00') AS hour_et, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 36 HOUR GROUP BY hour_et ORDER BY hour_et ASC`,
     },
     {
       label: "PostHog Top Pages (last 48h)",
