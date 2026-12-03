@@ -57,7 +57,7 @@ if (dialog && triggers.length) {
 
     if (hits.pages.length) {
       const sec = el("div", "group");
-      sec.append(el("p", "ghead", q.trim() ? "Tools & pages" : "Tools"));
+      sec.append(el("p", "ghead", "Pages"));
       for (const p of hits.pages) {
         const a = el("a", "hit") as HTMLAnchorElement;
         a.href = p.u;

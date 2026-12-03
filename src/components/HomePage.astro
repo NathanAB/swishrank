@@ -73,12 +73,12 @@ const race = oddsHistory(season);
   </Panel>
   {season.current && (
     <nav class="tools" aria-label="Explore SwishRank">
-      <a href={href({ kind: "today" })}><b>Today's predictions</b><span>Win odds & live injury swings</span></a>
-      <a href={href({ kind: "injury-report" })}><b>Injury report</b><span>Tonight's slate & Questionable rates</span></a>
-      <a href={href({ kind: "schedule" })}><b>Strength of schedule</b><span>Hardest & easiest paths left</span></a>
-      <a href={href({ kind: "lottery" })}><b>Draft lottery simulator</b><span>Official ping-pong ball odds</span></a>
-      <a href={href({ kind: "compare" })}><b>Compare players</b><span>Career curves since 2015–16</span></a>
-      <a href={href({ kind: "record" })}><b>Track record</b><span>Benchmarked against Vegas</span></a>
+      <a href={href({ kind: "today" })}><b>Today's games</b><span>Win chances and live injuries</span></a>
+      <a href={href({ kind: "injury-report" })}><b>Injury report</b><span>Who plays when Questionable</span></a>
+      <a href={href({ kind: "schedule" })}><b>Strength of schedule</b><span>Hardest and easiest games left</span></a>
+      <a href={href({ kind: "lottery" })}><b>Draft lottery</b><span>Run the ping-pong ball draw</span></a>
+      <a href={href({ kind: "compare" })}><b>Compare players</b><span>Side-by-side career ratings</span></a>
+      <a href={href({ kind: "record" })}><b>Track record</b><span>How the model did vs. Vegas</span></a>
     </nav>
   )}
   {race && race.length > 0 && <div class="race"><TitleRace season={season} history={race} /></div>}
@@ -122,11 +122,11 @@ const race = oddsHistory(season);
 
 <style>
   .tools {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
     gap: 10px; margin-top: var(--gap);
   }
   .tools a {
-    display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--radius-card);
+    display: grid; align-content: start; gap: 3px; padding: 12px 14px; border-radius: var(--radius-card);
     background: var(--surface); border: var(--panel-edge); transition: border-color 120ms ease, background-color 120ms ease;
   }
   .tools a:hover { border-color: var(--control); background: color-mix(in oklab, var(--text) 4%, var(--surface)); }

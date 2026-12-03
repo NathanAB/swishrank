@@ -69,8 +69,8 @@ const chart: ChartIn | null = view.series.length
 // A rookie short of the minutes to be rated has games but no rating after any of them.
 const rated = games.some((g) => g.after !== null);
 const docTitle = R.kind === "ranked"
-  ? `${view.name} NBA player rating & impact (#${R.rank})`
-  : `${view.name} NBA player rating & career impact`;
+  ? `${view.name} NBA player rating (#${R.rank})`
+  : `${view.name} NBA player rating`;
 const description = R.kind === "ranked"
   ? `${view.name}${team ? ` of the ${team.name}` : ""} adds ${num(R.total)} rating points a game over a replacement-level player, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
   : view.now

@@ -143,7 +143,7 @@ const rss = new URL(withBase("/rss.xml"), Astro.site).href;
         <a class="foot-link" href={href({ kind: "compare" })}>Compare players</a>
         <a class="foot-link" href={href({ kind: "record" })}>Track record</a>
         <a class="foot-link" href={href({ kind: "injury-report" })}>Injury report</a>
-        <a class="foot-link" href={href({ kind: "data" })}>Open data & RSS</a>
+        <a class="foot-link" href={href({ kind: "data" })}>Data and feeds</a>
         <a class="foot-link" href={href({ kind: "about" })}>How it works</a>
       </div>
     </footer>
@@ -151,6 +151,23 @@ const rss = new URL(withBase("/rss.xml"), Astro.site).href;
     <script>
       import "../scripts/highlight.ts";
       import "../scripts/local-time.ts";
+
+      const nav = document.querySelector<HTMLElement>("nav.nav");
+      if (nav) {
+        const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+        const syncFade = () => {
+          const left = nav.scrollLeft > 4;
+          const right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4;
+          nav.classList.toggle("fade-l", left);
+          nav.classList.toggle("fade-r", right);
+        };
+        if (active && nav.scrollWidth > nav.clientWidth + 2) {
+          active.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" as ScrollBehavior });
+        }
+        syncFade();
+        nav.addEventListener("scroll", syncFade, { passive: true });
+        window.addEventListener("resize", syncFade, { passive: true });
+      }
     </script>
   </body>
 </html>
@@ -174,6 +191,9 @@ const rss = new URL(withBase("/rss.xml"), Astro.site).href;
   /* On a screen too narrow for every item the row scrolls inside itself, never the page. It reaches 1px
      past the bar onto its rule, so the scroller does not clip the accent line that marks the page. */
   .nav { flex: 1 1 auto; display: flex; gap: 22px; font-size: 14px; height: calc(100% + 1px); margin-bottom: -1px; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+  .nav.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .nav.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+  .nav.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
   .nav a { position: relative; flex: none; display: flex; align-items: center; color: var(--muted); transition: color 150ms ease; }
   .nav a:hover { color: var(--text); }
   .nav a[aria-current="page"] { color: var(--text); }
@@ -229,7 +249,7 @@ const rss = new URL(withBase("/rss.xml"), Astro.site).href;
     .bar-in { height: auto; flex-wrap: wrap; gap: 0; }
     .brand { align-self: auto; height: 42px; order: 1; }
     .jump { order: 2; margin-left: auto; }
-    .nav { order: 3; flex: 0 0 100%; height: 41px; gap: 12px; justify-content: space-between; font-size: 14px; }
+    .nav { order: 3; flex: 0 0 100%; height: 41px; gap: 14px; font-size: 14px; }
     .nav a:first-child { margin-left: 0; }
   }
   @media (max-width: 399px) {

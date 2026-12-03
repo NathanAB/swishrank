@@ -139,10 +139,10 @@ if (root) {
 
     const W = 960;
     const H = 360;
-    const padL = 46;
+    const padL = 50;
     const padR = 18;
     const padT = 16;
-    const padB = 28;
+    const padB = 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -173,7 +173,7 @@ if (root) {
     for (const t of yTicks) {
       const y = yOf(t);
       addSvg("line", { x1: padL, y1: y.toFixed(1), x2: W - padR, y2: y.toFixed(1), stroke: t === 0 ? "#444444" : "#2a2a2a", "stroke-width": 1 });
-      addSvg("text", { x: padL - 8, y: (y + 4).toFixed(1), fill: "#999999", "font-size": 11, "text-anchor": "end" }, fmtVal(t));
+      addSvg("text", { x: padL - 10, y: (y + 4).toFixed(1), fill: "#999999", "font-size": 13, "text-anchor": "end" }, fmtVal(t));
     }
 
     // Season dividers & x-axis labels
@@ -186,7 +186,7 @@ if (root) {
         addSvg("line", { x1: x.toFixed(1), y1: padT, x2: x.toFixed(1), y2: H - padB, stroke: "#242424", "stroke-width": 1, "stroke-dasharray": "2 4" });
       }
       if (idx % step === 0 || idx === visSeasons.length - 1) {
-        addSvg("text", { x: Math.min(W - padR - 20, Math.max(padL + 18, x)).toFixed(1), y: H - 6, fill: "#999999", "font-size": 11, "text-anchor": "middle" }, s.label);
+        addSvg("text", { x: Math.min(W - padR - 24, Math.max(padL + 22, x)).toFixed(1), y: H - 6, fill: "#999999", "font-size": 13, "text-anchor": "middle" }, s.label);
       }
     });
 
@@ -195,7 +195,7 @@ if (root) {
       let seg: string[] = [];
       const flush = () => {
         if (seg.length >= 2) {
-          addSvg("polyline", { points: seg.join(" "), fill: "none", stroke: s.color, "stroke-width": 2.4, "stroke-linejoin": "round", "stroke-linecap": "round" });
+          addSvg("polyline", { points: seg.join(" "), fill: "none", stroke: s.color, "stroke-width": 2.6, "stroke-linejoin": "round", "stroke-linecap": "round" });
         }
         seg = [];
       };
@@ -282,16 +282,16 @@ if (root) {
       lowerBetter?: boolean;
     };
     const rows: RowDef[] = [
-      { label: "Current rank", values: selected.map((p) => p.rank), format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
-      { label: "Value a game (VORP)", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
+      { label: "Rank", values: selected.map((p) => p.rank), format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
+      { label: "Value a game", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
       { label: "Rating per 48", values: selected.map((p) => p.value), format: (p) => fmtSigned(p.value) },
-      { label: "Box score part", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
-      { label: "Plus-minus part", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
-      { label: "Team results part", values: selected.map((p) => p.games), format: (p) => fmtSigned(p.games) },
-      { label: "Career high (value/g)", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
+      { label: "Box score", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
+      { label: "Plus-minus", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
+      { label: "Team results", values: selected.map((p) => p.games), format: (p) => fmtSigned(p.games) },
+      { label: "Career high (value a game)", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
       { label: "Career high (per 48)", values: selected.map((p) => p.peakValue), format: (p) => (p.peakValue !== null ? `${fmtSigned(p.peakValue)}${p.peakDay ? ` · ${fmtDate(p.peakDay)}` : ""}` : "—") },
-      { label: "Expected minutes", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },
-      { label: "Team drop without him", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} Elo` : "—") },
+      { label: "Minutes", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },
+      { label: "Team impact", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} Elo` : "—") },
     ];
 
     const table = document.createElement("table");
@@ -300,7 +300,7 @@ if (root) {
     const hr = document.createElement("tr");
     const th0 = document.createElement("th");
     th0.scope = "col";
-    th0.textContent = "Metric";
+    th0.textContent = "Stat";
     hr.append(th0);
     selected.forEach((p, idx) => {
       const th = document.createElement("th");

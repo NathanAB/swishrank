@@ -243,10 +243,10 @@ function statBox(label: string, value: string, sub: string, accent = false, valu
 
 function todayCard(): El {
   const slate = todaySlate();
-  const title = slate.day ? `NBA Predictions · ${shortDay(slate.day)}` : "NBA Predictions Today";
+  const title = slate.day ? `NBA Games · ${shortDay(slate.day)}` : "Today's NBA Games";
   const sub = slate.games.length
     ? `${slate.games.length} games · Lineup-adjusted Elo${slate.latestReport ? ` · Injury report ${reportClock(slate.latestReport)}` : ""}`
-    : "Live NBA win probabilities and injury-report swings";
+    : "Daily NBA win chances and injury-report updates";
   const shown = slate.games.slice(0, 4);
   return frame(
     title,
@@ -293,7 +293,7 @@ function todayCard(): El {
           h(
             "div",
             { style: { display: "flex", justifyContent: "flex-end", width: 165, fontSize: 18, fontWeight: 600, color: shiftTxt ? token("--accent") : token("--muted") } },
-            shiftTxt || "Even lineups",
+            shiftTxt || "—",
           ),
         );
       }),
@@ -313,7 +313,7 @@ function oddsCard(season: SeasonView): El {
   const top = rows[0];
   const maxVal = Math.max(1, ...rows.map((r) => r.title));
   return frame(
-    `${season.label} NBA Title & Playoff Odds`,
+    `${season.label} NBA Playoff and Title Odds`,
     top ? `The ${m.data.teams[top.abbr].short} lead the title race at ${oddsPct(top.title)} across 20,000 simulated seasons.` : "20,000 simulated seasons",
     "swishrank.com/odds",
     h(
@@ -372,8 +372,8 @@ function playersCard(): El {
 function compareCard(): El {
   const dir = playerDirectory().slice(0, 2);
   return frame(
-    "Compare Any NBA Players",
-    "Overlay career rating-per-48 and value-a-game curves since 2015–16.",
+    "Compare NBA Players",
+    "Put career rating per 48 and value a game side by side since 2015–16.",
     "swishrank.com/players/compare",
     h(
       "div",
@@ -382,7 +382,7 @@ function compareCard(): El {
         statBox(
           `#${p.rank} · ${p.teamShort}`,
           p.name,
-          `Value/g: ${Math.round(p.total)} · Per 48: ${signed(Math.round(p.value))}`,
+          `Value a game: ${Math.round(p.total)} · Per 48: ${signed(Math.round(p.value))}`,
           idx === 0,
           36,
         ),
@@ -395,8 +395,8 @@ function injuryCard(): El {
   const r = injuryRecord();
   const played = (t: { listed: number; played: number }) => pctTenth(share(t));
   return frame(
-    "NBA Injury Report Play Rates",
-    `How often each status actually plays (${int(r.games)} games since ${r.since.replace("-", "–")}) + live tonight's impact.`,
+    "The NBA Injury Report",
+    `How often each status plays across ${int(r.games)} games since ${r.since.replace("-", "–")}.`,
     "swishrank.com/injury-report",
     h(
       "div",
@@ -412,8 +412,8 @@ function injuryCard(): El {
 function recordCard(): El {
   const rec = allTrackRecord();
   return frame(
-    "NBA Prediction Accuracy & Track Record",
-    `Every pre-game win probability scored across ${int(rec.all.games)} games since 2015–16.`,
+    "SwishRank Track Record",
+    `Every pre-game win chance scored across ${int(rec.all.games)} games since 2015–16.`,
     "swishrank.com/record",
     h(
       "div",
@@ -430,8 +430,8 @@ function lotteryCard(season: SeasonView): El {
   const year = 2000 + Number(season.id.slice(5));
   const rows = board.projected.slice(0, 6);
   return frame(
-    `${year} NBA Draft Lottery Simulator & Odds`,
-    "Official NBA ping-pong ball odds + SwishRank 20,000-season projected standings.",
+    `${year} NBA Draft Lottery`,
+    "Official NBA lottery odds on 20,000-season projected standings.",
     "swishrank.com/lottery",
     h(
       "div",
@@ -483,9 +483,9 @@ function scheduleCard(season: SeasonView): El {
 
   return frame(
     `${season.label} NBA Strength of Schedule`,
-    "Remaining path difficulty adjusted for opponent Elo, venue, and back-to-backs.",
+    "Remaining games adjusted for opponent rating, home court and rest.",
     "swishrank.com/schedule",
-    h("div", { style: { display: "flex", gap: 24, marginTop: 32 } }, col("Hardest remaining", hard, true), col("Easiest remaining", easy, false)),
+    h("div", { style: { display: "flex", gap: 24, marginTop: 32 } }, col("Hardest left", hard, true), col("Easiest left", easy, false)),
   );
 }
 

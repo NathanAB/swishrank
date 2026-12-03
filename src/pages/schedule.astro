@@ -1,7 +1,6 @@
 ---
 // Remaining and played NBA Strength of Schedule (src/lib/sos.ts): ranks all 30 teams by venue- and rest-adjusted
-// opponent Elo, with Home/Away splits, remaining back-to-backs, games vs. top-10/bottom-10 opponents, and each
-// team's next five matchups.
+// opponent Elo, with Home/Away splits, remaining back-to-backs, games vs. top-10 opponents, and next five matchups.
 import Panel from "../components/Panel.astro";
 import Segmented from "../components/Segmented.astro";
 import Base from "../layouts/Base.astro";
@@ -18,8 +17,6 @@ const sos = scheduleStrength();
 const heading = `${season.label} NBA strength of schedule`;
 const hardest = sos.rows[0];
 const easiest = sos.rows.at(-1);
-const hardestPlayed = [...sos.rows].filter((r) => r.playedOppElo !== null).sort((a, b) => b.playedOppElo! - a.playedOppElo!)[0];
-const mostB2b = [...sos.rows].sort((a, b) => b.remainingB2b - a.remainingB2b || a.rank - b.rank)[0];
 
 const description = scheduleDescription(
   season,
@@ -27,15 +24,14 @@ const description = scheduleDescription(
   easiest ? team(season, easiest.abbr).short : undefined,
 );
 
-const diffs = sos.rows.map((r) => r.remainingDifficulty).filter((x): x is number => x !== null);
-const minDiff = diffs.length ? Math.min(...diffs) : 950;
-const maxDiff = diffs.length ? Math.max(...diffs) : 1050;
-const span = Math.max(1, maxDiff - minDiff);
-const barWidth = (v: number | null) => (v === null ? 0 : Math.max(6, ((v - minDiff) / span) * 100));
+const leadSentence =
+  hardest && easiest && hardest.remainingDifficulty !== null && easiest.remainingDifficulty !== null
+    ? `The ${team(season, hardest.abbr).short} have the hardest schedule left (${rating(hardest.remainingDifficulty)}). The ${team(season, easiest.abbr).short} have the easiest (${rating(easiest.remainingDifficulty)}).`
+    : null;
 
 const sharePayload = {
   title: `${season.label} NBA Remaining Strength of Schedule`,
-  subtitle: "Venue- & back-to-back-adjusted opponent Elo · Hardest to easiest remaining",
+  subtitle: "Opponent Elo adjusted for home court and back-to-backs · Hardest to easiest",
   rows: [
     ...sos.rows.slice(0, 6).map((r) => ({
       left: `#${r.rank} Hardest · ${team(season, r.abbr).name}`,
@@ -59,7 +55,7 @@ const sharePayload = {
 
 <Base title={heading} docTitle={scheduleTitle(season)} description={description} route={{ kind: "schedule" }} ownHeading>
   <div class="sos" data-sos>
-    <Panel level={1} title={heading} meta={`Avg ${Math.round(sos.avgRemaining)} games remaining`}>
+    <Panel level={1} title={heading} meta={`Avg ${Math.round(sos.avgRemaining)} games left`}>
       <div slot="aside" class="controls">
         <div data-sos-conf>
           <Segmented
@@ -74,40 +70,7 @@ const sharePayload = {
         <button type="button" class="btn" data-sos-png>Save PNG</button>
       </div>
 
-      <p class="lede">
-        Every NBA team's remaining regular-season path ranked from hardest (#1) to easiest (#{sos.rows.length}), combining opponent Elo ratings, home/away court advantage, and remaining back-to-backs.
-      </p>
-
-      <dl class="figs" aria-label="Schedule highlights">
-        {hardest && (
-          <div>
-            <dt>Hardest remaining</dt>
-            <dd><a class="u" href={href({ kind: "team", season, abbr: hardest.abbr })}>{team(season, hardest.abbr).name}</a></dd>
-            <dd class="sub num accent">{hardest.remainingDifficulty !== null ? `${rating(hardest.remainingDifficulty)} path Elo` : ""} · {hardest.remainingHome}H/{hardest.remainingAway}A</dd>
-          </div>
-        )}
-        {easiest && (
-          <div>
-            <dt>Easiest remaining</dt>
-            <dd><a class="u" href={href({ kind: "team", season, abbr: easiest.abbr })}>{team(season, easiest.abbr).name}</a></dd>
-            <dd class="sub num">{easiest.remainingDifficulty !== null ? `${rating(easiest.remainingDifficulty)} path Elo` : ""} · {easiest.remainingHome}H/{easiest.remainingAway}A</dd>
-          </div>
-        )}
-        {hardestPlayed && hardestPlayed.playedOppElo !== null && (
-          <div>
-            <dt>Hardest played so far</dt>
-            <dd><a class="u" href={href({ kind: "team", season, abbr: hardestPlayed.abbr })}>{team(season, hardestPlayed.abbr).name}</a></dd>
-            <dd class="sub num">{rating(hardestPlayed.playedOppElo)} avg opp Elo ({hardestPlayed.playedGames} GP)</dd>
-          </div>
-        )}
-        {mostB2b && (
-          <div>
-            <dt>Most back-to-backs left</dt>
-            <dd><a class="u" href={href({ kind: "team", season, abbr: mostB2b.abbr })}>{team(season, mostB2b.abbr).name}</a></dd>
-            <dd class="sub num">{mostB2b.remainingB2b} B2Bs in {mostB2b.remainingGames} games</dd>
-          </div>
-        )}
-      </dl>
+      {leadSentence && <p class="lead">{leadSentence}</p>}
 
       <div class="wide">
         <table class="ruled sos-tbl" data-sos-table>
@@ -115,21 +78,18 @@ const sharePayload = {
             <tr>
               <th scope="col" class="c">#</th>
               <th scope="col">Team</th>
-              <th scope="col" class="r"><button type="button" data-sort="diff" aria-sort="descending">Remaining SOS</button></th>
+              <th scope="col" class="r"><button type="button" data-sort="diff" aria-sort="descending">Remaining</button></th>
               <th scope="col" class="r"><button type="button" data-sort="winpct">Avg W%</button></th>
-              <th scope="col" class="r"><button type="button" data-sort="played">Played SOS</button></th>
-              <th scope="col" class="r"><button type="button" data-sort="rem">Left</button></th>
+              <th scope="col" class="r"><button type="button" data-sort="played">Played</button></th>
               <th scope="col" class="r"><button type="button" data-sort="away">H / A</button></th>
               <th scope="col" class="r"><button type="button" data-sort="b2b">B2Bs</button></th>
               <th scope="col" class="r"><button type="button" data-sort="top10">Top 10</button></th>
-              <th scope="col" class="r"><button type="button" data-sort="bot10">Bot 10</button></th>
-              <th scope="col">Next 5 games</th>
+              <th scope="col">Next 5</th>
             </tr>
           </thead>
           <tbody data-sos-body>
             {sos.rows.map((r) => {
               const t = team(season, r.abbr);
-              const tint = lineColor(t);
               const [W, L] = standingsRecord(m, r.abbr);
               return (
                 <tr
@@ -137,44 +97,37 @@ const sharePayload = {
                   data-diff={(r.remainingDifficulty ?? 0).toFixed(2)}
                   data-winpct={(r.avgTeamWinPct ?? 0.5).toFixed(4)}
                   data-played={(r.playedOppElo ?? 0).toFixed(2)}
-                  data-rem={r.remainingGames}
                   data-away={r.remainingAway}
                   data-b2b={r.remainingB2b}
                   data-top10={r.vsTop10}
-                  data-bot10={r.vsBottom10}
                 >
                   <td class="c num muted" data-rank>{r.rank}</td>
                   <th scope="row" class="who">
-                    <i class="dot" style={`background: ${tint}`} aria-hidden="true"></i>
                     <a href={href({ kind: "team", season, abbr: r.abbr })}>{t.short}</a>
                     <span class="rec num">{record(W, L)}</span>
                   </th>
-                  <td class="r num diff-cell">
-                    <span class="dbar" aria-hidden="true"><i style={`width: ${barWidth(r.remainingDifficulty).toFixed(1)}%`}></i></span>
-                    <strong>{r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}</strong>
-                  </td>
+                  <td class="r num strong">{r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}</td>
                   <td class="r num">{r.avgTeamWinPct !== null ? pctTenth(r.avgTeamWinPct) : "—"}</td>
                   <td class="r num muted">{r.playedOppElo !== null ? rating(r.playedOppElo) : "—"}</td>
-                  <td class="r num">{r.remainingGames}</td>
                   <td class="r num muted">{r.remainingHome} / {r.remainingAway}</td>
                   <td class="r num">{r.remainingB2b}</td>
                   <td class="r num">{r.vsTop10}</td>
-                  <td class="r num muted">{r.vsBottom10}</td>
-                  <td class="next5">
-                    {r.next5.map((n) => {
+                  <td class="next5 num">
+                    {r.next5.map((n, j) => {
                       const oppTeam = team(season, n.opp);
-                      const oppTint = lineColor(oppTeam);
                       const prefix = n.neutral ? "vs " : n.home ? "" : "@";
                       const link = n.game ? href({ kind: "game", season, game: n.game }) : href({ kind: "team", season, abbr: n.opp });
                       return (
-                        <a
-                          class:list={["npill", { hard: n.oppRank <= 10, easy: n.oppRank >= m.abbrs.length - 9 }]}
-                          href={link}
-                          title={`${prefix}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} Elo)${n.b2b ? " · Back-to-back" : ""}`}
-                        >
-                          <i class="ndot" style={`background: ${oppTint}`} aria-hidden="true"></i>
-                          <span>{prefix}{n.opp}</span>
-                        </a>
+                        <>
+                          {j > 0 && <span class="sep" aria-hidden="true">·</span>}
+                          <a
+                            class:list={["opp", { hard: n.oppRank <= 10, easy: n.oppRank >= m.abbrs.length - 9 }]}
+                            href={link}
+                            title={`${prefix}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} Elo)${n.b2b ? " · Back-to-back" : ""}`}
+                          >
+                            {prefix}{n.opp}
+                          </a>
+                        </>
                       );
                     })}
                   </td>
@@ -185,7 +138,7 @@ const sharePayload = {
         </table>
       </div>
       <p class="note">
-        Remaining SOS is the average of (opponent Elo − home/rest edge) across remaining scheduled games: road games and back-to-backs raise difficulty, home games lower it. Avg W% is what an average 1000-rated team would expect to win against that schedule.
+        Remaining is the average opponent Elo left, adjusted for home court and back-to-backs. Avg W% is what a 1000-rated team would expect to win against those games. Bold opponents in Next 5 are top-10 teams.
       </p>
     </Panel>
   </div>
@@ -276,18 +229,10 @@ const sharePayload = {
     transition: color 120ms ease, border-color 120ms ease;
   }
   .btn:hover { color: var(--text); border-color: var(--control); }
-  .lede { font-size: 15px; line-height: 22px; color: var(--muted); }
-  .u { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .u:hover { text-decoration-color: var(--text); }
-
-  .figs { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 16px 0; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
-  .figs dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
-  .figs dd { font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.015em; }
-  .figs .sub { margin-top: 2px; font-size: var(--fs-small); line-height: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
-  .figs .sub.accent { color: var(--accent); font-weight: 500; }
+  .lead { margin: -4px 0 16px; font-size: 16px; line-height: 1.45; color: var(--text); }
 
   .wide { overflow-x: auto; }
-  .sos-tbl th, .sos-tbl td { height: 38px; padding: 0 12px 0 0; }
+  .sos-tbl th, .sos-tbl td { height: 38px; padding: 0 14px 0 0; }
   .sos-tbl th:last-child, .sos-tbl td:last-child { padding-right: 0; }
   .sos-tbl tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
   .sos-tbl tbody tr:last-child th { border-bottom: 0; }
@@ -300,26 +245,18 @@ const sharePayload = {
   .c { text-align: center; width: 32px; }
   .r { text-align: right; }
   .muted { color: var(--muted); }
-  .who { display: flex; align-items: center; gap: 8px; }
+  .strong { color: var(--text); font-weight: 600; }
+  .who { display: flex; align-items: baseline; gap: 8px; }
   .who a { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .who a:hover { text-decoration-color: var(--text); }
   .rec { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
 
-  .diff-cell { color: var(--text); white-space: nowrap; }
-  .dbar { display: inline-block; vertical-align: middle; width: 52px; height: 6px; margin-right: 8px; border-radius: 3px; background: var(--grid); overflow: hidden; }
-  .dbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .next5 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); white-space: nowrap; }
+  .sep { color: var(--control); }
+  .opp { color: var(--muted); transition: color 120ms ease; }
+  .opp.hard { color: var(--text); font-weight: 600; }
+  .opp.easy { color: color-mix(in oklab, var(--muted) 72%, var(--surface)); }
+  .opp:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
-  .next5 { display: flex; align-items: center; gap: 5px; padding-top: 6px; padding-bottom: 6px; }
-  .npill {
-    display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px;
-    border: 1px solid var(--border); background: var(--raised); color: var(--text);
-    font-size: var(--fs-tiny); line-height: 16px; transition: border-color 120ms ease;
-  }
-  .npill:hover { border-color: var(--text); }
-  .npill.hard { border-color: color-mix(in oklab, var(--accent) 55%, var(--border)); }
-  .npill.easy { color: var(--muted); }
-  .ndot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
-  @media (max-width: 640px) {
-    .dbar { display: none; }
-  }
+  .note { margin-top: 14px; font-size: var(--fs-small); color: var(--muted); }
 </style>

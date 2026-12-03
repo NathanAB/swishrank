@@ -31,10 +31,10 @@ export const GET: APIRoute = ({ site }) => {
       .join(" · ");
     const topInj = slate.injuries[0];
     const injLine = topInj
-      ? ` Top injury watch: ${topInj.name} (${topInj.teamShort}, ${topInj.status}) swings ${topInj.gameLabel} by ${topInj.winSwingPct.toFixed(1)}% win probability.`
+      ? ` Biggest injury swing: ${topInj.name} (${topInj.teamShort}, ${topInj.status}) moves ${topInj.gameLabel} by ${topInj.winSwingPct.toFixed(1)}%.`
       : "";
     items.push({
-      title: `NBA Predictions for ${longDay(slate.day)} (${slate.games.length} games)`,
+      title: `NBA win chances for ${longDay(slate.day)} (${slate.games.length} games)`,
       link: `${base}/today/`,
       guid: `${base}/today/#${slate.day}`,
       description: `${summary}.${injLine}`,
@@ -43,10 +43,10 @@ export const GET: APIRoute = ({ site }) => {
 
   const top3Teams = m.order.slice(0, 3).map((a, i) => `#${i + 1} ${m.data.teams[a].short} (${rating(m.r[a])})`).join(", ");
   items.push({
-    title: `${season.label} NBA Elo Power Rankings · ${TODAY}`,
+    title: `${season.label} NBA Elo ratings · ${TODAY}`,
     link: `${base}/`,
     guid: `${base}/#ratings-${TODAY}`,
-    description: `${finding ? `${finding} ` : ""}Current top 3: ${top3Teams}.`,
+    description: `${finding ? `${finding} ` : ""}Top 3: ${top3Teams}.`,
   });
 
   if (odds) {
@@ -56,20 +56,20 @@ export const GET: APIRoute = ({ site }) => {
       .map((a) => `${m.data.teams[a].short} ${oddsPct(odds.teams[a].title)}`)
       .join(", ");
     items.push({
-      title: `${season.label} NBA Title & Playoff Odds · ${TODAY}`,
+      title: `${season.label} NBA playoff and title odds · ${TODAY}`,
       link: `${base}/odds/`,
       guid: `${base}/odds/#${TODAY}`,
-      description: `Top title favorites from 20,000 simulated seasons: ${titleTop}.`,
+      description: `Title favorites across 20,000 simulated seasons: ${titleTop}.`,
     });
   }
 
   if (dir.length >= 5) {
     const topPlayers = dir.slice(0, 5).map((p) => `#${p.rank} ${p.name} (${p.teamShort}, ${Math.round(p.total)})`).join(", ");
     items.push({
-      title: `Best NBA Players Right Now · ${TODAY}`,
+      title: `NBA player ratings · ${TODAY}`,
       link: `${base}/players/`,
       guid: `${base}/players/#${TODAY}`,
-      description: `Top 5 NBA players by value a game over replacement: ${topPlayers}.`,
+      description: `Top 5 by value a game over replacement: ${topPlayers}.`,
     });
   }
 
@@ -77,20 +77,20 @@ export const GET: APIRoute = ({ site }) => {
     const hard = sos.rows[0];
     const easy = sos.rows.at(-1)!;
     items.push({
-      title: `${season.label} NBA Remaining Strength of Schedule · ${TODAY}`,
+      title: `${season.label} NBA strength of schedule · ${TODAY}`,
       link: `${base}/schedule/`,
       guid: `${base}/schedule/#${TODAY}`,
-      description: `Hardest remaining schedule: ${m.data.teams[hard.abbr].name} (${hard.remainingDifficulty ? rating(hard.remainingDifficulty) : ""} path Elo). Easiest remaining: ${m.data.teams[easy.abbr].name} (${easy.remainingDifficulty ? rating(easy.remainingDifficulty) : ""} path Elo).`,
+      description: `Hardest schedule left: ${m.data.teams[hard.abbr].name} (${hard.remainingDifficulty ? rating(hard.remainingDifficulty) : ""}). Easiest left: ${m.data.teams[easy.abbr].name} (${easy.remainingDifficulty ? rating(easy.remainingDifficulty) : ""}).`,
     });
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>SwishRank · NBA Elo Ratings, Predictions &amp; Odds</title>
+    <title>SwishRank · NBA ratings, predictions and odds</title>
     <link>${base}/</link>
     <atom:link href="${base}/rss.xml" rel="self" type="application/rss+xml" />
-    <description>Lineup-adjusted NBA Elo ratings, daily game predictions, live injury-report swings, playoff odds, and player rankings.</description>
+    <description>NBA Elo ratings adjusted for who plays, daily win chances, injury-report swings, playoff odds and player ratings.</description>
     <language>en-us</language>
     <lastBuildDate>${pubDate}</lastBuildDate>
 ${items

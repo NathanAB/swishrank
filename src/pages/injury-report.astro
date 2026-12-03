@@ -39,13 +39,12 @@ const description = injuryReportDescription(
 );
 const live = r.seasons.find((s) => s.id === current.id);
 const statusTone = (s: ActiveStatus) => (s === "Out" || s === "Doubtful" ? "out" : s === "Questionable" ? "warn" : "ok");
-const liveTop = slate.injuries.slice(0, 24);
-const liveMaxSwing = Math.max(1, ...liveTop.map((x) => x.winSwingPct));
+const liveTop = slate.injuries.slice(0, 10);
 ---
 
 <Base title="NBA injury report" docTitle={INJURY_REPORT_TITLE} description={description} route={{ kind: "injury-report" }} ownHeading>
   <div class="injuries">
-    <Panel level={1} title="NBA injury report: live impact & historical play rates" meta={slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : undefined}>
+    <Panel level={1} title="The NBA injury report" meta={slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : undefined}>
       <p class="lede">How often does a player listed on the NBA's injury report play that night? Over {int(r.games)} games since {since}, a player listed Questionable played {played(Questionable)} of the time.{most && <> {playerLink(most.athlete) ? <a class="who-inline" href={playerLink(most.athlete)}>{name(most.athlete)}</a> : name(most.athlete)} was listed Questionable {int(most.questionable.listed)} times, the most of anyone, and played in {int(most.questionable.played)}.</>}</p>
       <dl class="figs">
         {figs.map((f) => (
@@ -59,21 +58,20 @@ const liveMaxSwing = Math.max(1, ...liveTop.map((x) => x.winSwingPct));
     </Panel>
 
     {liveTop.length > 0 && slate.day && (
-      <Panel title={`On the ${shortDay(slate.day)} NBA injury report`} meta={slate.latestReport ? `NBA report, ${reportClock(slate.latestReport)}` : undefined}>
+      <Panel title={`On the ${shortDay(slate.day)} injury report`} meta={slate.latestReport ? reportClock(slate.latestReport) : undefined}>
         <div slot="aside">
-          <a class="who-inline" href={href({ kind: "today" })}>Full slate & predictions →</a>
+          <a class="who-inline" href={href({ kind: "today" })}>Today's games →</a>
         </div>
-        <p class="key">Biggest needle-movers on the latest official NBA injury report for {shortDay(slate.day)}, ranked by exact win-probability swing if the player plays vs. sits. Refreshed every 30 minutes on game days.</p>
+        <p class="key">Players listed for {shortDay(slate.day)}, ordered by how much their status moves the game.</p>
         <div class="wide">
           <table class="ruled live-tbl">
             <thead>
               <tr>
                 <th scope="col">Player</th>
                 <th scope="col">Status</th>
+                <th scope="col" class="n">Win swing</th>
                 <th scope="col">Game</th>
-                <th scope="col" class="n">Win % swing</th>
-                <th scope="col" class="n">In / Out</th>
-                <th scope="col" class="n">Career Q play rate</th>
+                <th scope="col" class="n">Career Q</th>
               </tr>
             </thead>
             <tbody>
@@ -81,19 +79,14 @@ const liveMaxSwing = Math.max(1, ...liveTop.map((x) => x.winSwingPct));
                 <tr>
                   <th scope="row">
                     <span class="live-who">
-                      <i class="dot" style={`background: ${inj.teamTint}`} aria-hidden="true"></i>
                       {inj.link ? <a href={inj.link}>{inj.name}</a> : <span>{inj.name}</span>}
                       <span class="live-tm">{inj.teamShort}</span>
                     </span>
                   </th>
-                  <td><span class:list={["pill", statusTone(inj.status)]}>{inj.status}</span></td>
+                  <td><span class:list={["st-label", statusTone(inj.status)]}>{inj.status}</span></td>
+                  <td class="n v" title={`${pct(inj.winIfIn)} if in · ${pct(inj.winIfOut)} if out`}>{inj.winSwingPct.toFixed(1)}%</td>
                   <td><a class="who-inline" href={inj.gameHref}>{inj.gameLabel}</a></td>
-                  <td class="n v">
-                    <span class="sbar" aria-hidden="true"><i style={`width: ${((inj.winSwingPct / liveMaxSwing) * 100).toFixed(1)}%`}></i></span>
-                    {inj.winSwingPct.toFixed(1)}%
-                  </td>
-                  <td class="n">{pct(inj.winIfIn)} / {pct(inj.winIfOut)}</td>
-                  <td class="n">{inj.histQuestionable ? `${played(inj.histQuestionable)} (${inj.histQuestionable.played}/${inj.histQuestionable.listed})` : "—"}</td>
+                  <td class="n">{inj.histQuestionable && inj.histQuestionable.listed >= 5 ? played(inj.histQuestionable) : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -264,20 +257,19 @@ const liveMaxSwing = Math.max(1, ...liveTop.map((x) => x.winSwingPct));
   .bar { position: relative; display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--grid); }
   .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
   .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); }
-  .live-who { display: inline-flex; align-items: center; gap: 8px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .live-who { display: inline-flex; align-items: baseline; gap: 8px; }
   .live-tm { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
-  .pill { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: var(--fs-tiny); font-weight: 600; background: var(--raised); border: 1px solid var(--border); }
-  .pill.out { color: var(--drop); border-color: color-mix(in oklab, var(--drop) 45%, var(--border)); }
-  .pill.warn { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
-  .pill.ok { color: var(--rise); border-color: color-mix(in oklab, var(--rise) 45%, var(--border)); }
-  .sbar { display: inline-block; vertical-align: middle; width: 48px; height: 6px; margin-right: 8px; border-radius: 3px; background: var(--grid); overflow: hidden; }
-  .sbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .st-label { font-size: var(--fs-small); font-weight: 600; }
+  .st-label.out { color: var(--drop); }
+  .st-label.warn { color: var(--accent); }
+  .st-label.ok { color: var(--rise); }
   @media (max-width: 640px) {
     .figs { gap: 12px 28px; }
     .figs dd { font-size: 22px; line-height: 26px; }
     thead th { white-space: normal; }
     th, td { padding-right: 8px; }
-    .sbar { display: none; }
+    .live-tbl tbody :is(th, td) { height: 46px; }
+    .live-who { display: grid; gap: 1px; line-height: 17px; }
+    .live-tm { font-size: var(--fs-tiny); line-height: 14px; }
   }
 </style>

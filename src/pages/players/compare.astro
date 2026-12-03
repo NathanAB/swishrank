@@ -6,7 +6,7 @@ import Panel from "../../components/Panel.astro";
 import Segmented from "../../components/Segmented.astro";
 import Base from "../../layouts/Base.astro";
 import { contentVersion } from "../../lib/chart.ts";
-import { dayWithYear, signed } from "../../lib/format.ts";
+import { dayWithYear, int, signed } from "../../lib/format.ts";
 import { COMPARE_DESCRIPTION, COMPARE_TITLE } from "../../lib/meta.ts";
 import { resolveCompared } from "../../lib/player-compare.ts";
 import { href, withBase } from "../../lib/routes.ts";
@@ -28,15 +28,12 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
   ownHeading
 >
   <div class="compare" data-compare data-src={src}>
-    <Panel level={1} title="Compare NBA players" meta={`${dataset.players.length} players since 2015–16`}>
+    <Panel level={1} title="Compare NBA players" meta={`${int(dataset.players.length)} players since 2015–16`}>
       <div slot="aside" class="actions">
+        <a class="back-link" href={href({ kind: "players" })}>All players</a>
         <button type="button" class="btn" data-cmp-copy>Copy link</button>
         <button type="button" class="btn" data-cmp-png>Save PNG</button>
       </div>
-
-      <p class="lede">
-        Overlay career trajectories, value over replacement, rating per 48, and box-score vs. plus-minus breakdowns for any two to four NBA players since 2015–16. <a class="u" href={href({ kind: "players" })}>Back to league player rankings</a>.
-      </p>
 
       <div class="picker">
         <div class="chips" data-cmp-chips>
@@ -50,14 +47,13 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
         </div>
         <div class="add-wrap">
           <label class="sr" for="cmp-search">Add a player to compare</label>
-          <input id="cmp-search" type="search" placeholder="Add a player to compare…" autocomplete="off" spellcheck="false" data-cmp-input />
+          <input id="cmp-search" type="search" placeholder="Add a player…" autocomplete="off" spellcheck="false" data-cmp-input />
           <div class="menu" data-cmp-menu hidden></div>
         </div>
       </div>
 
       {dataset.featured.length > 0 && (
-        <div class="presets" aria-label="Featured comparisons">
-          <span class="plbl">Popular:</span>
+        <div class="presets" aria-label="Popular comparisons">
           {dataset.featured.map((f) => (
             <button type="button" class="preset" data-cmp-preset={f.slugs.join(",")}>{f.label}</button>
           ))}
@@ -87,17 +83,17 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
       </div>
 
       <div class="chart-wrap" data-cmp-chart>
-        <p class="loading">Loading interactive comparison chart…</p>
+        <p class="loading">Loading comparison chart…</p>
         <div class="tip" data-cmp-tip hidden></div>
       </div>
     </Panel>
 
-    <Panel title="Head-to-head breakdown" meta="Leader in each row highlighted">
+    <Panel title="Side by side" meta="Leader in each row is bold">
       <div class="wide" data-cmp-table>
         <table class="ruled cmp-tbl">
           <thead>
             <tr>
-              <th scope="col">Metric</th>
+              <th scope="col">Stat</th>
               {initial.map((p, idx) => (
                 <th scope="col" class="r">
                   <span class="pcol">
@@ -110,11 +106,11 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Current rank</th>
+              <th scope="row">Rank</th>
               {initial.map((p) => <td class="r num">{p.rank ? `#${p.rank} of ${p.of}` : "Unranked"}</td>)}
             </tr>
             <tr>
-              <th scope="row">Value a game (VORP)</th>
+              <th scope="row">Value a game</th>
               {initial.map((p) => <td class="r num">{fmtVal(p.total)}</td>)}
             </tr>
             <tr>
@@ -122,15 +118,15 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
               {initial.map((p) => <td class="r num">{fmtSigned(p.value)}</td>)}
             </tr>
             <tr>
-              <th scope="row">Box score part</th>
+              <th scope="row">Box score</th>
               {initial.map((p) => <td class="r num">{fmtSigned(p.box)}</td>)}
             </tr>
             <tr>
-              <th scope="row">Plus-minus part</th>
+              <th scope="row">Plus-minus</th>
               {initial.map((p) => <td class="r num">{fmtSigned(p.onCourt)}</td>)}
             </tr>
             <tr>
-              <th scope="row">Career high (value/g)</th>
+              <th scope="row">Career high (value a game)</th>
               {initial.map((p) => <td class="r num">{p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${dayWithYear(p.peakTotalDay)}` : ""}` : "—"}</td>)}
             </tr>
             <tr>
@@ -150,18 +146,21 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
 
 <style>
   .compare { display: grid; gap: var(--gap); }
-  .actions { display: flex; gap: 8px; }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .back-link {
+    margin-right: 4px; font-size: var(--fs-small); color: var(--muted);
+    text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; white-space: nowrap;
+  }
+  .back-link:hover { color: var(--text); text-decoration-color: var(--text); }
   .btn {
     height: var(--control-h); padding: 0 11px; border: 1px solid var(--border); border-radius: 6px;
     background: var(--raised); color: var(--muted); font-size: var(--fs-small); font-weight: 500;
     transition: color 120ms ease, border-color 120ms ease;
   }
   .btn:hover { color: var(--text); border-color: var(--control); }
-  .lede { font-size: 15px; line-height: 22px; color: var(--muted); }
-  .u { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  .picker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .compare :global(.chip) {
     display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px;
@@ -175,7 +174,7 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
   .compare :global(.crm:disabled) { opacity: 0.3; cursor: default; }
   .compare :global(.dot) { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
 
-  .add-wrap { position: relative; flex: 1 1 240px; min-width: 220px; }
+  .add-wrap { position: relative; flex: 1 1 220px; min-width: 180px; }
   .add-wrap input {
     width: 100%; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px;
     background: var(--seg-track); color: var(--text); font: inherit; font-size: var(--fs-small);
@@ -196,16 +195,15 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
   .compare :global(.msub) { color: var(--muted); font-size: var(--fs-tiny); }
   .compare :global(.mempty) { padding: 10px; color: var(--muted); font-size: var(--fs-small); text-align: center; }
 
-  .presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; }
-  .plbl { font-size: var(--fs-small); color: var(--muted); }
+  .presets { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
   .preset {
-    padding: 4px 9px; border-radius: 4px; border: 1px solid var(--rule); background: var(--raised);
-    color: var(--muted); font-size: var(--fs-small); transition: color 120ms ease, border-color 120ms ease;
+    flex: none; padding: 4px 9px; border-radius: 4px; border: 1px solid var(--rule); background: var(--raised);
+    color: var(--muted); font-size: var(--fs-small); white-space: nowrap; transition: color 120ms ease, border-color 120ms ease;
   }
   .preset:hover { color: var(--text); border-color: var(--control); }
 
-  .chart-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; }
-  .chart-wrap { position: relative; margin-top: 14px; min-height: 220px; }
+  .chart-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+  .chart-wrap { position: relative; margin-top: 12px; min-height: 220px; }
   .compare :global(.cmp-svg) { width: 100%; height: auto; display: block; touch-action: pan-y; }
   .loading, .compare :global(.empty) { padding: 48px 16px; text-align: center; color: var(--muted); }
 

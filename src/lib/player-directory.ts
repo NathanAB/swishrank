@@ -150,14 +150,14 @@ export function buildSearchIndex(
   );
 
   const pages: SearchPage[] = [
-    { n: "Today's predictions & injury swings", d: "Slate", k: "today tonight predictions picks win probabilities injury impact", u: href({ kind: "today" }) },
-    { n: "NBA injury report", d: "Live + study", k: "injury report questionable doubtful out probable play rate", u: href({ kind: "injury-report" }) },
-    { n: "Draft lottery simulator", d: "Tool", k: "draft lottery simulator odds tankathon ping pong pick", u: href({ kind: "lottery" }) },
-    { n: "Strength of schedule", d: "Table", k: "strength of schedule sos remaining hardest easiest b2b", u: href({ kind: "schedule" }) },
-    { n: "Compare NBA players", d: "Tool", k: "compare players vs head to head career chart", u: href({ kind: "compare" }) },
-    { n: "Playoff & title odds", d: "Sim", k: "playoff odds title finals cutoffs standings", u: href({ kind: "odds", season }) },
-    { n: "Track record vs. Vegas", d: "Accuracy", k: "track record accuracy vegas log loss calibration upsets", u: href({ kind: "record" }) },
-    { n: "Open NBA data & RSS", d: "API", k: "open data api json rss feed llms", u: href({ kind: "data" }) },
+    { n: "Today's games and injuries", d: "Today", k: "today tonight predictions picks win probabilities injury impact", u: href({ kind: "today" }) },
+    { n: "NBA injury report", d: "Injuries", k: "injury report questionable doubtful out probable play rate", u: href({ kind: "injury-report" }) },
+    { n: "Draft lottery simulator", d: "Lottery", k: "draft lottery simulator odds tankathon ping pong pick", u: href({ kind: "lottery" }) },
+    { n: "Strength of schedule", d: "Schedule", k: "strength of schedule sos remaining hardest easiest b2b", u: href({ kind: "schedule" }) },
+    { n: "Compare NBA players", d: "Players", k: "compare players vs head to head career chart", u: href({ kind: "compare" }) },
+    { n: "Playoff and title odds", d: "Odds", k: "playoff odds title finals cutoffs standings", u: href({ kind: "odds", season }) },
+    { n: "Track record vs Vegas", d: "Record", k: "track record accuracy vegas log loss calibration upsets", u: href({ kind: "record" }) },
+    { n: "Data and feeds", d: "Data", k: "open data api json rss feed llms", u: href({ kind: "data" }) },
   ];
 
   return { teams: searchTeams, players: searchPlayers, games: searchGames, pages };

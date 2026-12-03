@@ -134,7 +134,7 @@ export const seasonRecordDescription = (label: string, games: string, won?: stri
 };
 
 /** The injury report page's document title, led by the words people search for. */
-export const INJURY_REPORT_TITLE = "NBA injury report today & how often Questionable players play";
+export const INJURY_REPORT_TITLE = "NBA injury report and how often Questionable players play";
 
 /** "How often an NBA player on the injury report plays that night … LeBron James was listed Questionable 177 times and played in 161.", with the figures the page shows. */
 export const injuryReportDescription = (
@@ -143,7 +143,7 @@ export const injuryReportDescription = (
   played: { probable: string; questionable: string; doubtful: string; out: string },
   most?: { name: string; listed: string; played: string },
 ) =>
-  `Live NBA injury report impact for tonight's slate plus how often each status actually plays over ${games} games since ${since}: Probable ${played.probable}, Questionable ${played.questionable}, Doubtful ${played.doubtful} and Out ${played.out}.${most ? ` ${most.name} was listed Questionable ${most.listed} times and played in ${most.played}.` : ""}`;
+  `Tonight's NBA injury report and how often each status plays over ${games} games since ${since}: Probable ${played.probable}, Questionable ${played.questionable}, Doubtful ${played.doubtful} and Out ${played.out}.${most ? ` ${most.name} was listed Questionable ${most.listed} times and played in ${most.played}.` : ""}`;
 
 /** "Every NBA player's rating since 2015–16 … Nikola Jokic is No. 1 at 99, as he has been since Mar 2023." */
 export const playersDescription = (since: string, lead: { name: string; total: string; from: string }) =>
@@ -151,35 +151,35 @@ export const playersDescription = (since: string, lead: { name: string; total: s
 
 /** Today's slate document title and description. */
 export const todayTitle = (dayLabel?: string | null) =>
-  dayLabel ? `NBA predictions, win probabilities & injury impact · ${dayLabel}` : "NBA predictions, win probabilities & injury impact today";
+  dayLabel ? `NBA game predictions and win chances · ${dayLabel}` : "NBA game predictions and win chances today";
 
 export const todayDescription = (count: number, dayLabel: string | null, topGame?: string, injuriesCount = 0) => {
-  if (!count || !dayLabel) return "Daily NBA game predictions, lineup-adjusted win probabilities, injury swings and playoff stakes from SwishRank's Elo model.";
-  const inj = injuriesCount > 0 ? ` ${injuriesCount} players tracked on the official NBA injury report with exact win-probability swings.` : "";
-  return `${count} NBA ${count === 1 ? "game" : "games"} on ${dayLabel}: live win probabilities, Elo gaps and lineup-adjusted injury impact${topGame ? `, led by ${topGame}` : ""}.${inj}`;
+  if (!count || !dayLabel) return "Daily NBA game predictions, lineup-adjusted win chances and injury report updates from SwishRank.";
+  const inj = injuriesCount > 0 ? ` ${injuriesCount} players listed on tonight's NBA injury report.` : "";
+  return `${count} NBA ${count === 1 ? "game" : "games"} on ${dayLabel}: lineup-adjusted win chances and injury report impact${topGame ? `, led by ${topGame}` : ""}.${inj}`;
 };
 
 /** Draft lottery simulator document title and description. */
-export const lotteryTitle = (season: Pick<SeasonView, "label">) => `NBA Draft Lottery simulator & odds ${season.label}`;
+export const lotteryTitle = (season: Pick<SeasonView, "label">) => `NBA Draft Lottery simulator and odds ${season.label}`;
 
 export const lotteryDescription = (season: Pick<SeasonView, "label">, topTeam?: string) =>
-  `Simulate the ${season.label} NBA Draft Lottery with official ping-pong ball odds, exact 1–14 pick probabilities, and SwishRank's 20,000-season projected standings.${topTeam ? ` ${topTeam} currently lead the lottery race.` : ""}`;
+  `Run the ${season.label} NBA Draft Lottery with official ping-pong ball odds and 1–14 pick probabilities from SwishRank's 20,000-season simulation.${topTeam ? ` The ${topTeam} lead the lottery order.` : ""}`;
 
 /** Strength of schedule document title and description. */
-export const scheduleTitle = (season: Pick<SeasonView, "label">) => `NBA strength of schedule ${season.label}: hardest & easiest remaining`;
+export const scheduleTitle = (season: Pick<SeasonView, "label">) => `NBA strength of schedule ${season.label}`;
 
 export const scheduleDescription = (season: Pick<SeasonView, "label">, hardest?: string, easiest?: string) =>
-  `Remaining and played NBA strength of schedule for all 30 teams in ${season.label}, adjusted for opponent Elo, home/away splits and back-to-backs.${hardest && easiest ? ` The ${hardest} face the toughest path left; the ${easiest} have the easiest.` : ""}`;
+  `Remaining and played NBA strength of schedule for all 30 teams in ${season.label}, adjusted for home court and back-to-backs.${hardest && easiest ? ` The ${hardest} have the hardest schedule left; the ${easiest} have the easiest.` : ""}`;
 
 /** Player comparison tool document title and description. */
-export const COMPARE_TITLE = "Compare NBA players: career rating curves & impact (2015–2027)";
+export const COMPARE_TITLE = "Compare NBA players since 2015–16";
 export const COMPARE_DESCRIPTION =
-  "Compare any two to four NBA players side by side since 2015–16: career rating-per-48 and value-over-replacement curves, box score vs. plus-minus breakdowns, and team impact.";
+  "Put up to four NBA players side by side since 2015–16: value over replacement, rating per 48, box score and plus-minus parts, and team impact.";
 
-/** Open data & feeds page title and description. */
-export const DATA_TITLE = "Open NBA data, JSON feeds & RSS";
+/** Open data and feeds page title and description. */
+export const DATA_TITLE = "NBA Elo data, JSON feeds and RSS";
 export const DATA_DESCRIPTION =
-  "Free, daily-updated NBA Elo ratings, game predictions, playoff odds, and strength of schedule JSON feeds and RSS from SwishRank.";
+  "Static JSON feeds and RSS for SwishRank's NBA Elo ratings, daily game chances, playoff odds and strength of schedule.";
 
 /** Optional page-specific entity metadata emitted alongside breadcrumbs as schema.org JSON-LD. */
 export type StructuredExtra = {

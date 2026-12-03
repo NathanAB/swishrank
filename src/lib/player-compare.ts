@@ -54,10 +54,10 @@ export type CompareDataset = {
 
 /** Well-known career rivalries to feature when both players are in the dataset (matched by normalized name). */
 const CLASSIC_DUELS: readonly [string, string, string][] = [
-  ["Nikola Jokic vs Giannis Antetokounmpo", "nikola jokic", "giannis antetokounmpo"],
-  ["Shai Gilgeous-Alexander vs Luka Doncic", "shai gilgeous-alexander", "luka doncic"],
-  ["LeBron James vs Stephen Curry", "lebron james", "stephen curry"],
-  ["Victor Wembanyama vs Anthony Edwards", "victor wembanyama", "anthony edwards"],
+  ["Jokic vs Giannis", "nikola jokic", "giannis antetokounmpo"],
+  ["SGA vs Luka", "shai gilgeous-alexander", "luka doncic"],
+  ["LeBron vs Curry", "lebron james", "stephen curry"],
+  ["Wembanyama vs Edwards", "victor wembanyama", "anthony edwards"],
 ];
 
 export const normText = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -157,10 +157,10 @@ export function buildCompareDataset(
   };
 
   if (players.length >= 2) {
-    addFeatured(`#1 vs #2: ${players[0].name.split(" ").at(-1)} vs ${players[1].name.split(" ").at(-1)}`, [players[0], players[1]]);
+    addFeatured(`${players[0].name.split(" ").at(-1)} vs ${players[1].name.split(" ").at(-1)}`, [players[0], players[1]]);
   }
   if (players.length >= 3) {
-    addFeatured("Top 3 in the NBA", players.slice(0, 3));
+    addFeatured("Top 3", players.slice(0, 3));
   }
   const byNorm = new Map(players.map((p) => [normText(p.name), p]));
   for (const [label, aName, bName] of CLASSIC_DUELS) {
