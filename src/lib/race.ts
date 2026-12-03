@@ -2,11 +2,34 @@
 // this week, and the title race's headline. Pure, so the tests read them without a build.
 import { addDays, type Abbr, type Season } from "./elo.ts";
 import { signed } from "./format.ts";
-import type { OddsDay } from "./odds.ts";
+import type { GameStake, OddsDay } from "./odds.ts";
 import { stage } from "./teams.ts";
 
 /** A chance in percent as the pages write it: whole numbers, under 1% and over 99% for the ends, 0% for never. */
 export const oddsPct = (v: number) => (v <= 0 ? "0%" : v < 0.5 ? "<1%" : v >= 99.5 ? ">99%" : `${Math.round(v)}%`);
+
+/**
+ * Plain-English playoff or title stake for a game card when the outcome moves a team's season odds enough
+ * to care about: e.g. "Suns playoffs: 52% if W · 41% if L".
+ */
+export function stakeCallout(
+  stake: GameStake | undefined,
+  awayShort: string,
+  homeShort: string,
+): string | null {
+  if (!stake) return null;
+  const best = [
+    { team: awayShort, kind: "playoffs" as const, win: stake.away.playoffsIfWin, loss: stake.away.playoffsIfLoss, floor: 10 },
+    { team: homeShort, kind: "playoffs" as const, win: stake.home.playoffsIfWin, loss: stake.home.playoffsIfLoss, floor: 10 },
+    { team: awayShort, kind: "title" as const, win: stake.away.titleIfWin, loss: stake.away.titleIfLoss, floor: 5 },
+    { team: homeShort, kind: "title" as const, win: stake.home.titleIfWin, loss: stake.home.titleIfLoss, floor: 5 },
+  ]
+    .map((x) => ({ ...x, diff: Math.abs(x.win - x.loss) }))
+    .filter((x) => x.diff >= x.floor)
+    .sort((a, b) => b.diff - a.diff)[0];
+  if (!best) return null;
+  return `${best.team} ${best.kind}: ${oddsPct(best.win)} if W · ${oddsPct(best.loss)} if L`;
+}
 
 /** The title race draws a team whose title chance reached RACE_FLOOR percent on some day, at most RACE_LINES of them. */
 export const RACE_FLOOR = 8;

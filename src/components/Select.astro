@@ -1,0 +1,51 @@
+---
+// The single dropdown select control shared across the site (SeasonMenu, players team filter, etc.):
+// wraps a native <select> with appearance: none and a crisp centered SVG chevron so every browser and
+// OS renders identical spacing, hover/focus states, touch height, and dark-mode option menus.
+import type { HTMLAttributes } from "astro/types";
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  selected?: boolean;
+  disabled?: boolean;
+}
+
+interface Props extends Omit<HTMLAttributes<"select">, "aria-label" | "class"> {
+  /** Accessible label read by screen readers. */
+  label: string;
+  /** Options in display order. */
+  options: readonly SelectOption[];
+  /** Optional class applied to the outer wrapper. */
+  class?: string;
+}
+
+const { label, options, class: cls, ...rest } = Astro.props;
+---
+
+<span class:list={["select", cls]}>
+  <select aria-label={label} {...rest}>
+    {options.map((o) => <option value={o.value} selected={o.selected} disabled={o.disabled}>{o.label}</option>)}
+  </select>
+  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+</span>
+
+<style>
+  .select { position: relative; display: inline-flex; flex: none; max-width: 100%; }
+  select {
+    appearance: none; -webkit-appearance: none; width: 100%; max-width: 100%; height: var(--control-h);
+    padding: 0 34px 0 12px; border: 0; border-radius: 8px; background: var(--seg-track); color: var(--text);
+    font: inherit; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  select:hover:not(:disabled) { background: var(--seg-pill); }
+  select:focus-visible { outline-offset: -1px; border-radius: 8px; }
+  select:disabled { opacity: 0.5; cursor: not-allowed; }
+  option { background: var(--surface); color: var(--text); }
+  svg {
+    position: absolute; top: 50%; right: 12px; width: 10px; height: 6px; margin-top: -3px;
+    pointer-events: none; color: var(--muted); transition: color 120ms ease;
+  }
+  .select:hover:not(:has(select:disabled)) svg, .select:focus-within svg { color: var(--text); }
+  path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+</style>

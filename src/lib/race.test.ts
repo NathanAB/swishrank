@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { OddsDay } from "./odds.ts";
-import { contenders, moveWords, oddsPct, RACE_LINES, raceLead } from "./race.ts";
+import { contenders, moveWords, oddsPct, RACE_LINES, raceLead, stakeCallout } from "./race.ts";
 
 const day = (d: string, title: Record<string, number>): OddsDay => ({ day: d, title, playoffs: Object.fromEntries(Object.keys(title).map((a) => [a, 50])) });
 const names: Record<string, string> = { A: "Aces", B: "Bears", C: "Cubs", D: "Dukes", E: "Eagles", F: "Foxes" };
@@ -31,4 +31,43 @@ test("the headline names the leader and the week's biggest moves, or how a champ
   assert.equal(raceLead(h, (a) => names[a], "2026–27", null), "The Aces have the best chance to win the title, at 26%. This week the Aces rose the most, from 12% to 26%, and the Bears fell the most, from 28% to 14%.");
   const done = raceLead(h, (a) => names[a], "2025–26", "A");
   assert.match(done, /^The Aces won the 2025–26 title\. They started the season with a 10% chance and peaked at 26% in late October\./);
+});
+
+test("stakeCallout names the team and win/loss odds in plain English, and stays silent on tiny shifts", () => {
+  assert.equal(
+    stakeCallout(
+      {
+        away: { playoffsIfWin: 52.2, playoffsIfLoss: 41.1, titleIfWin: 1, titleIfLoss: 0.5 },
+        home: { playoffsIfWin: 60, playoffsIfLoss: 55, titleIfWin: 2, titleIfLoss: 1 },
+        maxSwing: 11.1,
+      },
+      "Suns",
+      "Kings",
+    ),
+    "Suns playoffs: 52% if W · 41% if L",
+  );
+  assert.equal(
+    stakeCallout(
+      {
+        away: { playoffsIfWin: 99, playoffsIfLoss: 98, titleIfWin: 18.4, titleIfLoss: 11.2 },
+        home: { playoffsIfWin: 90, playoffsIfLoss: 86, titleIfWin: 6, titleIfLoss: 4 },
+        maxSwing: 7.2,
+      },
+      "Celtics",
+      "Knicks",
+    ),
+    "Celtics title: 18% if W · 11% if L",
+  );
+  assert.equal(
+    stakeCallout(
+      {
+        away: { playoffsIfWin: 55, playoffsIfLoss: 48, titleIfWin: 2, titleIfLoss: 1 },
+        home: { playoffsIfWin: 45, playoffsIfLoss: 40, titleIfWin: 1, titleIfLoss: 1 },
+        maxSwing: 7,
+      },
+      "Magic",
+      "Mavericks",
+    ),
+    null,
+  );
 });

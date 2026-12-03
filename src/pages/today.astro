@@ -12,6 +12,7 @@ import { between, dayWithYear, longDay, matchup, pct, pctTenth, shortDay } from 
 import { share } from "../lib/injury-record.ts";
 import { reportClock } from "../lib/matchup.ts";
 import { todayDescription, todayTitle } from "../lib/meta.ts";
+import { stakeCallout } from "../lib/race.ts";
 import { href } from "../lib/routes.ts";
 import { currentSeason } from "../lib/season.ts";
 import { todaySlate } from "../lib/season-odds.ts";
@@ -38,18 +39,15 @@ const favOf = (g: SlateGame) => {
     : { short: g.awayShort, pct: pct(away.chance), chance: away.chance };
 };
 
-/** At most one quiet callout per game card — only when something genuinely moves the needle. */
+/** At most one quiet game-day condition in the card header (lineups or rest). */
 const cardNote = (g: SlateGame): { text: string; accent?: boolean } | null => {
   const shift = Math.round(g.lineupsEdge);
   if (Math.abs(shift) >= 15) {
-    return { text: `${shift > 0 ? g.homeShort : g.awayShort} +${Math.abs(shift)} lineups`, accent: true };
-  }
-  if (g.maxSwing >= 8) {
-    return { text: `${Math.round(g.maxSwing)}% playoff swing` };
+    return { text: `Lineups: ${shift > 0 ? g.homeShort : g.awayShort} +${Math.abs(shift)}`, accent: true };
   }
   const b2b = Math.round(g.b2bEdge);
   if (b2b !== 0) {
-    return { text: `${b2b > 0 ? g.awayShort : g.homeShort} B2B` };
+    return { text: `${b2b > 0 ? g.awayShort : g.homeShort} on B2B` };
   }
   return null;
 };
@@ -79,9 +77,9 @@ const panelMeta = [
 
 // Compact JSON payload for the client-side "Save PNG" and "Copy" buttons.
 const sharePayload = {
-  title: slate.day ? `NBA Predictions · ${dayWithYear(slate.day)}` : "NBA Predictions",
+  title: slate.day ? `NBA Games · ${dayWithYear(slate.day)}` : "Today's NBA Games",
   subtitle: slate.latestReport
-    ? `${slate.games.length} games · Lineup-adjusted Elo · NBA injury report ${reportClock(slate.latestReport)}`
+    ? `${slate.games.length} games · Lineup-adjusted Elo · Injury report ${reportClock(slate.latestReport)}`
     : `${slate.games.length} games · SwishRank lineup-adjusted Elo`,
   rows: slate.games.map((g) => {
     const fav = favOf(g);
@@ -92,8 +90,6 @@ const sharePayload = {
       color: home.chance >= away.chance ? g.homeTint : g.awayTint,
       mid: note?.text ?? "",
       right: `${fav.short} ${fav.pct}`,
-      badge: g.maxSwing >= 8 ? `${Math.round(g.maxSwing)}% swing` : undefined,
-      badgeAccent: g.maxSwing >= 10,
     };
   }),
 };
@@ -130,6 +126,7 @@ const sharePayload = {
             const note = cardNote(g);
             const closeScore = Math.abs(home.chance - 0.5);
             const keyInjuries = g.injuries.filter((i) => i.winSwingPct >= 2).slice(0, 2);
+            const stakesLine = keyInjuries.length === 0 ? stakeCallout(g.stake, g.awayShort, g.homeShort) : null;
             return (
               <li
                 class="gcard"
@@ -168,6 +165,7 @@ const sharePayload = {
                     ))}
                   </div>
                 )}
+                {stakesLine && <p class="gstakes num">{stakesLine}</p>}
               </li>
             );
           })}
@@ -201,9 +199,11 @@ const sharePayload = {
             <tbody data-inj-rows>
               {slate.injuries.map((inj, i) => (
                 <tr data-status={inj.status} data-extra={i >= featuredCount ? "1" : undefined} hidden={i >= featuredCount}>
-                  <th scope="row" class="who">
-                    {inj.link ? <a href={inj.link}>{inj.name}</a> : <span>{inj.name}</span>}
-                    <span class="tm">{inj.teamShort}</span>
+                  <th scope="row">
+                    <span class="who">
+                      {inj.link ? <a href={inj.link}>{inj.name}</a> : <span>{inj.name}</span>}
+                      <span class="tm">{inj.teamShort}</span>
+                    </span>
                   </th>
                   <td><span class:list={["st-label", statusTone(inj.status)]}>{inj.status}</span></td>
                   <td class="r num swing" title={`${pct(inj.winIfIn)} if in · ${pct(inj.winIfOut)} if out (±${inj.eloSwing} Elo)`}>
@@ -354,6 +354,7 @@ const sharePayload = {
   .nm:hover { text-decoration: underline; text-underline-offset: 3px; }
 
   .ginj { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; padding-top: 2px; font-size: var(--fs-small); color: var(--muted); }
+  .gstakes { padding-top: 2px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
   .ginj a { color: var(--muted); }
   .ginj a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
   .sep { color: var(--control); }
@@ -364,11 +365,11 @@ const sharePayload = {
 
   .inj-filter { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .wide { overflow-x: auto; }
-  .inj-tbl th, .inj-tbl td { height: 38px; padding: 0 18px 0 0; }
+  .inj-tbl th, .inj-tbl td { height: 38px; padding: 0 18px 0 0; vertical-align: middle; }
   .inj-tbl th:last-child, .inj-tbl td:last-child { padding-right: 0; }
   .inj-tbl tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
   .inj-tbl tbody tr:last-child th { border-bottom: 0; }
-  .who { display: flex; align-items: baseline; gap: 8px; }
+  .who { display: inline-flex; align-items: baseline; gap: 8px; }
   .who a { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
   .who a:hover { text-decoration-color: var(--text); }
   .tm { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
@@ -385,7 +386,8 @@ const sharePayload = {
   .foot-link:hover { color: var(--text); }
   @media (max-width: 640px) {
     .inj-tbl th, .inj-tbl td { padding-right: 10px; font-size: var(--fs-small); }
-    .inj-tbl tbody th.who { display: grid; align-content: center; gap: 1px; height: 46px; line-height: 17px; }
-    .inj-tbl .tm { font-size: var(--fs-tiny); line-height: 14px; }
+    .inj-tbl tbody :is(th, td) { height: 46px; }
+    .who { display: grid; gap: 1px; line-height: 17px; }
+    .tm { font-size: var(--fs-tiny); line-height: 14px; }
   }
 </style>

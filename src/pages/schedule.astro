@@ -102,9 +102,11 @@ const sharePayload = {
                   data-top10={r.vsTop10}
                 >
                   <td class="c num muted" data-rank>{r.rank}</td>
-                  <th scope="row" class="who">
-                    <a href={href({ kind: "team", season, abbr: r.abbr })}>{t.short}</a>
-                    <span class="rec num">{record(W, L)}</span>
+                  <th scope="row">
+                    <span class="who">
+                      <a href={href({ kind: "team", season, abbr: r.abbr })}>{t.short}</a>
+                      <span class="rec num">{record(W, L)}</span>
+                    </span>
                   </th>
                   <td class="r num strong">{r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}</td>
                   <td class="r num">{r.avgTeamWinPct !== null ? pctTenth(r.avgTeamWinPct) : "—"}</td>
@@ -112,24 +114,26 @@ const sharePayload = {
                   <td class="r num muted">{r.remainingHome} / {r.remainingAway}</td>
                   <td class="r num">{r.remainingB2b}</td>
                   <td class="r num">{r.vsTop10}</td>
-                  <td class="next5 num">
-                    {r.next5.map((n, j) => {
-                      const oppTeam = team(season, n.opp);
-                      const prefix = n.neutral ? "vs " : n.home ? "" : "@";
-                      const link = n.game ? href({ kind: "game", season, game: n.game }) : href({ kind: "team", season, abbr: n.opp });
-                      return (
-                        <>
-                          {j > 0 && <span class="sep" aria-hidden="true">·</span>}
-                          <a
-                            class:list={["opp", { hard: n.oppRank <= 10, easy: n.oppRank >= m.abbrs.length - 9 }]}
-                            href={link}
-                            title={`${prefix}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} Elo)${n.b2b ? " · Back-to-back" : ""}`}
-                          >
-                            {prefix}{n.opp}
-                          </a>
-                        </>
-                      );
-                    })}
+                  <td class="num">
+                    <span class="next5">
+                      {r.next5.map((n, j) => {
+                        const oppTeam = team(season, n.opp);
+                        const prefix = n.neutral ? "vs " : n.home ? "" : "@";
+                        const link = n.game ? href({ kind: "game", season, game: n.game }) : href({ kind: "team", season, abbr: n.opp });
+                        return (
+                          <>
+                            {j > 0 && <span class="sep" aria-hidden="true">·</span>}
+                            <a
+                              class:list={["opp", { hard: n.oppRank <= 10, easy: n.oppRank >= m.abbrs.length - 9 }]}
+                              href={link}
+                              title={`${prefix}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} Elo)${n.b2b ? " · Back-to-back" : ""}`}
+                            >
+                              {prefix}{n.opp}
+                            </a>
+                          </>
+                        );
+                      })}
+                    </span>
                   </td>
                 </tr>
               );
@@ -232,7 +236,7 @@ const sharePayload = {
   .lead { margin: -4px 0 16px; font-size: 16px; line-height: 1.45; color: var(--text); }
 
   .wide { overflow-x: auto; }
-  .sos-tbl th, .sos-tbl td { height: 38px; padding: 0 14px 0 0; }
+  .sos-tbl th, .sos-tbl td { height: 38px; padding: 0 14px 0 0; vertical-align: middle; }
   .sos-tbl th:last-child, .sos-tbl td:last-child { padding-right: 0; }
   .sos-tbl tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
   .sos-tbl tbody tr:last-child th { border-bottom: 0; }
@@ -246,12 +250,12 @@ const sharePayload = {
   .r { text-align: right; }
   .muted { color: var(--muted); }
   .strong { color: var(--text); font-weight: 600; }
-  .who { display: flex; align-items: baseline; gap: 8px; }
+  .who { display: inline-flex; align-items: baseline; gap: 8px; }
   .who a { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
   .who a:hover { text-decoration-color: var(--text); }
   .rec { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
 
-  .next5 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); white-space: nowrap; }
+  .next5 { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); white-space: nowrap; }
   .sep { color: var(--control); }
   .opp { color: var(--muted); transition: color 120ms ease; }
   .opp.hard { color: var(--text); font-weight: 600; }

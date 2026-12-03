@@ -106,9 +106,11 @@ const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
                 return (
                   <tr>
                     <td class="pair">
-                      <a href={href({ kind: "team", season, abbr: m.hi })} style={tint[m.hi]}><i class="dot"></i>{team(season, m.hi).short}</a>
-                      <span class="vs">vs</span>
-                      <a href={href({ kind: "team", season, abbr: m.lo })} style={tint[m.lo]}><i class="dot"></i>{team(season, m.lo).short}</a>
+                      <span class="pair-in">
+                        <a href={href({ kind: "team", season, abbr: m.hi })} style={tint[m.hi]}><i class="dot"></i>{team(season, m.hi).short}</a>
+                        <span class="vs">vs</span>
+                        <a href={href({ kind: "team", season, abbr: m.lo })} style={tint[m.lo]}><i class="dot"></i>{team(season, m.lo).short}</a>
+                      </span>
                     </td>
                     <td class="r num strong">{oddsPct(m.chance)}</td>
                     <td class="r num">{team(season, fav.abbr).short} {oddsPct(fav.pct)}</td>
@@ -308,7 +310,8 @@ const maxTop4 = Math.max(1, ...lotteryTeams.map((x) => x.o.top4Pick));
   .pairs th:last-child, .pairs td:last-child, .lot th:last-child, .lot td:last-child { padding-right: 0; }
   .r { text-align: right; }
   .strong { color: var(--text); font-weight: 600; }
-  .pair { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .pair { color: var(--text); }
+  .pair-in { display: inline-flex; align-items: center; gap: 8px; }
   .pair a, .lteam a { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-weight: 500; }
   .pair a:hover, .lteam a:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
   .vs { color: var(--muted); font-size: var(--fs-small); }

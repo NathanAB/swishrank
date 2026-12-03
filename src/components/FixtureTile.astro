@@ -8,7 +8,7 @@ import LocalTime from "./LocalTime.astro";
 import type { Fixture } from "../lib/fixtures.ts";
 import { between, matchup } from "../lib/format.ts";
 import type { GameStake } from "../lib/odds.ts";
-import { oddsPct } from "../lib/race.ts";
+import { stakeCallout } from "../lib/race.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
 
@@ -20,30 +20,15 @@ interface Props {
 
 const { season, fixture: f, stake } = Astro.props;
 const [away, home] = f.lines;
-const biggest = stake
-  ? [
-      { abbr: away.abbr, kind: "playoff" as const, win: stake.away.playoffsIfWin, loss: stake.away.playoffsIfLoss },
-      { abbr: home.abbr, kind: "playoff" as const, win: stake.home.playoffsIfWin, loss: stake.home.playoffsIfLoss },
-      { abbr: away.abbr, kind: "title" as const, win: stake.away.titleIfWin, loss: stake.away.titleIfLoss },
-      { abbr: home.abbr, kind: "title" as const, win: stake.home.titleIfWin, loss: stake.home.titleIfLoss },
-    ]
-      .map((x) => ({ ...x, swing: Math.abs(x.win - x.loss) }))
-      .sort((a, b) => b.swing - a.swing)[0]
-  : undefined;
-const swingNote =
-  biggest && biggest.swing >= 8
-    ? {
-        label: `${Math.round(biggest.swing)}% ${biggest.kind} swing`,
-        tip: `${team(season, biggest.abbr).short} ${biggest.kind} odds: ${oddsPct(biggest.win)} with a win, ${oddsPct(biggest.loss)} with a loss`,
-      }
-    : null;
+const awayShort = team(season, away.abbr).short;
+const homeShort = team(season, home.abbr).short;
+const stakesLine = stakeCallout(stake, awayShort, homeShort);
 ---
 
 <li class="tile">
-  <a class="cover" href={href({ kind: "game", season, game: f.game })} aria-label={matchup(team(season, away.abbr).short, team(season, home.abbr).short, f.game.neutral)}></a>
+  <a class="cover" href={href({ kind: "game", season, game: f.game })} aria-label={matchup(awayShort, homeShort, f.game.neutral)}></a>
   <div class="top num">
     <span><LocalTime at={f.game.t} /></span>
-    {swingNote && <span class="stakes" title={swingNote.tip}>{swingNote.label}</span>}
   </div>
   <div class="teams">
     {f.lines.map((l) => (
@@ -51,13 +36,14 @@ const swingNote =
     ))}
   </div>
   <ChanceBar fixture={f} teams={season.model.data.teams} />
+  {stakesLine && <p class="stakes num">{stakesLine}</p>}
 </li>
 
 <style>
   .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 20px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
-  .stakes { font-size: var(--fs-small); color: var(--accent); font-weight: 500; white-space: nowrap; }
   .teams { display: flex; align-items: center; justify-content: space-between; gap: 12px; line-height: 22px; color: var(--muted); }
   .teams > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fav { color: var(--text); font-weight: 500; }
   .nm:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .stakes { margin-top: 4px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
 </style>

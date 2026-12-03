@@ -19,3 +19,10 @@ test("no text is balanced, made pretty or broken by hand into shorter lines: the
   );
   assert.deepEqual(forced, []);
 });
+
+test("every dropdown select goes through the shared Select.astro component", () => {
+  const raw = styled
+    .filter((f) => f !== "components/Select.astro")
+    .flatMap((f) => [...readFileSync(join(src, f), "utf8").matchAll(/<select\b/g)].map((m) => `${f}: ${m[0]}`));
+  assert.deepEqual(raw, []);
+});
