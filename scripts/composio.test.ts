@@ -183,7 +183,7 @@ test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and
   assert.equal(metrics?.removedByCategory, null);
 
   const comments = extractRedditTopComments(redditPayload, 5);
-  assert.deepEqual(comments, [{ score: 45, snippet: "Great analysis on LeBron questionable!" }]);
+  assert.deepEqual(comments, [{ thingId: "t1_c1", score: 45, snippet: "Great analysis on LeBron questionable!" }]);
   assert.ok(!JSON.stringify(comments).includes("private_user_name"));
 
   const schemas = extractToolSchemas(

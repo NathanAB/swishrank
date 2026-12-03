@@ -267,10 +267,13 @@ export function extractRedditPostMetrics(parsed: unknown, expectedId?: string): 
   return best;
 }
 
-/** Extracts top public comment snippets (score + redacted text, no usernames) from a Reddit comments payload. */
-export function extractRedditTopComments(parsed: unknown, limit = 8): { score: number; snippet: string }[] {
+/** Extracts top public comment snippets (thingId + score + redacted text, no usernames) from a Reddit comments payload. */
+export function extractRedditTopComments(
+  parsed: unknown,
+  limit = 20,
+): { thingId: string; score: number; snippet: string }[] {
   const seen = new Set<string>();
-  const comments: { score: number; snippet: string }[] = [];
+  const comments: { thingId: string; score: number; snippet: string }[] = [];
   const visit = (node: unknown, depth = 0): void => {
     if (depth > 14 || !node || typeof node !== "object") return;
     if (Array.isArray(node)) {
@@ -279,11 +282,12 @@ export function extractRedditTopComments(parsed: unknown, limit = 8): { score: n
     }
     const rec = node as Record<string, unknown>;
     if (typeof rec.body === "string" && typeof rec.score === "number" && typeof rec.title !== "string") {
-      const cid = String(rec.id ?? rec.name ?? rec.body.slice(0, 40));
+      const rawId = typeof rec.name === "string" ? rec.name : typeof rec.id === "string" ? `t1_${rec.id}` : "";
+      const cid = rawId || rec.body.slice(0, 40);
       const clean = rec.body.replace(/\s+/g, " ").trim();
       if (clean && clean !== "[deleted]" && clean !== "[removed]" && !seen.has(cid)) {
         seen.add(cid);
-        comments.push({ score: rec.score, snippet: clean.slice(0, 180) });
+        comments.push({ thingId: rawId || "?", score: rec.score, snippet: clean.slice(0, 180) });
       }
     }
     for (const val of Object.values(rec)) visit(val, depth + 1);
@@ -951,14 +955,14 @@ async function runRedditCheck(
   console.log("\nReddit Post Metrics:");
   for (const post of posts.slice(0, 6)) {
     let metrics: ReturnType<typeof extractRedditPostMetrics> = null;
-    let comments: { score: number; snippet: string }[] = [];
+    let comments: { thingId: string; score: number; snippet: string }[] = [];
 
     // Try REDDIT_RETRIEVE_POST_COMMENTS first because Reddit's comments endpoint returns BOTH live post metrics AND comments.
     for (const withPrefix of [false, true]) {
       try {
         const cRes = await client.execute("REDDIT_RETRIEVE_POST_COMMENTS", buildArgs("REDDIT_RETRIEVE_POST_COMMENTS", post, withPrefix), sessionId);
         const m = extractRedditPostMetrics(cRes.parsed, post.id);
-        const c = extractRedditTopComments(cRes.parsed, 8);
+        const c = extractRedditTopComments(cRes.parsed, 25);
         if (m) metrics = m;
         if (c.length) comments = c;
         if (metrics || comments.length) break;
@@ -999,8 +1003,8 @@ async function runRedditCheck(
       );
       if (comments.length) {
         console.log(`  Top comments on r/${metrics.subreddit} (${metrics.id}):`);
-        for (const c of comments.slice(0, 6)) {
-          console.log(`    [${c.score}] ${redactSecrets(c.snippet, apiKey)}`);
+        for (const c of comments.slice(0, 20)) {
+          console.log(`    [${c.score}] (${c.thingId}) ${redactSecrets(c.snippet, apiKey)}`);
         }
       }
     }
@@ -1251,7 +1255,9 @@ async function main() {
         console.log(`DRY RUN — would execute ${tool} with argument keys: ${Object.keys(args).join(", ")}`);
         return;
       }
-      const res = await client.execute(tool, args);
+      const discovered = await client.searchTools([{ use_case: tool }]);
+      const sessionId = extractSessionId(discovered.text);
+      const res = await client.execute(tool, args, sessionId);
       console.log(`Executed ${tool}: ${summarizeExecution(res, apiKey).summary}`);
       return;
     }
