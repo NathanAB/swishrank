@@ -41,9 +41,10 @@ export function redactSecrets(input: string, secret?: string): string {
     }
   }
   out = out
-    .replace(/\b(?:ck|ak|sk)_[A-Za-z0-9._-]{6,}\b/g, "[REDACTED_KEY]")
+    .replace(/\b(?:ck|ak|sk|ca)_[A-Za-z0-9._-]{6,}\b/g, "[REDACTED_KEY]")
     .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, "[REDACTED_AUTH]")
     .replace(/https?:\/\/[^\s"'<>]*composio\.dev[^\s"'<>]*/gi, "[REDACTED_COMPOSIO_URL]")
+    .replace(/(Specify which to use via the 'account' field:)[\s\S]*/gi, "$1 [REDACTED_ACCOUNTS]")
     .replace(
       /("?(?:x-consumer-api-key|x-api-key|authorization|access_token|refresh_token|id_token|api_key|apikey|client_secret|session_id|connected_account_id|redirect_url|auth_url|oauth_token|token|secret|password)"?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s"',}\]]+)/gi,
       '$1"[REDACTED]"',
@@ -461,7 +462,12 @@ export class ComposioMcpClient {
   }
 
   /** Executes a Composio tool slug via COMPOSIO_MULTI_EXECUTE_TOOL (or direct MCP tool if exposed). */
-  async execute(toolSlug: string, args: Record<string, unknown>, sessionId?: string): Promise<{ text: string; parsed: unknown }> {
+  async execute(
+    toolSlug: string,
+    args: Record<string, unknown>,
+    sessionId?: string,
+    account?: string,
+  ): Promise<{ text: string; parsed: unknown }> {
     if (!SAFE_TOOL_SLUG.test(toolSlug)) throw new Error(`Invalid Composio tool slug: ${toolSlug}`);
     const tools = await this.listTools();
     const direct = tools.find((t) => t.name === toolSlug);
@@ -469,9 +475,23 @@ export class ComposioMcpClient {
 
     const multi = tools.find((t) => /MULTI_EXECUTE_TOOL/i.test(t.name));
     if (!multi) throw new Error(`Composio tool ${toolSlug} not found; meta-tools: ${tools.map((t) => t.name).join(", ")}`);
-    const payload: Record<string, unknown> = {
-      tools: [{ tool_slug: toolSlug, arguments: args }],
-    };
+    const topProps = ((multi.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const toolItemProps = (
+      (
+        topProps.tools as
+          | { items?: { properties?: Record<string, unknown> } }
+          | undefined
+      )?.items?.properties ?? {}
+    ) as Record<string, unknown>;
+    const toolCall: Record<string, unknown> = { tool_slug: toolSlug, arguments: args };
+    const payload: Record<string, unknown> = { tools: [toolCall] };
+    if (account) {
+      if ("account" in toolItemProps || !("account" in topProps)) toolCall.account = account;
+      else payload.account = account;
+    }
     if (sessionId) payload.session_id = sessionId;
     return this.callTool(multi.name, payload);
   }
@@ -611,6 +631,63 @@ function extractCandidateProjects(parsed: unknown): { id: string; orgId?: string
   return out;
 }
 
+/** Extracts connected account identifiers from Composio multi-account errors or search payloads (strictly in memory, never logged). */
+export function extractAccountCandidates(parsed: unknown, rawText = "", toolkit = "posthog"): string[] {
+  const out: string[] = [];
+  const add = (val: unknown) => {
+    if (typeof val !== "string") return;
+    const v = val.trim();
+    if (v && v.length <= 120 && !out.includes(v)) out.push(v);
+  };
+  const scanText = (text: string) => {
+    const idx = text.toLowerCase().indexOf("via the 'account' field");
+    if (idx === -1) return;
+    const tail = text.slice(idx).replace(/\\n/g, "\n").replace(/\\"/g, '"');
+    for (const line of tail.split(/\r?\n/)) {
+      const m = /^\s*[-*•]\s+(.+)$/.exec(line);
+      if (!m) continue;
+      const body = m[1].trim();
+      const quoted = /^["'`]([^"'`]+)["'`]/.exec(body) ?? /["'`]([^"'`]+)["'`]/.exec(body);
+      if (quoted) add(quoted[1]);
+      const caMatch = /\b(ca_[A-Za-z0-9_-]{6,})\b/.exec(body);
+      if (caMatch) add(caMatch[1]);
+      const head = /^([^\s:()[\],"'`]+)/.exec(body);
+      if (head) add(head[1]);
+    }
+  };
+  const visit = (node: unknown, depth = 0, inToolkit = false): void => {
+    if (depth > 10 || node == null) return;
+    if (typeof node === "string") {
+      if (node.toLowerCase().includes("via the 'account' field")) scanText(node);
+      return;
+    }
+    if (typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1, inToolkit);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    const slug = String(rec.toolkit ?? rec.toolkit_slug ?? rec.app ?? "").toLowerCase();
+    const matchTk = inToolkit || slug === toolkit.toLowerCase();
+    if (matchTk) {
+      for (const key of ["account", "alias", "connected_account_id", "account_id"]) add(rec[key]);
+      if (Array.isArray(rec.accounts)) {
+        for (const a of rec.accounts) {
+          if (typeof a === "string") add(a);
+          else if (a && typeof a === "object") {
+            const ar = a as Record<string, unknown>;
+            for (const key of ["account", "alias", "name", "id", "connected_account_id"]) add(ar[key]);
+          }
+        }
+      }
+    }
+    for (const val of Object.values(rec)) visit(val, depth + 1, matchTk);
+  };
+  visit(parsed);
+  if (rawText) scanText(rawText);
+  return out;
+}
+
 /** Runs SwishRank-only PostHog analytics (strictly filtered to SwishRank's public project token / host; never logs other projects/orgs/PII). */
 async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Promise<void> {
   const discovered = await client.searchTools([
@@ -622,85 +699,113 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
   const sessionId = extractSessionId(discovered.text);
 
   const diag: string[] = [];
-  const candidates = new Map<string, { id: string; orgId?: string }>();
-  const addCandidates = (parsed: unknown) => {
-    for (const c of extractCandidateProjects(parsed)) {
-      if (!candidates.has(c.id)) candidates.set(c.id, c);
+  const accountQueue: (string | undefined)[] = [undefined];
+  const enqueueAccounts = (parsed: unknown, text: string) => {
+    for (const acct of extractAccountCandidates(parsed, text, "posthog")) {
+      if (!accountQueue.includes(acct)) accountQueue.push(acct);
     }
   };
+  enqueueAccounts(discovered.parsed, discovered.text);
 
-  // Resolve SwishRank's own project strictly in memory (never log unrelated orgs/projects/tokens).
-  let project: { id: string; matchedBy: "token" | "name" | "host" } | null = null;
-  const discoveryCalls: { slug: string; args: Record<string, unknown> }[] = [
-    { slug: "POSTHOG_RETRIEVE_USER_PROFILE_AND_TEAM_DETAILS", args: { uuid: "@me" } },
-    { slug: "POSTHOG_LIST_ALL_PROJECTS_ACROSS_ORGANIZATIONS", args: {} },
-  ];
-  for (const call of discoveryCalls) {
-    try {
-      const res = await client.execute(call.slug, call.args, sessionId);
-      const summary = summarizeExecution(res, apiKey);
-      if (!summary.ok) diag.push(`${call.slug}:${summary.summary}`);
-      project = filterSwishRankPostHogProject(res.parsed);
-      addCandidates(res.parsed);
-      if (project) break;
-    } catch (err) {
-      diag.push(`${call.slug}:err(${redactSecrets(err instanceof Error ? err.message : String(err), apiKey).slice(0, 80)})`);
+  let matched: { id: string; matchedBy: "token" | "name" | "host"; account?: string } | null = null;
+  let accountsChecked = 0;
+
+  // Resolve SwishRank's own project strictly in memory (never log account names/IDs or unrelated orgs/projects/tokens).
+  for (let idx = 0; idx < accountQueue.length && idx < 10 && !matched; idx++) {
+    const account = accountQueue[idx];
+    if (account) accountsChecked++;
+    const candidates = new Map<string, { id: string; orgId?: string }>();
+    const addCandidates = (parsed: unknown) => {
+      for (const c of extractCandidateProjects(parsed)) {
+        if (!candidates.has(c.id)) candidates.set(c.id, c);
+      }
+    };
+
+    const discoveryCalls: { slug: string; args: Record<string, unknown> }[] = [
+      { slug: "POSTHOG_RETRIEVE_USER_PROFILE_AND_TEAM_DETAILS", args: { uuid: "@me" } },
+      { slug: "POSTHOG_LIST_ALL_PROJECTS_ACROSS_ORGANIZATIONS", args: {} },
+    ];
+    for (const call of discoveryCalls) {
+      try {
+        const res = await client.execute(call.slug, call.args, sessionId, account);
+        enqueueAccounts(res.parsed, res.text);
+        const summary = summarizeExecution(res, apiKey);
+        if (!summary.ok && !/Multiple .* accounts connected/i.test(res.text)) {
+          diag.push(`${call.slug}:${summary.summary}`);
+        }
+        const hit = filterSwishRankPostHogProject(res.parsed);
+        addCandidates(res.parsed);
+        if (hit) {
+          matched = { ...hit, account };
+          break;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        enqueueAccounts(null, msg);
+        if (!/Multiple .* accounts connected/i.test(msg)) {
+          diag.push(`${call.slug}:err(${redactSecrets(msg, apiKey).slice(0, 80)})`);
+        }
+      }
     }
-  }
 
-  // If project listing omitted api_token (e.g. /api/projects/ environments list), inspect project details in memory.
-  if (!project && candidates.size > 0) {
-    for (const cand of [...candidates.values()].slice(0, 8)) {
-      if (cand.orgId) {
+    // If project listing omitted api_token, inspect project details in memory.
+    if (!matched && candidates.size > 0) {
+      for (const cand of [...candidates.values()].slice(0, 8)) {
+        if (!cand.orgId) continue;
         try {
           const det = await client.execute(
             "POSTHOG_RETRIEVE_ORGANIZATION_PROJECT_DETAILS",
             { id: Number(cand.id), organization_id: cand.orgId },
             sessionId,
+            account,
           );
-          project = filterSwishRankPostHogProject(det.parsed);
-          if (project) break;
+          const hit = filterSwishRankPostHogProject(det.parsed);
+          if (hit) {
+            matched = { ...hit, account };
+            break;
+          }
         } catch {
           // Continue to host check below.
         }
       }
     }
-  }
 
-  // Final strict match: verify which candidate project actually ingests swishrank.com events (never logs other hosts/projects).
-  if (!project && candidates.size > 0) {
-    for (const cand of [...candidates.values()].slice(0, 6)) {
-      try {
-        const probe = await client.execute(
-          "POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID",
-          {
-            project_id: cand.id,
-            query: {
-              kind: "HogQLQuery",
-              query: "SELECT count() FROM events WHERE properties.$host LIKE '%swishrank.com%' AND timestamp >= now() - INTERVAL 30 DAY",
+    // Strict host-verification match: verify which candidate project ingests swishrank.com events.
+    if (!matched && candidates.size > 0) {
+      for (const cand of [...candidates.values()].slice(0, 6)) {
+        try {
+          const probe = await client.execute(
+            "POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID",
+            {
+              project_id: cand.id,
+              query: {
+                kind: "HogQLQuery",
+                query: "SELECT count() FROM events WHERE properties.$host LIKE '%swishrank.com%' AND timestamp >= now() - INTERVAL 30 DAY",
+              },
             },
-          },
-          sessionId,
-        );
-        const table = extractHogQlTable(probe.parsed);
-        const cnt = Number(table?.results?.[0]?.[0] ?? 0);
-        if (cnt > 0) {
-          project = { id: cand.id, matchedBy: "host" };
-          break;
+            sessionId,
+            account,
+          );
+          const table = extractHogQlTable(probe.parsed);
+          const cnt = Number(table?.results?.[0]?.[0] ?? 0);
+          if (cnt > 0) {
+            matched = { id: cand.id, matchedBy: "host", account };
+            break;
+          }
+        } catch {
+          // Continue checking remaining candidates.
         }
-      } catch {
-        // Continue checking remaining candidates.
       }
     }
   }
 
-  if (!project) {
+  if (!matched) {
     console.log(
-      `PostHog: could not match SwishRank project (candidates=${candidates.size}, diag=${diag.join(" | ") || "none"}).`,
+      `PostHog: could not match SwishRank project (accountsChecked=${accountsChecked}, diag=${diag.slice(0, 4).join(" | ") || "none"}).`,
     );
     return;
   }
-  console.log(`PostHog: SwishRank project resolved (matched=${project.matchedBy})`);
+  console.log(`PostHog: SwishRank project resolved (matched=${matched.matchedBy}, multiAccount=${Boolean(matched.account)})`);
 
   const schemaRes = await client
     .getToolSchemas(["POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID", "POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS"], sessionId)
@@ -710,7 +815,7 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
     ...extractToolSchemas(schemaRes.parsed),
   };
   const querySchema = schemas.POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID;
-  const projectIdVal = querySchema?.props?.project_id === "integer" ? Number(project.id) : project.id;
+  const projectIdVal = querySchema?.props?.project_id === "integer" ? Number(matched.id) : matched.id;
   const hostFilter = "properties.$host LIKE '%swishrank.com%'";
 
   const hogQueries: { label: string; sql: string; cleanFirstCol?: boolean }[] = [
@@ -744,6 +849,7 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
         "POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID",
         { project_id: projectIdVal, query: { kind: "HogQLQuery", query: q.sql } },
         sessionId,
+        matched.account,
       );
       const table = extractHogQlTable(res.parsed);
       if (table) {
@@ -769,11 +875,12 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
   // Fallback: pull recent events via POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS and aggregate safely in memory.
   if (!hogWorked) {
     const eventsSchema = schemas.POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS;
-    const evProjId = eventsSchema?.props?.project_id === "integer" ? Number(project.id) : project.id;
+    const evProjId = eventsSchema?.props?.project_id === "integer" ? Number(matched.id) : matched.id;
     const evRes = await client.execute(
       "POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS",
       { project_id: evProjId, after: isoHoursAgo(48), limit: 100 },
       sessionId,
+      matched.account,
     );
     const events = findNestedArray(evRes.parsed, ["results", "events"]);
     if (!events.length) {
@@ -787,6 +894,8 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
     for (const item of events) {
       if (!item || typeof item !== "object") continue;
       const e = item as { event?: string; distinct_id?: string; properties?: Record<string, unknown> };
+      const host = String(e.properties?.$host ?? "");
+      if (host && !host.includes("swishrank.com")) continue;
       const name = String(e.event ?? "?");
       byEvent.set(name, (byEvent.get(name) ?? 0) + 1);
       if (e.distinct_id) visitors.add(e.distinct_id);

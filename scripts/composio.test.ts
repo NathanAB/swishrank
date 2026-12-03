@@ -4,6 +4,7 @@ import { inspect } from "node:util";
 import {
   ComposioMcpClient,
   SWISHRANK_POSTHOG_TOKEN,
+  extractAccountCandidates,
   extractHogQlTable,
   extractRedditPostMetrics,
   extractRedditTopComments,
@@ -203,4 +204,16 @@ test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and
       props: { project_id: "string", query: "object" },
     },
   });
+});
+
+test("extractAccountCandidates parses multi-account disambiguation text and redactSecrets scrubs it", () => {
+  const err = `Multiple posthog accounts connected. Specify which to use via the 'account' field:\n- "private_acct" (ca_secret123456)\n- "swish_acct" (ca_swish999999)`;
+  const cands = extractAccountCandidates({ error: err }, err, "posthog");
+  assert.ok(cands.includes("private_acct"));
+  assert.ok(cands.includes("ca_secret123456"));
+  assert.ok(cands.includes("swish_acct"));
+  const scrubbed = redactSecrets(err);
+  assert.ok(!scrubbed.includes("private_acct"));
+  assert.ok(!scrubbed.includes("ca_secret123456"));
+  assert.ok(!scrubbed.includes("swish_acct"));
 });
