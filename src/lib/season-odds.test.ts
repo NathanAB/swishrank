@@ -58,3 +58,40 @@ test("the odds bring a player out for weeks back on his return date, though it i
   const outlook = returnsOutlook({ model: m, fits: fitModel(m.data, inputs), usual: shownLineups(m.data, inputs.players!.rotation), away, minutes: () => 30, end: "2027-04-11" }, "2026-11-11");
   assert.ok(outlook.POR.some((s) => s.day === "2026-12-01"), `Portland's steps: ${outlook.POR.map((s) => s.day).join(", ")}`);
 });
+
+test("on a fixed past day, short/medium absences, partially-decayed long absences, and recently-returned players all step back", async () => {
+  const { seasonInputs } = (await server.ssrLoadModule("/src/lib/season.ts")) as typeof import("./season.ts");
+  const { fitModel, shownLineups } = (await server.ssrLoadModule("/src/lib/elo.ts")) as typeof import("./elo.ts");
+  const { longAbsences } = (await server.ssrLoadModule("/src/lib/inputs.ts")) as typeof import("./inputs.ts");
+  const { parseArchive } = (await server.ssrLoadModule("/src/lib/injuries.ts")) as typeof import("./injuries.ts");
+  const { parseBox, usualRotations } = (await server.ssrLoadModule("/src/lib/players.ts")) as typeof import("./players.ts");
+  const { absenceContext, minutesTable, returnsOutlook } = (await server.ssrLoadModule("/src/lib/returns.ts")) as typeof import("./returns.ts");
+  const { readFileSync } = await import("node:fs");
+  const read = (path: string) => JSON.parse(readFileSync(new URL(`../data/${path}`, import.meta.url), "utf8"));
+  const m = allSeasons().find((s) => s.id === "2026-27")!.model;
+  const prev = allSeasons().find((s) => s.id === "2025-26")!.model;
+  const inputs = seasonInputs("2026-27")!;
+  const box = parseBox(read("box/2026-27.json"), "2026-27");
+  const prevBox = parseBox(read("box/2025-26.json"), "2025-26");
+  const archive = parseArchive(read("injuries/2026-27.json"), "2026-27");
+  const usual = shownLineups(m.data, usualRotations([{ data: prev.data, box: prevBox }, { data: m.data, box }]).get("2026-27"));
+  const outlook = returnsOutlook(
+    {
+      model: m,
+      fits: fitModel(m.data, inputs),
+      usual,
+      away: longAbsences(m.data, box, archive),
+      context: absenceContext(m.data, box, archive),
+      minutes: minutesTable(box, prevBox, m.data),
+      end: "2027-04-12",
+    },
+    "2026-12-02",
+  );
+  // Evan Mobley (CLE): Out with returnDate 2026-12-10, never triggered > 21-day longAbsences.
+  assert.ok(outlook.CLE.some((s) => s.day === "2026-12-10"), `Cleveland steps: ${outlook.CLE.map((s) => s.day).join(", ")}`);
+  // Stephen Curry (GS): in longAbsences with a 6-minute game still inside the last-10 window; Dec 7 return should lift GS substantially.
+  const gsDec7 = outlook.GS.find((s) => s.day === "2026-12-07");
+  assert.ok(gsDec7 && gsDec7.rating > outlook.GS[0].rating + 15, `GS steps: ${outlook.GS.map((s) => `${s.day}:${s.rating.toFixed(1)}`).join(", ")}`);
+  // Ja Morant (POR): just returned from injury, still diluted in last-10 window; steps back next day.
+  assert.ok(outlook.POR.some((s) => s.day === "2026-12-03"), `Portland steps: ${outlook.POR.map((s) => s.day).join(", ")}`);
+});

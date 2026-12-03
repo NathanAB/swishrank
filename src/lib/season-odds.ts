@@ -10,7 +10,7 @@ import { buildLotteryBoard, type LotteryBoard } from "./lottery.ts";
 import { playerName } from "./names.ts";
 import { parseBox, usualRotations, type SeasonBox } from "./players.ts";
 import { DRIFT, setupAt, simulate } from "./project.ts";
-import { minutesTable, returnsOutlook } from "./returns.ts";
+import { absenceContext, minutesTable, returnsOutlook } from "./returns.ts";
 import { href } from "./routes.ts";
 import { fillSeason, parseSchedule, scheduledFixtures } from "./schedule.ts";
 import { allSeasons, currentSeason, injuryRecord, nbaReportFor, playerLink, seasonInputs, TODAY, type SeasonView } from "./season.ts";
@@ -52,14 +52,17 @@ export function currentOdds(): SeasonOdds | null {
 
   // The usual rotations without the injury report, which the returning players rejoin.
   const walked = allSeasons().filter((s) => s.id <= season.id).sort((a, b) => a.id.localeCompare(b.id)).map((s) => ({ data: s.model.data as SeasonData, box: boxOf(s.id) }));
+  const box = boxOf(season.id);
   const previous = walked.length > 1 ? walked[walked.length - 2].box : undefined;
   const injuries = INJURY_FILES[`../data/injuries/${season.id}.json`];
+  const archive = injuries === undefined ? undefined : parseArchive(injuries, season.id);
   const returns = {
     model: m,
     fits: inputs ? fitModel(m.data, inputs) : [],
     usual: shownLineups(m.data, usualRotations(walked).get(season.id)),
-    away: injuries === undefined ? undefined : longAbsences(m.data, boxOf(season.id), parseArchive(injuries, season.id)),
-    minutes: minutesTable(boxOf(season.id), previous),
+    away: archive === undefined ? undefined : longAbsences(m.data, box, archive),
+    context: archive === undefined ? undefined : absenceContext(m.data, box, archive),
+    minutes: minutesTable(box, previous, m.data),
     end,
   };
   const setup = (day: string) => setupAt(m, day, DRIFT, { outlook: returnsOutlook(returns, day), extra });
@@ -67,13 +70,22 @@ export function currentOdds(): SeasonOdds | null {
   const upcomingStandings = m.upcoming.filter((g) => stage(g.note).standings && dayKey(g.t) < horizon);
   const watch = upcomingStandings.map((g) => g.id);
 
-  const now = simulate(setup(today), RUNS, daySeed(today), watch);
+  const todaySetup = setup(today);
+  const now = simulate(todaySetup, RUNS, daySeed(today), watch);
+  // Matchup series chances use each team's projected end-of-season rating, matching what simulate() plays the playoffs with.
+  const lastDay = todaySetup.fixtures.reduce((d, f) => (f.day > d ? f.day : d), todaySetup.today);
+  const playoffRatings = Object.fromEntries(m.abbrs.map((a) => {
+    const steps = todaySetup.outlook[a];
+    let r = steps?.[0]?.rating ?? m.r[a];
+    for (const s of steps ?? []) if (s.day <= lastDay) r = s.rating;
+    return [a, r];
+  }));
   const history: OddsDay[] = [...days.slice(0, -1).map((day) => historyDay(season.id, setup(day), daySeed(day))), oddsDay(today, now)];
   return (current = {
     day: today,
     teams: teamOdds(now),
     history,
-    matchups: matchupOdds(now, m.r, m.home),
+    matchups: matchupOdds(now, playoffRatings, m.home),
     cuts: conferenceCuts(now),
     stakes: gameStakes(now, m.abbrs, upcomingStandings),
   });
