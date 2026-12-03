@@ -9,7 +9,7 @@ import Panel from "../components/Panel.astro";
 import Segmented from "../components/Segmented.astro";
 import Base from "../layouts/Base.astro";
 import { between, dayWithYear, longDay, matchup, pct, pctTenth, shortDay } from "../lib/format.ts";
-import { share } from "../lib/injury-record.ts";
+import { MIN_QUESTIONABLE, share } from "../lib/injury-record.ts";
 import { reportClock } from "../lib/matchup.ts";
 import { todayDescription, todayTitle } from "../lib/meta.ts";
 import { stakeCallout } from "../lib/race.ts";
@@ -40,14 +40,20 @@ const favOf = (g: SlateGame) => {
 };
 
 /** At most one quiet game-day condition in the card header (lineups or rest). */
-const cardNote = (g: SlateGame): { text: string; accent?: boolean } | null => {
+const cardNote = (g: SlateGame): { text: string; title?: string; accent?: boolean } | null => {
   const shift = Math.round(g.lineupsEdge);
   if (Math.abs(shift) >= 15) {
-    return { text: `Lineups: ${shift > 0 ? g.homeShort : g.awayShort} +${Math.abs(shift)}`, accent: true };
+    const who = shift > 0 ? g.homeShort : g.awayShort;
+    return {
+      text: `Injury edge: ${who} +${Math.abs(shift)} rtg`,
+      title: `Tonight's injuries shift this matchup by +${Math.abs(shift)} rating points for the ${who}`,
+      accent: true,
+    };
   }
   const b2b = Math.round(g.b2bEdge);
   if (b2b !== 0) {
-    return { text: `${b2b > 0 ? g.awayShort : g.homeShort} on B2B` };
+    const tired = b2b > 0 ? g.awayShort : g.homeShort;
+    return { text: `${tired} · back-to-back`, title: `${tired} playing the second night of a back-to-back` };
   }
   return null;
 };
@@ -70,17 +76,17 @@ const hiddenInjuryCount = Math.max(0, slate.injuries.length - featuredCount);
 
 const panelMeta = [
   slate.games.length ? `${slate.games.length} ${slate.games.length === 1 ? "game" : "games"}` : null,
-  slate.latestReport ? `Injury report ${reportClock(slate.latestReport)}` : fullDay,
+  slate.latestReport ? `Injury report ${reportClock(slate.latestReport)}` : !dayLabel ? fullDay : null,
 ]
   .filter(Boolean)
   .join(" · ");
 
-// Compact JSON payload for the client-side "Save PNG" and "Copy" buttons.
+// Compact JSON payload for the client-side "Save PNG" and "Copy text" buttons.
 const sharePayload = {
   title: slate.day ? `NBA Games · ${dayWithYear(slate.day)}` : "Today's NBA Games",
   subtitle: slate.latestReport
-    ? `${slate.games.length} games · Lineup-adjusted Elo · Injury report ${reportClock(slate.latestReport)}`
-    : `${slate.games.length} games · SwishRank lineup-adjusted Elo`,
+    ? `${slate.games.length} games · Win chances adjusted for injuries and rest · Report ${reportClock(slate.latestReport)}`
+    : `${slate.games.length} games · SwishRank win chances adjusted for injuries and rest`,
   rows: slate.games.map((g) => {
     const fav = favOf(g);
     const [away, home] = g.fixture.lines;
@@ -106,12 +112,12 @@ const sharePayload = {
               options={[
                 { label: "Tip-off", value: "time", pressed: true },
                 { label: "Closest", value: "close", pressed: false },
-                { label: "Lineups", value: "injury", pressed: false },
+                { label: "Injury impact", value: "injury", pressed: false },
               ]}
             />
           </div>
           <div class="actions">
-            <button type="button" class="btn" data-copy-slate>Copy</button>
+            <button type="button" class="btn" data-copy-slate>Copy text</button>
             <button type="button" class="btn" data-export-slate>Save PNG</button>
           </div>
         </div>
@@ -137,17 +143,17 @@ const sharePayload = {
                 <a class="cover" href={g.gameHref} aria-label={matchup(g.awayShort, g.homeShort, g.game.neutral)}></a>
                 <div class="ghead num">
                   <span><LocalTime at={g.game.t} /></span>
-                  {note && <span class:list={["note", { accent: note.accent }]}>{note.text}</span>}
+                  {note && <span class:list={["note", { accent: note.accent }]} title={note.title}>{note.text}</span>}
                 </div>
                 <div class="teams">
                   <span class:list={["side", { fav: g.fixture.fav === "a" }]}>
                     <a class="nm" href={g.awayHref}>{g.awayShort}</a>
-                    <span class="rk num">#{g.awayRank}</span>
+                    <span class="rk num" title={`SwishRank #${g.awayRank} overall`}>#{g.awayRank}</span>
                   </span>
                   <span class:list={["side", "r", { fav: g.fixture.fav === "h" }]}>
                     <span class="at">{between(g.game.neutral)}</span>
                     <a class="nm" href={g.homeHref}>{g.homeShort}</a>
-                    <span class="rk num">#{g.homeRank}</span>
+                    <span class="rk num" title={`SwishRank #${g.homeRank} overall`}>#{g.homeRank}</span>
                   </span>
                 </div>
                 <ChanceBar fixture={g.fixture} teams={season.model.data.teams} />
@@ -157,9 +163,11 @@ const sharePayload = {
                       <>
                         {j > 0 && <span class="sep" aria-hidden="true">·</span>}
                         <span class="item">
-                          <span class:list={["st", statusTone(inj.status)]}>{inj.status === "Questionable" ? "Q" : inj.status === "Doubtful" ? "D" : inj.status === "Probable" ? "P" : "Out"}</span>
+                          <span class:list={["st", statusTone(inj.status)]} title={inj.status}>{inj.status === "Questionable" ? "Q" : inj.status === "Doubtful" ? "D" : inj.status === "Probable" ? "P" : "Out"}</span>
                           {" "}
                           {inj.link ? <a href={inj.link}>{shortName(inj.name)}</a> : <span>{shortName(inj.name)}</span>}
+                          {" "}
+                          <span class="inj-tm">({inj.team})</span>
                         </span>
                       </>
                     ))}
@@ -174,7 +182,7 @@ const sharePayload = {
     </Panel>
 
     {slate.injuries.length > 0 && (
-      <Panel title="On tonight's injury report" meta={`${slate.injuries.length} listed`}>
+      <Panel title={slate.isToday ? "On tonight's injury report" : `${dayLabel ?? "Next"} injury report`} meta={`${slate.injuries.length} listed`}>
         <div slot="aside" class="inj-filter" data-inj-filter>
           <Segmented
             label="Filter injury status"
@@ -182,6 +190,7 @@ const sharePayload = {
               { label: "All", value: "all", pressed: true },
               { label: "Questionable", value: "Questionable", pressed: false },
               { label: "Out / Doubtful", value: "out", pressed: false },
+              { label: "Probable", value: "Probable", pressed: false },
             ]}
           />
         </div>
@@ -191,9 +200,9 @@ const sharePayload = {
               <tr>
                 <th scope="col">Player</th>
                 <th scope="col">Status</th>
-                <th scope="col" class="r">Win swing</th>
-                <th scope="col">Game</th>
-                <th scope="col" class="r">Career Q</th>
+                <th scope="col" class="r"><abbr title="How many percentage points this player moves his team's win chance (playing vs. sitting)">Win % impact</abbr></th>
+                <th scope="col" class="gap-l">Game</th>
+                <th scope="col" class="r"><abbr title={`How often this player played when listed Questionable (min. ${MIN_QUESTIONABLE} listings)`}>Plays when Q</abbr></th>
               </tr>
             </thead>
             <tbody data-inj-rows>
@@ -206,12 +215,15 @@ const sharePayload = {
                     </span>
                   </th>
                   <td><span class:list={["st-label", statusTone(inj.status)]}>{inj.status}</span></td>
-                  <td class="r num swing" title={`${pct(inj.winIfIn)} if in · ${pct(inj.winIfOut)} if out (±${inj.eloSwing} Elo)`}>
-                    {inj.winSwingPct.toFixed(1)}%
+                  <td class="r num" title={`${pct(inj.winIfIn)} if in · ${pct(inj.winIfOut)} if out (${inj.eloSwing} rating pts)`}>
+                    <span class="impact">
+                      <strong class="swing">{inj.winSwingPct.toFixed(1)}%</strong>
+                      <span class="inout">{pct(inj.winIfIn)} in · {pct(inj.winIfOut)} out</span>
+                    </span>
                   </td>
-                  <td><a class="u" href={inj.gameHref}>{inj.gameLabel}</a></td>
+                  <td class="gap-l"><a class="u" href={inj.gameHref}>{inj.gameLabel}</a></td>
                   <td class="r num muted">
-                    {inj.histQuestionable && inj.histQuestionable.listed >= 5
+                    {inj.histQuestionable && inj.histQuestionable.listed >= MIN_QUESTIONABLE
                       ? pctTenth(share(inj.histQuestionable))
                       : "—"}
                   </td>
@@ -357,27 +369,33 @@ const sharePayload = {
   .gstakes { padding-top: 2px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
   .ginj a { color: var(--muted); }
   .ginj a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+  .slate-intro, .inj-intro { margin: -4px 0 14px; font-size: var(--fs-small); line-height: 19px; color: var(--muted); }
+  .inj-tm { color: color-mix(in oklab, var(--muted) 75%, var(--surface)); }
   .sep { color: var(--control); }
   .st { font-weight: 600; }
-  .st.out { color: var(--drop); }
+  .st.out { color: var(--out); }
   .st.warn { color: var(--accent); }
   .st.ok { color: var(--rise); }
 
   .inj-filter { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .wide { overflow-x: auto; }
-  .inj-tbl th, .inj-tbl td { height: 38px; padding: 0 18px 0 0; vertical-align: middle; }
+  .inj-tbl th, .inj-tbl td { height: 40px; padding: 0 14px 0 0; vertical-align: middle; }
   .inj-tbl th:last-child, .inj-tbl td:last-child { padding-right: 0; }
+  .inj-tbl th abbr { text-decoration: underline dotted var(--control); text-underline-offset: 3px; cursor: help; }
   .inj-tbl tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
   .inj-tbl tbody tr:last-child th { border-bottom: 0; }
+  .gap-l { padding-left: 24px; }
   .who { display: inline-flex; align-items: baseline; gap: 8px; }
   .who a { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
   .who a:hover { text-decoration-color: var(--text); }
   .tm { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
   .st-label { font-size: var(--fs-small); font-weight: 600; }
-  .st-label.out { color: var(--drop); }
+  .st-label.out { color: var(--out); }
   .st-label.warn { color: var(--accent); }
   .st-label.ok { color: var(--rise); }
+  .impact { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 8px; }
   .swing { font-weight: 600; color: var(--text); }
+  .inout { font-size: var(--fs-small); color: var(--muted); }
   .r { text-align: right; }
   .muted { color: var(--muted); }
 
@@ -386,8 +404,11 @@ const sharePayload = {
   .foot-link:hover { color: var(--text); }
   @media (max-width: 640px) {
     .inj-tbl th, .inj-tbl td { padding-right: 10px; font-size: var(--fs-small); }
-    .inj-tbl tbody :is(th, td) { height: 46px; }
+    .gap-l { padding-left: 12px; }
+    .inj-tbl tbody :is(th, td) { height: 50px; }
     .who { display: grid; gap: 1px; line-height: 17px; }
     .tm { font-size: var(--fs-tiny); line-height: 14px; }
+    .impact { display: grid; justify-items: end; gap: 1px; line-height: 17px; }
+    .inout { font-size: var(--fs-tiny); line-height: 14px; }
   }
 </style>

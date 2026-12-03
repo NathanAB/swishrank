@@ -209,22 +209,26 @@ export type TableCardRow = {
   color?: string;
   mid?: string;
   right: string;
+  rightColor?: string;
   badge?: string;
   badgeAccent?: boolean;
 };
 
-/** Exports a crisp dark-mode SwishRank data card (e.g. lottery sim result or today's predictions) to PNG. */
+/** Exports a crisp dark-mode SwishRank data card (e.g. lottery sim result, today's predictions, or 2-column SOS) to PNG. */
 export function exportRowsCard(opts: {
   title: string;
   subtitle?: string;
   rows: TableCardRow[];
+  columns?: 1 | 2;
   filename: string;
   source: string;
 }): void {
   const W = 1200;
-  const rowH = 38;
+  const cols = opts.columns === 2 && opts.rows.length > 1 ? 2 : 1;
+  const perCol = Math.ceil(opts.rows.length / cols);
+  const rowH = cols === 2 ? 34 : 38;
   const topY = opts.subtitle ? 180 : 150;
-  const H = Math.max(630, topY + opts.rows.length * rowH + 48);
+  const H = Math.max(630, topY + perCol * rowH + 44);
   const scale = 2;
   const canvas = document.createElement("canvas");
   canvas.width = W * scale;
@@ -236,46 +240,97 @@ export function exportRowsCard(opts: {
   const path = location.pathname.replace(/\/$/, "");
   drawChrome(ctx, W, H, opts.title, opts.subtitle ?? "", `swishrank.com${path}`);
 
-  opts.rows.forEach((r, i) => {
-    const y = topY + i * rowH;
-    if (i > 0) {
-      ctx.strokeStyle = "#242424";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(48, y - 6);
-      ctx.lineTo(W - 48, y - 6);
-      ctx.stroke();
-    }
-    let lx = 48;
-    if (r.color) {
-      ctx.fillStyle = r.color;
-      ctx.beginPath();
-      ctx.arc(lx + 6, y + 12, 6, 0, Math.PI * 2);
-      ctx.fill();
-      lx += 22;
-    }
-    ctx.fillStyle = BRAND_TEXT;
-    ctx.font = `600 18px ${FONT_STACK}`;
-    ctx.fillText(r.left, lx, y + 18);
+  if (cols === 2) {
+    const gap = 48;
+    const colW = (W - 96 - gap) / 2;
+    ctx.strokeStyle = BRAND_BORDER;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, topY - 10);
+    ctx.lineTo(W / 2, topY + perCol * rowH - 6);
+    ctx.stroke();
 
-    if (r.mid) {
-      ctx.fillStyle = BRAND_MUTED;
-      ctx.font = `400 16px ${FONT_STACK}`;
-      ctx.fillText(r.mid, 520, y + 18);
-    }
+    opts.rows.forEach((r, idx) => {
+      const col = idx < perCol ? 0 : 1;
+      const i = col === 0 ? idx : idx - perCol;
+      const colX = col === 0 ? 48 : 48 + colW + gap;
+      const colRight = colX + colW;
+      const y = topY + i * rowH;
 
-    ctx.font = `600 18px ${FONT_STACK}`;
-    const rw = ctx.measureText(r.right).width;
-    ctx.fillStyle = BRAND_TEXT;
-    ctx.fillText(r.right, W - 48 - rw, y + 18);
+      if (i > 0) {
+        ctx.strokeStyle = "#242424";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(colX, y - 6);
+        ctx.lineTo(colRight, y - 6);
+        ctx.stroke();
+      }
+      let lx = colX;
+      if (r.color) {
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.arc(lx + 5, y + 11, 5, 0, Math.PI * 2);
+        ctx.fill();
+        lx += 18;
+      }
+      ctx.fillStyle = BRAND_TEXT;
+      ctx.font = `600 16px ${FONT_STACK}`;
+      ctx.fillText(r.left, lx, y + 16);
 
-    if (r.badge) {
       ctx.font = `700 16px ${FONT_STACK}`;
-      const bw = ctx.measureText(r.badge).width;
-      ctx.fillStyle = r.badgeAccent ? BRAND_ACCENT : BRAND_MUTED;
-      ctx.fillText(r.badge, W - 48 - rw - 24 - bw, y + 18);
-    }
-  });
+      const rw = ctx.measureText(r.right).width;
+      ctx.fillStyle = r.rightColor ?? BRAND_TEXT;
+      ctx.fillText(r.right, colRight - rw, y + 16);
+
+      if (r.mid) {
+        ctx.fillStyle = BRAND_MUTED;
+        ctx.font = `400 14px ${FONT_STACK}`;
+        const mw = ctx.measureText(r.mid).width;
+        ctx.fillText(r.mid, colRight - rw - 18 - mw, y + 16);
+      }
+    });
+  } else {
+    opts.rows.forEach((r, i) => {
+      const y = topY + i * rowH;
+      if (i > 0) {
+        ctx.strokeStyle = "#242424";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(48, y - 6);
+        ctx.lineTo(W - 48, y - 6);
+        ctx.stroke();
+      }
+      let lx = 48;
+      if (r.color) {
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.arc(lx + 6, y + 12, 6, 0, Math.PI * 2);
+        ctx.fill();
+        lx += 22;
+      }
+      ctx.fillStyle = BRAND_TEXT;
+      ctx.font = `600 18px ${FONT_STACK}`;
+      ctx.fillText(r.left, lx, y + 18);
+
+      if (r.mid) {
+        ctx.fillStyle = BRAND_MUTED;
+        ctx.font = `400 16px ${FONT_STACK}`;
+        ctx.fillText(r.mid, 520, y + 18);
+      }
+
+      ctx.font = `600 18px ${FONT_STACK}`;
+      const rw = ctx.measureText(r.right).width;
+      ctx.fillStyle = r.rightColor ?? BRAND_TEXT;
+      ctx.fillText(r.right, W - 48 - rw, y + 18);
+
+      if (r.badge) {
+        ctx.font = `700 16px ${FONT_STACK}`;
+        const bw = ctx.measureText(r.badge).width;
+        ctx.fillStyle = r.badgeAccent ? BRAND_ACCENT : BRAND_MUTED;
+        ctx.fillText(r.badge, W - 48 - rw - 24 - bw, y + 18);
+      }
+    });
+  }
 
   downloadCanvas(canvas, opts.filename);
   track("share_card_export", { source: opts.source, filename: opts.filename });

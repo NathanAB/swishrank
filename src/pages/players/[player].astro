@@ -29,19 +29,19 @@ const trend = (n: number) => (n > 0 ? "up" : n < 0 ? "down" : "");
 const seasonFrom = view.now ? view.seasons.at(-1)!.from : null;
 
 const R = view.rank;
-const WHY: Record<Unranked, string> = { lately: "hasn't played lately", minutes: `under ${MIN_MINUTES} career minutes`, season: "hasn't played this season" };
+const WHY: Record<Unranked, string> = { lately: "out of recent rotation", minutes: `under ${MIN_MINUTES} career minutes`, season: "hasn't played this season" };
 const figures: { label: string; value: string; small?: string; cls?: string }[] = [
   ...(R.kind === "ranked"
     ? [
         { label: "Rating", value: num(R.total) },
         { label: "Rank", value: placeLabel(R.rank, false), small: `of ${R.of}` },
-        ...(view.now?.change === null || view.now === null ? [] : [{ label: "This season", value: signed(view.now.change), cls: trend(view.now.change) }]),
+        ...(view.now?.change === null || view.now === null ? [] : [{ label: "Season change", value: signed(view.now.change), cls: trend(view.now.change) }]),
       ]
     : view.last
       ? [{ label: "Last rating", value: num(view.last.value), small: dayWithYear(view.last.day) }]
       : []),
   ...(view.peak ? [{ label: "Career high", value: num(view.peak.value), small: dayWithYear(view.peak.day) }] : []),
-  ...(W ? [{ label: "Minutes", value: String(Math.round(W.minutes)) }] : []),
+  ...(W ? [{ label: "Min / game", value: String(Math.round(W.minutes)) }] : []),
 ];
 
 const fall = view.parts ? waterfall(view.parts) : null;
@@ -86,9 +86,9 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
   <header class="top" style={`--tint: ${team?.tint ?? "var(--line-other)"}`}>
     <div class="who">
       <p class="crumb">
-        {W && team ? <a href={href({ kind: "team", season, abbr: W.team })}>{team.name}</a> : "No team"}
+        {W && team ? <a href={href({ kind: "team", season, abbr: W.team })}>{team.name}</a> : "Former player"}
         {W?.out && <span class="status">Out</span>}
-        <a class="cmp-link" href={compareHref}>Compare →</a>
+        <a class="cmp-link" href={compareHref}>Compare player →</a>
       </p>
       <h1>{view.name}</h1>
       {R.kind === "unranked" && <p class="unranked">Not ranked: {WHY[R.why]}</p>}
@@ -126,7 +126,7 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
     {(fall || impact) && (
       <div class="side">
         {fall && (
-          <Panel title="Breakdown of his rating">
+          <Panel title="Rating breakdown">
             <div class="fall">
               {fall.steps.map((s) => (
                 <>
@@ -145,8 +145,8 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
         {impact && team && (
           <Panel title="Current impact">
             <div class="big">
-              {W!.out ? <strong>Out</strong> : <strong class="num">{impact.gain}</strong>}
-              <span>{W!.out ? `${team.short} ${placeLabel(impact.place, false)}` : `${team.short} ${placeLabel(impact.place, false)}, ${placeLabel(impact.placeWithout, false)} without him`}</span>
+              {W!.out ? <strong>Out</strong> : <strong class="num">{impact.gain} <em class="unit">team rating pts</em></strong>}
+              <span>{W!.out ? `${team.short} are ${placeLabel(impact.place, false)} without him` : `${team.short} ${placeLabel(impact.place, false)}, ${placeLabel(impact.placeWithout, false)} without him`}</span>
             </div>
             <div class="strip" role="img" aria-label={W!.out ? `${team.name}, without him, rated ${impact.rating}` : `${team.name} rated ${impact.rating}, ${impact.without} without him`} style={`--tint: ${team.tint}`}>
               <span class="track"></span>
@@ -160,6 +160,11 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
               <i class="now" style={`left: ${impact.now.toFixed(2)}%`}><em>{impact.rating}</em></i>
             </div>
             <div class="ends"><span>30th</span><span>1st</span></div>
+            <p class="strip-key" aria-hidden="true" style={`--tint: ${team.tint}`}>
+              <span><i class="k-now"></i>With him</span>
+              {!W!.out && <span><i class="k-wo"></i>Without him</span>}
+              <span><i class="k-other"></i>Other 29 teams</span>
+            </p>
           </Panel>
         )}
       </div>
@@ -172,17 +177,17 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
             <thead>
               <tr>
                 <th scope="col">Date</th>
-                {traded && <th class="l hide-sm" scope="col">For</th>}
+                {traded && <th class="l hide-sm" scope="col">Team</th>}
                 <th class="l" scope="col">Opponent</th>
                 <th class="l" scope="col">Result</th>
                 <th class:list={{ "hide-sm": rated }} scope="col">MIN</th>
-                <th class:list={{ "hide-sm": rated }} scope="col">PTS</th>
+                <th scope="col">PTS</th>
                 <th class="hide-sm" scope="col">FG</th>
                 <th class="hide-sm" scope="col">REB</th>
                 <th class="hide-sm" scope="col">AST</th>
-                <th class="hide-sm" scope="col">Game Score</th>
+                <th class="hide-sm" scope="col"><abbr title="Hollinger's single-game box-score summary (~10 average, 30+ elite)">Game Score</abbr></th>
                 {rated && <th scope="col">Rating</th>}
-                {rated && <th scope="col">Change</th>}
+                {rated && <th scope="col">Rating Δ</th>}
               </tr>
             </thead>
             <tbody>
@@ -193,8 +198,8 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
                   <td class="l">{g.where}<span class="long">{g.oppShort}</span><span class="short">{g.opp}</span></td>
                   <td class="l res"><b>{g.us > g.them ? "W" : "L"}</b>{record(g.us, g.them)}</td>
                   <td class:list={{ "hide-sm": rated }}>{g.line[1]}</td>
-                  <td class:list={{ "hide-sm": rated }}>{g.line[2]}</td>
-                  <td class="hide-sm">{record(g.line[3], g.line[4])}</td>
+                  <td>{g.line[2]}</td>
+                  <td class="hide-sm">{g.line[3]}/{g.line[4]}</td>
                   <td class="hide-sm">{g.line[7] + g.line[8]}</td>
                   <td class="hide-sm">{g.line[9]}</td>
                   <td class="hide-sm"><span class="gs">{g.gs}<i style={`width: ${g.gsWidth.toFixed(1)}px`}></i></span></td>
@@ -282,6 +287,7 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
   .legend i { display: inline-block; width: 12px; height: 10px; margin-right: 6px; vertical-align: middle; background: color-mix(in oklab, var(--accent) 16%, transparent); border-top: 1px solid var(--accent); }
 
   /* The breakdown: a waterfall, each step starting where the last ended, the rating under them from zero. */
+  .subnote { margin: 0 0 12px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
   .fall { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; color: var(--muted); font-size: var(--fs-small); }
   .fall b { color: var(--text); font-size: var(--fs-body); font-weight: 600; text-align: right; }
   .lane { position: relative; height: 10px; }
@@ -294,7 +300,8 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
 
   /* Current impact: the headline, then every team's rating on one line. */
   .big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 6px; }
-  .big strong { font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; }
+  .big strong { font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; }
+  .big .unit { font-size: var(--fs-small); font-style: normal; font-weight: 500; letter-spacing: 0; color: var(--muted); }
   .big span { color: var(--muted); font-size: var(--fs-small); }
   .strip { position: relative; height: 40px; margin: 22px 0 2px; }
   .strip .track { position: absolute; left: 0; right: 0; top: 6px; border-top: 1px solid var(--border); }
@@ -306,6 +313,13 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
   .strip em { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); color: var(--text); font-size: var(--fs-small); font-style: normal; font-weight: 600; white-space: nowrap; }
   .strip .wo em { color: var(--muted); font-weight: 400; }
   .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-tiny); }
+  .strip-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: var(--fs-tiny); color: var(--muted); }
+  .strip-key span { display: inline-flex; align-items: center; gap: 5px; }
+  .strip-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .strip-key .k-now { background: var(--tint); }
+  .strip-key .k-wo { background: var(--surface); border: 1.5px solid var(--tint); }
+  .strip-key .k-other { width: 6px; height: 6px; background: #4a4a4a; }
+  .log th abbr { text-decoration: underline dotted var(--control); text-underline-offset: 3px; cursor: help; }
 
   /* The games: newest first; on a phone only the date, opponent, result, rating and its change. */
   .scroll { overflow-x: auto; margin: 0 calc(var(--card-pad) * -1); padding: 0 var(--card-pad); }

@@ -14,12 +14,12 @@ interface Props { season: SeasonView; rows: LedgerRow[]; games: readonly TeamGam
 const { season, rows, games, "aria-label": label } = Astro.props;
 const byId = new Map(games.map((g) => [g.result.game.id, g]));
 const newest = [...rows].reverse();
-const z = (n: number) => (n === 0 ? "·" : signed(n));
+const z = (n: number) => (n === 0 ? "0" : signed(n));
 ---
 
 <div class="headwrap"><div class="line head" aria-hidden="true">
-  <span></span><span></span><span></span><span></span>
-  <span class="num part">Result</span><span class="num part">Players</span><span class="num">Change</span><span class="num rt">Rating</span><span></span>
+  <span>Date</span><span>Opponent</span><span></span><span class="num">Score</span>
+  <span class="num part">Game</span><span class="num part">Roster</span><span class="num">Total</span><span class="num rt">Rating</span><span></span>
 </div></div>
 <ol aria-label={label}>
   {newest.map((r, i) => {
@@ -46,7 +46,7 @@ const z = (n: number) => (n === 0 ? "·" : signed(n));
                 <span class="num sc">{record(g.us.score, g.them.score)}</span>
               </>
             ) : (
-              <><span class="opp"><span class="rest">No game</span></span><span></span><span></span></>
+              <><span class="opp"><span class="rest">Off day (roster/injury)</span></span><span></span><span></span></>
             )}
             <span class="num part">{z(w.whole.result)}</span>
             <span class="num part">{z(w.whole.players)}</span>
@@ -89,6 +89,7 @@ const z = (n: number) => (n === 0 ? "·" : signed(n));
   .row::before { content: ""; position: absolute; inset: 0 -8px 1px; z-index: -1; border-radius: 4px; transition: background-color 120ms ease; }
   .won, .row:is(:hover, :focus-visible) { color: var(--text); }
   .row:is(:hover, :focus-visible)::before { background: color-mix(in oklab, var(--text) 10%, var(--surface)); }
+  .hist-key { margin: 0 0 10px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
   .head { min-height: 24px; font-size: var(--fs-small); color: var(--muted); }
   .won .wl { font-weight: 600; }
   .day { color: var(--muted); }
@@ -123,8 +124,6 @@ const z = (n: number) => (n === 0 ? "·" : signed(n));
     .line { --cols: 46px minmax(0, 1fr) 14px 72px 34px 28px; --log-gap: 8px; }
     .row { min-height: 44px; font-size: 15px; }
     .part, .rt, .tag { display: none; }
-  }
-  @media (max-width: 640px) {
     .head { display: none; }
   }
 </style>

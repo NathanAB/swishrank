@@ -14,11 +14,10 @@ const src = withBase(`/search.json?v=${BUILT_AT.getTime()}`);
         <circle cx="8.75" cy="8.75" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
         <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
       </svg>
-      <input type="search" placeholder="Jump to a team, player or game…" autocomplete="off" spellcheck="false" data-search-input />
-      <button type="button" class="close" aria-label="Close search" data-search-close>Esc</button>
+      <input type="search" placeholder="Jump to a team, player, game or page…" autocomplete="off" spellcheck="false" data-search-input />
+      <button type="button" class="close" aria-label="Close search" data-search-close><span class="close-key">Esc</span><span class="close-x" aria-hidden="true">×</span></button>
     </div>
     <div class="results" data-search-results></div>
-    <p class="foot">Use arrow keys to move, Enter to open.</p>
   </div>
 </dialog>
 
@@ -46,6 +45,11 @@ const src = withBase(`/search.json?v=${BUILT_AT.getTime()}`);
     color: var(--muted); font-size: var(--fs-tiny); line-height: 16px;
   }
   .search-dialog .close:hover { color: var(--text); border-color: var(--control); }
+  .search-dialog .close-x { display: none; font-size: 15px; line-height: 16px; }
+  @media (hover: none) {
+    .search-dialog .close-key, .search-dialog .foot { display: none; }
+    .search-dialog .close-x { display: inline; }
+  }
   .search-dialog .results { max-height: min(60vh, 440px); overflow-y: auto; padding: 6px; }
   .search-dialog .group + .group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
   .search-dialog .ghead { padding: 6px 10px 4px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
@@ -54,12 +58,12 @@ const src = withBase(`/search.json?v=${BUILT_AT.getTime()}`);
     padding: 10px 12px; border-radius: 4px; color: var(--text); transition: background-color 80ms ease;
   }
   .search-dialog .hit:hover, .search-dialog .hit.on { background: color-mix(in oklab, var(--text) 9%, var(--surface)); }
-  .search-dialog .left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .search-dialog .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .search-dialog .left { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .search-dialog .dot { align-self: center; width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .search-dialog .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .search-dialog .sub { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
   .search-dialog .out {
-    padding: 0 5px; border: 1px solid var(--border); border-radius: 3px;
+    align-self: center; padding: 0 5px; border: 1px solid var(--border); border-radius: 3px;
     font-size: var(--fs-tiny); line-height: 16px; color: var(--muted);
   }
   .search-dialog .right { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; flex: none; }

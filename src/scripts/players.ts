@@ -169,7 +169,7 @@ if (dirRoot) {
       });
       tbody!.append(...sorted);
       let shown = 0;
-      const defaultOrder = sortKey === "total" && sortDir === "descending" && !q && !team && !hideOut;
+      const byRatingDesc = sortKey === "total" && sortDir === "descending";
       for (const r of sorted) {
         const match =
           (!q || (haystacks.get(r)?.includes(q) ?? false)) &&
@@ -178,22 +178,9 @@ if (dirRoot) {
         r.hidden = !match;
         if (match) {
           shown++;
-          if (!defaultOrder) {
-            const rk = r.querySelector("[data-drank]");
-            if (rk) rk.textContent = String(shown);
-          }
-        }
-      }
-      if (defaultOrder) {
-        // Restore true competition rank numbers when unfiltered in default order.
-        let prev = Number.NaN, prevRank = 1;
-        sorted.forEach((r, idx) => {
-          const v = metric(r, "total") ?? 0;
-          const rkVal = idx > 0 && v === prev ? prevRank : idx + 1;
-          prev = v; prevRank = rkVal;
           const rk = r.querySelector("[data-drank]");
-          if (rk) rk.textContent = String(rkVal);
-        });
+          if (rk) rk.textContent = byRatingDesc ? (r.dataset.trueRank ?? String(shown)) : String(shown);
+        }
       }
       if (countEl) countEl.textContent = `${shown} shown`;
       if (emptyEl) emptyEl.hidden = shown > 0;

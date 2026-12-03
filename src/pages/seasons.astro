@@ -24,7 +24,7 @@ const rows = allSeasons().map((s) => {
       <thead>
         <tr>
           <th scope="col">Season</th>
-          <th scope="col">Top team</th>
+          <th scope="col">Top-rated team</th>
           <th scope="col" class="num">Rating</th>
           <th scope="col"><span class="sr">Status</span></th>
         </tr>
@@ -35,7 +35,7 @@ const rows = allSeasons().map((s) => {
             <td><a class="go" href={href({ kind: "home", season: s })}>{s.label}</a></td>
             <td class="team">{top?.name ?? "No games yet"}</td>
             <td class="num rt">{top?.rating}</td>
-            <td class="state">{s.current && "in progress"}</td>
+            <td class="state">{s.current && "In progress"}</td>
           </tr>
         ))}
       </tbody>

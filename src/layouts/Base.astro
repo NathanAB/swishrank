@@ -41,10 +41,10 @@ const NAV: { label: string; kinds: Route["kind"][]; to: (s: SeasonView) => Route
   { label: "Today", kinds: ["today"], to: () => ({ kind: "today" }) },
   { label: "Games", kinds: ["games", "game"], to: (s) => ({ kind: "games", season: s }) },
   // Only the season in progress has odds, so from a finished season the tab goes to the current one's.
-  { label: "Odds", kinds: ["odds"], to: (s) => ({ kind: "odds", season: s.current ? s : currentSeason() }) },
+  { label: "Playoff odds", kinds: ["odds"], to: (s) => ({ kind: "odds", season: s.current ? s : currentSeason() }) },
   { label: "Players", kinds: ["players", "player", "compare"], to: () => ({ kind: "players" }) },
   { label: "Injuries", kinds: ["injury-report"], to: () => ({ kind: "injury-report" }) },
-  { label: "Schedule", kinds: ["schedule"], to: () => ({ kind: "schedule" }) },
+  { label: "Schedules", kinds: ["schedule"], to: () => ({ kind: "schedule" }) },
   { label: "Lottery", kinds: ["lottery"], to: () => ({ kind: "lottery" }) },
 ];
 const home = href({ kind: "home", season: currentSeason() });

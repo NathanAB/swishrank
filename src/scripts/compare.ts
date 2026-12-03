@@ -80,7 +80,7 @@ if (root) {
       link.textContent = p.name;
       const meta = document.createElement("span");
       meta.className = "cmeta num";
-      meta.textContent = p.rank ? `#${p.rank}` : p.teamShort || "Career";
+      meta.textContent = p.rank ? `#${p.rank}` : p.teamShort || "Former";
       const rm = document.createElement("button");
       rm.type = "button";
       rm.className = "crm";
@@ -121,7 +121,7 @@ if (root) {
       chartBox.replaceChildren();
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "No rated samples in this date range. Try switching to Career.";
+      empty.textContent = "No rating data in this date range. Try switching to Career.";
       chartBox.append(empty);
       return;
     }
@@ -280,13 +280,13 @@ if (root) {
     const rows: RowDef[] = [
       { label: "Rank", values: selected.map((p) => p.rank), format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
       { label: "Rating", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
-      { label: "Playing time", values: selected.map((p) => p.base), format: (p) => fmtVal(p.base) },
+      { label: "Minutes baseline", values: selected.map((p) => p.base), format: (p) => fmtVal(p.base) },
       { label: "Box score", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
       { label: "Plus-minus", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
       { label: "Team results", values: selected.map((p) => p.games), format: (p) => fmtSigned(p.games) },
       { label: "Career high", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
-      { label: "Minutes", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },
-      { label: "Team impact", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} Elo` : "—") },
+      { label: "Min / game", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },
+      { label: "Team impact", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—") },
     ];
 
     const table = document.createElement("table");
@@ -383,7 +383,7 @@ if (root) {
       }
       const right = document.createElement("span");
       right.className = "msub num";
-      right.textContent = h.rank ? `#${h.rank} · ${h.total}` : h.peakTotal !== null ? `Peak ${h.peakTotal}` : "Career";
+      right.textContent = h.rank ? `#${h.rank} · ${h.total} rtg` : h.peakTotal !== null ? `Peak ${h.peakTotal} rtg` : "Former";
       btn.append(left, right);
       btn.addEventListener("click", () => {
         if (selected.length >= MAX_PLAYERS) return;
@@ -444,11 +444,15 @@ if (root) {
 
   pngBtn.addEventListener("click", () => {
     const svg = chartBox.querySelector<SVGSVGElement>("svg[data-cmp-svg]");
-    if (!svg || !selected.length) return;
+    if (!svg || !selected.length || !data) return;
+    const { from, to } = rangeBounds();
+    const y0 = data.days[from]?.slice(0, 4) ?? "";
+    const y1 = data.days[to]?.slice(0, 4) ?? "";
+    const span = y0 && y1 ? (y0 === y1 ? y0 : `${y0}–${y1}`) : "Career";
     exportSvgCard({
       svg,
       title: selected.map((p) => p.name).join(" vs "),
-      subtitle: `Player rating · ${range === "season" ? "This season" : range === "3y" ? "Last 3 seasons" : "Career (2015–2027)"}`,
+      subtitle: `Player rating · ${range === "season" ? "This season" : range === "3y" ? "Last 3 seasons" : `Career (${span})`}`,
       legend: selected.map((p, idx) => ({
         label: `${p.name}${p.rank ? ` (#${p.rank})` : ""}`,
         color: colorFor(idx),

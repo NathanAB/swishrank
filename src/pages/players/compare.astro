@@ -54,6 +54,7 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
 
       {dataset.featured.length > 0 && (
         <div class="presets" aria-label="Popular comparisons">
+          <span class="preset-lbl">Popular:</span>
           {dataset.featured.map((f) => (
             <button type="button" class="preset" data-cmp-preset={f.slugs.join(",")}>{f.label}</button>
           ))}
@@ -65,7 +66,7 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
           <Segmented
             label="Range"
             options={[
-              { label: "Season", value: "season", pressed: false },
+              { label: "This season", value: "season", pressed: false },
               { label: "3 seasons", value: "3y", pressed: false },
               { label: "Career", value: "career", pressed: true },
             ]}
@@ -105,6 +106,10 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
               {initial.map((p) => <td class="r num">{fmtVal(p.total)}</td>)}
             </tr>
             <tr>
+              <th scope="row">Minutes baseline</th>
+              {initial.map((p) => <td class="r num">{fmtVal(p.base)}</td>)}
+            </tr>
+            <tr>
               <th scope="row">Box score</th>
               {initial.map((p) => <td class="r num">{fmtSigned(p.box)}</td>)}
             </tr>
@@ -113,8 +118,20 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
               {initial.map((p) => <td class="r num">{fmtSigned(p.onCourt)}</td>)}
             </tr>
             <tr>
+              <th scope="row">Team results</th>
+              {initial.map((p) => <td class="r num">{fmtSigned(p.games)}</td>)}
+            </tr>
+            <tr>
               <th scope="row">Career high</th>
               {initial.map((p) => <td class="r num">{p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${dayWithYear(p.peakTotalDay)}` : ""}` : "—"}</td>)}
+            </tr>
+            <tr>
+              <th scope="row">Min / game</th>
+              {initial.map((p) => <td class="r num">{p.minutes !== null ? `${p.minutes} min` : "—"}</td>)}
+            </tr>
+            <tr>
+              <th scope="row">Team impact</th>
+              {initial.map((p) => <td class="r num">{p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—"}</td>)}
             </tr>
           </tbody>
         </table>
@@ -179,6 +196,8 @@ const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
   .compare :global(.mempty) { padding: 10px; color: var(--muted); font-size: var(--fs-small); text-align: center; }
 
   .presets { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+  .preset-lbl { flex: none; font-size: var(--fs-small); color: var(--muted); margin-right: 2px; }
+  .scale-note { font-size: var(--fs-small); color: var(--muted); }
   .preset {
     flex: none; padding: 4px 9px; border-radius: 4px; border: 1px solid var(--rule); background: var(--raised);
     color: var(--muted); font-size: var(--fs-small); white-space: nowrap; transition: color 120ms ease, border-color 120ms ease;

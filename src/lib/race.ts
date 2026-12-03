@@ -28,7 +28,7 @@ export function stakeCallout(
     .filter((x) => x.diff >= x.floor)
     .sort((a, b) => b.diff - a.diff)[0];
   if (!best) return null;
-  return `${best.team} ${best.kind}: ${oddsPct(best.win)} if W · ${oddsPct(best.loss)} if L`;
+  return `${best.team} ${best.kind} odds: ${oddsPct(best.win)} with win · ${oddsPct(best.loss)} with loss`;
 }
 
 /** The title race draws a team whose title chance reached RACE_FLOOR percent on some day, at most RACE_LINES of them. */
@@ -68,12 +68,12 @@ export function weekBefore(history: readonly OddsDay[]): { day: OddsDay; since: 
   return at > 0 ? { day: history[at], since: "week" } : { day: history[0], since: "opening" };
 }
 
-/** "+3 this week", "−21 since opening night" or "No change this week", for a team's chance of `key`. */
+/** "+3% this week", "−21% since opening night" or "No change this week", for a team's chance of `key`. */
 export function moveWords(history: readonly OddsDay[], abbr: Abbr, key: "title" | "playoffs"): { text: string; sign: number } {
   const { day, since } = weekBefore(history);
   const d = Math.round(history[history.length - 1][key][abbr]) - Math.round(day[key][abbr]);
   const when = since === "week" ? "this week" : "since opening night";
-  return d === 0 ? { text: `No change ${when}`, sign: 0 } : { text: `${signed(d)} ${when}`, sign: Math.sign(d) };
+  return d === 0 ? { text: `No change ${when}`, sign: 0 } : { text: `${signed(d)}% ${when}`, sign: Math.sign(d) };
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -91,7 +91,7 @@ export function raceLead(history: readonly OddsDay[], name: (a: Abbr) => string,
     const ts = history.map((d) => d.title[champ]);
     const max = Math.max(...ts);
     const top = abbrs.map((a) => ({ a, days: history.filter((d) => abbrs.every((b) => d.title[b] <= d.title[a])).length })).sort((x, y) => y.days - x.days)[0];
-    const fav = top.a === champ ? `They were the favourites for ${top.days * 2 > history.length ? "most" : "much"} of the season.` : `The ${name(top.a)} were the favourites for ${top.days * 2 > history.length ? "most" : "much"} of the season.`;
+    const fav = top.a === champ ? `They were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.` : `The ${name(top.a)} were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.`;
     return `The ${name(champ)} won the ${label} title. They started the season with a ${oddsPct(ts[0])} chance and peaked at ${oddsPct(max)} in ${monthPart(history[ts.indexOf(max)].day)}. ${fav}`;
   }
   const lead = [...abbrs].sort((a, b) => last.title[b] - last.title[a])[0];

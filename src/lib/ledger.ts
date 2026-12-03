@@ -418,8 +418,8 @@ function playerPhrase(value: number, move: PlayerMove | undefined): string {
   // On a day off only the injury report or a player leaving moves the rotation.
   if (move && move.played === undefined) {
     if (move.status === "left" && move.injury) return `Out injured${until}`;
-    if (move.status === "more") return "Counted for more minutes";
-    if (move.status === "fewer") return "Counted for fewer minutes";
+    if (move.status === "more") return "Larger share of recent rotation";
+    if (move.status === "fewer") return "Smaller share of recent rotation";
   }
   if (move?.played === null) return move.injury ? `Out injured${until}` : "Didn't play";
   const minutes = move?.points ?? 0;
@@ -431,12 +431,12 @@ function playerPhrase(value: number, move: PlayerMove | undefined): string {
   const long = Math.abs(gap) <= 2 ? "" : gap > 0 ? "longer" : "shorter";
   const more = move?.status === "more" || move?.status === "joined";
   const counted = !move || !named(minutes) ? ""
-    : long && (long === "longer") === more ? `for ${long} than expected`
-    : `counted for ${more ? "more" : "fewer"} minutes`;
+    : long && (long === "longer") === more ? `with ${long === "longer" ? "more" : "fewer"} minutes than usual`
+    : `taking a ${more ? "larger" : "smaller"} share of recent minutes`;
   const join = Math.sign(value) === Math.sign(minutes) ? "and" : "but";
   if (how && counted) return `Played ${how} ${join} ${counted}`;
   if (how) return `Played ${how}`;
-  if (counted) return counted.startsWith("for") ? `Played ${counted}` : `C${counted.slice(1)}`;
+  if (counted) return counted.startsWith("with") ? `Played ${counted}` : `${more ? "Larger" : "Smaller"} share of recent rotation`;
   return "About as expected";
 }
 
@@ -447,7 +447,7 @@ function groupPhrase(items: WalkItem[], all: number): string {
   for (const x of items) counts.set(x.kind, (counts.get(x.kind) ?? 0) + 1);
   const parts = [...counts].map(([kind, n]) => {
     if (kind === "seed") return "the preseason estimate";
-    if (kind === "court") return "team plus-minus";
+    if (kind === "court") return "team adjustment";
     return `${n} player${n === 1 ? "" : "s"}`;
   });
   const text = `${parts.join(" and ")} under a point${items.length > 1 ? " each" : ""}`;
@@ -491,18 +491,18 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
   const players = [...byAthlete].map(([athlete, { name, box, former, court, move }]): WalkItem => {
     const own = box + (move?.points ?? 0);
     // The phrase names the largest of the three: his own game and minutes, his old team's game, his plus-minus.
-    const phrase = Math.abs(court) > Math.max(Math.abs(own), Math.abs(former)) ? `His plus-minus in this game ${court > 0 ? "raised" : "lowered"} his value`
-      : Math.abs(former) > Math.abs(own) ? "His old team's game moved his value" : playerPhrase(box, move);
+    const phrase = Math.abs(court) > Math.max(Math.abs(own), Math.abs(former)) ? `His on-court plus-minus ${court > 0 ? "raised" : "lowered"} his rating`
+      : Math.abs(former) > Math.abs(own) ? "Former teammates played, slightly adjusting his baseline" : playerPhrase(box, move);
     return { kind: "player", name, points: own + former + court, phrase, athlete };
   });
   // What the refit did to the team part and the minutes of players out for weeks.
   const rest = row.court - row.courtBy.reduce((s, p) => s + p.points, 0);
   const items: Record<WalkKey, WalkItem[]> = {
     result: [
-      ...(row.game ? [{ kind: "team" as const, name: LABELS.result, points: row.raw.result - row.seed, phrase: resultPhrase(season, row.game) }] : []),
-      { kind: "seed", name: "Preseason estimate", points: row.seed, phrase: "Fading a little, as it does each game" },
+      ...(row.game ? [{ kind: "team" as const, name: "Game result", points: row.raw.result - row.seed, phrase: resultPhrase(season, row.game) }] : []),
+      { kind: "seed", name: "Preseason estimate", points: row.seed, phrase: "Less weight on preseason odds as more games are played" },
     ],
-    players: [...players, ...(Math.abs(rest) >= 1e-9 ? [{ kind: "court" as const, name: "Team plus-minus", points: rest, phrase: "The team's own part, refit after this game" }] : [])],
+    players: [...players, ...(Math.abs(rest) >= 1e-9 ? [{ kind: "court" as const, name: "Team adjustment", points: rest, phrase: "Updated team strength beyond individual players" }] : [])],
   };
 
   const parts = (Object.keys(LABELS) as WalkKey[])

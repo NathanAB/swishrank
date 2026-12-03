@@ -7,7 +7,7 @@
 import Panel from "./Panel.astro";
 import { shortDay } from "../lib/format.ts";
 import type { OddsDay } from "../lib/odds.ts";
-import { champion, contenders, oddsPct, raceLead } from "../lib/race.ts";
+import { champion, contenders, oddsPct } from "../lib/race.ts";
 import { team, type SeasonView } from "../lib/season.ts";
 import { distinctLines } from "../lib/tint.ts";
 
@@ -62,10 +62,9 @@ const data = JSON.stringify({
 const label = `Title chances by day, ${season.label}. ${named.map((a) => `${name(a)} ${oddsPct(last.title[a])}`).join(", ")} on the last day.`;
 ---
 
-<Panel title="Title race">
-  <p class="lead">{raceLead(history, name, season.label, champ)}</p>
+<Panel title="Title race" meta="Regular-season odds">
   <ul class="legend">
-    {named.map((a) => <li><i style={`background: ${colour[a]}`}></i>{name(a)}<span class="now"> {oddsPct(last.title[a])}</span></li>)}
+    {named.map((a) => <li><i style={`background: ${colour[a]}`}></i><span>{name(a)}<span class="now"> {oddsPct(last.title[a])}</span></span></li>)}
   </ul>
   <div class="race" data-race={data}>
     <div class="plot" role="img" aria-label={label}>
@@ -108,7 +107,7 @@ const label = `Title chances by day, ${season.label}. ${named.map((a) => `${name
     const n = race.days.length;
     const colour = (a: string) => race.colours[race.named.indexOf(a)];
     const value = (a: string, i: number) => race.series[a][i] / 10;
-    const text = (v: number) => (v <= 0 ? "0%" : v < 0.1 ? "<0.1%" : v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`);
+    const text = (v: number) => (v <= 0 ? "0%" : v < 0.5 ? "<1%" : v >= 99.5 ? ">99%" : `${Math.round(v)}%`);
     function rest() {
       cross.classList.remove("on");
       dots.replaceChildren();
@@ -189,7 +188,7 @@ const label = `Title chances by day, ${season.label}. ${named.map((a) => `${name
   .dates span { position: absolute; top: 6px; color: var(--muted); font-size: var(--fs-small); line-height: 16px; white-space: nowrap; transform: translateX(-50%); }
   .dates .from { transform: none; }
   .dates .to { transform: translateX(-100%); }
-  .tip :global(.row) { display: grid; grid-template-columns: 14px 40px auto; align-items: center; gap: 6px; }
+  .tip :global(.row) { display: grid; grid-template-columns: 14px minmax(40px, auto) auto; align-items: center; gap: 6px; }
   .tip :global(.row i) { width: 14px; height: 3px; border-radius: 2px; }
   .tip :global(.row strong) { margin: 0; text-align: right; }
   .tip :global(.row b) { font-weight: 400; color: var(--muted); }

@@ -22,20 +22,20 @@ const description = lotteryDescription(season, topTeam);
   <div class="lottery" data-lottery>
     <Panel level={1} title={heading} meta={`${season.label} season`}>
       <div slot="aside" class="aside-actions">
-        <button type="button" class="btn" data-sim-copy>Copy</button>
+        <button type="button" class="btn" data-sim-copy>Copy order</button>
         <button type="button" class="btn" data-sim-png>Save PNG</button>
       </div>
 
       <div class="toolbar">
         <div class="toolbar-main">
-          <button type="button" class="btn primary" data-sim-one>Sim lottery</button>
+          <button type="button" class="btn primary" data-sim-one>Simulate lottery</button>
           <button type="button" class="btn" data-sim-reset hidden>Reset</button>
           <div data-lot-mode>
             <Segmented
               label="Standings order"
               options={[
-                { label: "Projected", value: "projected", pressed: true },
-                { label: "Current", value: "current", pressed: false },
+                { label: "Projected order", value: "projected", pressed: true },
+                { label: "Current standings", value: "current", pressed: false },
               ]}
             />
           </div>
@@ -54,10 +54,10 @@ const description = lotteryDescription(season, topTeam);
               <th scope="col" class="c">Move</th>
               <th scope="col">Team</th>
               <th scope="col" class="r">Record</th>
-              <th scope="col" class="r">Proj. W</th>
+              <th scope="col" class="r">Proj. wins</th>
               <th scope="col" class="r">#1 pick</th>
               <th scope="col" class="r">Top 4</th>
-              <th scope="col" class="r" data-session-col hidden>Your #1s</th>
+              <th scope="col" class="r" data-session-col hidden>Sim #1s</th>
             </tr>
           </thead>
           <tbody data-lot-body>
@@ -79,20 +79,17 @@ const description = lotteryDescription(season, topTeam);
         </table>
       </div>
       <p class="note">
-        Projected order comes from SwishRank's 20,000-season simulation. <a class="u" href={href({ kind: "odds", season })}>See full playoff and title odds</a>.
+        Traded picks and protections not included. <a class="u" href={href({ kind: "odds", season })}>Playoff odds →</a>
       </p>
     </Panel>
 
-    <Panel title="Pick odds by seed" meta="Post-2019 NBA lottery math">
-      <p class="subnote">
-        Each seed's chance of landing at picks 1 through 14. The first four picks are drawn; the rest fall in standings order.
-      </p>
+    <Panel title="Pick odds by lottery slot">
       <div class="wide">
         <table class="ruled matrix">
           <thead>
             <tr>
-              <th scope="col">Seed</th>
-              <th scope="col">Team</th>
+              <th scope="col" class="sticky-slot">Slot</th>
+              <th scope="col" class="sticky-mteam">Team</th>
               {Array.from({ length: 14 }, (_, k) => (
                 <th scope="col" class="r num">#{k + 1}</th>
               ))}
@@ -103,8 +100,8 @@ const description = lotteryDescription(season, topTeam);
               const team = board.projected[s];
               return (
                 <tr>
-                  <td class="num muted">{s + 1}</td>
-                  <th scope="row" class="mteam">
+                  <td class="num muted sticky-slot">{s + 1}</td>
+                  <th scope="row" class="mteam sticky-mteam" data-matrix-team={s}>
                     {team && <a href={team.href}>{team.short}</a>}
                   </th>
                   {row.map((p) => {
@@ -188,10 +185,10 @@ const description = lotteryDescription(season, topTeam);
           tdMove.textContent = "—";
           tdMove.classList.add("muted");
         } else if (r.delta > 0) {
-          tdMove.textContent = `+${r.delta}`;
+          tdMove.textContent = `▲ ${r.delta}`;
           tdMove.classList.add("up");
         } else if (r.delta < 0) {
-          tdMove.textContent = `${r.delta}`;
+          tdMove.textContent = `▼ ${-r.delta}`;
           tdMove.classList.add("down");
         } else {
           tdMove.textContent = "0";
@@ -234,11 +231,34 @@ const description = lotteryDescription(season, topTeam);
       tbody.replaceChildren(frag);
     }
 
-    function resetOrder() {
+    const matrixCells = [...root.querySelectorAll<HTMLTableCellElement>("[data-matrix-team]")];
+
+    function syncMatrix() {
+      const base = mode === "projected" ? payload.projected : payload.current;
+      matrixCells.forEach((cell, i) => {
+        const t = base[i];
+        if (!t) {
+          cell.replaceChildren();
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = t.href;
+        a.textContent = t.short;
+        cell.replaceChildren(a);
+      });
+    }
+
+    function resetOrder(clearSession = true) {
       const base = mode === "projected" ? payload.projected : payload.current;
       shown = base.map((entry) => ({ pick: entry.seed, delta: 0, drawn: false, entry }));
       simulated = false;
-      noteEl.textContent = `${mode === "projected" ? "Projected" : "Current"} order before the draw.`;
+      if (clearSession) {
+        sims = 0;
+        wins.clear();
+        countEl.textContent = "";
+      }
+      noteEl.textContent = `${mode === "projected" ? "Projected order" : "Current standings"} before the draw.`;
+      syncMatrix();
       render();
     }
 
@@ -251,15 +271,15 @@ const description = lotteryDescription(season, topTeam);
       const top = result[0];
       wins.set(top.entry.abbr, (wins.get(top.entry.abbr) ?? 0) + 1);
       const bigJumper = result.slice(1, 4).sort((a, b) => b.delta - a.delta)[0];
-      const jumpTxt = bigJumper && bigJumper.delta >= 3 ? ` · ${bigJumper.entry.short} jump +${bigJumper.delta} to #${bigJumper.pick}` : "";
-      noteEl.textContent = `${top.entry.short} win the No. 1 pick${top.delta > 0 ? ` (+${top.delta})` : ""}${jumpTxt}.`;
+      const jumpTxt = bigJumper && bigJumper.delta >= 3 ? ` · ${bigJumper.entry.short} jump up ${bigJumper.delta} to #${bigJumper.pick}` : "";
+      noteEl.textContent = `${top.entry.short} win the No. 1 pick${top.delta > 0 ? ` (up ${top.delta} from #${top.entry.seed})` : ""}${jumpTxt}.`;
       countEl.textContent = `${sims} ${sims === 1 ? "sim" : "sims"}`;
       render();
       track("lottery_sim", { mode, sims, winner: top.entry.abbr, jump: top.delta });
     }
 
     simBtn.addEventListener("click", runDraw);
-    resetBtn.addEventListener("click", resetOrder);
+    resetBtn.addEventListener("click", () => resetOrder(true));
 
     for (const b of modeBtns) {
       b.addEventListener("click", () => {
@@ -357,6 +377,8 @@ const description = lotteryDescription(season, topTeam);
   @media (max-width: 640px) {
     .lot-tbl :global(th), .lot-tbl :global(td) { padding-right: 10px; font-size: var(--fs-small); }
     .lot-tbl :global(.pick) { width: 26px; }
-    .lot-tbl :global(.move) { width: 32px; }
+    .lot-tbl :global(.move) { width: 36px; }
+    .matrix .sticky-slot { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+    .matrix .sticky-mteam { position: sticky; left: 32px; z-index: 2; background: var(--surface); padding-right: 12px; }
   }
 </style>

@@ -1,8 +1,10 @@
 ---
-// How often a player on the NBA's injury report plays that night: each status since the first season with a report,
-// every player listed Questionable often, every team and every season. lib/injury-record.ts works out every figure;
-// this page lays them out, and its fine print says which report each game carries and what "played" means.
+// Live NBA injury report + structured historical Questionable play-rate explorer (lib/injury-record.ts).
+// Leads with tonight's (or next game day's) actionable injury report, followed by league-wide status play rates,
+// a single tabbed historical breakdown (By player, By team, By season), and collapsible methodology notes.
+import Empty from "../components/Empty.astro";
 import Panel from "../components/Panel.astro";
+import Segmented from "../components/Segmented.astro";
 import Base from "../layouts/Base.astro";
 import { dayKey } from "../lib/elo.ts";
 import { dayWithYear, int, pct, pctTenth, seasonLabel, shortDay } from "../lib/format.ts";
@@ -24,10 +26,10 @@ const teamName = (abbr: string) => current.model.data.teams[abbr]?.name ?? abbr;
 const { Probable, Questionable, Doubtful, Out } = r.statuses;
 const league = share(Questionable);
 const figs = [
-  { status: "Probable", t: Probable },
-  { status: "Questionable", t: Questionable },
-  { status: "Doubtful", t: Doubtful },
-  { status: "Out", t: Out },
+  { status: "Probable", t: Probable, tone: "ok" as const },
+  { status: "Questionable", t: Questionable, tone: "warn" as const },
+  { status: "Doubtful", t: Doubtful, tone: "out" as const },
+  { status: "Out", t: Out, tone: "out" as const },
 ];
 const played = (t: Tally) => pctTenth(share(t));
 const most = r.players[0];
@@ -38,18 +40,117 @@ const description = injuryReportDescription(
   most && { name: name(most.athlete), listed: int(most.questionable.listed), played: int(most.questionable.played) },
 );
 const live = r.seasons.find((s) => s.id === current.id);
+const prevSeason = r.seasons.find((s) => s.id !== current.id);
 const statusTone = (s: ActiveStatus) => (s === "Out" || s === "Doubtful" ? "out" : s === "Questionable" ? "warn" : "ok");
-const liveTop = slate.injuries.slice(0, 10);
+
+const DEFAULT_LIVE_LIMIT = 12;
+const liveFeaturedCount = Math.min(
+  DEFAULT_LIVE_LIMIT,
+  Math.max(Math.min(6, slate.injuries.length), slate.injuries.filter((x) => x.winSwingPct >= 1.5).length),
+);
+const hiddenLiveCount = Math.max(0, slate.injuries.length - liveFeaturedCount);
+
+const DEFAULT_HIST_LIMIT = 20;
+const hiddenHistCount = Math.max(0, r.players.length - DEFAULT_HIST_LIMIT);
+
+const liveHeading = slate.day
+  ? `${slate.isToday ? "Tonight's NBA injury report" : `${shortDay(slate.day)} NBA injury report`}${slate.isToday ? ` · ${shortDay(slate.day)}` : ""}`
+  : "NBA injury report";
+const liveMeta = [
+  slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : null,
+  slate.injuries.length ? `${slate.injuries.length} listed` : null,
+]
+  .filter(Boolean)
+  .join(" · ");
 ---
 
 <Base title="NBA injury report" docTitle={INJURY_REPORT_TITLE} description={description} route={{ kind: "injury-report" }} ownHeading>
   <div class="injuries">
-    <Panel level={1} title="The NBA injury report" meta={slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : undefined}>
-      <p class="lede">How often does a player listed on the NBA's injury report play that night? Over {int(r.games)} games since {since}, a player listed Questionable played {played(Questionable)} of the time.{most && <> {playerLink(most.athlete) ? <a class="who-inline" href={playerLink(most.athlete)}>{name(most.athlete)}</a> : name(most.athlete)} was listed Questionable {int(most.questionable.listed)} times, the most of anyone, and played in {int(most.questionable.played)}.</>}</p>
+    <Panel level={1} title={liveHeading} meta={liveMeta || undefined}>
+      {slate.injuries.length > 0 && (
+        <div slot="aside" class="live-filter" data-live-filter>
+          <Segmented
+            label="Filter injury status"
+            options={[
+              { label: "All", value: "all", pressed: true },
+              { label: "Questionable", value: "Questionable", pressed: false },
+              { label: "Out / Doubtful", value: "out", pressed: false },
+              { label: "Probable", value: "Probable", pressed: false },
+            ]}
+          />
+        </div>
+      )}
+
+      {slate.injuries.length === 0 ? (
+        <Empty>No active NBA injury report right now.</Empty>
+      ) : (
+        <>
+          <div class="live-bar">
+            <label class="find" data-live-find hidden>
+              <span class="sr">Filter by player or team</span>
+              <input type="search" placeholder="Filter by player or team…" autocomplete="off" spellcheck="false" />
+            </label>
+            <a class="who-inline slate-link" href={href({ kind: "today" })}>Today's games &amp; odds →</a>
+          </div>
+          <div class="wide">
+            <table class="ruled live-tbl">
+              <thead>
+                <tr>
+                  <th scope="col">Player</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="n"><abbr title="How many percentage points this player shifts his team's win chance (playing vs. sitting)">Win % impact</abbr></th>
+                  <th scope="col" class="gap-l">Game</th>
+                  <th scope="col" class="n"><abbr title={`How often this player played when listed Questionable since ${since} (min. ${MIN_QUESTIONABLE} listings)`}>Plays when Q</abbr></th>
+                </tr>
+              </thead>
+              <tbody data-live-rows>
+                {slate.injuries.map((inj, i) => (
+                  <tr
+                    data-live-row
+                    data-status={inj.status}
+                    data-search={`${inj.name} ${inj.teamShort} ${inj.gameLabel}`}
+                    data-extra={i >= liveFeaturedCount ? "1" : undefined}
+                    hidden={i >= liveFeaturedCount}
+                  >
+                    <th scope="row">
+                      <span class="live-who">
+                        {inj.link ? <a href={inj.link}>{inj.name}</a> : <span>{inj.name}</span>}
+                        <span class="live-tm">{inj.teamShort}</span>
+                      </span>
+                    </th>
+                    <td><span class:list={["st-label", statusTone(inj.status)]}>{inj.status}</span></td>
+                    <td class="n">
+                      <span class="impact">
+                        <strong class="v">{inj.winSwingPct.toFixed(1)}%</strong>
+                        <span class="inout">{pct(inj.winIfIn)} in · {pct(inj.winIfOut)} out</span>
+                      </span>
+                    </td>
+                    <td class="gap-l"><a class="who-inline" href={inj.gameHref}>{inj.gameLabel}</a></td>
+                    <td class="n">
+                      {inj.histQuestionable && inj.histQuestionable.listed >= MIN_QUESTIONABLE ? played(inj.histQuestionable) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="note" data-live-none hidden>No listed players match that filter.</p>
+          {hiddenLiveCount > 0 && (
+            <div class="live-foot">
+              <button type="button" class="btn" data-live-more>
+                Show all {slate.injuries.length} listed
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </Panel>
+
+    <Panel title="How often listed players play" meta={`Since ${since}`}>
       <dl class="figs">
         {figs.map((f) => (
-          <div>
-            <dt>{f.status} played</dt>
+          <div class="fig">
+            <dt><span class:list={["dot-st", f.tone]} aria-hidden="true"></span>{f.status}</dt>
             <dd class="num">{played(f.t)}</dd>
             <dd class="of">{int(f.t.played)} of {int(f.t.listed)}</dd>
           </div>
@@ -57,173 +158,334 @@ const liveTop = slate.injuries.slice(0, 10);
       </dl>
     </Panel>
 
-    {liveTop.length > 0 && slate.day && (
-      <Panel title={`On the ${shortDay(slate.day)} injury report`} meta={slate.latestReport ? reportClock(slate.latestReport) : undefined}>
-        <div slot="aside">
-          <a class="who-inline" href={href({ kind: "today" })}>Today's games →</a>
+    <Panel title="Questionable play rates" meta={`League avg ${played(Questionable)}`} data-hist-panel>
+      <div slot="aside" data-hist-tabs>
+        <Segmented
+          label="Historical breakdown"
+          options={[
+            { label: "By player", value: "players", pressed: true },
+            { label: "By team", value: "teams", pressed: false },
+            { label: "By season", value: "seasons", pressed: false },
+          ]}
+        />
+      </div>
+
+      <div data-hist-pane="players">
+        <div class="hist-tools">
+          <label class="find" data-find hidden>
+            <span class="sr">Find a player</span>
+            <input type="search" placeholder="Find a player or team…" autocomplete="off" spellcheck="false" />
+          </label>
+          <span class="hist-count num" data-hist-count>
+            Showing {Math.min(DEFAULT_HIST_LIMIT, r.players.length)} of {r.players.length} players
+          </span>
         </div>
-        <p class="key">Players listed for {shortDay(slate.day)}, ordered by how much their status moves the game.</p>
         <div class="wide">
-          <table class="ruled live-tbl">
+          <table class="ruled players" data-hist-table>
             <thead>
               <tr>
                 <th scope="col">Player</th>
-                <th scope="col">Status</th>
-                <th scope="col" class="n">Win swing</th>
-                <th scope="col">Game</th>
-                <th scope="col" class="n">Career Q</th>
+                <th scope="col" class="n"><button type="button" data-psort="listed" aria-sort="descending">Listed</button></th>
+                <th scope="col" class="n"><button type="button" data-psort="played">Played</button></th>
+                <th scope="col" class="n"><button type="button" data-psort="rate">Play rate</button></th>
               </tr>
             </thead>
-            <tbody>
-              {liveTop.map((inj) => (
-                <tr>
-                  <th scope="row">
-                    <span class="live-who">
-                      {inj.link ? <a href={inj.link}>{inj.name}</a> : <span>{inj.name}</span>}
-                      <span class="live-tm">{inj.teamShort}</span>
-                    </span>
-                  </th>
-                  <td><span class:list={["st-label", statusTone(inj.status)]}>{inj.status}</span></td>
-                  <td class="n v" title={`${pct(inj.winIfIn)} if in · ${pct(inj.winIfOut)} if out`}>{inj.winSwingPct.toFixed(1)}%</td>
-                  <td><a class="who-inline" href={inj.gameHref}>{inj.gameLabel}</a></td>
-                  <td class="n">{inj.histQuestionable && inj.histQuestionable.listed >= 5 ? played(inj.histQuestionable) : "—"}</td>
-                </tr>
-              ))}
+            <tbody data-hist-body>
+              {r.players.map((p, i) => {
+                const rate = share(p.questionable);
+                return (
+                  <tr
+                    data-player
+                    data-search={`${name(p.athlete)} ${p.teams.join(" ")}`}
+                    data-listed={p.questionable.listed}
+                    data-played={p.questionable.played}
+                    data-rate={rate.toFixed(6)}
+                    data-idx={i}
+                    hidden={i >= DEFAULT_HIST_LIMIT}
+                  >
+                    <th scope="row">
+                      {playerLink(p.athlete) ? <a class="who" href={playerLink(p.athlete)}>{name(p.athlete)}</a> : <span class="who">{name(p.athlete)}</span>}
+                      <span class="teams">{p.teams.join(", ")}</span>
+                    </th>
+                    <td class="n">{int(p.questionable.listed)}</td>
+                    <td class="n">{int(p.questionable.played)}</td>
+                    <td class="n v share">
+                      {played(p.questionable)}
+                      <span class="bar" aria-hidden="true">
+                        <span class="fill" style={`width: ${(rate * 100).toFixed(1)}%`}></span>
+                        <span class="mark" style={`left: ${(league * 100).toFixed(1)}%`}></span>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-      </Panel>
-    )}
-
-    <Panel title="When he's listed Questionable">
-      <p class="key">Every player listed Questionable {MIN_QUESTIONABLE} times or more since {since}, most listings first. Under each name are the teams he was listed with. The bar shows how often he played, and the mark on it is the league's {played(Questionable)}.</p>
-      <label class="find" data-find hidden>
-        <span class="sr">Find a player</span>
-        <input type="search" placeholder="Find a player" autocomplete="off" spellcheck="false" />
-      </label>
-      <div class="wide">
-        <table class="ruled players">
-          <thead>
-            <tr>
-              <th scope="col">Player</th>
-              <th scope="col" class="n">Listed</th>
-              <th scope="col" class="n">Played</th>
-              <th scope="col" class="n">Share</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.players.map((p) => (
-              <tr data-player>
-                <th scope="row">{playerLink(p.athlete) ? <a class="who" href={playerLink(p.athlete)}>{name(p.athlete)}</a> : <span class="who">{name(p.athlete)}</span>}<span class="teams">{p.teams.join(", ")}</span></th>
-                <td class="n">{int(p.questionable.listed)}</td>
-                <td class="n">{int(p.questionable.played)}</td>
-                <td class="n v share">
-                  {played(p.questionable)}
-                  <span class="bar" aria-hidden="true"><span class="fill" style={`width: ${share(p.questionable) * 100}%`}></span><span class="mark" style={`left: ${league * 100}%`}></span></span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <p class="note" data-none hidden>No player listed Questionable {MIN_QUESTIONABLE} or more times matches that search.</p>
+        {hiddenHistCount > 0 && (
+          <div class="hist-foot">
+            <button type="button" class="btn" data-hist-more>
+              Show all {r.players.length} players
+            </button>
+          </div>
+        )}
       </div>
-      <p class="note" data-none hidden>No player listed Questionable {MIN_QUESTIONABLE} times or more has that name.</p>
-    </Panel>
 
-    <Panel title="By team">
-      <p class="key">How often each team's Questionable players played, since {since}. The team whose players played most often is first.</p>
-      <div class="wide">
-        <table class="ruled">
-          <thead>
-            <tr>
-              <th scope="col">Team</th>
-              <th scope="col" class="n">Listed</th>
-              <th scope="col" class="n">Played</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.teams.map((t) => (
+      <div data-hist-pane="teams" hidden>
+        <div class="wide">
+          <table class="ruled team-tbl">
+            <thead>
               <tr>
-                <th scope="row"><a href={href({ kind: "team", season: current, abbr: t.team })}>{teamName(t.team)}</a></th>
-                <td class="n">{int(t.questionable.listed)}</td>
-                <td class="n v">{played(t.questionable)}</td>
+                <th scope="col">Team</th>
+                <th scope="col" class="n">Listed</th>
+                <th scope="col" class="n">Played</th>
+                <th scope="col" class="n">Play rate</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {r.teams.map((t) => {
+                const rate = share(t.questionable);
+                return (
+                  <tr>
+                    <th scope="row"><a href={href({ kind: "team", season: current, abbr: t.team })}>{teamName(t.team)}</a></th>
+                    <td class="n">{int(t.questionable.listed)}</td>
+                    <td class="n">{int(t.questionable.played)}</td>
+                    <td class="n v share">
+                      {played(t.questionable)}
+                      <span class="bar" aria-hidden="true">
+                        <span class="fill" style={`width: ${(rate * 100).toFixed(1)}%`}></span>
+                        <span class="mark" style={`left: ${(league * 100).toFixed(1)}%`}></span>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          Note: The Pacers list two-way contract players as Questionable due to contract status rather than injury, which gives Indiana far more listings and a lower play rate than other teams.
+        </p>
       </div>
-    </Panel>
 
-    <Panel title="Season by season">
-      <p class="key">How often a listed player played each season, by status.</p>
-      <div class="wide">
-        <table class="ruled">
-          <thead>
-            <tr>
-              <th scope="col">Season</th>
-              <th scope="col" class="n">Listed Questionable</th>
-              <th scope="col" class="n">Questionable</th>
-              <th scope="col" class="n">Doubtful</th>
-              <th scope="col" class="n">Probable</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.seasons.map((s) => (
+      <div data-hist-pane="seasons" hidden>
+        <div class="wide">
+          <table class="ruled">
+            <thead>
               <tr>
-                <th scope="row">{seasonLabel(s.id)}</th>
-                <td class="n">{int(s.statuses.Questionable.listed)}</td>
-                <td class="n v">{s.statuses.Questionable.listed ? played(s.statuses.Questionable) : "–"}</td>
-                <td class="n">{s.statuses.Doubtful.listed ? played(s.statuses.Doubtful) : "–"}</td>
-                <td class="n">{s.statuses.Probable.listed ? played(s.statuses.Probable) : "–"}</td>
+                <th scope="col">Season</th>
+                <th scope="col" class="n">Listed Q</th>
+                <th scope="col" class="n">Probable</th>
+                <th scope="col" class="n">Questionable</th>
+                <th scope="col" class="n">Doubtful</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {r.seasons.map((s) => {
+                const isLive = s.id === current.id;
+                return (
+                  <tr>
+                    <th scope="row">{seasonLabel(s.id)}{isLive && "*"}</th>
+                    <td class="n">{int(s.statuses.Questionable.listed)}</td>
+                    <td class="n">{s.statuses.Probable.listed ? played(s.statuses.Probable) : "–"}</td>
+                    <td class="n v">{s.statuses.Questionable.listed ? played(s.statuses.Questionable) : "–"}</td>
+                    <td class="n">{s.statuses.Doubtful.listed ? played(s.statuses.Doubtful) : "–"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {live && (
+          <p class="note">
+            *{current.label} uses the latest pre-tipoff report saved by the site (starting {dayWithYear(dayKey(live.from))}), when fewer players remain Questionable, so it is not directly comparable to earlier seasons' afternoon reports.
+          </p>
+        )}
       </div>
     </Panel>
 
-    <Panel title="Fine print">
+    <details class="fine-panel">
+      <summary>Methodology &amp; fine print</summary>
       <div class="print">
         <p>The figures come from the NBA's official injury report and the league's box scores: every game, regular season and playoffs, with a report on file since {since}, {int(r.games)} games in all.</p>
-        <p>The league publishes the report several times a day, and each game here carries one of them. Through 2025–26 it is the afternoon report: the latest published on the hour at least 90 minutes before tip-off, no later than 5 PM and no earlier than 11 AM Eastern. Before 2021–22 the league published only three a day, at 1, 5 and 8 PM, so a game carries the 1 PM or the 5 PM report, whichever is the later one that meets that cutoff. A game that tipped off before 12:30 PM Eastern has no afternoon report and is left out.</p>
-        {live && <p>For {current.label} it is the last report the site saved before tip-off, starting {dayWithYear(dayKey(live.from))}. The site checks for a new one every half hour. That report is closer to the game, when fewer players are still listed Questionable, so this season's figures can't be compared with earlier seasons'.</p>}
-        <p>A player played if he logged any minutes. A status can change after that report, so these figures say what a status means when you see it that afternoon, not what the team finally decided.</p>
-        <p>The Pacers list their two-way players Questionable because of their contracts, not an injury. That is why Indiana has far more listings than any other team, and why few of those players play.</p>
+        <p>The league publishes the report several times a day, and each game here carries one of them. Through {prevSeason ? seasonLabel(prevSeason.id) : "earlier seasons"} it is the afternoon report: the latest published on the hour at least 90 minutes before tip-off, no later than 5 PM and no earlier than 11 AM Eastern. Before 2021–22 the league published only three a day, at 1, 5 and 8 PM, so a game carries the 1 PM or the 5 PM report, whichever is the later one that meets that cutoff. A game that tipped off before 12:30 PM Eastern has no afternoon report and is left out.</p>
+        {live && <p>For {current.label} it is the last report the site saved before tip-off, starting {dayWithYear(dayKey(live.from))}. The site checks for a new one every half hour. That report is closer to the game, when fewer players are still listed Questionable, so this season's figures can't be compared directly with earlier seasons'.</p>}
+        <p>A player counted as having played if he logged any minutes. Because statuses can change after the afternoon report, a small share of players listed Out (~{played(Out)}) still end up playing.</p>
         <p>Each name on the report is matched to a player who has played for that team that season. A player the report names who never played for that team that season is not counted.</p>
       </div>
-    </Panel>
+    </details>
   </div>
 </Base>
 
 <script>
-  // Without script the field stays hidden and the whole table shows.
   import { track } from "../scripts/analytics.ts";
-  const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+  const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+  // Live injury report filter, search, and expand.
+  const liveFilterWrap = document.querySelector<HTMLElement>("[data-live-filter]");
+  const liveRowsWrap = document.querySelector<HTMLElement>("[data-live-rows]");
+  const liveFind = document.querySelector<HTMLLabelElement>("[data-live-find]");
+  const liveInput = liveFind?.querySelector("input");
+  const liveMore = document.querySelector<HTMLButtonElement>("[data-live-more]");
+  const liveNone = document.querySelector<HTMLElement>("[data-live-none]");
+
+  if (liveRowsWrap) {
+    const rows = [...liveRowsWrap.querySelectorAll<HTMLTableRowElement>("tr[data-live-row]")];
+    const searchTexts = rows.map((r) => strip(r.dataset.search ?? ""));
+    let statusFilter = "all";
+    let query = "";
+    let expanded = false;
+
+    if (liveFind) liveFind.hidden = false;
+
+    const applyLive = () => {
+      const filtering = statusFilter !== "all" || query.length > 0;
+      let shown = 0;
+      rows.forEach((r, i) => {
+        const st = r.dataset.status ?? "";
+        const matchesStatus =
+          statusFilter === "all"
+            ? true
+            : statusFilter === "out"
+              ? st === "Out" || st === "Doubtful"
+              : st === statusFilter;
+        const matchesQuery = !query || searchTexts[i].includes(query);
+        const hiddenByLimit = !filtering && !expanded && r.dataset.extra === "1";
+        const hide = !matchesStatus || !matchesQuery || hiddenByLimit;
+        r.hidden = hide;
+        if (!hide) shown++;
+      });
+      if (liveNone) liveNone.hidden = shown > 0;
+      if (liveMore) liveMore.hidden = filtering || expanded;
+    };
+
+    if (liveFilterWrap) {
+      const btns = [...liveFilterWrap.querySelectorAll<HTMLButtonElement>("button[data-value]")];
+      for (const b of btns) {
+        b.addEventListener("click", () => {
+          statusFilter = b.dataset.value ?? "all";
+          for (const o of btns) o.setAttribute("aria-pressed", String(o === b));
+          applyLive();
+        });
+      }
+    }
+
+    liveInput?.addEventListener("input", () => {
+      query = strip(liveInput.value);
+      applyLive();
+    });
+
+    liveMore?.addEventListener("click", () => {
+      expanded = true;
+      applyLive();
+    });
+  }
+
+  // Historical explorer tabs (By player / By team / By season).
+  const histPanel = document.querySelector<HTMLElement>("[data-hist-panel]");
+  if (histPanel) {
+    const tabBtns = [...histPanel.querySelectorAll<HTMLButtonElement>("[data-hist-tabs] button[data-value]")];
+    const panes = [...histPanel.querySelectorAll<HTMLElement>("[data-hist-pane]")];
+    for (const b of tabBtns) {
+      b.addEventListener("click", () => {
+        const val = b.dataset.value ?? "players";
+        for (const o of tabBtns) o.setAttribute("aria-pressed", String(o === b));
+        for (const p of panes) p.hidden = p.dataset.histPane !== val;
+      });
+    }
+  }
+
+  // Historical By-player search, sort, and show-all toggle.
   const field = document.querySelector<HTMLLabelElement>("[data-find]");
   const input = field?.querySelector("input");
-  const rows = [...document.querySelectorAll<HTMLTableRowElement>("tr[data-player]")];
+  const histBody = document.querySelector<HTMLElement>("[data-hist-body]");
+  const histMore = document.querySelector<HTMLButtonElement>("[data-hist-more]");
+  const histCount = document.querySelector<HTMLElement>("[data-hist-count]");
   const none = document.querySelector<HTMLElement>("[data-none]");
-  if (field && input) {
-    field.hidden = false;
-    const names = rows.map((row) => strip(row.querySelector(".who")?.textContent ?? ""));
+  const sortBtns = [...document.querySelectorAll<HTMLButtonElement>("button[data-psort]")];
+
+  if (histBody) {
+    const DEFAULT_LIMIT = 20;
+    const rows = [...histBody.querySelectorAll<HTMLTableRowElement>("tr[data-player]")];
+    const total = rows.length;
+    let query = "";
+    let expanded = false;
+    let sortKey: "listed" | "played" | "rate" = "listed";
+    let sortDir: "descending" | "ascending" = "descending";
     let timer = 0;
     let lastTracked = "";
-    input.addEventListener("input", () => {
-      const q = strip(input.value);
-      let shown = 0;
-      rows.forEach((row, i) => {
-        row.hidden = !names[i].includes(q);
-        if (!row.hidden) shown++;
+
+    if (field) field.hidden = false;
+
+    const applyHist = () => {
+      const mult = sortDir === "descending" ? -1 : 1;
+      const sorted = [...rows].sort((a, b) => {
+        const av = Number(a.dataset[sortKey] ?? 0);
+        const bv = Number(b.dataset[sortKey] ?? 0);
+        return (av - bv) * mult || Number(a.dataset.idx) - Number(b.dataset.idx);
       });
-      if (none) none.hidden = shown > 0;
+      histBody.append(...sorted);
+
+      let matches = 0;
+      let shown = 0;
+      for (const row of sorted) {
+        const hay = strip(row.dataset.search ?? "");
+        const ok = !query || hay.includes(query);
+        if (ok) {
+          matches++;
+          const hide = !query && !expanded && matches > DEFAULT_LIMIT;
+          row.hidden = hide;
+          if (!hide) shown++;
+        } else {
+          row.hidden = true;
+        }
+      }
+      if (none) none.hidden = matches > 0;
+      if (histMore) histMore.hidden = Boolean(query) || expanded || matches <= DEFAULT_LIMIT;
+      if (histCount) {
+        histCount.textContent = query
+          ? `${matches} ${matches === 1 ? "match" : "matches"}`
+          : `Showing ${shown} of ${total} players`;
+      }
+      for (const b of sortBtns) {
+        if (b.dataset.psort === sortKey) b.setAttribute("aria-sort", sortDir);
+        else b.removeAttribute("aria-sort");
+      }
+    };
+
+    input?.addEventListener("input", () => {
+      query = strip(input.value);
+      applyHist();
       window.clearTimeout(timer);
-      if (q.length >= 2 && q !== lastTracked) {
+      if (query.length >= 2 && query !== lastTracked) {
         timer = window.setTimeout(() => {
-          lastTracked = q;
-          track("injury_report_filter", { query: q, matches: shown });
+          lastTracked = query;
+          const visible = rows.filter((r) => !r.hidden).length;
+          track("injury_report_filter", { query, matches: visible });
         }, 600);
       }
     });
+
+    for (const b of sortBtns) {
+      b.addEventListener("click", () => {
+        const key = (b.dataset.psort ?? "listed") as "listed" | "played" | "rate";
+        if (key === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
+        else {
+          sortKey = key;
+          sortDir = "descending";
+        }
+        applyHist();
+      });
+    }
+
+    histMore?.addEventListener("click", () => {
+      expanded = true;
+      applyHist();
+    });
   }
+
   document.querySelector(".injuries")?.addEventListener("click", (e) => {
     const link = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[href]");
     if (!link) return;
@@ -231,7 +493,7 @@ const liveTop = slate.injuries.slice(0, 10);
       ? "live"
       : link.closest(".players")
         ? "questionable"
-        : link.closest("table")
+        : link.closest(".team-tbl")
           ? "team"
           : null;
     if (section) track("injury_report_click", { section, target: link.getAttribute("href") });
@@ -241,57 +503,117 @@ const liveTop = slate.injuries.slice(0, 10);
 <style>
   .injuries { display: grid; gap: var(--gap); }
   .lede { font-size: 15px; line-height: 22px; color: var(--muted); }
-  .figs { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 16px; }
-  .figs dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
-  .figs dd { font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
-  .figs .of { margin-top: 2px; font-size: var(--fs-small); line-height: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
-  .key { margin-bottom: 16px; color: var(--muted); }
-  .print { display: grid; gap: 10px; color: var(--muted); }
+  .key { margin-bottom: 14px; color: var(--muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  .find { display: block; margin-bottom: 12px; }
+  .live-filter { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .live-bar, .hist-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+  .find { display: block; flex: 1 1 240px; max-width: 320px; }
   .find[hidden] { display: none; }
   .find input {
-    width: 100%; max-width: 320px; height: var(--control-h); padding: 0 12px; border: 0; border-radius: 8px;
-    background: var(--seg-track); color: var(--text); font: inherit;
+    width: 100%; height: var(--control-h); padding: 0 12px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--raised); color: var(--text); font: inherit; font-size: var(--fs-small);
   }
   .find input::placeholder { color: var(--muted); }
+  .slate-link { font-size: var(--fs-small); font-weight: 500; color: var(--accent); text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent); white-space: nowrap; }
+  .slate-link:hover { text-decoration-color: var(--accent); }
+  .hist-count { font-size: var(--fs-small); color: var(--muted); }
 
-  /* Tables: a phone scrolls a wide one inside its card, never the page. */
+  .btn {
+    height: var(--control-h); padding: 0 12px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--raised); color: var(--muted); font-size: var(--fs-small); font-weight: 500;
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+  .btn:hover { color: var(--text); border-color: var(--control); }
+  .btn[hidden] { display: none; }
+  .live-foot, .hist-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 14px; }
+  .note-inline { font-size: var(--fs-small); color: var(--muted); }
+
+  /* 4-column historical play-rate strip matching Odds cutoffs rhythm. */
+  .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
+  .fig { padding: 4px 20px; border-left: 1px solid var(--rule); }
+  .fig:first-child { padding-left: 0; border-left: 0; }
+  .fig dt { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; color: var(--muted); font-size: var(--fs-small); }
+  .fig dd { font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em; }
+  .fig .of { margin-top: 3px; font-size: var(--fs-small); line-height: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+  .dot-st { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .dot-st.ok { background: var(--rise); }
+  .dot-st.warn { background: var(--accent); }
+  .dot-st.out { background: var(--out); }
+
+  /* Tables: phone scrolls wide tables inside the card, subtle hover shading aids wide-screen tracking. */
   .wide { position: relative; overflow-x: auto; }
-  th, td { height: 36px; padding: 0 12px 0 0; }
+  th, td { height: 40px; padding: 0 14px 0 0; vertical-align: middle; }
   th:last-child, td:last-child { padding-right: 0; }
   th { font-size: var(--fs-small); }
-  /* A row's heading is ruled as its cells are, not as the column headings. */
+  th abbr { text-decoration: underline dotted var(--control); text-underline-offset: 3px; cursor: help; }
+  tbody tr { transition: background-color 100ms ease; }
+  @media (hover: hover) { tbody tr:hover { background: color-mix(in oklab, var(--text) 4%, transparent); } }
   tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
   tbody tr:last-child th { border-bottom: 0; }
   tbody th a { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+  tbody th a:hover { text-decoration-color: var(--text); }
   .n { text-align: right; }
   .v { color: var(--text); font-weight: 600; }
+  .gap-l { padding-left: 24px; }
 
-  /* A player's teams sit under his name, and the bar under his share, so the table keeps to a phone's width. */
-  .players tbody :is(th, td) { height: 52px; }
-  .players tbody th { width: 100%; white-space: normal; }
-  .who, .teams { display: block; }
-  a.who, .who-inline { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .teams { font-size: var(--fs-small); line-height: 16px; font-weight: 400; color: var(--muted); }
-  .share { min-width: 72px; }
-  .bar { position: relative; display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--grid); }
-  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
-  .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); }
+  thead button { color: inherit; font: inherit; transition: color 120ms ease; }
+  thead button:hover { color: var(--text); }
+  thead button[aria-sort] { color: var(--text); font-weight: 600; }
+  thead button[aria-sort="descending"]::before { content: "↓ "; color: var(--accent); }
+  thead button[aria-sort="ascending"]::before { content: "↑ "; color: var(--accent); }
+
   .live-who { display: inline-flex; align-items: baseline; gap: 8px; }
   .live-tm { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
   .st-label { font-size: var(--fs-small); font-weight: 600; }
-  .st-label.out { color: var(--drop); }
+  .st-label.out { color: var(--out); }
   .st-label.warn { color: var(--accent); }
   .st-label.ok { color: var(--rise); }
+  .impact { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 8px; }
+  .inout { font-size: var(--fs-small); color: var(--muted); }
+
+  /* Historical player & team tables with inline play-rate bars. */
+  .players tbody :is(th, td) { height: 52px; }
+  .players tbody th, .team-tbl tbody th { width: 100%; white-space: normal; }
+  .who, .teams { display: block; }
+  a.who, .who-inline { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+  a.who:hover, .who-inline:hover { text-decoration-color: var(--text); }
+  .teams { font-size: var(--fs-small); line-height: 16px; font-weight: 400; color: var(--muted); }
+  .share { min-width: 112px; }
+  .bar { position: relative; display: block; height: 6px; margin-top: 7px; border-radius: 3px; background: var(--grid); }
+  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
+  .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); }
+
+  /* Collapsible methodology footer. */
+  .fine-panel {
+    padding: 16px var(--card-pad); background: var(--surface);
+    border: var(--panel-edge); border-radius: var(--radius-card);
+  }
+  .fine-panel summary {
+    font-size: var(--fs-body); font-weight: 600; color: var(--muted);
+    cursor: pointer; list-style: none; user-select: none;
+  }
+  .fine-panel summary::-webkit-details-marker { display: none; }
+  .fine-panel summary:hover, .fine-panel[open] summary { color: var(--text); }
+  .fine-panel summary::before { content: "+ "; color: var(--accent); }
+  .fine-panel[open] summary::before { content: "− "; }
+  .print { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+    .fig:nth-child(odd) { padding-left: 0; border-left: 0; }
+    .fig:nth-child(n + 3) { padding-top: 14px; border-top: 1px solid var(--rule); }
+  }
   @media (max-width: 640px) {
-    .figs { gap: 12px 28px; }
-    .figs dd { font-size: 22px; line-height: 26px; }
+    .fig { padding: 4px 12px; }
+    .fig dd { font-size: 22px; line-height: 26px; }
     thead th { white-space: normal; }
-    th, td { padding-right: 8px; }
-    .live-tbl tbody :is(th, td) { height: 46px; }
+    th, td { padding-right: 10px; }
+    .gap-l { padding-left: 12px; }
+    .live-tbl tbody :is(th, td) { height: 50px; }
     .live-who { display: grid; gap: 1px; line-height: 17px; }
     .live-tm { font-size: var(--fs-tiny); line-height: 14px; }
+    .impact { display: grid; justify-items: end; gap: 1px; line-height: 17px; }
+    .inout { font-size: var(--fs-tiny); line-height: 14px; }
   }
 </style>

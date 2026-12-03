@@ -4,6 +4,7 @@
 import type { HTMLAttributes } from "astro/types";
 import { START } from "../lib/elo.ts";
 import { rating } from "../lib/format.ts";
+import { href } from "../lib/routes.ts";
 
 type Props = HTMLAttributes<"p">;
 
@@ -11,10 +12,11 @@ const { class: cls, ...rest } = Astro.props;
 ---
 
 <p {...rest} class:list={["key", cls]}>
-  Ratings are loosely based on the Elo points scale from chess. A {rating(START)} rating is roughly average.<slot />
+  {rating(START)} is NBA average.<slot /> <a href={href({ kind: "about" })}>How it works →</a>
 </p>
 
 <style>
   .key { color: var(--muted); }
+  .key a { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; white-space: nowrap; }
   .key a:hover { text-decoration-color: currentColor; }
 </style>

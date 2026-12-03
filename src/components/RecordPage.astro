@@ -104,13 +104,6 @@ const llDelta = !hasVegas
     : model.logLoss < vegas.logLoss
       ? `${gap(vegas, model)} ahead of Vegas`
       : "tied with Vegas";
-const vsVegas = !hasVegas
-  ? ""
-  : vegas.logLoss < model.logLoss
-    ? `Vegas was more accurate on these games. Its favorites won ${pctTenth(vegas.favouriteWon)} of the time against this model's ${pctTenth(model.favouriteWon)}, and its log loss is lower by ${gap(vegas, model)}.`
-    : model.logLoss < vegas.logLoss
-      ? `This model was more accurate than Vegas on these games. Its favorites won ${pctTenth(model.favouriteWon)} of the time against Vegas's ${pctTenth(vegas.favouriteWon)}, and its log loss is lower by ${gap(vegas, model)}.`
-      : `This model and Vegas tied on log loss on these games, with favorites winning ${pctTenth(model.favouriteWon)} for this model and ${pctTenth(vegas.favouriteWon)} for Vegas.`;
 
 const upsetMeta = (u: UpsetGame) => {
   const day = dayWithYear(dayKey(u.outcome.result.game.t));
@@ -127,7 +120,6 @@ const description = season
     )
   : recordDescription(t.since, int(t.all.games), pctTenth(t.all.favouriteWon), { model: fixed4(model.logLoss), vegas: fixed4(vegas.logLoss) });
 
-const earlyNote = hasGames && view.all.games < 400;
 const plotAria = hasGames
   ? `Calibration plot${season ? ` for ${season.label}` : ` since ${t.since}`}: model favorite win rate across ${view.bands.length} five-point chance bands${view.vegasBands.length ? ", plotted beside Vegas" : ""}.`
   : "";
@@ -139,13 +131,6 @@ const plotAria = hasGames
       <SeasonMenu slot="aside" route={route} all={{ label: "All seasons", href: href({ kind: "record" }), active: !season }} />
       {hasGames ? (
         <>
-          <p class="lede">
-            {season ? (
-              <>Before every game the model gives each team a chance to win. This page scores those chances on {int(view.all.games)} games in {season.label}{season.current ? " so far" : ", regular season and playoffs"}, against how each game went.</>
-            ) : (
-              <>Before every game the model gives each team a chance to win. This page scores those chances on {int(view.all.games)} games since {t.since}, regular season and playoffs, against how each game went.</>
-            )}
-          </p>
           <dl class="figs">
             <div>
               <dt>Games scored</dt>
@@ -165,31 +150,27 @@ const plotAria = hasGames
             <div>
               <dt>Upsets</dt>
               <dd class="num">{int(view.all.upsets)}</dd>
-              <dd class="of">{pctTenth(view.all.upsets / view.all.games)} won under {UPSET}%</dd>
+              <dd class="of">{pctTenth(view.all.upsets / view.all.games)} of games (under {UPSET}%)</dd>
             </div>
           </dl>
         </>
       ) : (
-        <p class="lede">No games have been scored in {season?.label} yet. Once games are final, this page scores every pre-game chance against how each game went.</p>
+        <p class="lede">No games scored in {season?.label} yet.</p>
       )}
     </Panel>
 
     <Panel title="Calibration" data-cal={hasGames ? "" : undefined}>
       {hasGames ? (
         <>
-          <p class="key">
-            If the chances are right, a team given 70% wins about 70 games in 100. Each dot groups games in one 5-point band, sized by how many games fell in it. A dot on the dashed line won as often as expected; above it won more often, below it less.
-            {earlyNote && " Early in the season, bands with only a handful of games jump around."}
-          </p>
           <ul class="legend" aria-hidden="true">
             <li><i class="sw sw-model"></i>This model</li>
             {view.vegasBands.length > 0 && <li><i class="sw sw-vegas"></i>Vegas</li>}
             <li><i class="sw sw-diag"></i>Expected</li>
-            <li class="hint">Dot size = games</li>
+            <li class="hint">Larger dot = more games</li>
           </ul>
           <div class="cal-wrap" data-cal-wrap>
             <div class="cal">
-              <p class="ytitle" aria-hidden="true">Favorite won</p>
+              <p class="ytitle" aria-hidden="true">Actual win rate</p>
               <div class="yticks" aria-hidden="true">{ticks.map((v) => <span style={`top: ${100 - pctAt(v)}%`}>{v}%</span>)}</div>
               <div class="plot">
                 <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={plotAria} data-cal-svg>
@@ -236,7 +217,7 @@ const plotAria = hasGames
                 </svg>
               </div>
               <div class="xticks" aria-hidden="true">{ticks.map((v) => <span style={`left: ${pctAt(v)}%`}>{v}%</span>)}</div>
-              <p class="xtitle" aria-hidden="true">Chance given the favorite</p>
+              <p class="xtitle" aria-hidden="true">Pre-game win chance</p>
             </div>
             <div class="tip" data-cal-tip hidden></div>
           </div>
@@ -250,10 +231,10 @@ const plotAria = hasGames
           <table class="ruled cal-table">
             <thead>
               <tr>
-                <th scope="col">Favorite's chance</th>
-                <th scope="col" class="n">Games</th>
-                <th scope="col" class="n">Model won</th>
-                {view.vegasBands.length > 0 && <th scope="col" class="n">Vegas won</th>}
+                <th scope="col">Pre-game chance</th>
+                <th scope="col" class="n">Model games</th>
+                <th scope="col" class="n">Model win %</th>
+                {view.vegasBands.length > 0 && <th scope="col" class="n">Vegas win %</th>}
               </tr>
             </thead>
             <tbody>
@@ -271,7 +252,6 @@ const plotAria = hasGames
               })}
             </tbody>
           </table>
-          <p class="note">Hover or focus any dot or row to compare model and Vegas in that band.</p>
         </div>
       )}
     </Panel>
@@ -279,15 +259,14 @@ const plotAria = hasGames
     <Panel title="Against Vegas">
       {hasVegas ? (
         <>
-          <p class="key">The same {int(model.games)} games for both: every game with a betting line on file. Vegas is the sportsbooks' moneylines with their cut taken out.</p>
           <div class="wide">
             <table class="ruled">
               <thead>
                 <tr>
-                  <th scope="col">Chances from</th>
+                  <th scope="col">Source</th>
                   <th scope="col" class="n">Games</th>
                   <th scope="col" class="n">Favorite won</th>
-                  <th scope="col" class="n">Log loss (lower is better)</th>
+                  <th scope="col" class="n">Log loss</th>
                   <th scope="col" class="n">Brier score</th>
                 </tr>
               </thead>
@@ -304,8 +283,7 @@ const plotAria = hasGames
               </tbody>
             </table>
           </div>
-          <p class="say">{vsVegas}</p>
-          <p class="note">Log loss grades each chance by how much it gave the team that won, so a confident miss costs the most. Brier score is the mean squared error of the chances, also lower is better. The favorite's record ignores how sure each chance was.</p>
+          <p class="note">Lower log loss and Brier score are better (0.693 / 0.250 = coin flip).</p>
         </>
       ) : (
         <Empty>No betting lines on file for this season yet.</Empty>
@@ -314,23 +292,17 @@ const plotAria = hasGames
 
     <Panel title="Biggest upsets">
       {view.upsets.length > 0 ? (
-        <>
-          <p class="key">
-            The wins with the lowest pre-game chances{season ? ` in ${season.label}` : ` since ${t.since}`}. Every win by a team given under {UPSET}% is marked as an upset; click any game for its breakdown.
-          </p>
-          <ol class="upsets">
-            {view.upsets.map((u) => (
-              <ResultTile season={seasonById[u.seasonId]} outcome={u.outcome} meta={upsetMeta(u)} />
-            ))}
-          </ol>
-        </>
+        <ol class="upsets">
+          {view.upsets.map((u) => (
+            <ResultTile season={seasonById[u.seasonId]} outcome={u.outcome} meta={upsetMeta(u)} />
+          ))}
+        </ol>
       ) : (
         <Empty>No upsets under {UPSET}% yet{season ? " this season" : ""}.</Empty>
       )}
     </Panel>
 
     <Panel title="Season by season">
-      <p class="key">Pick any season to inspect its calibration, Vegas comparison and biggest upsets.</p>
       <div class="wide">
         <table class="ruled seasons-table">
           <thead>
@@ -338,8 +310,8 @@ const plotAria = hasGames
               <th scope="col">Season</th>
               <th scope="col" class="n">Games</th>
               <th scope="col" class="n">Favorite won</th>
-              <th scope="col" class="n">Log loss</th>
-              <th scope="col" class="n">Vegas</th>
+              <th scope="col" class="n">Model log loss</th>
+              <th scope="col" class="n">Vegas log loss</th>
               <th scope="col"><span class="sr">Status</span></th>
             </tr>
           </thead>
@@ -505,7 +477,15 @@ const plotAria = hasGames
       });
       r.addEventListener("click", (e) => {
         e.stopPropagation();
-        activate(band);
+        if (window.matchMedia("(max-width: 1023px)").matches) {
+          activeBand = band;
+          root.setAttribute("data-active", band);
+          for (const p of pts) p.classList.toggle("active", p.dataset.band === band);
+          for (const row of rows) row.classList.toggle("active", row.dataset.band === band);
+          if (tip) tip.hidden = true;
+        } else {
+          activate(band);
+        }
       });
       r.addEventListener("focus", () => activate(band));
       r.addEventListener("blur", () => {
@@ -527,7 +507,7 @@ const plotAria = hasGames
 <style>
   .record { display: grid; gap: var(--gap); }
   .lede { font-size: 15px; line-height: 22px; color: var(--muted); }
-  .figs { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-top: 18px; }
+  .figs { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-top: 4px; }
   .figs dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
   .figs dd { font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
   .figs .of { margin-top: 3px; font-size: var(--fs-small); line-height: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
@@ -548,7 +528,7 @@ const plotAria = hasGames
   .cal-wrap { position: relative; --tip-figure: 44px; }
   .cal { display: grid; grid-template-columns: 36px minmax(0, 1fr); width: 100%; max-width: 420px; }
   .ytitle, .xtitle { grid-column: 2; font-size: var(--fs-small); color: var(--muted); }
-  .ytitle { margin-bottom: 8px; }
+  .ytitle { margin-bottom: 12px; }
   .xtitle { margin-top: 4px; }
   .yticks { position: relative; }
   .yticks span { position: absolute; right: 8px; transform: translateY(-50%); }

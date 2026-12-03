@@ -132,6 +132,6 @@ test("his rating splits into playing time over replacement, box score, plus-minu
   assert.equal(v6.base, 30);
   assert.ok(v6.box > 0 && v6.onCourt > 0, "positive box and positive plus-minus when plus-minus exceeds 1x box");
   assert.ok(Math.abs(v6.base + v6.box + v6.onCourt + v6.games - 50) < 1e-9, "the four parts make up his rating");
-  assert.deepEqual(waterfall(v6).steps.map((s) => s.label), ["Playing time", "Box score", "Plus-minus", "Team results"]);
+  assert.deepEqual(waterfall(v6).steps.map((s) => s.label), ["Minutes baseline", "Box score", "Plus-minus", "Team results"]);
   assert.equal(partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 99, 10, "2026-11-14"), null, "no box rating, no breakdown");
 });

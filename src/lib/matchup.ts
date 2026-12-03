@@ -109,7 +109,7 @@ export function recomputeMatchup(sim: MatchupSim, overrides: Readonly<Record<num
     factors: [
       { key: "ratings", label: "Team ratings", value: sim.ratingsGap },
       { key: "home", label: "Home court", value: sim.homeEdge },
-      { key: "b2b", label: "Back-to-back", value: sim.b2bEdge },
+      { key: "b2b", label: "Rest advantage", value: sim.b2bEdge },
       { key: "lineups", label: "Lineups & injuries", value: lineupsEdge },
     ],
     lineupsEdge,

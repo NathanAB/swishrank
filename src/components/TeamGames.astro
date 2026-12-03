@@ -34,7 +34,7 @@ const { season, games, mirror = false, "aria-label": label } = Astro.props;
           </span>
           <span class="wl">{g.us.won ? "W" : "L"}</span>
           <span class="num sc">{record(g.us.score, g.them.score)}</span>
-          <span class:list={["num chg", { paid: g.upset && g.us.won }]}>{signed(g.us.change)}</span>
+          <span class:list={["num chg", { paid: g.upset && g.us.won }]} title={g.us.change > 0 ? `Gained ${g.us.change} rating points` : g.us.change < 0 ? `Lost ${-g.us.change} rating points` : "No rating change"}>{signed(g.us.change)}</span>
         </span>
       </a>
     </li>

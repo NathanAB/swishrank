@@ -19,7 +19,7 @@ const feeds = [
     name: "Today's games",
     path: "/api/today.json",
     cadence: "Every 30 min on game days",
-    what: "Tonight's win chances, lineup and back-to-back adjustments, playoff stakes, and each listed player's win swing.",
+    what: "Tonight's win chances, lineup and back-to-back adjustments, playoff stakes, and how much each injured or questionable player shifts his team's win chance.",
   },
   {
     name: "Playoff and lottery odds",
@@ -40,10 +40,10 @@ const feeds = [
     what: "Daily digest of tonight's games, biggest weekly Elo moves, title odds, top players, and remaining schedules.",
   },
   {
-    name: "Plain-text summary",
+    name: "Plain-text summary (AI-friendly)",
     path: "/llms.txt",
     cadence: "Daily",
-    what: "Current league leaders, top players, injury play rates, and page links in plain text.",
+    what: "Current league leaders, top players, how often players on the injury report end up playing, and page links in plain text.",
   },
 ];
 ---
@@ -52,7 +52,7 @@ const feeds = [
   <div class="data-page">
     <Panel level={1} title="NBA data and feeds" meta={`${season.label} season · open JSON and RSS`}>
       <p class="lede">
-        The ratings, game chances, playoff odds and schedules are also here as static JSON and RSS. No key is needed; link back to <a class="u" href={href({ kind: "home", season })}>SwishRank</a> if you use them in a post or tool.
+        The ratings, game chances, playoff odds and schedules are also here as static JSON and RSS. No API key or login is needed; link back to <a class="u" href={href({ kind: "home", season })}>SwishRank</a> if you use them in a post or tool.
       </p>
 
       <div class="wide">
@@ -80,7 +80,7 @@ const feeds = [
     </Panel>
 
     <Panel title="Examples">
-      <p class="subnote">Each endpoint returns static JSON with <code>Access-Control-Allow-Origin: *</code>.</p>
+      <p class="subnote">Each JSON endpoint returns static JSON with <code>Access-Control-Allow-Origin: *</code> (usable directly from a browser).</p>
       <pre class="code"><code>{`# Tonight's game chances
 curl -s ${base}/api/today.json | jq '.games[] | {away: .away.abbr, home: .home.abbr, homeWinProb: .home.winProb}'
 

@@ -10,7 +10,7 @@ import type { SeasonOdds } from "../lib/odds.ts";
 import { oddsPct } from "../lib/race.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
-import { standings, standingsRecord, type Conference } from "../lib/teams.ts";
+import { conferenceOf, standings, standingsRecord, type Conference } from "../lib/teams.ts";
 import { tintStyles } from "../lib/tint.ts";
 
 interface Props {
@@ -29,14 +29,15 @@ const rows = order.map((abbr: Abbr) => {
   const lottery = Math.max(0, Math.round((100 - o.top6 - o.playIn) * 10) / 10);
   const parts = [
     { share: o.top6, name: "Top 6 seed", color: "var(--result-top6)" },
-    { share: o.playIn, name: "Play-in", color: "var(--result-playin)" },
-    { share: lottery, name: "Lottery", color: "var(--result-lottery)" },
+    { share: o.playIn, name: "Play-in (7–10)", color: "var(--result-playin)" },
+    { share: lottery, name: "Miss play-in (11–15)", color: "var(--result-lottery)" },
   ];
   const wins = Math.round(o.wins);
+  const conf = conferenceOf(abbr);
   return {
     abbr, tint: tint[abbr], name: team(season, abbr).short, href: href({ kind: "team", season, abbr }),
     record: record(...standingsRecord(m, abbr)), projected: record(wins, 82 - wins), o, parts,
-    seed: ordinal(1 + o.seed.indexOf(Math.max(...o.seed))),
+    seed: `${ordinal(1 + o.seed.indexOf(Math.max(...o.seed)))}${conf ? ` (${conf})` : ""}`,
     readout: JSON.stringify([team(season, abbr).name, ...parts.map((p) => [p.name, oddsPct(p.share)])]),
   };
 });
@@ -50,7 +51,7 @@ const cuts = conference ? [6, 10] : [];
     <span role="columnheader">Team</span>
     <span role="columnheader" class="rec r">Record</span>
     <span role="columnheader" class="r"><button type="button" data-sort="wins" aria-sort="descending"><span class="wide">Projected</span><span class="narrow">Proj.</span></button></span>
-    <span role="columnheader" class="res"><button type="button" data-sort="result">Season result</button></span>
+    <span role="columnheader" class="res"><button type="button" data-sort="result">Regular-season finish</button></span>
     <span role="columnheader" class="r"><button type="button" data-sort="playoffs">Playoffs</button></span>
     <span role="columnheader" class="r"><button type="button" data-sort="title">Title</button></span>
   </div>
@@ -58,7 +59,7 @@ const cuts = conference ? [6, 10] : [];
     <div class:list={["row", { cut: cuts.includes(i) }]} role="row" style={r.tint} data-team={r.abbr}
       data-wins={r.o.wins} data-result={r.o.top6 * 1000 + r.o.playIn} data-playoffs={r.o.playoffs} data-title={r.o.title}>
       <span role="cell" class="rank num" data-rank>{i + 1}</span>
-      <a role="cell" class="team" href={r.href}><span class="dot"></span><span class="name">{r.name}</span></a>
+      <a role="cell" class="team" href={r.href}><span class="dot"></span><span class="name">{r.name}</span><span class="rec-m num">{r.record}</span></a>
       <span role="cell" class="rec r num">{r.record}</span>
       <span role="cell" class="r num strong">{r.projected}</span>
       <span role="cell" class="res">
@@ -85,11 +86,13 @@ const cuts = conference ? [6, 10] : [];
   .r { text-align: right; white-space: nowrap; }
   .rank, .rec { color: var(--muted); white-space: nowrap; }
   .strong { font-weight: 600; }
-  .head button { width: 100%; color: inherit; font-size: inherit; text-align: inherit; }
+  .head button { width: 100%; color: inherit; font-size: inherit; text-align: inherit; transition: color 120ms ease; }
   .head button:hover, .head button[aria-sort] { color: var(--text); }
-  .head button[aria-sort="descending"]::after { content: " ▾"; }
-  .head button[aria-sort="ascending"]::after { content: " ▴"; }
-  .team { display: flex; align-items: center; gap: 8px; }
+  .head button[aria-sort="descending"]::after { content: " ▾"; color: var(--accent); }
+  .head button[aria-sort="ascending"]::after { content: " ▴"; color: var(--accent); }
+  .team { display: flex; align-items: baseline; gap: 8px; }
+  .team .dot { align-self: center; }
+  .rec-m { display: none; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
   .team:hover .name { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--control); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; box-shadow: 0 0 0 2px var(--surface); }
@@ -105,6 +108,7 @@ const cuts = conference ? [6, 10] : [];
   @media (max-width: 640px) {
     .row { grid-template-columns: 20px minmax(0, 1fr) 58px 50px 40px; column-gap: 8px; row-gap: 6px; padding-block: 9px; }
     .rec { display: none; }
+    .rec-m { display: inline; }
     .res { grid-column: 2 / -1; grid-row: 2; }
     .row.head .res { display: none; }
     .row.head { padding-block: 0 8px; }

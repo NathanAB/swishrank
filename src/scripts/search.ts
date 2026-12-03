@@ -82,7 +82,7 @@ if (dialog && triggers.length) {
         const dot = el("i", "dot");
         dot.style.background = t.t;
         left.append(dot, el("span", "nm", t.n));
-        const right = el("span", "right num", `#${t.k} · ${t.r}`);
+        const right = el("span", "right num", `#${t.k} · ${t.r} rtg`);
         a.append(left, right);
         sec.append(a);
       }
@@ -117,7 +117,7 @@ if (dialog && triggers.length) {
         left.append(dot, el("span", "nm", p.n));
         if (p.s) left.append(el("span", "sub", p.s));
         if (p.o) left.append(el("span", "out", "Out"));
-        const meta = p.k !== null && p.v !== null ? `#${p.k} · ${p.v}` : "Career";
+        const meta = p.k !== null && p.v !== null ? `#${p.k} · ${p.v} rtg` : "Past player";
         a.append(left, el("span", "right num", meta));
         sec.append(a);
       }

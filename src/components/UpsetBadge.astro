@@ -21,7 +21,6 @@ const { compact = false, class: cls, ...rest } = Astro.props;
   }
   svg { width: 8px; height: 10px; fill: currentColor; }
   @media (max-width: 640px) {
-    .compact { padding: 1px 4px; }
-    .compact .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .compact { padding: 1px 5px; font-size: 10px; line-height: 14px; letter-spacing: 0.04em; }
   }
 </style>

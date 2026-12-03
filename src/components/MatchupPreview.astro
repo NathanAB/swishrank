@@ -31,14 +31,14 @@ const edgeText = (v: number) => `+${Math.abs(Math.round(v))}`;
 /** Formats a player's injury or absence badge, including play chance only when uncertain. */
 const statusPill = (p: SimPlayer): { text: string; tone: "out" | "warn" | "ok" | "muted" } | null => {
   const pct = Math.round(p.plays * 100);
-  const uncertain = pct > 0 && pct < 90 ? ` · ${pct}%` : "";
+  const uncertain = pct > 0 && pct < 90 ? ` · ${pct}% to play` : "";
   if (p.status === "Out") return { text: "Out", tone: "out" };
   if (p.status === "Doubtful") return { text: `Doubtful${uncertain}`, tone: "out" };
   if (p.status === "Questionable") return { text: `Questionable${uncertain}`, tone: "warn" };
   if (p.status === "Probable") return { text: "Probable", tone: "ok" };
   if (p.status === "Available") return { text: "Available", tone: "ok" };
-  if (p.missed >= 2) return { text: `Missed ${p.missed} games${uncertain}`, tone: "muted" };
-  if (p.missed === 1) return { text: `Missed 1 game${uncertain}`, tone: "muted" };
+  if (p.missed >= 2) return { text: `Missed last ${p.missed}${uncertain}`, tone: "muted" };
+  if (p.missed === 1) return { text: `Missed last game${uncertain}`, tone: "muted" };
   return null;
 };
 
@@ -81,7 +81,7 @@ const hasStakes = awayStake !== null || homeStake !== null;
 
 const rows = [
   ...shownFactors.map((f) => ({ label: f.label, value: f.value, total: false })),
-  { label: "Expected gap", value: result.totalGap, total: true },
+  { label: "Net rating edge", value: result.totalGap, total: true },
 ];
 ---
 
@@ -90,7 +90,7 @@ const rows = [
   <span class="edge home" style={paint[sim.home.abbr]} aria-hidden="true" />
 
   <header class="top">
-    <h2 id="h-pricing">How this game is priced</h2>
+    <h2 id="h-pricing">Matchup breakdown</h2>
     <p class="meta">{reportNote}</p>
   </header>
 
@@ -185,7 +185,6 @@ const rows = [
 
   <header class="top">
     <h2 id="h-lineups">Expected lineups</h2>
-    <p class="meta">Expected minutes from each team's recent rotation and the NBA injury report</p>
   </header>
 
   <div class="cols">
@@ -197,17 +196,17 @@ const rows = [
             <p class="team">
               <i class="dot" aria-hidden="true"></i>
               <b>{data.short}</b>
-              {!data.covered && <span class="uncovered">No report yet</span>}
+              {!data.covered && <span class="uncovered">Team report not filed yet</span>}
             </p>
-            <p class="shift num" title="How much tonight's expected lineup and missing-minutes penalty shift this team against its usual rating">
-              <span>vs. usual rating</span>
-              <strong class:list={[{ up: s > 0, down: s < 0 }]}>{signed(s)}</strong>
+            <p class="shift num" title="How much tonight's injuries and expected minutes shift this team's rating compared to its normal rotation">
+              <span>Lineup impact</span>
+              <strong class:list={[{ up: s > 0, down: s < 0 }]}>{signed(s)} rtg</strong>
             </p>
           </div>
 
           <div class="col-keys" aria-hidden="true">
             <span class="ck-who">Player</span>
-            <span class="ck-min">Min</span>
+            <span class="ck-min">Exp. min</span>
             <span class="ck-val">Rating</span>
           </div>
 
@@ -346,7 +345,7 @@ const rows = [
   .cols { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 56px; }
   .side { min-width: 0; }
   .side-head {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding-bottom: 12px; border-bottom: 1px solid var(--border);
   }
   .team { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 24px; }
@@ -379,7 +378,7 @@ const rows = [
   a.pname:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
 
   .pill { padding: 2px 7px; border-radius: 3px; font-size: var(--fs-tiny); line-height: 16px; font-weight: 500; white-space: nowrap; }
-  .pill.out { color: var(--drop); background: color-mix(in oklab, var(--drop) 15%, transparent); }
+  .pill.out { color: var(--out); background: color-mix(in oklab, var(--out) 15%, transparent); }
   .pill.warn { color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
   .pill.ok { color: var(--rise); background: color-mix(in oklab, var(--rise) 14%, transparent); }
   .pill.muted { color: var(--muted); background: var(--seg-track); }

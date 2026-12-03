@@ -34,7 +34,7 @@ const isUpset = upset(o);
     <div class:list={["ln", { win: l.won }]}>
       <span class="who">{l.side === "h" && `${between(o.result.game.neutral)} `}<a class="nm" href={href({ kind: "team", season, abbr: l.abbr })}>{team(season, l.abbr).short}</a></span>
       <span class="sc num">{l.score}</span>
-      <span class:list={["ch num", { paid: isUpset && l.won }]}>{signed(l.change)}</span>
+      <span class:list={["ch num", { paid: isUpset && l.won }]} title={l.change > 0 ? `Gained ${l.change} rating points` : l.change < 0 ? `Lost ${-l.change} rating points` : "No rating change"}>{signed(l.change)}</span>
     </div>
   ))}
   {meta && <p class="when">{meta}</p>}
@@ -42,8 +42,7 @@ const isUpset = upset(o);
 
 <style>
   /* Name, score and rating change on one grid, so the two lines' figures line up. */
-  /* A tile without an upset tag keeps its two lines together, level with its neighbours' below their tags. */
-  .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: end; column-gap: 16px; }
+  .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: start; column-gap: 16px; }
   .top, .ln { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; }
   .top { margin-bottom: 2px; font-size: var(--fs-small); line-height: 16px; color: var(--muted); }
   .up { grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

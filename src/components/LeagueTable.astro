@@ -14,7 +14,7 @@
 // after the rating shows each team's move over it, as a bar and a number.
 import RatingChart from "./RatingChart.astro";
 import { clearOfMark, dateTicks, PLOT, runAndTrail, seasonEndMark, seasonPlot } from "../lib/chart.ts";
-import { NOTABLE_MOVE, WEEK_DAYS, type Week } from "../lib/facts.ts";
+import { NOTABLE_MOVE, type Week } from "../lib/facts.ts";
 import { rating, record, shortDay, signed } from "../lib/format.ts";
 import { scaleAttr } from "../lib/readout.ts";
 import { href } from "../lib/routes.ts";
@@ -91,7 +91,7 @@ const dates = clearOfMark(dateTicks(ser.map((d) => d.day), DAY_LABEL / PLOT_MIN)
         <th class="num rank" scope="col"><abbr title="Rank">#</abbr></th>
         <th class="team" scope="col">Team<span class="sub"> · record</span></th>
         <th class="num" scope="col">Rating</th>
-        {week && <th class="num week" scope="col"><abbr title={`Change since ${shortDay(week.from.day)}`}>{WEEK_DAYS} days</abbr></th>}
+        {week && <th class="num week" scope="col"><abbr title={`Rating change since ${shortDay(week.from.day)}`}>7d change</abbr></th>}
         <th class="num opt" scope="col">Record</th>
       </tr>
     </thead>
@@ -182,7 +182,7 @@ const dates = clearOfMark(dateTicks(ser.map((d) => d.day), DAY_LABEL / PLOT_MIN)
      rating sits at the same place in each; switching All, East and West moves nothing. */
   .lt { --row: var(--row-view); --tl: 38px; --cv: 56px; }
   th { height: 18px; padding: 0 8px 2px; vertical-align: bottom; }
-  th abbr { text-decoration: none; }
+  th abbr { text-decoration: underline dotted var(--control); text-underline-offset: 3px; cursor: help; }
   td { height: var(--row); padding: 0 8px; }
   .num { text-align: right; }
   th:last-child, td:last-child { padding-right: 0; }
@@ -203,7 +203,7 @@ const dates = clearOfMark(dateTicks(ser.map((d) => d.day), DAY_LABEL / PLOT_MIN)
   .sub { display: none; }
   /* The week's move: a bar out from a centre line, right for a rise and left for a fall, then the number. */
   .week { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .bar { position: relative; display: inline-block; width: 56px; height: 8px; margin-right: 8px; }
+  .bar { position: relative; display: inline-block; width: 56px; height: 8px; margin-right: 8px; vertical-align: middle; }
   .bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--control); }
   .fill { position: absolute; top: 0; bottom: 0; width: calc(var(--share) * 50%); background: var(--bar); }
   .fill.up { left: 50%; }

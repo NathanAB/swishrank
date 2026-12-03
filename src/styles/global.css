@@ -22,6 +22,8 @@
   /* A diverging pair for a walk's drops and rises (components/history/Walk.astro). */
   --drop: #d9722a;
   --rise: #3987e5;
+  /* Distinct status red for Out / Doubtful injuries, kept separate from Questionable's amber/orange. */
+  --out: #e5484d;
   /* How a season ends in the odds (OddsTable.astro, Outlook.astro): a top-6 seed, the play-in or the lottery. One blue
      ramp, lightest for the best, checked as an ordinal ramp against the card's surface. */
   --result-top6: #9ec5f4;
@@ -125,7 +127,7 @@ svg { display: block; }
 /* A readout's row of a figure (the odds page's season results, a team's players): a colour key, the figure, and what
    it is. A heatmap tile's readout heads its rows with the player (.who) and ends them with his minutes (.foot). */
 .tip .part { display: grid; grid-template-columns: 10px var(--tip-figure, 36px) auto; align-items: center; gap: 6px; }
-.tip .part i { width: 10px; height: 10px; border-radius: 2px; }
+.tip .part i { width: 10px; height: 10px; margin-left: 0; border-radius: 2px; }
 .tip .part strong { margin: 0; text-align: right; }
 .tip .part b { font-weight: 400; color: var(--muted); }
 .tip .who { margin-bottom: 4px; color: var(--text); font-weight: 600; }

@@ -16,6 +16,7 @@ import { ledger } from "../../../lib/ledger.ts";
 import Base from "../../../layouts/Base.astro";
 import type { Abbr } from "../../../lib/elo.ts";
 import { fixtureDays } from "../../../lib/fixtures.ts";
+import { placeLabel } from "../../../lib/format.ts";
 import { teamDescription, teamTitle } from "../../../lib/meta.ts";
 import { href, type Route } from "../../../lib/routes.ts";
 import { playerLink, scheduleStrength, TODAY, team, teamPaths, type SeasonView } from "../../../lib/season.ts";
@@ -58,7 +59,7 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
   {projected && (
     <div class="projections">
       <Projections season={season} abbr={abbr} odds={odds}>
-        <p class="sub">Rating this season</p>
+        <p class="sub">Rating so far this season</p>
         <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} />
       </Projections>
     </div>
@@ -69,7 +70,7 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
       <aside class="side">
         <Panel title="Coming up">
           {sos && sos.remainingGames > 0 && (
-            <a slot="aside" class="link sos-link num" href={href({ kind: "schedule" })}>SOS #{sos.rank}</a>
+            <a slot="aside" class="link sos-link num" href={href({ kind: "schedule" })}>{placeLabel(sos.rank, false)} hardest schedule</a>
           )}
           {ahead.length === 0 ? (
             <Empty>No games scheduled.</Empty>
@@ -90,7 +91,7 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
           <Heatmap players={m.players[abbr]} label={`${me.short} players`} teamRating={m.r[abbr]} linkOf={playerLink} />
         </Panel>
       )}
-      <Panel title="History">
+      <Panel title="Games & rating log">
         {rows.length === 0 ? <Empty /> : <History season={season} rows={rows} games={log} aria-label={`Rating changes for the ${me.short}, newest first`} />}
       </Panel>
     </div>

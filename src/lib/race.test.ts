@@ -22,8 +22,8 @@ test("the race draws the teams that reached 8% on some day, at least three and a
 
 test("a week's move compares with seven days before, or with opening night in the first week", () => {
   const h = Array.from({ length: 10 }, (_, i) => day(`2026-10-${String(20 + i).padStart(2, "0")}`, { A: 10 + i, B: 20 - i }));
-  assert.deepEqual(moveWords(h, "A", "title"), { text: "+7 this week", sign: 1 });
-  assert.deepEqual(moveWords(h.slice(0, 3), "B", "title"), { text: "−2 since opening night", sign: -1 });
+  assert.deepEqual(moveWords(h, "A", "title"), { text: "+7% this week", sign: 1 });
+  assert.deepEqual(moveWords(h.slice(0, 3), "B", "title"), { text: "−2% since opening night", sign: -1 });
 });
 
 test("the headline names the leader and the week's biggest moves, or how a champion's chances ran", () => {
@@ -44,7 +44,7 @@ test("stakeCallout names the team and win/loss odds in plain English, and stays 
       "Suns",
       "Kings",
     ),
-    "Suns playoffs: 52% if W · 41% if L",
+    "Suns playoffs odds: 52% with win · 41% with loss",
   );
   assert.equal(
     stakeCallout(
@@ -56,7 +56,7 @@ test("stakeCallout names the team and win/loss odds in plain English, and stays 
       "Celtics",
       "Knicks",
     ),
-    "Celtics title: 18% if W · 11% if L",
+    "Celtics title odds: 18% with win · 11% with loss",
   );
   assert.equal(
     stakeCallout(

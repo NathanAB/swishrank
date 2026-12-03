@@ -9,7 +9,6 @@
 // keyboard or a screen reader reads, so the tiles, which repeat it, are hidden from both.
 import Segmented from "./Segmented.astro";
 import type { PlayerPart } from "../lib/elo.ts";
-import { rating } from "../lib/format.ts";
 import { FIGURE, LINE, MODES, PAD, TEAM_TALL, TEAM_WIDE, teamMap, type Bin, type Canvas, type Mode } from "../lib/heatmap.ts";
 
 interface Props {
@@ -17,13 +16,13 @@ interface Props {
   players: readonly PlayerPart[];
   /** What the table view lists, as its accessible name: "Thunder players". */
   label: string;
-  /** The team's rating, which the line over the map names. */
-  teamRating: number;
+  /** The team's rating, kept optional for callers. */
+  teamRating?: number;
   /** A player's page, for the table to link his name to; undefined when he has none. */
   linkOf: (athlete: number) => string | undefined;
 }
 
-const { players, label, teamRating, linkOf } = Astro.props;
+const { players, label, linkOf } = Astro.props;
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
 /** A box's place on its canvas, in percentages. */
 const box = (r: { x: number; y: number; w: number; h: number }, canvas: Canvas) =>
@@ -37,21 +36,28 @@ const rows = layouts[0].tiles;
 /** Each row's tooltip: his name, a row each of [figure, what it is, its key's fill], and his minutes or that he is out, with his win chance a game. */
 const tips = rows.map(({ name, part, text, chance, bins }) => {
   const minutes = Math.round(part.minutes);
-  const plays = part.out ? `Out for weeks · backups play his ${minutes} min` : `${minutes} min a game`;
+  const plays = part.out ? `Out for weeks · backups cover his ${minutes} min` : `${minutes} min/g`;
   return {
     name,
     rows: [
-      [text.game, part.out ? "rating points while out" : "rating points", fill(bins.game)],
-      [text.week, "7 day change", fill(bins.week)],
+      [text.game, part.out ? "rating pts (out)" : "rating pts vs. avg", fill(bins.game)],
+      [text.week, "7-day change", fill(bins.week)],
     ],
-    note: `${plays} · ${chance} win chance a game`,
+    note: `${plays} · ${chance} win % added / game`,
   };
 });
 ---
 
 <div class="hm" data-heatmap data-mode="game" style={`--pad-x: ${PAD.x}; --pad-y: ${PAD.y}; --line: ${LINE}; --figure: ${FIGURE}`}>
-  <p class="lede">How much each player is worth to this team's {rating(teamRating)} rating.</p>
-  <div class="bar"><Segmented label="Show" options={MODES.map((m) => ({ label: MODE_LABEL[m], value: m, pressed: m === "game" }))} /></div>
+  <div class="bar">
+    <Segmented label="Show" options={MODES.map((m) => ({ label: MODE_LABEL[m], value: m, pressed: m === "game" }))} />
+    <p class="hm-key" aria-hidden="true">
+      <span>Box size = minutes</span>
+      <span><i class="k-up"></i>Above avg</span>
+      <span><i class="k-down"></i>Below avg</span>
+      <span><i class="k-out"></i>Out</span>
+    </p>
+  </div>
   {layouts.map(({ name, canvas, tiles }) => (
     <div class:list={["canvas", name]} style={`aspect-ratio: ${canvas.w} / ${canvas.h}; --W: ${canvas.w}`}>
       {tiles.map((t, i) => {
@@ -81,16 +87,16 @@ const tips = rows.map(({ name, part, text, chance, bins }) => {
   />
 
   <details class="table">
-    <summary>Every value</summary>
+    <summary>Show player table</summary>
     <div class="scroll">
       <table class="ruled" aria-label={label}>
         <thead>
           <tr>
             <th scope="col">Player</th>
-            <th class="num" scope="col">Min</th>
-            <th class="num" scope="col">Points</th>
-            <th class="num" scope="col">7 day change</th>
-            <th class="num" scope="col">Win % a game</th>
+            <th class="num" scope="col">Min/g</th>
+            <th class="num" scope="col">Rating pts</th>
+            <th class="num" scope="col">7d change</th>
+            <th class="num" scope="col">Win % added</th>
           </tr>
         </thead>
         <tbody>
@@ -187,7 +193,13 @@ const tips = rows.map(({ name, part, text, chance, bins }) => {
     --stripes: repeating-linear-gradient(135deg, var(--heat-out) 0 4px, var(--heat-0) 4px 8px);
   }
   .lede { margin: 0 0 12px; color: var(--muted); }
-  .bar { margin-bottom: 12px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+  .hm-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: var(--fs-tiny); color: var(--muted); }
+  .hm-key span { display: inline-flex; align-items: center; gap: 6px; }
+  .hm-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .hm-key .k-up { background: var(--rise); }
+  .hm-key .k-down { background: var(--drop); }
+  .hm-key .k-out { background: var(--stripes); }
   .tip { --tip-figure: 40px; }
   .canvas { position: relative; width: 100%; container-type: inline-size; background: var(--ground); border-radius: 4px; overflow: hidden; }
   .tall { display: none; }

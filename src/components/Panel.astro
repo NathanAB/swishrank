@@ -25,8 +25,10 @@ const Heading = level === 1 ? "h1" : "h2";
 
 <section {...rest} class:list={["panel", { first: level === 1, split: Astro.slots.has("side") }, cls]} aria-labelledby={headingId}>
   <header class="head">
-    <Heading id={headingId}>{title}</Heading>
-    {meta && <p class="meta">{meta}</p>}
+    <div class="head-title">
+      <Heading id={headingId}>{title}</Heading>
+      {meta && <p class="meta">{meta}</p>}
+    </div>
     {Astro.slots.has("aside") && <div class="aside"><slot name="aside" /></div>}
   </header>
   <div class="body"><slot /></div>
@@ -38,7 +40,8 @@ const Heading = level === 1 ? "h1" : "h2";
     min-width: 0; padding: var(--card-pad);
     background: var(--surface); border: var(--panel-edge); border-radius: var(--radius-card);
   }
-  .head { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .head { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .head-title { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; min-width: 0; }
   /* The page's header row, with its h1 and controls, gets room to breathe above what it heads. */
   .first > .head { margin-bottom: 16px; }
   h2 { font-size: var(--fs-card); line-height: 24px; font-weight: 600; }

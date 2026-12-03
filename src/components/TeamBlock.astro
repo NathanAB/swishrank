@@ -35,11 +35,11 @@ const share = blockShare(view, s);
     <span class="big num">{s.line ? s.line.score : pct(s.chance)}</span>
     <dl class="stats">
       {view.played && (
-        <div><dt>Win chance</dt><dd class="num">{pct(s.chance)}{s.upset && <UpsetBadge />}</dd></div>
+        <div><dt>Pre-game chance</dt><dd class="num">{pct(s.chance)}{s.upset && <UpsetBadge title="Winner had under a 35% pre-game win chance" />}</dd></div>
       )}
       <div>
-        <dt>Rating</dt>
-        <dd class="num">{rating(s.rating)}{s.line && <span class:list={["chg", { paid: s.upset }]}>{signed(s.line.change)}</span>}</dd>
+        <dt>{view.played ? "Rating after" : "Rating"}</dt>
+        <dd class="num" title={s.line ? `${Math.round(s.rating) - s.line.change} → ${rating(s.rating)} (${signed(s.line.change)})` : "1000 is an average NBA team"}>{rating(s.rating)}{s.line && <span class:list={["chg", { paid: s.upset }]}>{signed(s.line.change)}</span>}</dd>
       </div>
       <div><dt>Rank</dt><dd class="num">{s.place}</dd></div>
       <div><dt>{view.stage.phase === "regular" ? "Record" : "Postseason"}</dt><dd class="num">{record(...s.record)}</dd></div>
@@ -70,6 +70,7 @@ const share = blockShare(view, s);
   .home .stats { flex-direction: row-reverse; justify-content: flex-start; }
   dt { font-size: var(--fs-small); line-height: 16px; color: var(--muted); }
   dd { display: flex; align-items: baseline; gap: 6px; height: 24px; font-size: 18px; line-height: 24px; font-weight: 600; white-space: nowrap; }
+  dd :global(.badge) { align-self: center; }
   .home dd { justify-content: flex-end; }
   /* An upset winner's gain keeps the accent's weight (global.css .paid). */
   .chg:not(.paid) { font-weight: 400; }

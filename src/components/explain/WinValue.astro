@@ -22,6 +22,7 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
 
 <div class="win" data-win-value>
   <div class="margin" style={`--n: ${MOST}`}>
+    <p class="mtitle" aria-hidden="true">How much a win counts by margin</p>
     <div
       class="field"
       data-field
@@ -112,6 +113,7 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
 
 <style>
   .win { display: grid; gap: 32px; container-type: inline-size; }
+  .mtitle { margin-bottom: 8px; font-size: var(--fs-small); color: var(--muted); }
 
   /* The margin: a slot per margin, each centred over where the slider's thumb stands for that many points, so the
      thumb always sits under the last filled column. Each column takes 60% of its slot, so the filled run stays a

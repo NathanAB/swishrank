@@ -94,7 +94,7 @@ const fits = STRIP_STEPS.map((w, k) => {
             options={[{ value: "", label: "All teams" }, ...dirTeams.map(([value, label]) => ({ value, label }))]}
             data-dir-team
           />
-          <button type="button" class="dir-out" aria-pressed="false" data-dir-hide-out>Active only</button>
+          <button type="button" class="dir-out" aria-pressed="false" data-dir-hide-out>Hide injured</button>
           <span class="dir-count num" data-dir-count>{directory.length} shown</span>
         </div>
         <div class="dir-scroll">
@@ -103,17 +103,18 @@ const fits = STRIP_STEPS.map((w, k) => {
               <tr>
                 <th scope="col" class="n rk">#</th>
                 <th scope="col">Player</th>
-                <th scope="col" class="n"><button type="button" data-dsort="total" aria-sort="descending">Rating</button></th>
-                <th scope="col" class="n hide-sm"><button type="button" data-dsort="box">Box</button></th>
-                <th scope="col" class="n hide-sm"><button type="button" data-dsort="onCourt">Plus-minus</button></th>
-                <th scope="col" class="n hide-sm"><button type="button" data-dsort="minutes">Min</button></th>
-                <th scope="col" class="n hide-sm"><button type="button" data-dsort="seasonChange">Season</button></th>
+                <th scope="col" class="n"><button type="button" data-dsort="total" aria-sort="descending" title="Estimated value per game above a replacement player (0 = replacement)">Rating</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="box" title="Box-score component of rating">Box impact</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="onCourt" title="On-court plus-minus component beyond box score">On-court +/-</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="minutes" title="Expected minutes per game in the team's rotation">Min/g</button></th>
+                <th scope="col" class="n hide-sm"><button type="button" data-dsort="seasonChange" title="Rating change since opening night">Season change</button></th>
               </tr>
             </thead>
             <tbody>
               {directory.map((r) => (
                 <tr
                   data-drow
+                  data-true-rank={String(r.rank)}
                   data-name={r.name}
                   data-team={r.team}
                   data-team-short={r.teamShort}
@@ -176,7 +177,8 @@ const fits = STRIP_STEPS.map((w, k) => {
 
   .players .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: var(--gap); align-items: start; margin-top: var(--gap); }
   .players .chart-panel { min-width: 0; padding: var(--card-pad); background: var(--surface); border: var(--panel-edge); border-radius: var(--radius-card); }
-  .players .chart-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; }
+  .players .chart-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 8px; }
+  .players .chart-hint { margin: 0 0 12px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
 
   /* The chart: the tick lane, then the plot, the strip of who was No. 1 and the season labels, one over the next. */
   .players .rg { display: grid; grid-template-columns: 40px minmax(0, 1fr); border-radius: 4px; }
@@ -281,7 +283,9 @@ const fits = STRIP_STEPS.map((w, k) => {
   }
   @media (max-width: 640px) {
     .players .name { font-size: 30px; line-height: 34px; }
-    .players .name .team { display: block; margin: 2px 0 0; font-size: 15px; line-height: 20px; }
+    .players .name a[data-name] { display: block; }
+    .players .name .team { margin: 2px 0 0; font-size: 15px; line-height: 20px; }
+    .players .name .status { vertical-align: 1px; }
     .players .figs dd { font-size: 22px; line-height: 26px; }
     .players .dir-find { flex: 1 1 100%; }
     .players .dir-find input { width: 100%; }

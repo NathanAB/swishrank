@@ -79,7 +79,7 @@ test("the finding names the biggest rise and fall, and who lost first place to w
   // A led a week ago and falls under C; B rises most, but stays below the top.
   assert.equal(
     finding({ A: [1100, 1100, 1090, 1080, 1075, 1070, 1062, 1062], B: [900, 900, 915, 925, 935, 940, 950, 950], C: [1080, 1080, 1080, 1080, 1080, 1080, 1080, 1080] }),
-    "The B rose 50 points this week, the most in the league. The A fell 38 and lost first place to the C.",
+    "The B rose 50 rating points this week, the most in the league. The A fell 38 and lost the No. 1 rating to the C.",
   );
 });
 
@@ -87,14 +87,14 @@ test("a team that takes first without a biggest move is named on its own", () =>
   // A leads and falls 20, B falls further, C holds and is now first.
   assert.equal(
     finding({ A: [1100, 1100, 1095, 1090, 1085, 1080, 1080, 1080], B: [1000, 1000, 990, 980, 970, 960, 960, 960], C: Array(8).fill(1090) }),
-    "The B fell 40 points. The C took first place from the A.",
+    "The B fell 40 rating points. The C took the No. 1 rating from the A.",
   );
 });
 
 test("teams tied for a biggest move are all named", () => {
   assert.equal(
     finding({ A: [1000, 1000, 1005, 1010, 1015, 1020, 1020, 1020], B: [990, 990, 995, 1000, 1005, 1010, 1010, 1010], C: [1050, 1050, 1049, 1048, 1047, 1046, 1045, 1045] }),
-    "The A and the B rose 20 points this week, tied for the most in the league. The C fell 5.",
+    "The A and the B rose 20 rating points this week, tied for the most in the league. The C fell 5.",
   );
 });
 
@@ -102,7 +102,7 @@ test("a team that shared first a week ago did not take it", () => {
   // A and C were level at the top; A slips and C is first alone.
   assert.equal(
     finding({ A: [1100, 1100, 1098, 1096, 1094, 1092, 1090, 1090], B: [1000, 1000, 1002, 1004, 1006, 1008, 1010, 1010], C: Array(8).fill(1100) }),
-    "The B rose 10 points this week, the most in the league. The A fell 10.",
+    "The B rose 10 rating points this week, the most in the league. The A fell 10.",
   );
 });
 
@@ -110,6 +110,6 @@ test("a conference's finding speaks of its own teams and its own first place", (
   // C plays in the other conference and rises most; A and B are the East, where B rises past A to the top.
   assert.equal(
     finding({ A: [1100, 1100, 1095, 1090, 1085, 1080, 1080, 1080], B: [1080, 1080, 1082, 1084, 1086, 1088, 1090, 1090], C: [900, 900, 950, 1000, 1000, 1000, 1000, 1000] }, "East", ["A", "B"]),
-    "The B rose 10 points this week, the most in the East, and took first place in the East. The A fell 20 and lost first place in the East.",
+    "The B rose 10 rating points this week, the most in the East, and took No. 1 in the East ratings. The A fell 20 and lost No. 1 in the East ratings.",
   );
 });
