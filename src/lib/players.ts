@@ -116,12 +116,19 @@ export const ROTATION = 10;
 export const RECENT = 10;
 /** Expected minutes of a player with no appearances. */
 export const UNKNOWN = 15;
-/** A team's games its usual rotation reads. */
-/** Games in a team's usual-rotation window. */
+/** Games in a team's usual-rotation window (also the early-season prior cutoff and unboxed-game guard). */
 export const USUAL = 10;
+/** Per-game exponential decay for a team's usual rotation (effective half-life ~4.3 games, steady-state weight 15% on the latest game). */
+export const USUAL_DECAY = 0.85;
+/** Minimum blend weight onto a returning player's game minutes after missing at least USUAL_RETURN_GAP consecutive boxed games. */
+export const USUAL_RETURN_STEP = 0.45;
+/** Consecutive missed boxed team games needed to trigger USUAL_RETURN_STEP on return. */
+export const USUAL_RETURN_GAP = 3;
+/** Minimum smoothed minutes a game kept in a team's usual rotation before a long-absent player fades out. */
+const USUAL_MIN = 0.05;
 /**
  * Games a player's minutes per game last season count for in his team's rotation until it has played USUAL games,
- * times the share of the window's games he has played in, at no more than his most minutes in one of them.
+ * times the share of boxed games he has played in, at no more than his most minutes in one of them.
  */
 const PRIOR = 1;
 
@@ -171,39 +178,49 @@ export function lineups(seasons: readonly SeasonPlayers[], recent = RECENT): Map
   return out;
 }
 
-/** One of a team's games in its usual rotation's window: each player's minutes, or null when ESPN has no box score for its side. */
-type Minutes = ReadonlyMap<Athlete, number> | null;
-
 /**
  * Every season's usual rotations, the lineups the site shows each team's rating with, for each team after each
- * day it plays or loses a player. A team's rotation is everyone who played in its last 10 games this season and
- * has not played for another team since, each at his minutes per team game over those of them with box scores,
- * a game he missed counting 0. It is empty when none has one, and while fewer than half the team's games this
- * season have one: the fit then had few of its players to separate, so its team part already holds them. Until
- * the team has played 10, his minutes per game last season, on any team, count as one more game times the share
- * of those games he played in, at no more than his most minutes in one of them, so a starter new to the team keeps
- * his old role and a player with a few minutes in one game does not.
+ * day it plays or loses a player. Each player's expected minutes follow an exponentially weighted moving average
+ * across his team's boxed games (decay USUAL_DECAY = 0.85, a missed game counting 0) scaled to 240, fading out
+ * below USUAL_MIN minutes. When a player returns after missing at least USUAL_RETURN_GAP (3) consecutive boxed team
+ * games (or debuts after the team has played at least that many), his minutes step at least USUAL_RETURN_STEP (45%)
+ * of the way toward his return-game minutes so returning starters register on game 1 rather than crawling back over
+ * 10 games. A player leaves his old team the day he plays for a new one. The rotation is empty when none of the
+ * team's last USUAL games has a box score, or while fewer than half its games this season have one: the fit then
+ * had few of its players to separate, so its team part already holds them. Until the team has played USUAL games,
+ * a player's minutes per game last season, on any team, count as PRIOR (1) game times the share of boxed games he
+ * has played in, at no more than his most minutes in one of them.
  */
 export function usualRotations(seasons: readonly SeasonPlayers[]): Map<string, SeasonRotations> {
   const out = new Map<string, SeasonRotations>();
   let lastSeason = new Map<Athlete, number>();
   for (const { data, box } of seasons) {
-    const windows = new Map<Abbr, Minutes[]>();
+    const smoothed = new Map<Abbr, Map<Athlete, number>>();
+    const missedStreak = new Map<Abbr, Map<Athlete, number>>();
+    const maxMin = new Map<Abbr, Map<Athlete, number>>();
+    const appearances = new Map<Abbr, Map<Athlete, number>>();
+    const recentBoxed = new Map<Abbr, boolean[]>();
+    const denBy = new Map<Abbr, number>();
     const played = new Map<Abbr, number>();
     const boxed = new Map<Abbr, number>();
     const thisSeason = new Map<Athlete, { minutes: number; games: number }>();
     const teamOf = new Map<Athlete, Abbr>();
     const rotation = (abbr: Abbr): Lineup => {
-      if (2 * (boxed.get(abbr) ?? 0) < played.get(abbr)!) return [];
-      const games = windows.get(abbr)!.filter((g) => g !== null);
-      const prior = played.get(abbr)! < USUAL ? PRIOR : 0;
-      return scaled([...new Set(games.flatMap((g) => [...g.keys()]))].map((athlete) => {
-        const minutes = games.reduce((s, g) => s + (g.get(athlete) ?? 0), 0);
+      const b = boxed.get(abbr) ?? 0;
+      const p = played.get(abbr) ?? 0;
+      if (2 * b < p || !recentBoxed.get(abbr)?.some(Boolean)) return [];
+      const sMap = smoothed.get(abbr);
+      const den = denBy.get(abbr) ?? 0;
+      if (!sMap?.size || den <= 0) return [];
+      const prior = p < USUAL ? PRIOR : 0;
+      const mxMap = maxMin.get(abbr)!;
+      const appMap = appearances.get(abbr)!;
+      return scaled([...sMap].map(([athlete, min]) => {
         const rate = lastSeason.get(athlete);
-        if (rate === undefined) return { athlete, min: minutes / games.length };
-        const last = Math.min(rate, Math.max(...games.map((g) => g.get(athlete) ?? 0)));
-        const weight = (prior * games.filter((g) => g.has(athlete)).length) / games.length;
-        return { athlete, min: (minutes + weight * last) / (games.length + weight) };
+        if (rate === undefined || prior === 0) return { athlete, min };
+        const last = Math.min(rate, mxMap.get(athlete) ?? 0);
+        const weight = (prior * (appMap.get(athlete) ?? 0)) / b;
+        return { athlete, min: (min * den + weight * last) / (den + weight) };
       }));
     };
     const season: SeasonRotations = new Map();
@@ -211,21 +228,61 @@ export function usualRotations(seasons: readonly SeasonPlayers[]): Map<string, S
       const teams = new Set<Abbr>();
       for (const g of games) for (const abbr of [g.home, g.away]) {
         const lines = box.games[g.id]?.[abbr];
-        windows.set(abbr, [...(windows.get(abbr) ?? []), lines ? new Map(lines.map((l) => [l[0], l[1]])) : null].slice(-USUAL));
         played.set(abbr, (played.get(abbr) ?? 0) + 1);
-        if (lines) boxed.set(abbr, (boxed.get(abbr) ?? 0) + 1);
+        recentBoxed.set(abbr, [...(recentBoxed.get(abbr) ?? []), lines !== undefined].slice(-USUAL));
         teams.add(abbr);
-        for (const l of lines ?? []) {
-          const so = thisSeason.get(l[0]) ?? { minutes: 0, games: 0 };
-          thisSeason.set(l[0], { minutes: so.minutes + l[1], games: so.games + 1 });
-          const left = teamOf.get(l[0]);
-          teamOf.set(l[0], abbr);
-          if (left === undefined || left === abbr) continue;
-          const window = windows.get(left)!;
-          if (!window.some((w) => w?.has(l[0]))) continue;
-          windows.set(left, window.map((w) => w && new Map([...w].filter(([athlete]) => athlete !== l[0]))));
-          teams.add(left);
+        if (!lines) continue;
+        const prevBoxed = boxed.get(abbr) ?? 0;
+        boxed.set(abbr, prevBoxed + 1);
+        const sMap = smoothed.get(abbr) ?? new Map<Athlete, number>();
+        const mMap = missedStreak.get(abbr) ?? new Map<Athlete, number>();
+        const mxMap = maxMin.get(abbr) ?? new Map<Athlete, number>();
+        const appMap = appearances.get(abbr) ?? new Map<Athlete, number>();
+        const lineMap = new Map<Athlete, number>(lines.map((l) => [l[0], l[1]]));
+        const newDen = USUAL_DECAY * (denBy.get(abbr) ?? 0) + 1;
+        denBy.set(abbr, newDen);
+        const baseAlpha = 1 / newDen;
+
+        for (const [ath, oldVal] of [...sMap]) {
+          const m = lineMap.get(ath);
+          if (m !== undefined) {
+            const prevMiss = mMap.get(ath) ?? 0;
+            mMap.set(ath, 0);
+            mxMap.set(ath, Math.max(mxMap.get(ath) ?? 0, m));
+            appMap.set(ath, (appMap.get(ath) ?? 0) + 1);
+            const alpha = prevMiss >= USUAL_RETURN_GAP && m > oldVal ? Math.max(baseAlpha, USUAL_RETURN_STEP) : baseAlpha;
+            sMap.set(ath, oldVal + alpha * (m - oldVal));
+          } else {
+            mMap.set(ath, (mMap.get(ath) ?? 0) + 1);
+            const nextVal = oldVal * (1 - baseAlpha);
+            if (nextVal < USUAL_MIN) { sMap.delete(ath); mMap.delete(ath); }
+            else sMap.set(ath, nextVal);
+          }
         }
+        for (const [ath, m] of lineMap) {
+          const so = thisSeason.get(ath) ?? { minutes: 0, games: 0 };
+          thisSeason.set(ath, { minutes: so.minutes + m, games: so.games + 1 });
+          if (!sMap.has(ath)) {
+            mMap.set(ath, 0);
+            mxMap.set(ath, Math.max(mxMap.get(ath) ?? 0, m));
+            appMap.set(ath, (appMap.get(ath) ?? 0) + 1);
+            const alpha = prevBoxed >= USUAL_RETURN_GAP ? Math.max(baseAlpha, USUAL_RETURN_STEP) : baseAlpha;
+            sMap.set(ath, alpha * m);
+          }
+          const left = teamOf.get(ath);
+          teamOf.set(ath, abbr);
+          if (left !== undefined && left !== abbr) {
+            const had = smoothed.get(left)?.delete(ath) ?? false;
+            missedStreak.get(left)?.delete(ath);
+            maxMin.get(left)?.delete(ath);
+            appearances.get(left)?.delete(ath);
+            if (had) teams.add(left);
+          }
+        }
+        smoothed.set(abbr, sMap);
+        missedStreak.set(abbr, mMap);
+        maxMin.set(abbr, mxMap);
+        appearances.set(abbr, appMap);
       }
       season.set(day, Object.fromEntries([...teams].map((abbr) => [abbr, rotation(abbr)])));
     }

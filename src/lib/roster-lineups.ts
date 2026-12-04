@@ -34,6 +34,8 @@ export type RosterRule = {
   fill: number;
   /** Seasons the rates are learned from. Without it: every earlier season that has an NBA report archive. With it: exactly these, and only seasons after all of them are roster-priced. */
   from?: readonly string[];
+  /** Maximum consecutive games missed for a regular to count toward `missing` (default 1 for v5/v6; 10 for v7). */
+  regularMissedMax?: number;
 };
 
 const RULE = {
@@ -243,12 +245,12 @@ export function priceProspects(prospects: readonly { athlete: Athlete; usual: nu
  * order, those at 0 left out. `missing`, for the fill term, is over regulars who missed at most the latest game:
  * 5 x sum(usual x (1 - plays)) / sum(usual), with the sum at least 1.
  */
-function priceSide(rates: Tally, prospects: readonly Prospect[]): { lineup: Lineup; missing: number; priced: PricedProspect[] } {
+function priceSide(rates: Tally, prospects: readonly Prospect[], regularMissedMax = 1): { lineup: Lineup; missing: number; priced: PricedProspect[] } {
   const base = prospects.map((p) => ({
     ...p,
     plays: rate(rates, "plays", p),
     minMult: rate(rates, "minutes", p),
-    regular: p.usual >= RULE.regular && p.missed <= 1,
+    regular: p.usual >= RULE.regular && p.missed <= regularMissedMax,
   }));
   const { lineup, missing, expected } = priceProspects(base);
   return { lineup, missing, priced: base.map((p) => ({ ...p, expected: expected.get(p.athlete) ?? 0 })) };
@@ -281,8 +283,9 @@ export function rosterAvailability(
     const rates = merge(sources.map(tallyOf));
     const prospects = new Map<string, Sides<readonly PricedProspect[]>>();
     const out: Availability = { lineups: new Map(), extra: new Map(), missing: new Map(), prospects };
+    const regularMissedMax = rule.regularMissedMax ?? 1;
     for (const [id, sides] of seen.games) {
-      const home = priceSide(rates, sides.home.prospects), away = priceSide(rates, sides.away.prospects);
+      const home = priceSide(rates, sides.home.prospects, regularMissedMax), away = priceSide(rates, sides.away.prospects, regularMissedMax);
       out.lineups.set(id, { home: home.lineup, away: away.lineup });
       out.missing.set(id, { home: home.missing, away: away.missing });
       if (!sides.home.played && !sides.away.played) prospects.set(id, { home: home.priced, away: away.priced });

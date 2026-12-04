@@ -225,3 +225,17 @@ test("a season without a source season keeps version 4's entry itself", () => {
   assert.equal(fixed.get("2026-27"), v4.get("2026-27"), "a listed season not before it");
   assert.deepEqual(priced(seasons, { fill: -0.3, from: ["2025-26"] }, v4).get("2026-27"), out.get("2026-27"), "listing the one season before it");
 });
+
+test("regularMissedMax keeps regulars who missed multiple recent games in missing minutes", () => {
+  // 106 plays game 1 and sits games 2 and 3 (missed = 2), listed Out for game 4.
+  // With default regularMissedMax=1, 106 is excluded from missing; with regularMissedMax=10, 106 counts toward missing.
+  const targetSeason = built("2026-27", [
+    { lines: { A: at(40, 101, 102, 103, 104, 105, 106), B: SB }, report: covered() },
+    { lines: { A: at(48, 101, 102, 103, 104, 105), B: SB }, report: covered() },
+    { lines: { A: at(48, 101, 102, 103, 104, 105), B: SB }, report: covered() },
+    { report: { home: { 106: "Out" }, away: {} } },
+  ]);
+  const v6 = priced([source, targetSeason], { fill: -0.45 }).get("2026-27")!;
+  const v7 = priced([source, targetSeason], { fill: -0.45, regularMissedMax: 10 }).get("2026-27")!;
+  assert.ok(v7.missing.get("g4")!.home > v6.missing.get("g4")!.home + 0.5, `v7 missing=${v7.missing.get("g4")!.home} should exceed v6=${v6.missing.get("g4")!.home}`);
+});

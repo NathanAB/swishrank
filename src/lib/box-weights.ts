@@ -281,3 +281,229 @@ export function learnedBoxRatings(seasons: readonly WeightSeason[], draft: Reado
   return out;
 }
 
+/** Version 7's box-rating specification: per-100 team possessions, per-season era centering, and continuous position/role weights. */
+export type V7BoxSpec = {
+  /** Ridge penalty on position/role interaction coefficients so they shrink toward the shared base weights. */
+  posRidge: number;
+  /** Include offensive-role (creation vs. finishing) interaction weights alongside position. */
+  useRole: boolean;
+};
+
+/** Default version 7 box-weight settings (BPM 2.0-style continuous position + offensive role, per-100 team possessions, era-centered). */
+export const V7_BOX: V7BoxSpec = { posRidge: 200_000, useRole: true };
+
+/** Fitted version 7 box weights: feature vector weights, training-era mean score, 20th-percentile replacement offset below mean, and Game Score slope. */
+export type V7BoxWeights = {
+  beta: number[];
+  meanS: number;
+  replacementDelta: number;
+  perGameScore: number;
+};
+
+/** Continuous BPM 2.0 position proxy in [0, 1] (0 = point guard, 1 = center) from a player's shares of on-court team stats. */
+export function posFromShares(trbSh: number, stlSh: number, pfSh: number, astSh: number, blkSh: number): number {
+  const raw = 2.13 + 8.668 * trbSh - 2.486 * stlSh + 0.992 * pfSh - 3.536 * astSh + 1.667 * blkSh;
+  return (Math.max(1, Math.min(5, raw)) - 1) / 4;
+}
+
+/** Continuous offensive-role proxy in [0, 1] (0 = off-ball finisher, 1 = primary creator) from on-court assist and usage shares. */
+export function roleFromShares(astSh: number, usgSh: number): number {
+  return Math.max(0, Math.min(1, (2.2 * astSh + 1.8 * usgSh - 0.35) / 0.7));
+}
+
+function wlsRidge(xs: readonly number[][], ys: readonly number[], ws: readonly number[], ridgeFrom?: { from: number; lambda: number }): number[] {
+  const p = xs[0].length + 1;
+  const M = Array.from({ length: p }, () => new Array<number>(p).fill(0)), v = new Array<number>(p).fill(0);
+  xs.forEach((row, i) => {
+    const r = [...row, 1], wi = ws[i];
+    for (let a = 0; a < p; a++) { v[a] += wi * r[a] * ys[i]; for (let b = 0; b < p; b++) M[a][b] += wi * r[a] * r[b]; }
+  });
+  if (ridgeFrom) for (let k = ridgeFrom.from; k < xs[0].length; k++) M[k][k] += ridgeFrom.lambda;
+  return solve(M, v);
+}
+
+type GameTeamTotals = { min: number; poss: number; counts: number[] };
+type SeasonBoxAgg = {
+  byPlayer: Map<Athlete, { min: number; poss: number; counts: number[]; teamCounts: number[] }>;
+  lgPer100: number[];
+  gt: Map<string, GameTeamTotals>;
+};
+
+function seasonAggOf(box: SeasonBox): SeasonBoxAgg {
+  const gt = new Map<string, GameTeamTotals>();
+  for (const [gid, sides] of Object.entries(box.games)) for (const [abbr, lines] of Object.entries(sides)) {
+    if (!lines?.length) continue;
+    let min = 0;
+    const counts = new Array<number>(K).fill(0);
+    for (const l of lines) { min += l[1]; for (let k = 0; k < K; k++) counts[k] += l[k + 2]; }
+    // Standard team possession estimate: FGA + 0.44 * FTA - OREB + TO.
+    gt.set(`${gid}|${abbr}`, { min, poss: Math.max(counts[2] + 0.44 * counts[4] - counts[5] + counts[10], 1), counts });
+  }
+  const byPlayer = new Map<Athlete, { min: number; poss: number; counts: number[]; teamCounts: number[] }>();
+  let lgPoss = 0;
+  const lgCounts = new Array<number>(K).fill(0);
+  for (const [gid, sides] of Object.entries(box.games)) for (const [abbr, lines] of Object.entries(sides)) {
+    if (!lines?.length) continue;
+    const tot = gt.get(`${gid}|${abbr}`)!, fiveMin = tot.min / 5;
+    for (const l of lines) {
+      const a = l[0], m = l[1], frac = m / fiveMin, pPoss = tot.poss * frac;
+      let ag = byPlayer.get(a);
+      if (!ag) { ag = { min: 0, poss: 0, counts: new Array<number>(K).fill(0), teamCounts: new Array<number>(K).fill(0) }; byPlayer.set(a, ag); }
+      ag.min += m; ag.poss += pPoss; lgPoss += pPoss;
+      for (let k = 0; k < K; k++) { ag.counts[k] += l[k + 2]; ag.teamCounts[k] += tot.counts[k] * frac; lgCounts[k] += l[k + 2]; }
+    }
+  }
+  return { byPlayer, lgPer100: lgPoss > 0 ? lgCounts.map((c) => (100 * c) / lgPoss) : new Array<number>(K).fill(0), gt };
+}
+
+const posOfAgg = (c: readonly number[], tc: readonly number[]) =>
+  posFromShares((c[5] + c[6]) / Math.max(tc[5] + tc[6], 1), c[8] / Math.max(tc[8], 1), c[11] / Math.max(tc[11], 1), c[7] / Math.max(tc[7], 1), c[9] / Math.max(tc[9], 1));
+
+const roleOfAgg = (c: readonly number[], tc: readonly number[]) =>
+  roleFromShares(c[7] / Math.max(tc[7], 1), (c[2] + 0.44 * c[4] + c[10]) / Math.max(tc[2] + 0.44 * tc[4] + tc[10], 1));
+
+const v7Feat = (rate: readonly number[], pos: number, role: number, useRole: boolean): number[] =>
+  useRole ? [...rate, ...rate.map((x) => x * pos), pos, ...rate.map((x) => x * role), role] : [...rate, ...rate.map((x) => x * pos), pos];
+
+/**
+ * Fits version 7 box weights on `seasons`: each training season's per-100 team-possession counts are centered against
+ * that season's league mean before pooling across seasons (eliminating multi-year era drift), with BPM 2.0-style
+ * continuous position and optional offensive-role interactions shrunk toward shared weights by `spec.posRidge`.
+ */
+export function fitV7BoxWeights(seasons: readonly WeightSeason[], spec: V7BoxSpec = V7_BOX, aggs?: readonly SeasonBoxAgg[]): V7BoxWeights {
+  const pm = plusMinus(seasons);
+  const seasonAggs = aggs ?? seasons.map((s) => seasonAggOf(s.box));
+  const acc = new Map<Athlete, { wSum: number; rateSum: number[]; counts: number[]; teamCounts: number[]; min: number }>();
+  for (const sa of seasonAggs) {
+    const lg = sa.lgPer100;
+    for (const [a, ag] of sa.byPlayer) {
+      const r = ag.counts.map((c, k) => (100 * c) / ag.poss - lg[k]);
+      let cur = acc.get(a);
+      if (!cur) { cur = { wSum: 0, rateSum: new Array<number>(K).fill(0), counts: new Array<number>(K).fill(0), teamCounts: new Array<number>(K).fill(0), min: 0 }; acc.set(a, cur); }
+      cur.wSum += ag.min; cur.min += ag.min;
+      for (let k = 0; k < K; k++) { cur.rateSum[k] += ag.min * r[k]; cur.counts[k] += ag.counts[k]; cur.teamCounts[k] += ag.teamCounts[k]; }
+    }
+  }
+  const rows = [...acc].filter(([a, cur]) => cur.min >= MIN_MINUTES && pm.has(a));
+  const xs = rows.map(([, cur]) => v7Feat(cur.rateSum.map((s) => s / cur.wSum), posOfAgg(cur.counts, cur.teamCounts), roleOfAgg(cur.counts, cur.teamCounts), spec.useRole));
+  const ws = rows.map(([, cur]) => cur.min);
+  const beta = wlsRidge(xs, rows.map(([a]) => pm.get(a)!.value), ws, { from: K, lambda: spec.posRidge }).slice(0, -1);
+  const scoreFeat = (f: readonly number[]) => f.reduce((s, x, k) => s + x * beta[k], 0);
+  const onGs = wlsRidge(
+    rows.map(([, cur]) => [(36 * cur.counts.reduce((s, c, k) => s + c * GAME_SCORE[k], 0)) / cur.min]),
+    xs.map(scoreFeat),
+    ws,
+  );
+  const deltas: number[] = [];
+  let lastMeanS = 0;
+  for (const sa of seasonAggs) {
+    const lg = sa.lgPer100;
+    const scores: number[] = [];
+    let sw = 0, sr = 0;
+    for (const ag of sa.byPlayer.values()) {
+      const s = scoreFeat(v7Feat(ag.counts.map((c, k) => (100 * c) / ag.poss - lg[k]), posOfAgg(ag.counts, ag.teamCounts), roleOfAgg(ag.counts, ag.teamCounts), spec.useRole));
+      sw += ag.min; sr += ag.min * s;
+      if (ag.min >= MIN_MINUTES) scores.push(s);
+    }
+    if (sw > 0) {
+      lastMeanS = sr / sw;
+      for (const x of scores) deltas.push(x - lastMeanS);
+    }
+  }
+  deltas.sort((x, y) => x - y);
+  return {
+    beta,
+    meanS: lastMeanS,
+    replacementDelta: deltas.length ? deltas[Math.floor(REPLACEMENT_PERCENTILE * deltas.length)] : 0,
+    perGameScore: onGs[0],
+  };
+}
+
+/** Weights fitted on a run of seasons under version 7's box spec, oldest first. */
+export type V7WeightsFrom = (seasons: readonly WeightSeason[], spec: V7BoxSpec, aggs?: readonly SeasonBoxAgg[]) => V7BoxWeights;
+
+/**
+ * Version 7's box ratings by season id: per-100 team possessions, per-game era centering against the previous finished
+ * season's league average (zero look-ahead), season-relative 20th-percentile replacement level, and continuous
+ * position/role weights fitted strictly on earlier seasons.
+ */
+export function v7BoxRatings(
+  seasons: readonly WeightSeason[],
+  draft: Readonly<DraftFile>,
+  spec: V7BoxSpec = V7_BOX,
+  weightsFrom: V7WeightsFrom = fitV7BoxWeights,
+): Map<string, BoxRatings> {
+  const sorted = [...seasons].sort((x, y) => x.data.season.localeCompare(y.data.season));
+  const rookies = newcomers(sorted);
+  const halfLife = PARAMS.players.halfLife;
+  const aggs = sorted.map((s) => seasonAggOf(s.box));
+  let first: V7BoxWeights | undefined;
+  const index = new Map<Athlete, number>();
+  const S: number[][] = [], C: number[][] = [], T: number[][] = [], P: number[] = [], M: number[] = [], last: number[] = [], startMode: ("top" | "reg")[] = [];
+  const out = new Map<string, BoxRatings>();
+  let prevLg: number[] | null = null;
+
+  sorted.forEach(({ data, box }, si) => {
+    const model = si <= 1 ? (first ??= weightsFrom(sorted.slice(0, 1), spec, aggs.slice(0, 1))) : weightsFrom(sorted.slice(0, si), spec, aggs.slice(0, si));
+    const beta = model.beta;
+    const days = finalDays(data);
+    const linesOf = (id: string): BoxLine[][] => Object.values(box.games[id] ?? {}).flatMap((ls) => (ls ? [ls] : []));
+    const playersOf = (id: string) => linesOf(id).flatMap((ls) => ls.map((l) => l[0]));
+    const athletes = [...new Set([...days.flatMap(({ games }) => games.flatMap((g) => playersOf(g.id))), ...Object.keys(box.games).flatMap(playersOf)])];
+    const gt = aggs[si].gt;
+    const lgForGame = prevLg ?? aggs[0].lgPer100;
+    const replLevel = model.meanS + model.replacementDelta;
+    const topLevel = model.meanS + V4.topThree * model.perGameScore;
+    const isTop = (a: Athlete) => si > 0 && rookies.get(data.season)?.has(a) && topPick(draft, a, data.season);
+
+    const snapshot = (now: number) => {
+      const rel = new Float64Array(C.length);
+      let sw = 0, sr = 0;
+      for (let i = 0; i < C.length; i++) {
+        const f = 0.5 ** ((now - last[i]) / halfLife), m = f * M[i], p = f * P[i];
+        const L = startMode[i] === "top" ? topLevel : replLevel;
+        let val = L;
+        if (p > 0) {
+          const rate = S[i].map((s) => (100 * (f * s)) / p);
+          const rawScore = v7Feat(rate, posOfAgg(C[i], T[i]), roleOfAgg(C[i], T[i]), spec.useRole).reduce((s, x, k) => s + x * beta[k], 0);
+          val = (m * rawScore + PSEUDO_MINUTES * L) / (m + PSEUDO_MINUTES);
+        }
+        rel[i] = val; sw += m; sr += m * val;
+      }
+      const mean = sw ? sr / sw : replLevel;
+      return Float64Array.from(athletes, (a) => {
+        const i = index.get(a);
+        return (i === undefined ? (isTop(a) ? topLevel : replLevel) : rel[i]) - mean;
+      });
+    };
+
+    const ratings: BoxRatings = { athletes, start: snapshot(days.length ? epochDay(days[0].day) : 0), after: new Map() };
+    for (const { day, games } of days) {
+      const now = epochDay(day);
+      for (const g of games) for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
+        if (!lines?.length) continue;
+        const tot = gt.get(`${g.id}|${abbr}`)!, fiveMin = tot.min / 5;
+        for (const l of lines) {
+          let i = index.get(l[0]);
+          if (i === undefined) {
+            i = C.length; index.set(l[0], i);
+            S.push(new Array<number>(K).fill(0)); C.push(new Array<number>(K).fill(0)); T.push(new Array<number>(K).fill(0));
+            P.push(0); M.push(0); last.push(now); startMode.push(isTop(l[0]) ? "top" : "reg");
+          }
+          const f = 0.5 ** ((now - last[i]) / halfLife), m = l[1], frac = m / fiveMin, pPoss = tot.poss * frac;
+          for (let k = 0; k < K; k++) {
+            S[i][k] = f * S[i][k] + (l[k + 2] - (lgForGame[k] * pPoss) / 100);
+            C[i][k] = f * C[i][k] + l[k + 2];
+            T[i][k] = f * T[i][k] + tot.counts[k] * frac;
+          }
+          P[i] = f * P[i] + pPoss; M[i] = f * M[i] + m; last[i] = now;
+        }
+      }
+      ratings.after.set(day, snapshot(now));
+    }
+    prevLg = aggs[si].lgPer100;
+    out.set(data.season, ratings);
+  });
+  return out;
+}
+

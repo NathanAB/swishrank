@@ -51,7 +51,8 @@ export type SeedRule = { scale: number; fade: number; carry: number };
  * Version 5 pulls him toward `a` times his box rating plus `weight` times his on-court residual (src/lib/inputs.ts
  * withOnCourt), which SeasonInputs' `ratings` carry in place of the box ratings.
  */
-export type PlayerRule = { a: number; np: number; halfLife: number; rookieNp?: number };
+export type RookieRule = { rookieNp: number; rookieTeamSoft?: number };
+export type PlayerRule = { a: number; np: number; halfLife: number; rookieNp?: number; rookieTeamSoft?: number };
 /**
  * `n0` is the pull toward each team's prior centre, in games against an average team that ended level. Version 1
  * is the rule without `seed`, `b2b` or `players`: every centre at 0, the league average, and a pull that stays.
@@ -452,6 +453,9 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
     for (const [c, v] of row) { idx.push(c); val.push(v); diag[c] += v * v; xty[c] += v * y; }
     offs.push(idx.length);
   };
+  // Cumulative season minutes and rookie minutes per team, for rookieTeamSoft (version 7's rookie-aware team prior).
+  const rookieSoft = players.rule.rookieTeamSoft ?? 0;
+  const teamMin = new Float64Array(n), teamRookieMin = new Float64Array(n);
   // The values at the end of the day before the last day fitted, which a game of that day counts its opponent at.
   let opened = "", dayStart = x.slice();
   return {
@@ -459,8 +463,16 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
     add({ game: g, b2b }) {
       const sides = players.box.games[g.id] ?? {};
       const [homeRow, awayRow] = ([[g.home, 1], [g.away, -1]] as const).map(([abbr, sign]) => {
-        const row = new Map<number, number>([[col.get(abbr)!, sign]]);
-        for (const l of sides[abbr] ?? []) { const c = col.get(l[0])!; row.set(c, (row.get(c) ?? 0) + (sign * l[1]) / 48); }
+        const ti = col.get(abbr)!;
+        const row = new Map<number, number>([[ti, sign]]);
+        for (const l of sides[abbr] ?? []) {
+          const c = col.get(l[0])!;
+          row.set(c, (row.get(c) ?? 0) + (sign * l[1]) / 48);
+          if (rookieSoft) {
+            teamMin[ti] += l[1];
+            if (players.rookies?.has(l[0])) teamRookieMin[ti] += l[1];
+          }
+        }
         return row;
       });
       if (fitted && !g.neutral) homeRow.set(n, 1);
@@ -476,7 +488,9 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
       if (day !== opened) { opened = day; dayStart = x.slice(); }
       setPlayerCentres(rating ?? players.ratings.after.get(day)!);
       for (let k = 0; k < dim; k++) {
-        D[k] = k < n ? strength : k < p0 && fitted ? home.weight : hold[k - p0];
+        D[k] = k < n
+          ? rookieSoft && teamMin[k] > 0 ? strength / (1 + rookieSoft * (teamRookieMin[k] / teamMin[k])) : strength
+          : k < p0 && fitted ? home.weight : hold[k - p0];
         b[k] = xty[k] + D[k] * centre[k];
       }
       // With `free`, conjugate gradients on the free columns alone, the rest held at the day before's values.
@@ -582,11 +596,15 @@ export type Season = {
  */
 export type ModelInputs = SeasonInputs & {
   home?: number;
+  rookie?: RookieRule;
   players?: { rotation: SeasonRotations; prospects?: ReadonlyMap<string, Sides<readonly PricedProspect[]>> };
 };
 
-/** The site's fit rule for a season: PARAMS with the season's home edge, in margin units, when its inputs have one. */
-export const seasonRule = ({ home }: Pick<ModelInputs, "home">): FitRule => (home === undefined ? PARAMS : { ...PARAMS, home: { kind: "fixed", value: home } });
+/** The site's fit rule for a season: PARAMS with the season's home edge and version rookie settings when its inputs carry them. */
+export const seasonRule = ({ home, rookie }: Pick<ModelInputs, "home" | "rookie">): FitRule => {
+  const players = rookie ? { ...PARAMS.players, ...rookie } : PARAMS.players;
+  return home === undefined ? { ...PARAMS, players } : { ...PARAMS, home: { kind: "fixed", value: home }, players };
+};
 
 /** The site's model fitted to a season. */
 export const fitModel = (data: SeasonData, inputs: ModelInputs): FitDay[] => fitSeason(data, seasonRule(inputs), inputs);

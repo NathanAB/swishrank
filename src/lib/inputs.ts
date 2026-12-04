@@ -12,8 +12,8 @@
 // version src/lib/site.ts SITE points at.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addDays, dayKey, finalDays, fitModel, PARAMS, seedCentres, type Abbr, type ModelInputs, type SeasonData } from "./elo.ts";
-import { learnedBoxRatings } from "./box-weights.ts";
+import { addDays, dayKey, finalDays, fitModel, PARAMS, seedCentres, type Abbr, type ModelInputs, type RookieRule, type SeasonData } from "./elo.ts";
+import { learnedBoxRatings, v7BoxRatings, type V7BoxSpec } from "./box-weights.ts";
 import type { DraftFile } from "./draft.ts";
 import { trailingHomeEdges } from "./home.ts";
 import { parseArchive, type InjuryArchive, type Report } from "./injuries.ts";
@@ -38,8 +38,8 @@ export type SeasonFiles = { data: SeasonData; box: unknown; preseason: unknown; 
 /** Version 5's on-court settings: the fit's (src/lib/on-court.ts) and the `weight` its residual counts in a player's centre. */
 export type OnCourt = OnCourtRule & { weight: number };
 
-/** Version 6's box rating: weights fitted to plus-minus (src/lib/box-weights.ts), counted at `a` in a player's centre, where Game Score's counts at PARAMS.players.a. */
-export type LearnedBox = { a: number };
+/** Version 6/7's box rating: weights fitted to plus-minus (src/lib/box-weights.ts), counted at `a` in a player's centre, where Game Score's counts at PARAMS.players.a. */
+export type LearnedBox = { a: number; v7?: V7BoxSpec };
 
 /**
  * A season's box ratings with its on-court residuals (src/lib/on-court.ts onCourtRatings) added, both in the box
@@ -181,13 +181,13 @@ function withLongAbsences(data: SeasonData, rotation: SeasonRotations, away: Lon
  * history ledger; with neither, his rating is his Game Score box rating. With `roster`, each game's lineups and extra
  * term are roster-based; without it, version 4's.
  */
-export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox): Map<string, ModelInputs> {
+export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox, rookie?: RookieRule): Map<string, ModelInputs> {
   const walked = [...seasons]
     .sort((x, y) => x.data.season.localeCompare(y.data.season))
     .map((s) => ({ ...s, box: s.box === undefined ? { season: s.data.season, games: {} } : parseBox(s.box, s.data.season) }));
   const rookies = newcomers(walked);
   const parsed = onCourt || box ? walked.map((s) => ({ data: s.data, box: s.box, stints: s.stints === undefined ? undefined : parseStints(s.stints, s.data.season) })) : [];
-  const boxBy = box ? learnedBoxRatings(parsed, draft) : boxRatings(walked, PARAMS.players.halfLife, topThreeStart(walked, rookies, draft));
+  const boxBy = box ? (box.v7 ? v7BoxRatings(parsed, draft, box.v7) : learnedBoxRatings(parsed, draft)) : boxRatings(walked, PARAMS.players.halfLife, topThreeStart(walked, rookies, draft));
   const residuals = onCourt ? onCourtRatings(parsed, boxBy, onCourt) : undefined;
   const ratingsOf = (season: string) => {
     const own = boxBy.get(season)!;
@@ -212,6 +212,7 @@ export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<Dra
     const inputs: ModelInputs = {
       centres: seedCentres(PARAMS.seed, abbrs, { preseason: totals, last }),
       home: homes.get(data.season)!.value,
+      ...(rookie ? { rookie } : {}),
       players: {
         box,
         ...ratingsOf(data.season),
@@ -248,5 +249,5 @@ const stintsOnFile = (id: string): unknown => {
  */
 export function siteInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile>): Map<string, ModelInputs> {
   const files = readsStints(SITE) ? seasons.map((s) => ({ ...s, stints: s.stints ?? stintsOnFile(s.data.season) })) : seasons;
-  return modelInputs(files, draft, SITE.onCourt, SITE.roster, SITE.box);
+  return modelInputs(files, draft, SITE.onCourt, SITE.roster, SITE.box, SITE.rookie);
 }

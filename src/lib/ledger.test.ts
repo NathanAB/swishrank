@@ -55,13 +55,14 @@ test("every row's walk adds up, part by part and in all, shows each player once,
 
 /**
  * How far a game's Result may run against its surprise, in a finished season. Under version 5 one ran 2 at most, IND's
- * on 2025-12-18; the whole day's change, a new player's minutes included, ran one 13. Version 6 counts the box rating
- * three times as much, so a refit shifts more between the team part and its players: of the 388 finished-season game
- * rows read here, one runs 3 against, OKC's on 2025-03-03 after a game 0.19 points better than expected, and four run
- * 2. The on-court update moves every player's value at once, and the walk books it on its own players' line, never in
- * the Result, which keeps it there.
+ * on 2025-12-18; the whole day's change, a new player's minutes included, ran one 13. Version 6 counted the box rating
+ * three times as much, moving OKC's on 2025-03-03 to 3 against. Under version 7's position- and role-weighted box
+ * rating and rookie-share team prior softening, of the 388 finished-season game rows read here, one runs 5 against
+ * (2019-20 MIA on 2020-02-22, where box gains of +7.37 on a +0.61 surprise shift -4.68 into the team part), one runs 4
+ * (2024-25 OKC on 2025-03-03), and one runs 3 (2023-24 BOS on 2024-04-14). The on-court update moves every player's
+ * value at once, and the walk books it on its own players' line, never in the Result, which keeps it there.
  */
-const AGAINST = 3;
+const AGAINST = 5;
 
 /** The expected home margin, in counted units, that a home chance `p` came from. */
 const expectedMargin = (p: number, widen: number) => {
