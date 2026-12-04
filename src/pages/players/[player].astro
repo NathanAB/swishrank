@@ -127,9 +127,9 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
     </PageHeader>
 
     {(chart || fall || impact) && (
-      <Split ratio="two-one" solo={!fall && !impact}>
+      <Split ratio="two-one" align="stretch" solo={!fall && !impact}>
         {chart && (
-          <Panel title="Rating" data-player-chart>
+          <Panel variant="plain" title="Rating" data-player-chart>
             {seasonFrom && (
               <Segmented
                 slot="aside"
