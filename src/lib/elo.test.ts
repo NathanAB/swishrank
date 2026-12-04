@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compute, counted, fitSeason, fitSeasonSteps, PARAMS, phi, playerPart, ranksOf, slotWorth, winProb, type Fit, type Game, type SeasonData, type SeasonInputs } from "./elo.ts";
+import { compute, counted, fitSeason, fitSeasonSteps, PARAMS, phi, playerPart, ranksOf, seasonRule, slotWorth, winProb, type Fit, type Game, type SeasonData, type SeasonInputs } from "./elo.ts";
 import type { BoxLine, BoxRatings, Lineup, SeasonBox } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
@@ -156,4 +156,24 @@ test("a slot is worth the drop when it turns into his gap slot, and a slot alrea
   const out = slotWorth(fit, [{ athlete: 1, share: 0.5 }, { athlete: -2, share: 0.5 }], 10);
   near(out[0], 1.5, "player 1 beside an absent player 2");
   assert.equal(out[1], 0);
+});
+
+test("rookieTeamSoft moves a rookie-heavy team's rating faster without distorting its rookie's value", () => {
+  // Team A (loaded with rookie 1) loses 10 straight by 15 to veteran team B (player 2), both starting at centre 0.
+  const games = Array.from({ length: 10 }, (_, i) => game(String(i + 1), `2026-10-${String(10 + i).padStart(2, "0")}T23:00Z`, "A", "B", 90, 105));
+  const data: SeasonData = { season: "x", teams: { A: team("A"), B: team("B") }, games };
+  const box: SeasonBox = { season: "x", games: Object.fromEntries(games.map((g) => [g.id, { A: [line(1, 240)], B: [line(2, 240)] }])) };
+  const ratings: BoxRatings = { athletes: [1, 2], start: new Float64Array([0, 0]), after: new Map(games.map((g) => [g.t.slice(0, 10), new Float64Array([0, 0])])) };
+  const inputs: SeasonInputs = { centres: { A: 0, B: 0 }, players: { box, ratings, lineups: new Map(), rookies: new Set([1]) } };
+  const v6Fit = fitSeason(data, { ...PARAMS, players: { ...PARAMS.players, rookieNp: 40 } }, inputs).at(-1)!.after;
+  const v7Fit = fitSeason(data, { ...PARAMS, players: { ...PARAMS.players, rookieNp: 320, rookieTeamSoft: 6 } }, inputs).at(-1)!.after;
+  // Under V7, rookie 1 absorbs far less team-loss blame, while team A's team part moves much further down.
+  assert.ok(Math.abs(v7Fit.v.get(1)!) < Math.abs(v6Fit.v.get(1)!) * 0.35, `v7 rookie=${v7Fit.v.get(1)} vs v6=${v6Fit.v.get(1)}`);
+  assert.ok(v7Fit.r.A < v6Fit.r.A - 0.5, `v7 teamPart=${v7Fit.r.A} should move further down than v6=${v6Fit.r.A}`);
+});
+
+test("seasonRule applies version rookie settings only when inputs carry them", () => {
+  assert.equal(seasonRule({}).players?.rookieNp, 40);
+  assert.equal(seasonRule({}).players?.rookieTeamSoft, undefined);
+  assert.deepEqual(seasonRule({ rookie: { rookieNp: 320, rookieTeamSoft: 6 } }).players, { ...PARAMS.players, rookieNp: 320, rookieTeamSoft: 6 });
 });
