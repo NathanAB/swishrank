@@ -1,24 +1,28 @@
 ---
-// Live NBA injury report + historical play-rate summary by status (lib/injury-record.ts).
+// Live NBA injury report + historical play rates by status, player, team and season (lib/injury-record.ts).
 import Badge from "../design-system/components/Badge.astro";
 import Button from "../design-system/components/Button.astro";
 import DataTable from "../design-system/components/DataTable.astro";
 import Disclosure from "../design-system/components/Disclosure.astro";
 import EmptyState from "../design-system/components/EmptyState.astro";
 import Panel from "../design-system/components/Panel.astro";
+import SearchInput from "../design-system/components/SearchInput.astro";
 import Segmented from "../design-system/components/Segmented.astro";
 import StatStrip from "../design-system/components/StatStrip.astro";
+import Cluster from "../design-system/primitives/Cluster.astro";
 import Link from "../design-system/primitives/Link.astro";
 import Note from "../design-system/primitives/Note.astro";
 import Stack from "../design-system/primitives/Stack.astro";
+import ProgressBar from "../design-system/viz/ProgressBar.astro";
 import Base from "../layouts/Base.astro";
 import { dayKey } from "../lib/elo.ts";
 import { dayWithYear, int, pct, pctTenth, seasonLabel, shortDay } from "../lib/format.ts";
-import { share, type Tally } from "../lib/injury-record.ts";
+import { MIN_QUESTIONABLE, share, type Tally } from "../lib/injury-record.ts";
 import { reportClock } from "../lib/matchup.ts";
 import { INJURY_REPORT_TITLE, injuryReportDescription } from "../lib/meta.ts";
 import { playerName } from "../lib/names.ts";
-import { currentSeason, injuryRecord } from "../lib/season.ts";
+import { href } from "../lib/routes.ts";
+import { currentSeason, injuryRecord, playerLink } from "../lib/season.ts";
 import { todaySlate } from "../lib/season-odds.ts";
 import type { ActiveStatus } from "../lib/today.ts";
 
@@ -27,7 +31,10 @@ const current = currentSeason();
 const slate = todaySlate();
 const since = seasonLabel(r.since);
 const name = (athlete: number) => playerName(athlete) ?? `Player ${athlete}`;
+const teamName = (abbr: string) => current.model.data.teams[abbr]?.name ?? abbr;
+const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const { Probable, Questionable, Doubtful, Out } = r.statuses;
+const league = share(Questionable);
 const played = (t: Tally) => pctTenth(share(t));
 const figs = [
   { label: "Probable", value: played(Probable), sub: `${int(Probable.played)} of ${int(Probable.listed)}`, dotTone: "positive" as const },
@@ -48,11 +55,13 @@ const statusTone = (s: ActiveStatus): "danger" | "warning" | "positive" =>
   s === "Out" || s === "Doubtful" ? "danger" : s === "Questionable" ? "warning" : "positive";
 
 const DEFAULT_LIVE_LIMIT = 12;
+const DEFAULT_Q_LIMIT = 20;
 const liveFeaturedCount = Math.min(
   DEFAULT_LIVE_LIMIT,
   Math.max(Math.min(6, slate.injuries.length), slate.injuries.filter((x) => x.winSwingPct >= 1.5).length),
 );
 const hiddenLiveCount = Math.max(0, slate.injuries.length - liveFeaturedCount);
+const hiddenQCount = Math.max(0, r.players.length - DEFAULT_Q_LIMIT);
 
 const liveHeading = slate.day && !slate.isToday ? `${shortDay(slate.day)} injury report` : "Injury report";
 const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : undefined;
@@ -138,18 +147,166 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
       <StatStrip label="Historical play rates by injury status" layout="grid" items={figs} />
     </Panel>
 
+    <Panel title="When listed Questionable" meta={`Min. ${MIN_QUESTIONABLE} listings · league avg ${played(Questionable)}`}>
+      <div slot="aside" data-q-tabs>
+        <Segmented
+          label="Historical Questionable breakdown"
+          options={[
+            { label: "Players", value: "players", pressed: true },
+            { label: "Teams", value: "teams", pressed: false },
+            { label: "Seasons", value: "seasons", pressed: false },
+          ]}
+        />
+      </div>
+
+      <div data-q-view="players">
+        <Stack gap="4">
+          <Cluster justify="between" align="center" gap="3">
+            <SearchInput label="Find a player" placeholder="Find a player" wrapperHook="data-q-find" wrapperHidden />
+            <div data-q-sort>
+              <Segmented
+                label="Sort Questionable players"
+                options={[
+                  { label: "Most listed", value: "most", pressed: true },
+                  { label: "Highest", value: "high", pressed: false },
+                  { label: "Lowest", value: "low", pressed: false },
+                ]}
+              />
+            </div>
+          </Cluster>
+
+          <DataTable hover data-q-players-table>
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col" class="ds-cell-r">Listed</th>
+                <th scope="col" class="ds-cell-r ds-hide-sm">Played</th>
+                <th scope="col" class="ds-cell-r">Play rate</th>
+              </tr>
+            </thead>
+            <tbody data-q-rows>
+              {r.players.map((p, i) => {
+                const nm = name(p.athlete);
+                const hrefPlayer = playerLink(p.athlete);
+                const rate = share(p.questionable);
+                return (
+                  <tr
+                    data-q-player
+                    data-name={strip(nm)}
+                    data-listed={p.questionable.listed}
+                    data-rate={rate.toFixed(6)}
+                    hidden={i >= DEFAULT_Q_LIMIT}
+                  >
+                    <th scope="row">
+                      <span class="ds-team-id">
+                        {hrefPlayer ? <Link href={hrefPlayer} variant="subtle"><span class="ds-team-id-name">{nm}</span></Link> : <span class="ds-team-id-name">{nm}</span>}
+                      </span>
+                      <span class="ds-team-id-sub">{p.teams.join(", ")}</span>
+                    </th>
+                    <td class="ds-cell-r ds-num">{int(p.questionable.listed)}</td>
+                    <td class="ds-cell-r ds-num ds-hide-sm">{int(p.questionable.played)}</td>
+                    <td class="ds-cell-r ds-num ds-strong">
+                      <Cluster gap="2" justify="end" align="center" nowrap>
+                        <span class="ds-hide-sm">
+                          <ProgressBar pct={rate * 100} tone={rate >= league ? "accent" : "muted"} />
+                        </span>
+                        <span>{played(p.questionable)}</span>
+                      </Cluster>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </DataTable>
+
+          <Note data-q-none hidden>No player listed Questionable {MIN_QUESTIONABLE} times or more matches that name.</Note>
+          {hiddenQCount > 0 && (
+            <div>
+              <Button data-q-more>Show all {r.players.length}</Button>
+            </div>
+          )}
+        </Stack>
+      </div>
+
+      <div data-q-view="teams" hidden>
+        <DataTable hover data-q-teams-table>
+          <thead>
+            <tr>
+              <th scope="col">Team</th>
+              <th scope="col" class="ds-cell-r">Listed</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">Played</th>
+              <th scope="col" class="ds-cell-r">Play rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.teams.map((t) => {
+              const rate = share(t.questionable);
+              return (
+                <tr>
+                  <th scope="row">
+                    <Link href={href({ kind: "team", season: current, abbr: t.team })} variant="subtle">{teamName(t.team)}</Link>
+                  </th>
+                  <td class="ds-cell-r ds-num">{int(t.questionable.listed)}</td>
+                  <td class="ds-cell-r ds-num ds-hide-sm">{int(t.questionable.played)}</td>
+                  <td class="ds-cell-r ds-num ds-strong">
+                    <Cluster gap="2" justify="end" align="center" nowrap>
+                      <span class="ds-hide-sm">
+                        <ProgressBar pct={rate * 100} tone={rate >= league ? "accent" : "muted"} />
+                      </span>
+                      <span>{played(t.questionable)}</span>
+                    </Cluster>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </DataTable>
+      </div>
+
+      <div data-q-view="seasons" hidden>
+        <DataTable hover>
+          <thead>
+            <tr>
+              <th scope="col">Season</th>
+              <th scope="col" class="ds-cell-r">Listed Q</th>
+              <th scope="col" class="ds-cell-r">Questionable</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">Doubtful</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">Probable</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.seasons.map((s) => (
+              <tr>
+                <th scope="row">{seasonLabel(s.id)}</th>
+                <td class="ds-cell-r ds-num">{int(s.statuses.Questionable.listed)}</td>
+                <td class="ds-cell-r ds-num ds-strong">{s.statuses.Questionable.listed ? played(s.statuses.Questionable) : "–"}</td>
+                <td class="ds-cell-r ds-num ds-hide-sm">{s.statuses.Doubtful.listed ? played(s.statuses.Doubtful) : "–"}</td>
+                <td class="ds-cell-r ds-num ds-hide-sm">{s.statuses.Probable.listed ? played(s.statuses.Probable) : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      </div>
+    </Panel>
+
     <Disclosure variant="card" summary="Methodology">
       <div class="ds-prose">
         <p>The figures come from the NBA's official injury report and box scores: every game, regular season and playoffs, with a report on file since {since} ({int(r.games)} games).</p>
         <p>Through {prevSeason ? seasonLabel(prevSeason.id) : "earlier seasons"}, each game uses the afternoon report published on the hour at least 90 minutes before tip-off (11 AM to 5 PM Eastern). Games tipping before 12:30 PM Eastern are excluded.</p>
         {live && <p>For {current.label} (since {dayWithYear(dayKey(live.from))}), each game uses the latest pre-tipoff report checked every half hour.</p>}
         <p>A player counted as having played if he logged any minutes. Because statuses can change after the afternoon report, a small share of players listed Out (~{played(Out)}) still end up playing.</p>
+        <p>The Pacers list two-way G-League players Questionable because of their contracts rather than injuries, which is why Indiana has far more listings than other teams.</p>
       </div>
     </Disclosure>
   </Stack>
 </Base>
 
 <script>
+  import { track } from "../scripts/analytics.ts";
+
+  const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const root = document.querySelector<HTMLElement>("[data-injuries]");
+
   const liveFilterWrap = document.querySelector<HTMLElement>("[data-live-filter]");
   const liveRowsWrap = document.querySelector<HTMLElement>("[data-live-rows]");
   const liveMore = document.querySelector<HTMLButtonElement>("[data-live-more]");
@@ -187,6 +344,7 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
           statusFilter = b.dataset.value ?? "all";
           for (const o of btns) o.setAttribute("aria-pressed", String(o === b));
           applyLive();
+          track("injury_report_status", { status: statusFilter });
         });
       }
     }
@@ -194,6 +352,117 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
     liveMore?.addEventListener("click", () => {
       expanded = true;
       applyLive();
+      track("injury_report_expand", { section: "live" });
     });
   }
+
+  // Historical Questionable breakdown: Players / Teams / Seasons tabs + search + sort.
+  const qTabsWrap = document.querySelector<HTMLElement>("[data-q-tabs]");
+  const qViews = [...document.querySelectorAll<HTMLElement>("[data-q-view]")];
+  if (qTabsWrap && qViews.length) {
+    const btns = [...qTabsWrap.querySelectorAll<HTMLButtonElement>("button[data-value]")];
+    for (const b of btns) {
+      b.addEventListener("click", () => {
+        const next = b.dataset.value ?? "players";
+        for (const o of btns) o.setAttribute("aria-pressed", String(o === b));
+        for (const v of qViews) v.hidden = v.dataset.qView !== next;
+        track("injury_report_tab", { tab: next });
+      });
+    }
+  }
+
+  const qFindWrap = document.querySelector<HTMLElement>("[data-q-find]");
+  const qInput = qFindWrap?.querySelector<HTMLInputElement>("input");
+  const qSortWrap = document.querySelector<HTMLElement>("[data-q-sort]");
+  const qRowsWrap = document.querySelector<HTMLElement>("[data-q-rows]");
+  const qMore = document.querySelector<HTMLButtonElement>("[data-q-more]");
+  const qNone = document.querySelector<HTMLElement>("[data-q-none]");
+
+  if (qRowsWrap) {
+    const LIMIT = 20;
+    const rows = [...qRowsWrap.querySelectorAll<HTMLTableRowElement>("tr[data-q-player]")];
+    let sortMode: "most" | "high" | "low" = "most";
+    let expanded = false;
+    let query = "";
+    let searchTimer = 0;
+    let lastTrackedQuery = "";
+
+    const compareRows = (a: HTMLTableRowElement, b: HTMLTableRowElement) => {
+      const la = Number(a.dataset.listed ?? 0);
+      const lb = Number(b.dataset.listed ?? 0);
+      const ra = Number(a.dataset.rate ?? 0);
+      const rb = Number(b.dataset.rate ?? 0);
+      if (sortMode === "high") return rb - ra || lb - la;
+      if (sortMode === "low") return ra - rb || lb - la;
+      return lb - la || rb - ra;
+    };
+
+    const applyQ = (reorder = false) => {
+      if (reorder) {
+        rows.sort(compareRows);
+        for (const row of rows) qRowsWrap.appendChild(row);
+      }
+      const searching = query.length > 0;
+      let matched = 0;
+      for (const row of rows) {
+        const hit = !searching || (row.dataset.name ?? "").includes(query);
+        if (!hit) {
+          row.hidden = true;
+          continue;
+        }
+        matched++;
+        row.hidden = !searching && !expanded && matched > LIMIT;
+      }
+      if (qNone) qNone.hidden = matched > 0;
+      if (qMore) qMore.hidden = searching || expanded || matched <= LIMIT;
+    };
+
+    if (qFindWrap && qInput) {
+      qFindWrap.hidden = false;
+      qInput.addEventListener("input", () => {
+        query = strip(qInput.value);
+        applyQ(false);
+        window.clearTimeout(searchTimer);
+        if (query.length >= 2 && query !== lastTrackedQuery) {
+          searchTimer = window.setTimeout(() => {
+            lastTrackedQuery = query;
+            const matches = rows.filter((row) => !row.hidden).length;
+            track("injury_report_filter", { query, matches });
+          }, 600);
+        }
+      });
+    }
+
+    if (qSortWrap) {
+      const btns = [...qSortWrap.querySelectorAll<HTMLButtonElement>("button[data-value]")];
+      for (const b of btns) {
+        b.addEventListener("click", () => {
+          const val = b.dataset.value;
+          sortMode = val === "high" || val === "low" ? val : "most";
+          for (const o of btns) o.setAttribute("aria-pressed", String(o === b));
+          applyQ(true);
+          track("injury_report_sort", { sort: sortMode });
+        });
+      }
+    }
+
+    qMore?.addEventListener("click", () => {
+      expanded = true;
+      applyQ(false);
+      track("injury_report_expand", { section: "players" });
+    });
+  }
+
+  root?.addEventListener("click", (e) => {
+    const link = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[href]");
+    if (!link) return;
+    const section = link.closest("[data-live-table]")
+      ? "live"
+      : link.closest("[data-q-players-table]")
+        ? "questionable"
+        : link.closest("[data-q-teams-table]")
+          ? "team"
+          : null;
+    if (section) track("injury_report_click", { section, target: link.getAttribute("href") });
+  });
 </script>

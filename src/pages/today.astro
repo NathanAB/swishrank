@@ -213,6 +213,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
 </Base>
 
 <script>
+  import { track } from "../scripts/analytics.ts";
   import { sharePage } from "../scripts/share-card.ts";
 
   const filterWrap = document.querySelector<HTMLElement>("[data-inj-filter]");
@@ -241,6 +242,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
         activeFilter = b.dataset.value ?? "all";
         for (const o of btns) o.setAttribute("aria-pressed", String(o === b));
         applyInjFilter();
+        track("today_injury_filter", { status: activeFilter });
       });
     }
   }
@@ -248,6 +250,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
   moreBtn?.addEventListener("click", () => {
     expanded = true;
     applyInjFilter();
+    track("today_injury_expand");
   });
 
   const shareBtn = document.querySelector<HTMLButtonElement>("[data-share-slate]");
