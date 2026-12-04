@@ -1,11 +1,12 @@
 // Client-side engine for /players/compare/: loads /players/compare.json, syncs selected players with ?p=,
 // renders the interactive multi-player SVG career curve with hover crosshair, updates the side-by-side
 // stat breakdown table, and wires Copy Link + Save PNG exports.
+import { createColorDot, createEl, createTipRow, DS_CLASS, DS_TOKENS } from "../design-system/client.ts";
 import { resolveCompared, searchComparePlayers, type CompareDataset, type ComparePlayer } from "../lib/player-compare.ts";
 import { track } from "./analytics.ts";
-import { copyWithFlash, exportSvgCard } from "./share-card.ts";
+import { sharePage } from "./share-card.ts";
 
-const PALETTE = ["#ff6b1a", "#3987e5", "#4cc38a", "#e06c9f"] as const;
+const PALETTE = DS_TOKENS.color.vizSeries;
 const MAX_PLAYERS = 4;
 
 const root = document.querySelector<HTMLElement>("[data-compare]");
@@ -19,8 +20,7 @@ if (root) {
   const tableEl = root.querySelector<HTMLElement>("[data-cmp-table]")!;
   const rangeBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-cmp-range] button[data-value]")];
   const presetBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-cmp-preset]")];
-  const copyBtn = root.querySelector<HTMLButtonElement>("[data-cmp-copy]")!;
-  const pngBtn = root.querySelector<HTMLButtonElement>("[data-cmp-png]")!;
+  const shareBtn = root.querySelector<HTMLButtonElement>("[data-cmp-share]");
 
   let data: CompareDataset | null = null;
   let selected: ComparePlayer[] = [];
@@ -62,7 +62,6 @@ if (root) {
       const s = data.seasons[Math.max(0, data.seasons.length - 3)];
       return { from: s ? s.from : 0, to };
     }
-    // Career: start at the earliest sample of any selected player
     const firsts = selected.flatMap((p) => (p.pts.length ? [p.pts[0][0]] : []));
     return { from: firsts.length ? Math.min(...firsts) : 0, to };
   }
@@ -70,22 +69,14 @@ if (root) {
   function renderChips() {
     const frag = document.createDocumentFragment();
     selected.forEach((p, idx) => {
-      const chip = document.createElement("span");
-      chip.className = "chip";
-      const dot = document.createElement("i");
-      dot.className = "dot";
-      dot.style.background = colorFor(idx);
-      const link = document.createElement("a");
+      const chip = createEl("span", DS_CLASS.chip);
+      const dot = createColorDot(colorFor(idx));
+      const link = createEl("a", undefined, p.name);
       link.href = p.link;
-      link.textContent = p.name;
-      const meta = document.createElement("span");
-      meta.className = "cmeta num";
-      meta.textContent = p.rank ? `#${p.rank}` : p.teamShort || "Former";
-      const rm = document.createElement("button");
+      const meta = createEl("span", `${DS_CLASS.chipMeta} ${DS_CLASS.num}`, p.rank ? `#${p.rank}` : p.teamShort || "Former");
+      const rm = createEl("button", DS_CLASS.chipRemove, "×");
       rm.type = "button";
-      rm.className = "crm";
       rm.setAttribute("aria-label", `Remove ${p.name}`);
-      rm.textContent = "×";
       rm.disabled = selected.length <= 1;
       rm.addEventListener("click", () => {
         if (selected.length <= 1) return;
@@ -106,7 +97,6 @@ if (root) {
     const { from, to } = rangeBounds();
     const spanX = Math.max(1, to - from);
 
-    // Collect visible series per player
     const seriesList = selected.map((p, idx) => {
       const pts: { i: number; val: number }[] = [];
       for (const [i, val] of p.pts) {
@@ -118,11 +108,7 @@ if (root) {
 
     const allVals = seriesList.flatMap((s) => s.pts.map((pt) => pt.val));
     if (!allVals.length) {
-      chartBox.replaceChildren();
-      const empty = document.createElement("p");
-      empty.className = "empty";
-      empty.textContent = "No rating data in this date range. Try switching to Career.";
-      chartBox.append(empty);
+      chartBox.replaceChildren(createEl("p", DS_CLASS.empty, "No rating data in this date range. Try switching to Career."));
       return;
     }
 
@@ -133,14 +119,16 @@ if (root) {
     const hi = Math.ceil((rawMax + padVal) / 10) * 10;
     const spanY = Math.max(1, hi - lo);
 
-    const W = 960;
-    const H = 360;
-    const padL = 50;
-    const padR = 18;
+    const narrow = (chartBox.clientWidth || window.innerWidth) < 520;
+    const W = narrow ? 520 : 960;
+    const H = narrow ? 280 : 360;
+    const padL = narrow ? 42 : 50;
+    const padR = 16;
     const padT = 16;
-    const padB = 30;
+    const padB = narrow ? 28 : 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
+    const tickFs = narrow ? 13 : 12;
 
     const xOf = (i: number) => padL + ((i - from) / spanX) * plotW;
     const yOf = (val: number) => padT + (1 - (val - lo) / spanY) * plotH;
@@ -152,7 +140,6 @@ if (root) {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.setAttribute("class", "cmp-svg");
     svg.setAttribute("data-cmp-svg", "");
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `Comparison chart of ${selected.map((p) => p.name).join(" vs ")}`);
@@ -165,33 +152,74 @@ if (root) {
       return node;
     };
 
-    // Horizontal gridlines & labels
     for (const t of yTicks) {
       const y = yOf(t);
-      addSvg("line", { x1: padL, y1: y.toFixed(1), x2: W - padR, y2: y.toFixed(1), stroke: t === 0 ? "#444444" : "#2a2a2a", "stroke-width": 1 });
-      addSvg("text", { x: padL - 10, y: (y + 4).toFixed(1), fill: "#999999", "font-size": 13, "text-anchor": "end" }, fmtVal(t));
+      addSvg("line", {
+        x1: padL,
+        y1: y.toFixed(1),
+        x2: W - padR,
+        y2: y.toFixed(1),
+        stroke: t === 0 ? DS_TOKENS.color.vizAxis : DS_TOKENS.color.vizGrid,
+        "stroke-width": 1,
+      });
+      addSvg(
+        "text",
+        {
+          x: padL - 10,
+          y: (y + 4).toFixed(1),
+          fill: DS_TOKENS.color.textMuted,
+          "font-family": DS_TOKENS.font.body,
+          "font-size": tickFs,
+          "text-anchor": "end",
+        },
+        fmtVal(t),
+      );
     }
 
-    // Season dividers & x-axis labels
     const visSeasons = data.seasons.filter((s) => s.to >= from && s.from <= to);
-    const step = Math.max(1, Math.ceil(visSeasons.length / 8));
+    const step = Math.max(1, Math.ceil(visSeasons.length / (narrow ? 4 : 8)));
     visSeasons.forEach((s, idx) => {
       const i = Math.max(from, s.from);
       const x = xOf(i);
       if (i > from) {
-        addSvg("line", { x1: x.toFixed(1), y1: padT, x2: x.toFixed(1), y2: H - padB, stroke: "#242424", "stroke-width": 1, "stroke-dasharray": "2 4" });
+        addSvg("line", {
+          x1: x.toFixed(1),
+          y1: padT,
+          x2: x.toFixed(1),
+          y2: H - padB,
+          stroke: DS_TOKENS.color.borderSubtle,
+          "stroke-width": 1,
+          "stroke-dasharray": "2 4",
+        });
       }
       if (idx % step === 0 || idx === visSeasons.length - 1) {
-        addSvg("text", { x: Math.min(W - padR - 24, Math.max(padL + 22, x)).toFixed(1), y: H - 6, fill: "#999999", "font-size": 13, "text-anchor": "middle" }, s.label);
+        addSvg(
+          "text",
+          {
+            x: Math.min(W - padR - 24, Math.max(padL + 22, x)).toFixed(1),
+            y: H - 6,
+            fill: DS_TOKENS.color.textMuted,
+            "font-family": DS_TOKENS.font.body,
+            "font-size": tickFs,
+            "text-anchor": "middle",
+          },
+          s.label,
+        );
       }
     });
 
-    // Player lines (split across long gaps > 10 samples)
     for (const s of seriesList) {
       let seg: string[] = [];
       const flush = () => {
         if (seg.length >= 2) {
-          addSvg("polyline", { points: seg.join(" "), fill: "none", stroke: s.color, "stroke-width": 2.6, "stroke-linejoin": "round", "stroke-linecap": "round" });
+          addSvg("polyline", {
+            points: seg.join(" "),
+            fill: "none",
+            stroke: s.color,
+            "stroke-width": 2.6,
+            "stroke-linejoin": "round",
+            "stroke-linecap": "round",
+          });
         }
         seg = [];
       };
@@ -204,14 +232,37 @@ if (root) {
       flush();
       const last = s.pts.at(-1);
       if (last) {
-        addSvg("circle", { cx: xOf(last.i).toFixed(1), cy: yOf(last.val).toFixed(1), r: 4, fill: s.color, stroke: "#191919", "stroke-width": 1.5 });
+        addSvg("circle", {
+          cx: xOf(last.i).toFixed(1),
+          cy: yOf(last.val).toFixed(1),
+          r: 4,
+          fill: s.color,
+          stroke: DS_TOKENS.color.bgSurface,
+          "stroke-width": 1.5,
+        });
       }
     }
 
-    // Hover crosshair + dots
-    const cross = addSvg("line", { x1: padL, y1: padT, x2: padL, y2: H - padB, stroke: "#f5f5f5", "stroke-opacity": 0.35, "stroke-width": 1, visibility: "hidden" });
+    const cross = addSvg("line", {
+      x1: padL,
+      y1: padT,
+      x2: padL,
+      y2: H - padB,
+      stroke: DS_TOKENS.color.textPrimary,
+      "stroke-opacity": 0.35,
+      "stroke-width": 1,
+      visibility: "hidden",
+    });
     const dots = seriesList.map((s) =>
-      addSvg("circle", { cx: 0, cy: 0, r: 4.5, fill: s.color, stroke: "#0c0c0c", "stroke-width": 1.5, visibility: "hidden" }),
+      addSvg("circle", {
+        cx: 0,
+        cy: 0,
+        r: 4.5,
+        fill: s.color,
+        stroke: DS_TOKENS.color.bgGround,
+        "stroke-width": 1.5,
+        visibility: "hidden",
+      }),
     );
 
     const onMove = (e: PointerEvent) => {
@@ -224,11 +275,7 @@ if (root) {
       cross.setAttribute("x2", x.toFixed(1));
       cross.setAttribute("visibility", "visible");
 
-      const lines: HTMLElement[] = [];
-      const hd = document.createElement("span");
-      hd.className = "who";
-      hd.textContent = fmtDate(data!.days[dayIdx] ?? "");
-      lines.push(hd);
+      const lines: HTMLElement[] = [createEl("span", DS_CLASS.tipWho, fmtDate(data!.days[dayIdx] ?? ""))];
 
       seriesList.forEach((s, idx) => {
         const val = s.byDay.get(dayIdx);
@@ -236,16 +283,7 @@ if (root) {
           dots[idx].setAttribute("cx", x.toFixed(1));
           dots[idx].setAttribute("cy", yOf(val).toFixed(1));
           dots[idx].setAttribute("visibility", "visible");
-          const row = document.createElement("span");
-          row.className = "part";
-          const sw = document.createElement("i");
-          sw.style.background = s.color;
-          const num = document.createElement("strong");
-          num.textContent = fmtVal(val);
-          const nm = document.createElement("b");
-          nm.textContent = s.player.name;
-          row.append(sw, num, nm);
-          lines.push(row);
+          lines.push(createTipRow(fmtVal(val), s.player.name, s.color));
         } else {
           dots[idx].setAttribute("visibility", "hidden");
         }
@@ -289,52 +327,46 @@ if (root) {
       { label: "Team impact", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—") },
     ];
 
-    const table = document.createElement("table");
-    table.className = "ruled cmp-tbl";
-    const thead = document.createElement("thead");
-    const hr = document.createElement("tr");
-    const th0 = document.createElement("th");
+    const wrap = createEl("div", "ds-table-wrap");
+    const table = createEl("table", "ds-table");
+    const thead = createEl("thead");
+    const hr = createEl("tr");
+    const th0 = createEl("th", undefined, "Stat");
     th0.scope = "col";
-    th0.textContent = "Stat";
     hr.append(th0);
     selected.forEach((p, idx) => {
-      const th = document.createElement("th");
+      const th = createEl("th", DS_CLASS.alignRight);
       th.scope = "col";
-      th.className = "r";
-      const wrap = document.createElement("span");
-      wrap.className = "pcol";
-      const dot = document.createElement("i");
-      dot.className = "dot";
-      dot.style.background = colorFor(idx);
-      const a = document.createElement("a");
+      const idWrap = createEl("span", "ds-team-id");
+      const dot = createColorDot(colorFor(idx));
+      const a = createEl("a", "ds-link", p.name);
+      a.dataset.variant = "subtle";
       a.href = p.link;
-      a.textContent = p.name;
-      wrap.append(dot, a);
-      th.append(wrap);
+      idWrap.append(dot, a);
+      th.append(idWrap);
       hr.append(th);
     });
     thead.append(hr);
 
-    const tbody = document.createElement("tbody");
+    const tbody = createEl("tbody");
     for (const r of rows) {
       const valid = r.values.filter((v): v is number => v !== null);
       const best = valid.length >= 2 ? (r.lowerBetter ? Math.min(...valid) : Math.max(...valid)) : null;
-      const tr = document.createElement("tr");
-      const th = document.createElement("th");
+      const tr = createEl("tr");
+      const th = createEl("th", undefined, r.label);
       th.scope = "row";
-      th.textContent = r.label;
       tr.append(th);
       selected.forEach((p, idx) => {
-        const td = document.createElement("td");
-        td.className = "r num";
-        td.textContent = r.format(p);
-        if (best !== null && r.values[idx] === best) td.classList.add("best");
+        const isBest = best !== null && r.values[idx] === best;
+        const td = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num}${isBest ? " ds-val" : ""}`, r.format(p));
+        if (isBest) td.dataset.tone = "accent";
         tr.append(td);
       });
       tbody.append(tr);
     }
     table.append(thead, tbody);
-    tableEl.replaceChildren(table);
+    wrap.append(table);
+    tableEl.replaceChildren(wrap);
   }
 
   function renderAll() {
@@ -355,35 +387,22 @@ if (root) {
     }
     const hits = searchComparePlayers(data.players, q, new Set(selected.map((p) => p.id)), 8);
     if (!hits.length) {
-      const p = document.createElement("p");
-      p.className = "mempty";
-      p.textContent = `No player matches “${q}”.`;
-      menuEl.replaceChildren(p);
+      menuEl.replaceChildren(createEl("p", DS_CLASS.menuEmpty, `No player matches “${q}”.`));
       menuEl.hidden = false;
       return;
     }
     const frag = document.createDocumentFragment();
     for (const h of hits) {
-      const btn = document.createElement("button");
+      const btn = createEl("button", DS_CLASS.menuHit);
       btn.type = "button";
-      btn.className = "mhit";
-      const left = document.createElement("span");
-      left.className = "mleft";
-      const dot = document.createElement("i");
-      dot.className = "dot";
-      dot.style.background = h.tint;
-      const nm = document.createElement("span");
-      nm.textContent = h.name;
-      left.append(dot, nm);
-      if (h.teamShort) {
-        const tm = document.createElement("span");
-        tm.className = "msub";
-        tm.textContent = h.teamShort;
-        left.append(tm);
-      }
-      const right = document.createElement("span");
-      right.className = "msub num";
-      right.textContent = h.rank ? `#${h.rank} · ${h.total} rtg` : h.peakTotal !== null ? `Peak ${h.peakTotal} rtg` : "Former";
+      const left = createEl("span", DS_CLASS.menuLeft);
+      left.append(createEl("span", undefined, h.name));
+      if (h.teamShort) left.append(createEl("span", DS_CLASS.menuSub, h.teamShort));
+      const right = createEl(
+        "span",
+        `${DS_CLASS.menuSub} ${DS_CLASS.num}`,
+        h.rank ? `#${h.rank} · ${h.total} rtg` : h.peakTotal !== null ? `Peak ${h.peakTotal} rtg` : "Former",
+      );
       btn.append(left, right);
       btn.addEventListener("click", () => {
         if (selected.length >= MAX_PLAYERS) return;
@@ -406,7 +425,7 @@ if (root) {
       menuEl.hidden = true;
       input.blur();
     } else if (e.key === "Enter") {
-      const first = menuEl.querySelector<HTMLButtonElement>("button.mhit");
+      const first = menuEl.querySelector<HTMLButtonElement>(`button.${DS_CLASS.menuHit}`);
       if (first) {
         e.preventDefault();
         first.click();
@@ -438,26 +457,9 @@ if (root) {
     });
   }
 
-  copyBtn.addEventListener("click", () => {
-    copyWithFlash(copyBtn, location.href, "Link copied", "player_compare");
-  });
-
-  pngBtn.addEventListener("click", () => {
-    const svg = chartBox.querySelector<SVGSVGElement>("svg[data-cmp-svg]");
-    if (!svg || !selected.length || !data) return;
-    const { from, to } = rangeBounds();
-    const y0 = data.days[from]?.slice(0, 4) ?? "";
-    const y1 = data.days[to]?.slice(0, 4) ?? "";
-    const span = y0 && y1 ? (y0 === y1 ? y0 : `${y0}–${y1}`) : "Career";
-    exportSvgCard({
-      svg,
-      title: selected.map((p) => p.name).join(" vs "),
-      subtitle: `Player rating · ${range === "season" ? "This season" : range === "3y" ? "Last 3 seasons" : `Career (${span})`}`,
-      legend: selected.map((p, idx) => ({
-        label: `${p.name}${p.rank ? ` (#${p.rank})` : ""}`,
-        color: colorFor(idx),
-      })),
-      filename: `swishrank-compare-${selected.map((p) => p.name.split(" ").at(-1)?.toLowerCase() ?? p.id).join("-vs-")}.png`,
+  shareBtn?.addEventListener("click", () => {
+    sharePage(shareBtn, {
+      title: selected.length >= 2 ? `${selected.map((p) => p.name).join(" vs ")} · SwishRank` : document.title,
       source: "player_compare",
     });
   });

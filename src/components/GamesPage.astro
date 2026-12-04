@@ -1,24 +1,24 @@
 ---
-// One page of a season's games, in one card whose header is the page's. On the index of the season in progress
-// the week ahead comes first, then the results, side by side where the card is wide enough. The results run
-// newest day first: on the index the game days of the latest week, on a month's page that month's. The month
-// switch beside the results leads to every month's page.
+// Season games page: upcoming 3-day slate alongside recent/monthly results with month tab navigation.
+import EmptyState from "../design-system/components/EmptyState.astro";
+import Panel from "../design-system/components/Panel.astro";
+import SectionHeader from "../design-system/components/SectionHeader.astro";
+import Tabs from "../design-system/components/Tabs.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Split from "../design-system/primitives/Split.astro";
+import Stack from "../design-system/primitives/Stack.astro";
 import Base from "../layouts/Base.astro";
-import Empty from "./Empty.astro";
 import FixtureList from "./FixtureList.astro";
 import GameList from "./GameList.astro";
-import Panel from "./Panel.astro";
 import SeasonMenu from "./SeasonMenu.astro";
 import { nextDays, WEEK } from "../lib/fixtures.ts";
 import { monthName, monthShort } from "../lib/format.ts";
 import { monthRoute, months, recentDays } from "../lib/results.ts";
 import { href, type Route } from "../lib/routes.ts";
 import { TODAY, noGamesAhead, type SeasonView } from "../lib/season.ts";
-import { currentOdds } from "../lib/season-odds.ts";
 
 interface Props {
   season: SeasonView;
-  /** The month this page shows, "YYYY-MM"; leave it out for the index. */
   month?: string;
 }
 
@@ -28,26 +28,19 @@ const route: Route = { kind: "games", season, month };
 const all = months(m);
 const picked = month === undefined ? undefined : all.find((x) => x.key === month);
 if (month !== undefined && !picked) throw new Error(`${season.id} has no games in ${month}`);
-// The index of the season in progress shows its last week; a finished season's index shows its last month.
-// Either way one item in the switch below is marked as the one shown.
 const latest = all.length ? all.reduce((a, b) => (b.key > a.key ? b : a)) : null;
 const shown = picked ?? (season.current ? null : latest);
 const days = shown ? shown.days : recentDays(m, WEEK);
 
-// The next few game days, on the index of the season in progress. A full week runs to about 50 games, which
-// on a phone pushes last night's results thousands of pixels down; each team's page lists its own week.
 const AHEAD_DAYS = 3;
 const ahead = month === undefined && season.current ? nextDays(m, TODAY, WEEK).slice(0, AHEAD_DAYS) : null;
-const stakes = ahead?.length ? currentOdds()?.stakes : undefined;
-// Side by side only when both have games, so a week ahead with none never stands as a column of its own.
 const split = Boolean(ahead?.length) && days.length > 0;
 
 const title = `${season.label} games`;
-// A month that comes round twice in one season, as October did in 2019-20, shows its year in the switch.
 const label = (key: string) => (all.some((x) => x.key !== key && x.key.slice(5) === key.slice(5)) ? `${monthShort(key)} ${key.slice(0, 4)}` : monthShort(key));
 const switcher = [
-  ...(season.current ? [{ label: `Last ${WEEK} days`, name: `Last ${WEEK} days`, href: href({ kind: "games", season }), active: shown === null }] : []),
-  ...all.map((x) => ({ label: label(x.key), name: monthName(x.key), href: href(monthRoute(season, x.key)), active: x === shown })),
+  ...(season.current ? [{ label: `Last ${WEEK} days`, ariaLabel: `Last ${WEEK} days`, href: href({ kind: "games", season }), active: shown === null }] : []),
+  ...all.map((x) => ({ label: label(x.key), ariaLabel: monthName(x.key), href: href(monthRoute(season, x.key)), active: x === shown })),
 ];
 ---
 
@@ -60,72 +53,28 @@ const switcher = [
     ? `Scores and Elo changes for every ${season.label} NBA game played in ${monthName(month)}.`
     : `Scores and Elo changes for every ${season.label} NBA game${season.current ? ", and the next few days' games with win chances" : ""}.`}
 >
-  <Panel level={1} title={title}>
+  <Panel level={1} variant="plain" title={title}>
     <Fragment slot="aside">
-      {season.current && !ahead && <a class="today-link" href={href({ kind: "today" })}>Today's games →</a>}
+      {season.current && !ahead && <Link href={href({ kind: "today" })} variant="accent">Today's games →</Link>}
       <SeasonMenu route={route} />
     </Fragment>
 
-    <div class:list={["parts", { split }]}>
+    <Split ratio="games" solo={!split}>
       {ahead && (
-        <section class="part" aria-labelledby="upcoming">
-          <div class="part-head">
-            <h2 id="upcoming">Upcoming</h2>
-            <a class="part-link" href={href({ kind: "today" })}>Today's slate &amp; injuries →</a>
-          </div>
-          {ahead.length === 0 ? <Empty>{noGamesAhead(season)}</Empty> : ahead.map((d) => <FixtureList season={season} day={d} stakes={stakes} />)}
-        </section>
+        <Stack as="section" gap="4" aria-labelledby="upcoming">
+          <SectionHeader id="upcoming" title="Upcoming">
+            <Link slot="aside" href={href({ kind: "today" })} variant="accent">Today's games →</Link>
+          </SectionHeader>
+          {ahead.length === 0 ? <EmptyState>{noGamesAhead(season)}</EmptyState> : ahead.map((d) => <FixtureList season={season} day={d} />)}
+        </Stack>
       )}
 
-      <section class="part" aria-labelledby="results">
-        <div class="part-head">
-          <h2 id="results">Results</h2>
-          {switcher.length > 1 && (
-            <nav class="months" aria-label="Results by month">
-              {switcher.map((x) => (
-                <a href={x.href} aria-current={x.active ? "page" : undefined} aria-label={x.name}>{x.label}</a>
-              ))}
-            </nav>
-          )}
-        </div>
-        {days.length === 0 ? <Empty /> : days.map((d) => <GameList season={season} day={d} />)}
-      </section>
-    </div>
+      <Stack as="section" gap="4" aria-labelledby="results">
+        <SectionHeader id="results" title="Results">
+          {switcher.length > 1 && <Tabs slot="aside" label="Results by month" items={switcher} />}
+        </SectionHeader>
+        {days.length === 0 ? <EmptyState /> : days.map((d) => <GameList season={season} day={d} />)}
+      </Stack>
+    </Split>
   </Panel>
 </Base>
-
-<style>
-  /* A game tile's narrowest width, which GameDay.astro's grid reads. The week ahead and the results sit side by
-     side only where each can hold two tiles across. */
-  .parts { --tile: 272px; display: grid; row-gap: 28px; }
-  .split { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(2 * var(--tile) + 8px)), 1fr)); column-gap: calc(2 * var(--gap)); align-items: start; }
-  .part { min-width: 0; }
-  .part-head {
-    display: flex; align-items: baseline; flex-wrap: nowrap; gap: 12px;
-    min-height: 32px; margin-bottom: 10px; border-bottom: 1px solid var(--rule);
-  }
-  h2 { flex: none; padding-bottom: 7px; font-size: var(--fs-card); line-height: 24px; font-weight: 600; }
-
-  .months { display: flex; gap: 16px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .months a {
-    position: relative; flex: none; padding: 4px 0 7px; font-size: var(--fs-small); line-height: 20px; color: var(--muted); font-weight: 500;
-    transition: color 150ms ease;
-  }
-  .months a:hover { color: var(--text); }
-  .months a[aria-current="page"] { color: var(--text); }
-  .months a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
-  .part-link {
-    margin-left: auto; padding: 4px 0 7px; font-size: var(--fs-small); line-height: 20px; font-weight: 500;
-    color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent);
-    text-underline-offset: 3px; white-space: nowrap;
-  }
-  .part-link:hover { text-decoration-color: var(--accent); }
-  .today-link { font-size: var(--fs-small); font-weight: 500; color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent); text-underline-offset: 3px; white-space: nowrap; }
-  .today-link:hover { text-decoration-color: var(--accent); }
-
-  @media (max-width: 640px) {
-    .part-head { flex-wrap: wrap; gap: 4px 12px; }
-    .months { flex-basis: 100%; margin-left: 0; gap: 12px; justify-content: space-between; }
-    .months a { padding: 8px 0 9px; }
-  }
-</style>

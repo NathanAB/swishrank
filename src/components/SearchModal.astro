@@ -1,75 +1,21 @@
 ---
-// Site-wide quick-jump dialog: searches every team, player and upcoming game via /search.json, fetched lazily
-// on first open (scripts/search.ts). Uses native <dialog> for zero-dependency focus trapping and backdrop.
+// Site-wide quick-jump dialog: searches every team, player and upcoming game via /search.json (scripts/search.ts).
+import Dialog from "../design-system/components/Dialog.astro";
 import { withBase } from "../lib/routes.ts";
 import { BUILT_AT } from "../lib/season.ts";
 
 const src = withBase(`/search.json?v=${BUILT_AT.getTime()}`);
 ---
 
-<dialog class="search-dialog" aria-label="Search SwishRank" data-search-dialog data-src={src}>
-  <div class="box">
-    <div class="head">
-      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
-        <circle cx="8.75" cy="8.75" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
-        <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-      </svg>
-      <input type="search" placeholder="Jump to a team, player, game or page…" autocomplete="off" spellcheck="false" data-search-input />
-      <button type="button" class="close" aria-label="Close search" data-search-close><span class="close-key">Esc</span><span class="close-x" aria-hidden="true">×</span></button>
-    </div>
-    <div class="results" data-search-results></div>
-  </div>
-</dialog>
+<Dialog
+  label="Search SwishRank"
+  searchPlaceholder="Jump to a team, player, game or page…"
+  data-search-dialog
+  data-src={src}
+>
+  <div class="ds-search-results" data-search-results></div>
+</Dialog>
 
 <script>
   import "../scripts/search.ts";
 </script>
-
-<style is:global>
-  .search-dialog {
-    padding: 0; margin: min(12vh, 96px) auto auto; width: min(560px, calc(100vw - 24px));
-    background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-card);
-    overflow: hidden;
-  }
-  .search-dialog::backdrop { background: rgb(0 0 0 / 0.65); }
-  .search-dialog .head {
-    display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border);
-  }
-  .search-dialog .ico { width: 18px; height: 18px; color: var(--muted); flex: none; }
-  .search-dialog input {
-    flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: 15px / 22px var(--font); outline: none;
-  }
-  .search-dialog input::placeholder { color: var(--muted); }
-  .search-dialog .close {
-    padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border); background: var(--raised);
-    color: var(--muted); font-size: var(--fs-tiny); line-height: 16px;
-  }
-  .search-dialog .close:hover { color: var(--text); border-color: var(--control); }
-  .search-dialog .close-x { display: none; font-size: 15px; line-height: 16px; }
-  @media (hover: none) {
-    .search-dialog .close-key, .search-dialog .foot { display: none; }
-    .search-dialog .close-x { display: inline; }
-  }
-  .search-dialog .results { max-height: min(60vh, 440px); overflow-y: auto; padding: 6px; }
-  .search-dialog .group + .group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
-  .search-dialog .ghead { padding: 6px 10px 4px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
-  .search-dialog .hit {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 12px; border-radius: 4px; color: var(--text); transition: background-color 80ms ease;
-  }
-  .search-dialog .hit:hover, .search-dialog .hit.on { background: color-mix(in oklab, var(--text) 9%, var(--surface)); }
-  .search-dialog .left { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .search-dialog .dot { align-self: center; width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  .search-dialog .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .search-dialog .sub { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
-  .search-dialog .out {
-    align-self: center; padding: 0 5px; border: 1px solid var(--border); border-radius: 3px;
-    font-size: var(--fs-tiny); line-height: 16px; color: var(--muted);
-  }
-  .search-dialog .right { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; flex: none; }
-  .search-dialog .empty { padding: 20px 12px; text-align: center; color: var(--muted); }
-  .search-dialog .foot {
-    padding: 9px 14px; border-top: 1px solid var(--rule); background: var(--raised);
-    font-size: var(--fs-small); line-height: 18px; color: var(--muted);
-  }
-</style>

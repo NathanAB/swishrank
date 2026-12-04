@@ -1,16 +1,13 @@
 ---
-// The season menu in a page's header: a native select on the switch track, newest season first, that goes to
-// the same page in the chosen season. It draws nothing on a page that has no season, or when there is only
-// one. Without script it cannot navigate, so the footer links the seasons page, which lists every season as
-// a plain link.
-import Select from "./Select.astro";
+// Season dropdown menu in a page header: navigates to the equivalent page in another season.
+import Select from "../design-system/components/Select.astro";
 import { routeSeason, seasonSwitch } from "../lib/season.ts";
 import type { Route } from "../lib/routes.ts";
 
 interface Props {
   /** The page the menu sits on: each option leads to this page in that season. */
   route: Route;
-  /** An optional leading choice ahead of every season, such as "All seasons" on Track record. */
+  /** Optional leading choice ahead of every season (e.g. "All seasons" on Track record). */
   all?: { label: string; href: string; active: boolean };
 }
 
@@ -30,7 +27,6 @@ const options = all ? [all, ...seasons] : seasons;
 <script>
   for (const menu of document.querySelectorAll<HTMLSelectElement>("select[data-season-menu]")) {
     menu.addEventListener("change", () => location.assign(menu.value));
-    // Coming back to the page, the browser may restore the season picked before leaving it.
     addEventListener("pageshow", () => (menu.selectedIndex = [...menu.options].findIndex((o) => o.defaultSelected)));
   }
 </script>

@@ -1,0 +1,28 @@
+---
+// Horizontal wrapping or single-row group for controls, chips, badges, or metadata items.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
+  /** Gap between items. */
+  gap?: "1" | "2" | "3" | "4" | "6";
+  /** Cross-axis alignment. */
+  align?: "start" | "center" | "baseline" | "end";
+  /** Main-axis distribution. */
+  justify?: "start" | "between" | "end" | "center";
+  /** Prevent wrapping onto multiple rows. */
+  nowrap?: boolean;
+  /** Underlying semantic element. */
+  as?: "div" | "p" | "nav" | "span";
+}
+
+const { gap = "2", align = "center", justify = "start", nowrap = false, as: Tag = "div", ...rest } = Astro.props;
+---
+
+<Tag
+  class="ds-cluster"
+  data-gap={gap}
+  data-align={align}
+  data-justify={justify}
+  data-nowrap={nowrap ? "true" : undefined}
+  {...rest}
+><slot /></Tag>

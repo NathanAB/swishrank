@@ -1,0 +1,12 @@
+/* SwishRank Design System — Single Layered Stylesheet Entry
+ * Every CSS rule in the repository lives inside src/design-system/styles/ under an explicit cascade layer.
+ * Zero <style> blocks exist in any .astro file.
+ */
+@layer reset, tokens, base, layout, components, viz;
+
+@import "./reset.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./components.css";
+@import "./viz.css";

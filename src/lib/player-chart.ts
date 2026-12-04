@@ -269,9 +269,9 @@ export function rowSteps(marks: readonly { text: string; share: number }[], size
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ESCAPES[c]);
 const pct = (px: number) => `${((px / PLOT.w) * 100).toFixed(3)}%`;
-const look = (d: ChartData, abbr: Abbr | undefined): TeamLook => (abbr && d.teams[abbr]) || { short: abbr ?? "", tint: "var(--line-other)" };
-/** A strip name's and a season label's size in px, as global.css sets --fs-tiny and --fs-small: a label is measured at the size it is set. */
-export const LABEL_PX = { tiny: 12, small: 13 } as const;
+const look = (d: ChartData, abbr: Abbr | undefined): TeamLook => (abbr && d.teams[abbr]) || { short: abbr ?? "", tint: "var(--viz-line-muted)" };
+/** A strip name's and a season label's size in px, as tokens.css sets --type-micro and --type-caption: a label is measured at the size it is set. */
+export const LABEL_PX = { tiny: 14, small: 16 } as const;
 const fit = (steps: readonly number[]) => (steps.length ? ` data-fit="${steps.join(" ")}"` : "");
 
 /** Every kept player's line in grey, one polyline per stretch: the league-lines file's and the plot's background. */
@@ -388,11 +388,13 @@ export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number)
     }).join(""),
     at: pct(x),
     board: top.map((p, k) => {
-      const t = look(d, teamAt(p, i));
+      const abbr = teamAt(p, i);
+      const t = look(d, abbr);
       const absent = isOut(p, i);
       const bar = Math.max(0, (p.total[i]! / best) * 100).toFixed(1);
       const badge = absent ? `<em class="out">Out</em>` : "";
-      return { id: p.id, tint: t.tint, out: absent, row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `${esc(p.name)}<i>${esc(t.short)}</i>${badge}`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.total[i]!)}</b>` };
+      const tag = abbr ? `<i>${esc(abbr)}</i>` : "";
+      return { id: p.id, tint: t.tint, out: absent, row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `<span class="nm-text">${esc(p.name)}</span>${tag}${badge}`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.total[i]!)}</b>` };
     }),
     run: runs.findIndex((r) => r.from <= i && i <= r.to),
   };

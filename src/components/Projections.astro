@@ -1,10 +1,12 @@
 ---
-// A team's projections on its page in the season in progress: three figures down the left, its projected record, its
-// chance of the playoffs and its chance of the title (or of the first draft pick, for a team likelier to win the
-// lottery than the title), each chance with its move this week; and beside them whatever the page slots in, the
-// team's rating chart on its own page. On a tablet or a phone the figures run across the top and the slot sits under
-// them.
-import Panel from "./Panel.astro";
+// Team projections panel: vertical KPI StatStrip beside a slotted chart, plus seed histogram & playoff path bars.
+import Panel from "../design-system/components/Panel.astro";
+import SectionHeader from "../design-system/components/SectionHeader.astro";
+import StatStrip, { type StatItem } from "../design-system/components/StatStrip.astro";
+import Heading from "../design-system/primitives/Heading.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import ProgressBar from "../design-system/viz/ProgressBar.astro";
+import SeedHistogram from "../design-system/viz/SeedHistogram.astro";
 import type { Abbr } from "../lib/elo.ts";
 import { record } from "../lib/format.ts";
 import type { SeasonOdds } from "../lib/odds.ts";
@@ -25,15 +27,28 @@ const wins = Math.round(o.wins);
 const move = (key: "title" | "playoffs") => moveWords(odds.history, abbr, key);
 const pick = o.firstPick > o.title;
 const whose = me.short.endsWith("s") ? `${me.short}'` : `${me.short}'s`;
-const figures = [
-  { label: "Projected record", value: record(wins, 82 - wins), note: { text: `Now ${record(...standingsRecord(season.model, abbr))} · Likely ${o.winsLow}–${o.winsHigh} wins`, sign: 0 } },
-  { label: "Make the playoffs", value: oddsPct(o.playoffs), note: move("playoffs") },
-  pick ? { label: "No. 1 draft pick", value: oddsPct(o.firstPick), note: { text: `Top-4 pick ${oddsPct(o.top4Pick)}`, sign: 0 } } : { label: "Win the title", value: oddsPct(o.title), note: move("title") },
+const toTone = (sign: number): StatItem["subTone"] => (sign > 0 ? "positive" : sign < 0 ? "negative" : "default");
+const playoffMove = move("playoffs");
+const titleMove = move("title");
+const figures: StatItem[] = [
+  {
+    label: "Projected record",
+    value: record(wins, 82 - wins),
+    sub: `Now ${record(...standingsRecord(season.model, abbr))} · Likely ${o.winsLow}–${o.winsHigh} wins`,
+  },
+  {
+    label: "Make the playoffs",
+    value: oddsPct(o.playoffs),
+    ...(playoffMove ? { sub: playoffMove.text, subTone: toTone(playoffMove.sign) } : {}),
+  },
+  pick
+    ? { label: "No. 1 draft pick", value: oddsPct(o.firstPick), sub: `Top-4 pick ${oddsPct(o.top4Pick)}` }
+    : {
+        label: "Win the title",
+        value: oddsPct(o.title),
+        ...(titleMove ? { sub: titleMove.text, subTone: toTone(titleMove.sign) } : {}),
+      },
 ];
-const maxSeed = Math.max(1, ...o.seed);
-const bestSeed = 1 + o.seed.indexOf(Math.max(...o.seed));
-const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
-const seedColor = (s: number) => (s <= 6 ? "var(--result-top6)" : s <= 10 ? "var(--result-playin)" : "var(--result-lottery)");
 const lottery = Math.max(0, Math.round((100 - o.playoffs) * 10) / 10);
 const rounds = pick
   ? [
@@ -52,149 +67,28 @@ const rounds = pick
     ];
 ---
 
-<Panel title="Projections">
-  <div class="projections">
-    <dl class="figs" aria-label={`The ${whose} projections`}>
-      {figures.map((f) => (
-        <div class="fig">
-          <dt>{f.label}</dt>
-          <dd class="value num">{f.value}</dd>
-          {f.note && <dd class:list={["note", { up: f.note.sign > 0, down: f.note.sign < 0 }]}>{f.note.text}</dd>}
-        </div>
-      ))}
-    </dl>
-    <div class="beside"><slot /></div>
+<Panel aria-label="Projections">
+  <div class="ds-proj-top">
+    <Stack gap="4">
+      <Heading as="h2" scale="heading">Projections</Heading>
+      <StatStrip label={`The ${whose} projections`} layout="vertical" items={figures} />
+    </Stack>
+    <div><slot /></div>
   </div>
 
-  <div class="detail">
-    <div class="seeds" data-seed-hist>
-      <div class="dhead">
-        <span>Conference seed odds</span>
-        <span class="dmeta num" data-seed-readout data-default={`Most likely: ${ordinal(bestSeed)} seed (${oddsPct(o.seed[bestSeed - 1])})`}>
-          Most likely: {ordinal(bestSeed)} seed ({oddsPct(o.seed[bestSeed - 1])})
-        </span>
-      </div>
-      <div class="hist" role="img" aria-label={`Conference seed odds for the ${me.short}: most likely ${ordinal(bestSeed)} at ${oddsPct(o.seed[bestSeed - 1])}`}>
-        {o.seed.map((pctVal, idx) => {
-          const s = idx + 1;
-          const h = pctVal > 0 ? Math.max(3, (pctVal / maxSeed) * 100) : 0;
-          const label = `${ordinal(s)} seed: ${oddsPct(pctVal)}`;
-          return (
-            <button
-              type="button"
-              class:list={["col", { cut: s === 6 || s === 10, peak: s === bestSeed, zero: pctVal <= 0 }]}
-              title={label}
-              data-seed-bar={label}
-              aria-label={label}
-            >
-              <span class="bar-wrap">
-                {s === bestSeed && <span class="top-pct num">{oddsPct(pctVal)}</span>}
-                {h > 0 && <i style={`height: ${h.toFixed(1)}%; background: ${seedColor(s)}`}></i>}
-              </span>
-              <span class="slbl num">{s}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p class="seed-key" aria-hidden="true">
-        <span><i style="background: var(--result-top6)"></i>Top 6</span>
-        <span><i style="background: var(--result-playin)"></i>Play-in (7–10)</span>
-        <span><i style="background: var(--result-lottery)"></i>Miss play-in (11–15)</span>
-      </p>
-    </div>
-
-    <div class="path">
-      <div class="dhead"><span>{pick ? "Draft & playoff odds" : "Playoff path"}</span></div>
-      <dl class="rounds">
+  <div class="ds-proj-detail">
+    <SeedHistogram teamShort={me.short} seeds={o.seed} />
+    <div>
+      <SectionHeader as="h3" title={pick ? "Draft & playoff odds" : "Playoff path"} ruled={false} />
+      <dl class="ds-rounds">
         {rounds.map((r) => (
-          <div>
+          <div class="ds-round-row">
             <dt>{r.label}</dt>
-            <dd class="num">{oddsPct(r.value)}</dd>
-            <dd class="rbar" aria-hidden="true"><i style={`width: ${Math.min(100, r.value).toFixed(1)}%`}></i></dd>
+            <dd><ProgressBar pct={r.value} tone="accent" full /></dd>
+            <dd class="ds-num">{oddsPct(r.value)}</dd>
           </div>
         ))}
       </dl>
     </div>
   </div>
 </Panel>
-
-<script>
-  for (const box of document.querySelectorAll<HTMLElement>("[data-seed-hist]")) {
-    const out = box.querySelector<HTMLElement>("[data-seed-readout]");
-    if (!out) continue;
-    const def = out.dataset.default ?? out.textContent ?? "";
-    const bars = [...box.querySelectorAll<HTMLButtonElement>("[data-seed-bar]")];
-    const show = (text: string) => { out.textContent = text; };
-    const reset = () => { out.textContent = def; };
-    for (const b of bars) {
-      const label = b.dataset.seedBar ?? "";
-      b.addEventListener("pointerenter", () => show(label));
-      b.addEventListener("focus", () => show(label));
-      b.addEventListener("click", () => show(label));
-      b.addEventListener("blur", reset);
-    }
-    box.addEventListener("pointerleave", reset);
-  }
-</script>
-
-<style>
-  /* The figures in a column a row each, ruled apart, beside the slot; the two stand the same height. */
-  .projections { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 40px; align-items: stretch; margin-top: 10px; }
-  .figs { display: grid; grid-template-rows: repeat(3, 1fr); }
-  .fig { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; padding: 10px 0; border-top: 1px solid var(--rule); min-width: 0; }
-  .fig:first-child { border-top: 0; padding-top: 0; }
-  .fig:last-child { padding-bottom: 0; }
-  dt { color: var(--muted); font-size: var(--fs-small); line-height: 16px; margin-bottom: 2px; }
-  dd { margin: 0; }
-  .value { font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; }
-  .note { margin-top: 3px; color: var(--muted); font-size: var(--fs-small); line-height: 17px; }
-  .note.up { color: var(--rise); }
-  .note.down { color: var(--drop); }
-  .beside { min-width: 0; }
-
-  /* Minimal editorial footer: open baseline histogram beside a clean typographic round strip (no nested boxes). */
-  .detail {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px 48px; align-items: start;
-    margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule);
-  }
-  .dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; font-size: var(--fs-body); line-height: 20px; color: var(--muted); }
-  .dhead > span:first-child { color: var(--text); font-weight: 600; }
-  .dmeta { font-size: var(--fs-small); color: var(--muted); }
-
-  .hist { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 5px; align-items: end; }
-  .col { display: flex; flex-direction: column; align-items: center; position: relative; width: 100%; }
-  .col.cut::after { content: ""; position: absolute; top: 20px; bottom: 22px; right: -3px; border-right: 1px dashed var(--control); }
-  .bar-wrap {
-    position: relative; display: flex; align-items: flex-end; width: 100%; height: 64px; padding-top: 20px;
-    border-bottom: 1px solid var(--border);
-  }
-  .bar-wrap i { display: block; width: 100%; border-radius: 2px 2px 0 0; opacity: 0.9; transition: opacity 120ms ease; }
-  .col:hover .bar-wrap i, .col:focus-visible .bar-wrap i { opacity: 1; }
-  .top-pct { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: var(--fs-tiny); line-height: 14px; color: var(--text); font-weight: 600; white-space: nowrap; }
-  .slbl { margin-top: 6px; font-size: var(--fs-tiny); line-height: 16px; color: var(--muted); }
-  .col.zero .slbl { opacity: 0.45; }
-  .col.peak .slbl { color: var(--text); font-weight: 600; }
-  .seed-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: var(--fs-tiny); line-height: 16px; color: var(--muted); }
-  .seed-key span { display: inline-flex; align-items: center; gap: 6px; }
-  .seed-key i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-
-  .rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 14px 20px; }
-  .rounds > div { min-width: 0; }
-  .rounds dt { margin-bottom: 3px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); white-space: nowrap; }
-  .rounds dd { font-size: 20px; line-height: 26px; font-weight: 600; color: var(--text); }
-  .rounds .rbar { height: 2px; margin-top: 6px; background: var(--rule); border-radius: 1px; overflow: hidden; }
-  .rounds .rbar i { display: block; height: 100%; background: var(--accent); border-radius: 1px; }
-
-  /* On a tablet or a phone the figures run across, three abreast, and the slot stands under them. */
-  @media (max-width: 900px) {
-    .projections { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-    .figs { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    .fig, .fig:first-child, .fig:last-child { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0; border: 0; }
-    .note { padding-bottom: 0; }
-    .detail { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 640px) {
-    .value { font-size: 26px; line-height: 30px; }
-    .rounds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-</style>

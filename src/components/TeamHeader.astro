@@ -1,9 +1,8 @@
 ---
-// The top of a team's page, on the page itself rather than in a card: the season menu in the top right, as on
-// every page, the team's name large on the left, and its headline figures on the right, each label over its
-// number, both standing on one rule in the team's colour. The figures are the rating,
-// the rank, the record in the standings and the postseason's once it has one, the last five games and, while the
-// season has games this week, how far the rating moved in it (lib/teams.ts weekAgo).
+// Team page hero header: team name, season switcher, and headline KPI StatStrip over a team-tinted rule.
+import PageHeader from "../design-system/components/PageHeader.astro";
+import StatStrip, { type StatItem } from "../design-system/components/StatStrip.astro";
+import Heading from "../design-system/primitives/Heading.astro";
 import SeasonMenu from "./SeasonMenu.astro";
 import type { Abbr } from "../lib/elo.ts";
 import { rating, record, signed } from "../lib/format.ts";
@@ -15,7 +14,7 @@ interface Props {
   season: SeasonView;
   abbr: Abbr;
   route: Route;
-  /** The team's --fill and --tint (lib/tint.ts teamPaint), as its rating chart draws it. */
+  /** Team --fill and --tint paint string from lib/tint.ts teamPaint. */
   paint: string;
 }
 
@@ -27,40 +26,24 @@ const postseason = games.filter((g) => g.stage.phase !== "regular");
 const recent = games.slice(-RECENT);
 const then = weekAgo(m, TODAY);
 const weekDelta = then ? Math.round(m.r[abbr]) - Math.round(then.r[abbr]) : null;
-const figures: { label: string; value: string; title?: string; cls?: string }[] = [
+const figures: StatItem[] = [
   { label: "Rating", value: rating(m.r[abbr]), title: "1000 is an average NBA team" },
   { label: "Rank", value: place(m, abbr) },
   { label: "Record", value: record(...standingsRecord(m, abbr)) },
   ...(postseason.length ? [{ label: "Postseason", value: record(...recordOf(postseason)) }] : []),
   ...(recent.length ? [{ label: `Last ${RECENT}`, value: record(...recordOf(recent)) }] : []),
-  ...(weekDelta !== null ? [{ label: "7-day rating", value: signed(weekDelta), cls: weekDelta > 0 ? "up" : weekDelta < 0 ? "down" : undefined }] : []),
+  ...(weekDelta !== null
+    ? [{
+        label: "7-day rating",
+        value: signed(weekDelta),
+        tone: (weekDelta > 0 ? "positive" : weekDelta < 0 ? "negative" : "default") as StatItem["tone"],
+      }]
+    : []),
 ];
 ---
 
-<header class="top" style={paint}>
-  <h1>{me.name}</h1>
-  <div class="menu"><SeasonMenu route={route} /></div>
-  <dl class="figs" aria-label={`The ${me.short} in numbers`}>
-    {figures.map((f) => <div title={f.title}><dt>{f.label}</dt><dd class:list={["num", f.cls]}>{f.value}</dd></div>)}
-  </dl>
-</header>
-
-<style>
-  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name menu" "name figs"; align-items: end; gap: 16px 48px; padding-bottom: 16px; border-bottom: 2px solid var(--tint); }
-  h1 { grid-area: name; font-size: 48px; line-height: 52px; font-weight: 800; letter-spacing: -0.02em; }
-  .menu { grid-area: menu; justify-self: end; align-self: start; }
-  .figs { grid-area: figs; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 40px; }
-  dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
-  dd { font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
-  dd.up { color: var(--rise); }
-  dd.down { color: var(--drop); }
-
-  /* On a phone the name keeps the menu beside it and the figures run under both. */
-  @media (max-width: 640px) {
-    .top { grid-template-areas: "name menu" "figs figs"; }
-    h1 { font-size: 28px; line-height: 32px; }
-    .menu { align-self: center; }
-    .figs { justify-content: flex-start; gap: 8px 24px; }
-    dd { font-size: 22px; line-height: 26px; }
-  }
-</style>
+<PageHeader paint={paint}>
+  <Heading as="h1" scale="hero">{me.name}</Heading>
+  <SeasonMenu route={route} />
+  <StatStrip slot="stats" label={`The ${me.short} in numbers`} items={figures} align="end" />
+</PageHeader>

@@ -1,0 +1,15 @@
+---
+// Semantic heading primitive bound strictly to the design system display/heading type scale.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"h2">, "class" | "style"> {
+  /** HTML element rendered. */
+  as?: "h1" | "h2" | "h3" | "p";
+  /** Visual type scale role. */
+  scale?: "display" | "hero" | "title" | "heading" | "sub";
+}
+
+const { as: Tag = "h2", scale = "heading", ...rest } = Astro.props;
+---
+
+<Tag class="ds-heading" data-scale={scale} {...rest}><slot /></Tag>

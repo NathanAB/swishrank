@@ -1,0 +1,17 @@
+---
+// Canonical link component: one consistent underline & hover grammar site-wide.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"a">, "class" | "style"> {
+  /** Destination URL. */
+  href: string;
+  /** Link visual role: default underlined ink, accent CTA, muted meta link, or subtle hover-underline. */
+  variant?: "default" | "accent" | "muted" | "subtle";
+  /** Enforce tabular numerals. */
+  tabular?: boolean;
+}
+
+const { href, variant = "default", tabular = false, ...rest } = Astro.props;
+---
+
+<a class:list={["ds-link", { "ds-num": tabular }]} data-variant={variant} href={href} {...rest}><slot /></a>

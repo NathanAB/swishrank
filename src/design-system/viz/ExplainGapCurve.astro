@@ -1,0 +1,131 @@
+---
+// How it works, step 2: interactive logistic win-probability curve paired with Slider and ExplainGapAnswer.
+import Slider from "../components/Slider.astro";
+import { GAP_MAX, GAP_START, height, place, readout } from "../../lib/explain/curve.ts";
+import { int, pct } from "../../lib/format.ts";
+
+interface Props {
+  /** Element id of the ExplainGapAnswer updated by this curve. */
+  answer: string;
+}
+
+const { answer } = Astro.props;
+const start = place(GAP_START);
+const said = readout(GAP_START);
+const curve = Array.from({ length: GAP_MAX / 5 + 1 }, (_, i) => `${i ? "L" : "M"}${i * 5} ${place(i * 5).y.toFixed(2)}`).join(" ");
+const gapTicks = Array.from({ length: GAP_MAX / 100 + 1 }, (_, i) => i * 100);
+const chanceTicks = [0.5, 0.75, 1];
+---
+
+<figure class="ds-explain-gap" data-gap-curve data-answer={answer} style={`--x: ${start.x}%; --y: ${start.y}%`}>
+  <p class="axis-title" aria-hidden="true">Chance the higher-rated team wins</p>
+  <div class="plot" data-plot aria-hidden="true">
+    <div class="draw">
+      {chanceTicks.map((p) => (
+        <Fragment>
+          <span class="grid" style={`top: ${height(p)}%`}></span>
+          <span class="ytick" style={`top: ${height(p)}%`}>{pct(p)}</span>
+        </Fragment>
+      ))}
+      <span class="guide"></span>
+      <svg viewBox={`0 0 ${GAP_MAX} 100`} preserveAspectRatio="none">
+        <path d={curve} vector-effect="non-scaling-stroke" />
+      </svg>
+      <span class="dot"></span>
+      {gapTicks.map((g) => <span class:list={["xtick", { off: Math.abs(g - GAP_START) < 50 }]} style={`left: ${(g / GAP_MAX) * 100}%`}>{int(g)}</span>)}
+      <span class="tag" data-tag>{said.tag}</span>
+    </div>
+  </div>
+  <Slider label="Rating gap, in points" min={0} max={GAP_MAX} step={1} value={GAP_START} />
+</figure>
+
+<script>
+  import { cubicBezier, GAP_MAX, GAP_START, place, readout } from "../../lib/explain/curve.ts";
+
+  const SETTLE = cubicBezier(0.2, 0, 0, 1);
+  const SWEEP = cubicBezier(0.4, 0, 0.2, 1);
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-gap-curve]")) {
+    const answer = document.getElementById(root.dataset.answer ?? "")!;
+    const chances = [...answer.querySelectorAll<HTMLElement>("[data-chance]")];
+    const plot = root.querySelector<HTMLElement>("[data-plot]")!;
+    const input = root.querySelector<HTMLInputElement>("input[type=range]")!;
+    const tag = root.querySelector<HTMLElement>("[data-tag]")!;
+    const ticks = [...root.querySelectorAll<HTMLElement>(".xtick")];
+
+    let frame = 0;
+    let touched = false;
+
+    const sayGap = (g: number) => {
+      const said = readout(g);
+      said.chances.forEach((c, i) => (chances[i].textContent = c));
+      answer.style.setProperty("--p", `${said.p * 100}%`);
+      input.value = String(g);
+      input.setAttribute("aria-valuetext", said.points);
+      tag.textContent = said.tag;
+    };
+
+    const drawHandle = (g: number) => {
+      const { x, y } = place(g);
+      root.style.setProperty("--x", `${x}%`);
+      root.style.setProperty("--y", `${y}%`);
+      const t = tag.getBoundingClientRect();
+      for (const tick of ticks) {
+        const r = tick.getBoundingClientRect();
+        const closeZero = tick.textContent?.trim() === "0" && g < 55;
+        tick.classList.toggle("off", closeZero || (r.right + 8 > t.left && r.left - 8 < t.right));
+      }
+    };
+
+    const halt = () => cancelAnimationFrame(frame);
+    const move = (from: number, to: number, ms: number, ease: (t: number) => number, each: (g: number) => void, then?: () => void) => {
+      halt();
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / ms);
+        each(from + (to - from) * ease(k));
+        if (k < 1) frame = requestAnimationFrame(step);
+        else then?.();
+      };
+      frame = requestAnimationFrame(step);
+    };
+    let shown = GAP_START;
+    const moveHandle = (g: number) => drawHandle((shown = g));
+    const quiet = (on: boolean) => answer.setAttribute("aria-live", on ? "off" : "polite");
+    const take = (g: number, pointer: boolean) => {
+      touched = true;
+      halt();
+      quiet(pointer);
+      sayGap(g);
+      moveHandle(g);
+    };
+
+    input.addEventListener("input", () => take(Number(input.value), false));
+
+    const gapAt = (clientX: number) => {
+      const r = plot.getBoundingClientRect();
+      return Math.round(Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * GAP_MAX);
+    };
+    plot.addEventListener("pointerdown", (e) => {
+      plot.setPointerCapture(e.pointerId);
+      take(gapAt(e.clientX), true);
+    });
+    plot.addEventListener("pointermove", (e) => {
+      if (plot.hasPointerCapture(e.pointerId)) take(gapAt(e.clientX), true);
+    });
+    plot.addEventListener("pointerup", () => quiet(false));
+
+    if (!still()) {
+      const seen = new IntersectionObserver((entries) => {
+        if (touched || !entries.some((e) => e.intersectionRatio >= 0.4)) return;
+        seen.disconnect();
+        quiet(true);
+        move(0, 260, 700, SWEEP, (g) => { sayGap(Math.round(g)); moveHandle(g); }, () => {
+          move(260, GAP_START, 500, SETTLE, (g) => { sayGap(Math.round(g)); moveHandle(g); }, () => quiet(false));
+        });
+      }, { threshold: 0.4 });
+      seen.observe(root);
+    }
+  }
+</script>

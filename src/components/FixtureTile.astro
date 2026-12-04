@@ -1,49 +1,36 @@
 ---
-// A game still to play as a tile: the tip-off in the reader's time zone, then away at home, then each side's
-// win chance from today's ratings on its chance bar. The favourite's name and chance are in ink, whether home
-// or away. The whole tile opens the game's page; each team's name opens its own. The games page lists these
-// tiles.
-import ChanceBar from "./ChanceBar.astro";
+// One upcoming game tile: tip-off time, away at home, and ChanceBar.
+import Tile from "../design-system/components/Tile.astro";
+import Link from "../design-system/primitives/Link.astro";
+import ChanceBar from "../design-system/viz/ChanceBar.astro";
 import LocalTime from "./LocalTime.astro";
 import type { Fixture } from "../lib/fixtures.ts";
 import { between, matchup } from "../lib/format.ts";
-import type { GameStake } from "../lib/odds.ts";
-import { stakeCallout } from "../lib/race.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
 
 interface Props {
   season: SeasonView;
   fixture: Fixture;
-  stake?: GameStake;
 }
 
-const { season, fixture: f, stake } = Astro.props;
+const { season, fixture: f } = Astro.props;
 const [away, home] = f.lines;
 const awayShort = team(season, away.abbr).short;
 const homeShort = team(season, home.abbr).short;
-const stakesLine = stakeCallout(stake, awayShort, homeShort);
 ---
 
-<li class="tile">
-  <a class="cover" href={href({ kind: "game", season, game: f.game })} aria-label={matchup(awayShort, homeShort, f.game.neutral)}></a>
-  <div class="top num">
+<Tile href={href({ kind: "game", season, game: f.game })} ariaLabel={matchup(awayShort, homeShort, f.game.neutral)}>
+  <div class="ds-tile-top ds-num">
     <span><LocalTime at={f.game.t} /></span>
   </div>
-  <div class="teams">
+  <div class="ds-tile-teams">
     {f.lines.map((l) => (
-      <span class:list={{ fav: f.fav === l.side }}>{l.side === "h" && `${between(f.game.neutral)} `}<a class="nm" href={href({ kind: "team", season, abbr: l.abbr })}>{team(season, l.abbr).short}</a></span>
+      <span class="ds-tile-team" data-fav={f.fav === l.side ? "true" : undefined}>
+        {l.side === "h" && `${between(f.game.neutral)} `}
+        <Link href={href({ kind: "team", season, abbr: l.abbr })} variant="subtle">{team(season, l.abbr).short}</Link>
+      </span>
     ))}
   </div>
   <ChanceBar fixture={f} teams={season.model.data.teams} />
-  {stakesLine && <p class="stakes num">{stakesLine}</p>}
-</li>
-
-<style>
-  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 20px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
-  .teams { display: flex; align-items: center; justify-content: space-between; gap: 12px; line-height: 22px; color: var(--muted); }
-  .teams > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fav { color: var(--text); font-weight: 500; }
-  .nm:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .stakes { margin-top: 4px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
-</style>
+</Tile>

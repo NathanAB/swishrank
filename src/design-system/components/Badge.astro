@@ -1,0 +1,32 @@
+---
+// Canonical status badge / pill / tag component. Replaces UpsetBadge, injury pills, and all Out tags.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"span">, "class" | "style"> {
+  /** Semantic color tone. */
+  tone?: "neutral" | "accent" | "positive" | "warning" | "danger";
+  /** Surface fill style. */
+  variant?: "solid" | "subtle" | "outline";
+  /** Collapse label text on mobile, keeping icon only (used by upset badges in tight rows). */
+  compact?: boolean;
+  /** Optional built-in icon. */
+  icon?: "bolt";
+}
+
+const { tone = "neutral", variant = "subtle", compact = false, icon, ...rest } = Astro.props;
+---
+
+<span
+  class="ds-badge"
+  data-tone={tone}
+  data-variant={variant}
+  data-compact={compact ? "true" : undefined}
+  {...rest}
+>
+  {icon === "bolt" && (
+    <svg viewBox="0 0 10 12" aria-hidden="true">
+      <path d="M5.8 0.5L1 6.8h3.4L3.6 11.5 9 5.2H5.6L5.8 0.5Z" fill="currentColor" />
+    </svg>
+  )}
+  <span class="ds-badge-text"><slot /></span>
+</span>

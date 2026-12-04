@@ -1,0 +1,19 @@
+---
+// Responsive equal-column or auto-fill tile/card grid. Collapses on canonical 1024px/640px breakpoints.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
+  /** Column preset: fixed count (2, 3, 4) or responsive tile/card autofill. */
+  cols: "2" | "3" | "4" | "tiles" | "cards";
+  /** Grid gap token. */
+  gap?: "2" | "3" | "4" | "section";
+  /** Optional earlier collapse breakpoint for 2-column grids. */
+  collapse?: "md" | "sm";
+  /** Semantic container element. */
+  as?: "div" | "ul" | "ol";
+}
+
+const { cols, gap = "3", collapse = "sm", as: Tag = "div", ...rest } = Astro.props;
+---
+
+<Tag class="ds-grid" data-cols={cols} data-gap={gap} data-collapse={collapse} {...rest}><slot /></Tag>

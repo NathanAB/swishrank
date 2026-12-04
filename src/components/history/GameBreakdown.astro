@@ -1,18 +1,19 @@
 ---
-// A played game's page, where each team's rating moved that day, in one card laid out as PreviousGames.astro's:
-// the away team's walk on the left, the home team's on the right, each as the team's history draws its opened row,
-// each team's colour down its edge. Side by side, where each half is wide enough for a walk's two columns, the
-// away team's is mirrored, so both charts sit on the outside and both sets of labels by the rule; the rating still
-// rises to the right on both. In a narrower half both walks stack their labels over their bars, as on a phone, and
-// below 1024px the halves stack and both read from the left; there the card's edges, which mark its two sides, give
-// way to a dot in each team's colour by its name, as the rating chart's lines end in.
-import { signed } from "../../lib/format.ts";
+// Bilateral game rating breakdown: away and home rating walks side by side inside a bilateral Panel.
+import Panel from "../../design-system/components/Panel.astro";
+import Heading from "../../design-system/primitives/Heading.astro";
+import Walk from "../../design-system/viz/Walk.astro";
 import type { Game } from "../../lib/elo.ts";
+import { signed } from "../../lib/format.ts";
 import { ledger, walk } from "../../lib/ledger.ts";
 import { team, type SeasonView } from "../../lib/season.ts";
-import Walk from "./Walk.astro";
 
-interface Props { season: SeasonView; game: Game; paint: Record<string, string> }
+interface Props {
+  season: SeasonView;
+  game: Game;
+  paint: Record<string, string>;
+}
+
 const { season, game, paint } = Astro.props;
 const sides = [game.away, game.home].flatMap((abbr) => {
   const row = ledger(season, abbr).find((r) => r.game?.id === game.id);
@@ -21,68 +22,32 @@ const sides = [game.away, game.home].flatMap((abbr) => {
 ---
 
 {sides.length === 2 && (
-  <section class="card" aria-labelledby="h-moved">
-    {sides.map(({ abbr }, i) => <span class:list={["edge", i ? "home" : "away"]} style={paint[abbr]} aria-hidden="true" />)}
-    <h2 id="h-moved">How the ratings moved</h2>
-    <div class="cols">
-    {sides.map(({ abbr, row, walk: w }, i) => (
-      <div class:list={["side", i ? "home" : "away"]} style={paint[abbr]}>
-        <p class="head">
-          <b>{team(season, abbr).short}</b>
-          <span class="num chg">{signed(row.change)}</span>
-        </p>
-        <Walk walk={w} id={`walk-${abbr}`} />
-      </div>
-    ))}
+  <Panel
+    variant="bilateral"
+    headingId="h-moved"
+    edges={{ away: paint[game.away], home: paint[game.home] }}
+  >
+    <div class="ds-bilateral-bar">
+      <p class="ds-bilateral-side" data-side="away">
+        <b>{team(season, sides[0].abbr).short}</b>
+        <span class="ds-num ds-strong">{signed(sides[0].row.change)}</span>
+      </p>
+      <Heading as="h2" scale="heading" id="h-moved">How the ratings moved</Heading>
+      <p class="ds-bilateral-side" data-side="home">
+        <b>{team(season, sides[1].abbr).short}</b>
+        <span class="ds-num ds-strong">{signed(sides[1].row.change)}</span>
+      </p>
     </div>
-  </section>
+    <div class="ds-bilateral">
+      {sides.map(({ abbr, row, walk: w }, i) => (
+        <div class="ds-bilateral-col" data-side={i ? "home" : "away"}>
+          <p class="ds-bilateral-head">
+            <b>{team(season, abbr).short}</b>
+            <span class="ds-num ds-strong">{signed(row.change)}</span>
+          </p>
+          <Walk walk={w} id={`walk-${abbr}`} mirror={i === 1} />
+        </div>
+      ))}
+    </div>
+  </Panel>
 )}
-
-<style>
-  .card { position: relative; overflow: hidden; padding: var(--card-pad) calc(var(--card-pad) + 4px); background: var(--surface); border: var(--panel-edge); border-radius: var(--radius-card); }
-  .edge { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--tint); }
-  .edge.away { left: 0; }
-  .edge.home { right: 0; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 32px; }
-  h2 { font-size: 20px; line-height: 28px; font-weight: 700; text-align: center; margin-bottom: 16px; }
-  .side { position: relative; min-width: 0; }
-  .head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border); font-size: 20px; line-height: 28px; color: var(--muted); }
-  .head b { color: var(--text); font-weight: 600; }
-  .num { font-variant-numeric: tabular-nums; }
-  .chg { margin-left: auto; color: var(--text); font-weight: 600; }
-  @media (max-width: 1023px) {
-    .card { padding: var(--card-pad); }
-    .edge { display: none; }
-    h2 { text-align: left; }
-    .head b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: var(--tint); vertical-align: middle; }
-  }
-  /* A phone's card titles read as every other card's (Panel.astro). */
-  @media (max-width: 640px) {
-    h2 { font-size: var(--fs-card); line-height: 24px; font-weight: 600; }
-    .head { font-size: 18px; line-height: 24px; }
-  }
-  @media (min-width: 1024px) {
-    .cols { --half: 28px; position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(2 * var(--half)); }
-    /* The rule runs the full height, between the two changes in the headings and on through the walks; the headings'
-       underlines reach into the gap and meet as one line across it. */
-    .cols::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--border); }
-    .away .head { margin-right: calc(-1 * var(--half)); padding-right: var(--half); }
-    .home .head { margin-left: calc(-1 * var(--half)); padding-left: var(--half); }
-    .home .head { flex-direction: row-reverse; }
-    .home .chg { margin-left: 0; margin-right: auto; }
-    /* Queried against each walk's own width, past the 600px at which Walk.astro stacks a walk as on a phone. */
-    @container (min-width: 601px) {
-      /* The away team's walk is mirrored: its chart on the outside, its labels by the rule. */
-      /* Each chart runs to the card's padding on its outer side; a bar that ends there puts its figure inside it. */
-      .away :global(.walk) { --in-l: 0px; }
-      .home :global(.walk) { --in-r: 0px; }
-      .away :global(.bar.down.at-lo .fig) { right: auto; left: 100%; margin: 0 0 0 6px; }
-      .home :global(.bar.up.at-hi .fig) { left: auto; right: 100%; margin: 0 6px 0 0; }
-      .away :global(.step) { grid-template-columns: minmax(0, 1fr) var(--lw); }
-      .away :global(.s-label) { grid-column: 2; text-align: right; }
-      .away :global(.s-chart) { grid-column: 1; }
-      .away :global(.s-name) { justify-content: flex-end; }
-      .away :global(.gridlines) { left: 0; right: calc(var(--lw) + var(--cg)); }
-    }
-  }
-</style>

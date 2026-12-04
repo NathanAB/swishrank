@@ -1,0 +1,23 @@
+---
+// Sub-section header inside a Panel (e.g. Upcoming / Results, Seed odds, Playoff path).
+interface Props {
+  /** Section heading text. */
+  title: string;
+  /** Optional heading id. */
+  id?: string;
+  /** Optional muted metadata right of the title. */
+  meta?: string;
+  /** Show bottom divider rule. */
+  ruled?: boolean;
+  /** Heading tag level. */
+  as?: "h2" | "h3";
+}
+
+const { title, id, meta, ruled = true, as: Tag = "h2" } = Astro.props;
+---
+
+<div class="ds-section-head" data-ruled={ruled ? "true" : "false"}>
+  <Tag id={id} class="ds-heading" data-scale="heading">{title}</Tag>
+  {meta && <span class="ds-panel-meta ds-num">{meta}</span>}
+  {Astro.slots.has("aside") && <slot name="aside" />}
+</div>

@@ -1,7 +1,10 @@
 ---
 // Every season, newest first, one row each with the team on top at its end (or now, for the season in
 // progress); each row links to that season's home. It is also where the season menu leads without script.
-import Panel from "../components/Panel.astro";
+import DataTable from "../design-system/components/DataTable.astro";
+import Panel from "../design-system/components/Panel.astro";
+import Container from "../design-system/primitives/Container.astro";
+import VisuallyHidden from "../design-system/primitives/VisuallyHidden.astro";
 import Base from "../layouts/Base.astro";
 import { rating } from "../lib/format.ts";
 import { href } from "../lib/routes.ts";
@@ -19,46 +22,28 @@ const rows = allSeasons().map((s) => {
   route={{ kind: "seasons" }}
   ownHeading
 >
-  <Panel level={1} class="seasons" title="Seasons">
-    <table class="ruled">
-      <thead>
-        <tr>
-          <th scope="col">Season</th>
-          <th scope="col">Top-rated team</th>
-          <th scope="col" class="num">Rating</th>
-          <th scope="col"><span class="sr">Status</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ s, top }) => (
+  <Container size="narrow">
+    <Panel level={1} title="Seasons">
+      <DataTable hover rowLink>
+        <thead>
           <tr>
-            <td><a class="go" href={href({ kind: "home", season: s })}>{s.label}</a></td>
-            <td class="team">{top?.name ?? "No games yet"}</td>
-            <td class="num rt">{top?.rating}</td>
-            <td class="state">{s.current && "In progress"}</td>
+            <th scope="col">Season</th>
+            <th scope="col"><span class="ds-hide-sm">Top-rated team</span><span class="ds-only-sm">Top team</span></th>
+            <th scope="col" class="ds-cell-r">Rating</th>
+            <th scope="col" class="ds-cell-r"><VisuallyHidden>Status</VisuallyHidden></th>
           </tr>
-        ))}
-      </tbody>
-    </table>
-  </Panel>
+        </thead>
+        <tbody>
+          {rows.map(({ s, top }) => (
+            <tr>
+              <td><a class="ds-row-anchor ds-num" href={href({ kind: "home", season: s })}>{s.label}</a></td>
+              <td class="ds-strong">{top?.name ?? "No games yet"}</td>
+              <td class="ds-cell-r ds-num ds-strong">{top?.rating}</td>
+              <td class="ds-cell-r ds-muted">{s.current && "In progress"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </Panel>
+  </Container>
 </Base>
-
-<style>
-  .seasons { max-width: 760px; }
-  th { height: 32px; padding: 0 12px 0 0; font-size: var(--fs-small); }
-  td { height: 40px; padding: 0 12px 0 0; }
-  th:last-child, td:last-child { padding-right: 0; }
-  .num { text-align: right; }
-  th:first-child { width: 120px; }
-  .team { color: var(--text); }
-  .rt { color: var(--text); font-weight: 600; }
-  .state { width: 100%; padding-left: 16px; text-align: right; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-  tbody tr { position: relative; }
-  .go { color: var(--text); font-weight: 500; }
-  .go::before { content: ""; position: absolute; inset: 0; }
-  tr:hover .go { text-decoration: underline; text-underline-offset: 3px; }
-  .go:focus-visible { outline: none; }
-  tr:has(.go:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
-</style>

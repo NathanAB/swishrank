@@ -1,6 +1,7 @@
 // Every move of a team's shown rating split into its parts, so each row adds up exactly to the change shown.
 // Mirrors compute() in elo.ts day by day, with each player's on-court part held where his last game left it until the
 // day's last step, the on-court update, brings it up to the day (fitSeasonSteps).
+import { cached } from "./dev-cache.ts";
 import { ELO_PER_SIGMA, PARAMS, START, addDays, counted, dayKey, expected, fitSeasonSteps, gapValue, playerPart, restValue, seasonRule, shownChange, shownLineups, type Abbr, type Fit } from "./elo.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -114,7 +115,10 @@ const ledgers = new Map<string, LedgerRow[]>();
 export function ledger(season: SeasonView, abbr: Abbr): LedgerRow[] {
   const key = `${season.id} ${abbr}`;
   let rows = ledgers.get(key);
-  if (!rows) ledgers.set(key, (rows = season.end === null ? teamLedger(season, abbr) : finishedLedger(season, abbr)));
+  if (!rows) {
+    rows = cached(`ledger-${season.id}-${abbr}`, () => (season.end === null ? teamLedger(season, abbr) : finishedLedger(season, abbr)));
+    ledgers.set(key, rows);
+  }
   return rows;
 }
 

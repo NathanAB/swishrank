@@ -1,0 +1,38 @@
+---
+// Unified sortable column header button with one consistent ▾/▴ accent indicator site-wide.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"button">, "class" | "style" | "type"> {
+  /** Column header text (optional if provided via default slot). */
+  label?: string;
+  /** Optional shorter label on narrow mobile screens. */
+  narrowLabel?: string;
+  /** Sort key value passed on the data-* attribute when using sortKey/sortAttr props. */
+  sortKey?: string;
+  /** Data attribute name read by the table's sort script (defaults to "data-sort"). */
+  sortAttr?: "data-sort" | "data-dsort" | "data-psort";
+  /** Initial sort direction, if this column is the default sort. */
+  dir?: "ascending" | "descending";
+  /** Alias for `dir` for ergonomic slot usage. */
+  sort?: "ascending" | "descending";
+}
+
+const { label, narrowLabel, sortKey, sortAttr = "data-sort", dir, sort, ...rest } = Astro.props;
+const attrs: Record<string, unknown> = { ...rest };
+if (sortKey !== undefined) attrs[sortAttr] = sortKey;
+const initialDir = dir ?? sort;
+if (initialDir !== undefined) attrs["aria-sort"] = initialDir;
+---
+
+<button type="button" class="ds-sort-btn" {...attrs}>
+  {narrowLabel ? (
+    <>
+      <span class="ds-odds-wide">{label}</span>
+      <span class="ds-odds-narrow">{narrowLabel}</span>
+    </>
+  ) : label ? (
+    label
+  ) : (
+    <slot />
+  )}
+</button>

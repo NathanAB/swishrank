@@ -1,0 +1,2274 @@
+{
+  "$generated": "Run `npm run ds:build` after editing tokens.json or src/design-system/**/*.astro.",
+  "rules": [
+    "Zero <style> blocks in any .astro file anywhere in src/.",
+    "Zero CSS files outside src/design-system/styles/.",
+    "Zero raw <button>, <input>, <select>, <textarea>, <table>, <dialog>, <details>, <hr> outside src/design-system/.",
+    "Zero hardcoded colors (#hex, rgb, hsl, oklch) anywhere outside tokens.json and src/lib/tint.ts.",
+    "Zero ad-hoc style= attributes outside src/design-system/.",
+    "Only canonical breakpoints: 640px (sm) and 1024px (md).",
+    "Never wrap text with max-width: Nch, text-wrap: balance/pretty, or manual <br>."
+  ],
+  "breakpoints": {
+    "sm": "640px",
+    "md": "1024px"
+  },
+  "tokens": {
+    "semantic.color.bg.chrome": {
+      "cssVar": "--bg-chrome",
+      "value": "#040405",
+      "type": "color",
+      "description": "Pitch black top header bar"
+    },
+    "semantic.color.bg.ground": {
+      "cssVar": "--bg-ground",
+      "value": "#0d0d10",
+      "type": "color",
+      "description": "Page canvas ground"
+    },
+    "semantic.color.bg.surface": {
+      "cssVar": "--bg-surface",
+      "value": "#141418",
+      "type": "color",
+      "description": "Primary card / panel surface"
+    },
+    "semantic.color.bg.inset": {
+      "cssVar": "--bg-inset",
+      "value": "#1a1a1f",
+      "type": "color",
+      "description": "Nested tile, control track, code block"
+    },
+    "semantic.color.bg.elevated": {
+      "cssVar": "--bg-elevated",
+      "value": "#23232a",
+      "type": "color",
+      "description": "Active pill, popover, floating tooltip"
+    },
+    "semantic.color.bg.hover": {
+      "cssVar": "--bg-hover",
+      "value": "#2c2c34",
+      "type": "color",
+      "description": "Interactive hover fill"
+    },
+    "semantic.color.bg.backdrop": {
+      "cssVar": "--bg-backdrop",
+      "value": "rgb(0 0 0 / 0.78)",
+      "type": "color",
+      "description": "Dialog backdrop overlay"
+    },
+    "semantic.color.text.primary": {
+      "cssVar": "--text-primary",
+      "value": "#fafafa",
+      "type": "color",
+      "description": "Primary headlines, figures, active labels"
+    },
+    "semantic.color.text.secondary": {
+      "cssVar": "--text-secondary",
+      "value": "#d4d4d8",
+      "type": "color",
+      "description": "Secondary readable copy"
+    },
+    "semantic.color.text.muted": {
+      "cssVar": "--text-muted",
+      "value": "#8e8e98",
+      "type": "color",
+      "description": "Labels, dates, secondary figures"
+    },
+    "semantic.color.text.inverse": {
+      "cssVar": "--text-inverse",
+      "value": "#0d0d10",
+      "type": "color",
+      "description": "Ink on accent solid fills"
+    },
+    "semantic.color.border.subtle": {
+      "cssVar": "--border-subtle",
+      "value": "#24242b",
+      "type": "color",
+      "description": "Table row hairlines and internal dividers"
+    },
+    "semantic.color.border.default": {
+      "cssVar": "--border-default",
+      "value": "#303039",
+      "type": "color",
+      "description": "Card borders and section headers"
+    },
+    "semantic.color.border.strong": {
+      "cssVar": "--border-strong",
+      "value": "#44444f",
+      "type": "color",
+      "description": "Interactive hover borders and cut lines"
+    },
+    "semantic.color.border.specular": {
+      "cssVar": "--border-specular",
+      "value": "rgb(255 255 255 / 0.04)",
+      "type": "color",
+      "description": "Top-edge architectural hairline highlight"
+    },
+    "semantic.color.accent.default": {
+      "cssVar": "--accent-default",
+      "value": "#ff5c1a",
+      "type": "color",
+      "description": "Brand accent: active indicator, focus ring, primary CTA, upsets"
+    },
+    "semantic.color.accent.hover": {
+      "cssVar": "--accent-hover",
+      "value": "#ff7c45",
+      "type": "color",
+      "description": "Hover state for accent links and buttons"
+    },
+    "semantic.color.accent.pressed": {
+      "cssVar": "--accent-pressed",
+      "value": "#e04a0f",
+      "type": "color",
+      "description": "Active/pressed accent CTA"
+    },
+    "semantic.color.status.positive": {
+      "cssVar": "--status-positive",
+      "value": "#ff631a",
+      "type": "color",
+      "description": "Rating rise, probable play status, easier schedule"
+    },
+    "semantic.color.status.negative": {
+      "cssVar": "--status-negative",
+      "value": "#73849e",
+      "type": "color",
+      "description": "Rating drop, harder schedule"
+    },
+    "semantic.color.status.warning": {
+      "cssVar": "--status-warning",
+      "value": "#ececf0",
+      "type": "color",
+      "description": "Questionable injury status / active watch"
+    },
+    "semantic.color.status.danger": {
+      "cssVar": "--status-danger",
+      "value": "#8a9bb5",
+      "type": "color",
+      "description": "Out or doubtful injury status (cool slate)"
+    },
+    "semantic.color.viz.grid": {
+      "cssVar": "--viz-grid",
+      "value": "#222228",
+      "type": "color",
+      "description": "Chart gridlines"
+    },
+    "semantic.color.viz.axis": {
+      "cssVar": "--viz-axis",
+      "value": "#44444f",
+      "type": "color",
+      "description": "Chart axis spines"
+    },
+    "semantic.color.viz.lineMuted": {
+      "cssVar": "--viz-line-muted",
+      "value": "#686873",
+      "type": "color",
+      "description": "Inactive / background chart lines"
+    },
+    "semantic.color.viz.barMuted": {
+      "cssVar": "--viz-bar-muted",
+      "value": "#686873",
+      "type": "color",
+      "description": "Neutral comparison bar fill"
+    },
+    "semantic.color.viz.title": {
+      "cssVar": "--viz-title",
+      "value": "#fafafa",
+      "type": "color",
+      "description": "Ordinal playoff odds — Win NBA title"
+    },
+    "semantic.color.viz.top6": {
+      "cssVar": "--viz-top6",
+      "value": "#ff5c1a",
+      "type": "color",
+      "description": "Ordinal playoff odds — Top 6 seed"
+    },
+    "semantic.color.viz.playin": {
+      "cssVar": "--viz-playin",
+      "value": "#ff9c6e",
+      "type": "color",
+      "description": "Ordinal playoff odds — Play-in (7–10)"
+    },
+    "semantic.color.viz.lottery": {
+      "cssVar": "--viz-lottery",
+      "value": "#2e313a",
+      "type": "color",
+      "description": "Ordinal playoff odds — Miss play-in / Lottery"
+    },
+    "semantic.color.viz.heatBase": {
+      "cssVar": "--viz-heat-base",
+      "value": "#17171c",
+      "type": "color",
+      "description": "Heatmap base blend tone"
+    },
+    "semantic.color.viz.heatNeutral": {
+      "cssVar": "--viz-heat-neutral",
+      "value": "#292931",
+      "type": "color",
+      "description": "Heatmap near-zero player value"
+    },
+    "semantic.color.viz.heatOut": {
+      "cssVar": "--viz-heat-out",
+      "value": "#1f1f25",
+      "type": "color",
+      "description": "Heatmap long-term injured player stripe"
+    },
+    "semantic.color.viz.series1": {
+      "cssVar": "--viz-series1",
+      "value": "#ff5c1a",
+      "type": "color",
+      "description": "Multi-player comparison series 1"
+    },
+    "semantic.color.viz.series2": {
+      "cssVar": "--viz-series2",
+      "value": "#4da3ff",
+      "type": "color",
+      "description": "Multi-player comparison series 2"
+    },
+    "semantic.color.viz.series3": {
+      "cssVar": "--viz-series3",
+      "value": "#34d399",
+      "type": "color",
+      "description": "Multi-player comparison series 3"
+    },
+    "semantic.color.viz.series4": {
+      "cssVar": "--viz-series4",
+      "value": "#f472b6",
+      "type": "color",
+      "description": "Multi-player comparison series 4"
+    },
+    "semantic.font.display": {
+      "cssVar": "--font-display",
+      "value": "var(--font-space-grotesk), system-ui, -apple-system, sans-serif",
+      "type": "fontFamily"
+    },
+    "semantic.font.body": {
+      "cssVar": "--font-body",
+      "value": "var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif",
+      "type": "fontFamily"
+    },
+    "semantic.font.mono": {
+      "cssVar": "--font-mono",
+      "value": "var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      "type": "fontFamily"
+    },
+    "semantic.type.display": {
+      "cssVar": "--type-display",
+      "value": "60px",
+      "type": "dimension",
+      "mobile": "36px"
+    },
+    "semantic.type.displayLh": {
+      "cssVar": "--type-display-lh",
+      "value": "64px",
+      "type": "dimension",
+      "mobile": "40px"
+    },
+    "semantic.type.hero": {
+      "cssVar": "--type-hero",
+      "value": "44px",
+      "type": "dimension",
+      "mobile": "30px"
+    },
+    "semantic.type.heroLh": {
+      "cssVar": "--type-hero-lh",
+      "value": "48px",
+      "type": "dimension",
+      "mobile": "34px"
+    },
+    "semantic.type.title": {
+      "cssVar": "--type-title",
+      "value": "30px",
+      "type": "dimension",
+      "mobile": "24px"
+    },
+    "semantic.type.titleLh": {
+      "cssVar": "--type-title-lh",
+      "value": "36px",
+      "type": "dimension",
+      "mobile": "30px"
+    },
+    "semantic.type.brand": {
+      "cssVar": "--type-brand",
+      "value": "26px",
+      "type": "dimension",
+      "mobile": "22px"
+    },
+    "semantic.type.stat": {
+      "cssVar": "--type-stat",
+      "value": "34px",
+      "type": "dimension",
+      "mobile": "26px"
+    },
+    "semantic.type.statLh": {
+      "cssVar": "--type-stat-lh",
+      "value": "38px",
+      "type": "dimension",
+      "mobile": "30px"
+    },
+    "semantic.type.heading": {
+      "cssVar": "--type-heading",
+      "value": "22px",
+      "type": "dimension"
+    },
+    "semantic.type.headingLh": {
+      "cssVar": "--type-heading-lh",
+      "value": "28px",
+      "type": "dimension"
+    },
+    "semantic.type.body": {
+      "cssVar": "--type-body",
+      "value": "18px",
+      "type": "dimension"
+    },
+    "semantic.type.bodyLh": {
+      "cssVar": "--type-body-lh",
+      "value": "26px",
+      "type": "dimension"
+    },
+    "semantic.type.caption": {
+      "cssVar": "--type-caption",
+      "value": "16px",
+      "type": "dimension"
+    },
+    "semantic.type.captionLh": {
+      "cssVar": "--type-caption-lh",
+      "value": "24px",
+      "type": "dimension"
+    },
+    "semantic.type.micro": {
+      "cssVar": "--type-micro",
+      "value": "14px",
+      "type": "dimension"
+    },
+    "semantic.type.microLh": {
+      "cssVar": "--type-micro-lh",
+      "value": "20px",
+      "type": "dimension"
+    },
+    "semantic.space.0": {
+      "cssVar": "--space-0",
+      "value": "0px",
+      "type": "dimension"
+    },
+    "semantic.space.1": {
+      "cssVar": "--space-1",
+      "value": "4px",
+      "type": "dimension"
+    },
+    "semantic.space.2": {
+      "cssVar": "--space-2",
+      "value": "8px",
+      "type": "dimension"
+    },
+    "semantic.space.3": {
+      "cssVar": "--space-3",
+      "value": "12px",
+      "type": "dimension"
+    },
+    "semantic.space.4": {
+      "cssVar": "--space-4",
+      "value": "16px",
+      "type": "dimension"
+    },
+    "semantic.space.5": {
+      "cssVar": "--space-5",
+      "value": "20px",
+      "type": "dimension"
+    },
+    "semantic.space.6": {
+      "cssVar": "--space-6",
+      "value": "24px",
+      "type": "dimension"
+    },
+    "semantic.space.8": {
+      "cssVar": "--space-8",
+      "value": "32px",
+      "type": "dimension"
+    },
+    "semantic.space.10": {
+      "cssVar": "--space-10",
+      "value": "40px",
+      "type": "dimension"
+    },
+    "semantic.space.12": {
+      "cssVar": "--space-12",
+      "value": "48px",
+      "type": "dimension"
+    },
+    "semantic.space.14": {
+      "cssVar": "--space-14",
+      "value": "56px",
+      "type": "dimension"
+    },
+    "semantic.layout.col": {
+      "cssVar": "--layout-col",
+      "value": "1360px",
+      "type": "dimension",
+      "description": "Max content column width"
+    },
+    "semantic.layout.gutter": {
+      "cssVar": "--layout-gutter",
+      "value": "clamp(20px, 2vw + 8px, 44px)",
+      "type": "dimension",
+      "mobile": "16px"
+    },
+    "semantic.layout.sectionGap": {
+      "cssVar": "--layout-section-gap",
+      "value": "24px",
+      "type": "dimension",
+      "mobile": "16px"
+    },
+    "semantic.layout.cardPad": {
+      "cssVar": "--layout-card-pad",
+      "value": "clamp(20px, 1.2vw + 8px, 28px)",
+      "type": "dimension",
+      "mobile": "16px"
+    },
+    "semantic.layout.barHeight": {
+      "cssVar": "--layout-bar-height",
+      "value": "64px",
+      "type": "dimension"
+    },
+    "semantic.radius.none": {
+      "cssVar": "--radius-none",
+      "value": "0px",
+      "type": "dimension"
+    },
+    "semantic.radius.xs": {
+      "cssVar": "--radius-xs",
+      "value": "2px",
+      "type": "dimension"
+    },
+    "semantic.radius.sm": {
+      "cssVar": "--radius-sm",
+      "value": "4px",
+      "type": "dimension"
+    },
+    "semantic.radius.md": {
+      "cssVar": "--radius-md",
+      "value": "6px",
+      "type": "dimension"
+    },
+    "semantic.radius.lg": {
+      "cssVar": "--radius-lg",
+      "value": "10px",
+      "type": "dimension"
+    },
+    "semantic.radius.full": {
+      "cssVar": "--radius-full",
+      "value": "9999px",
+      "type": "dimension"
+    },
+    "semantic.motion.fast": {
+      "cssVar": "--motion-fast",
+      "value": "100ms",
+      "type": "duration"
+    },
+    "semantic.motion.base": {
+      "cssVar": "--motion-base",
+      "value": "150ms",
+      "type": "duration"
+    },
+    "semantic.motion.slow": {
+      "cssVar": "--motion-slow",
+      "value": "240ms",
+      "type": "duration"
+    },
+    "semantic.motion.reveal": {
+      "cssVar": "--motion-reveal",
+      "value": "700ms",
+      "type": "duration"
+    },
+    "semantic.motion.ease": {
+      "cssVar": "--motion-ease",
+      "value": "cubic-bezier(0.2, 0, 0, 1)",
+      "type": "cubicBezier"
+    },
+    "semantic.motion.easeOut": {
+      "cssVar": "--motion-ease-out",
+      "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "type": "cubicBezier"
+    },
+    "semantic.shadow.panel": {
+      "cssVar": "--shadow-panel",
+      "value": "inset 0 1px 0 rgb(255 255 255 / 0.04)",
+      "type": "shadow"
+    },
+    "semantic.shadow.popover": {
+      "cssVar": "--shadow-popover",
+      "value": "0 12px 32px rgb(0 0 0 / 0.65)",
+      "type": "shadow"
+    },
+    "semantic.z.below": {
+      "cssVar": "--z-below",
+      "value": "-1",
+      "type": "number"
+    },
+    "semantic.z.base": {
+      "cssVar": "--z-base",
+      "value": "1",
+      "type": "number"
+    },
+    "semantic.z.sticky": {
+      "cssVar": "--z-sticky",
+      "value": "2",
+      "type": "number"
+    },
+    "semantic.z.tooltip": {
+      "cssVar": "--z-tooltip",
+      "value": "10",
+      "type": "number"
+    },
+    "semantic.z.popover": {
+      "cssVar": "--z-popover",
+      "value": "20",
+      "type": "number"
+    },
+    "semantic.z.modal": {
+      "cssVar": "--z-modal",
+      "value": "30",
+      "type": "number"
+    },
+    "component.control.height": {
+      "cssVar": "--ds-control-height",
+      "value": "38px",
+      "type": "dimension",
+      "mobile": "44px"
+    },
+    "component.control.radius": {
+      "cssVar": "--ds-control-radius",
+      "value": "6px",
+      "type": "dimension"
+    },
+    "component.control.track": {
+      "cssVar": "--ds-control-track",
+      "value": "#1a1a1f",
+      "type": "color"
+    },
+    "component.control.pill": {
+      "cssVar": "--ds-control-pill",
+      "value": "#23232a",
+      "type": "color"
+    },
+    "component.control.thumb": {
+      "cssVar": "--ds-control-thumb",
+      "value": "20px",
+      "type": "dimension"
+    },
+    "component.panel.radius": {
+      "cssVar": "--ds-panel-radius",
+      "value": "10px",
+      "type": "dimension"
+    },
+    "component.panel.border": {
+      "cssVar": "--ds-panel-border",
+      "value": "1px solid #303039",
+      "type": "border"
+    },
+    "component.chart.tintMix": {
+      "cssVar": "--ds-chart-tint-mix",
+      "value": "54%",
+      "type": "percentage"
+    },
+    "component.chart.lineDash": {
+      "cssVar": "--ds-chart-line-dash",
+      "value": "1 3.5",
+      "type": "string"
+    },
+    "component.chart.lineFaded": {
+      "cssVar": "--ds-chart-line-faded",
+      "value": "0.52",
+      "type": "number"
+    },
+    "component.chart.lineDim": {
+      "cssVar": "--ds-chart-line-dim",
+      "value": "0.35",
+      "type": "number"
+    }
+  },
+  "components": [
+    {
+      "name": "Cluster",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Cluster.astro",
+      "description": "Horizontal wrapping or single-row group for controls, chips, badges, or metadata items.",
+      "props": [
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "\"1\" | \"2\" | \"3\" | \"4\" | \"6\"",
+          "description": "Gap between items."
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "\"start\" | \"center\" | \"baseline\" | \"end\"",
+          "description": "Cross-axis alignment."
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "\"start\" | \"between\" | \"end\" | \"center\"",
+          "description": "Main-axis distribution."
+        },
+        {
+          "name": "nowrap",
+          "optional": true,
+          "type": "boolean",
+          "description": "Prevent wrapping onto multiple rows."
+        },
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"div\" | \"p\" | \"nav\" | \"span\"",
+          "description": "Underlying semantic element."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "CodeBlock",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/CodeBlock.astro",
+      "description": "Monospace preformatted code snippet block.",
+      "props": [
+        {
+          "name": "code",
+          "optional": false,
+          "type": "string",
+          "description": "Raw code text to display."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Container",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Container.astro",
+      "description": "Width-bounded container (full column or narrow reading/index column).",
+      "props": [
+        {
+          "name": "size",
+          "optional": true,
+          "type": "\"full\" | \"narrow\"",
+          "description": "Width preset."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Grid",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Grid.astro",
+      "description": "Responsive equal-column or auto-fill tile/card grid. Collapses on canonical 1024px/640px breakpoints.",
+      "props": [
+        {
+          "name": "cols",
+          "optional": false,
+          "type": "\"2\" | \"3\" | \"4\" | \"tiles\" | \"cards\"",
+          "description": "Column preset: fixed count (2, 3, 4) or responsive tile/card autofill."
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "\"2\" | \"3\" | \"4\" | \"section\"",
+          "description": "Grid gap token."
+        },
+        {
+          "name": "collapse",
+          "optional": true,
+          "type": "\"md\" | \"sm\"",
+          "description": "Optional earlier collapse breakpoint for 2-column grids."
+        },
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"div\" | \"ul\" | \"ol\"",
+          "description": "Semantic container element."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Heading",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Heading.astro",
+      "description": "Semantic heading primitive bound strictly to the design system display/heading type scale.",
+      "props": [
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"h1\" | \"h2\" | \"h3\" | \"p\"",
+          "description": "HTML element rendered."
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "\"display\" | \"hero\" | \"title\" | \"heading\" | \"sub\"",
+          "description": "Visual type scale role."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Link",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Link.astro",
+      "description": "Canonical link component: one consistent underline & hover grammar site-wide.",
+      "props": [
+        {
+          "name": "href",
+          "optional": false,
+          "type": "string",
+          "description": "Destination URL."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "\"default\" | \"accent\" | \"muted\" | \"subtle\"",
+          "description": "Link visual role: default underlined ink, accent CTA, muted meta link, or subtle hover-underline."
+        },
+        {
+          "name": "tabular",
+          "optional": true,
+          "type": "boolean",
+          "description": "Enforce tabular numerals."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Note",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Note.astro",
+      "description": "Quiet caption/fine-print note placed under a table, chart, or card body.",
+      "props": [
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"p\" | \"div\"",
+          "description": "Underlying element."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Split",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Split.astro",
+      "description": "Asymmetric two-column layout (sidebar + main, 2:1, equal, or side-by-side game columns) collapsing at 1024px.",
+      "props": [
+        {
+          "name": "ratio",
+          "optional": false,
+          "type": "\"sidebar-left\" | \"sidebar-right\" | \"two-one\" | \"equal\" | \"games\"",
+          "description": "Column ratio preset."
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "\"start\" | \"stretch\"",
+          "description": "Vertical alignment of split columns (default: start)."
+        },
+        {
+          "name": "solo",
+          "optional": true,
+          "type": "boolean",
+          "description": "Collapse to a single full-width column when secondary content is absent."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Stack",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Stack.astro",
+      "description": "Vertical layout rhythm container. Never write margin-top/gap rules in pages; compose with Stack.",
+      "props": [
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "\"0\" | \"1\" | \"2\" | \"3\" | \"4\" | \"5\" | \"6\" | \"section\"",
+          "description": "Spacing token between children."
+        },
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"div\" | \"section\" | \"ol\" | \"ul\"",
+          "description": "Underlying semantic HTML tag."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Text",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/Text.astro",
+      "description": "Semantic text primitive for body copy, captions, metadata, and status-colored values.",
+      "props": [
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"p\" | \"span\" | \"div\" | \"strong\" | \"em\"",
+          "description": "HTML tag rendered."
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "\"body\" | \"caption\" | \"micro\"",
+          "description": "Typography scale token."
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "\"primary\" | \"secondary\" | \"muted\" | \"accent\" | \"positive\" | \"negative\" | \"warning\" | \"danger\"",
+          "description": "Semantic ink tone."
+        },
+        {
+          "name": "weight",
+          "optional": true,
+          "type": "\"regular\" | \"medium\" | \"semibold\" | \"bold\"",
+          "description": "Font weight."
+        },
+        {
+          "name": "mono",
+          "optional": true,
+          "type": "boolean",
+          "description": "Use monospace font (strictly for code, endpoints, or keycaps)."
+        },
+        {
+          "name": "tabular",
+          "optional": true,
+          "type": "boolean",
+          "description": "Enforce tabular numerals."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "VisuallyHidden",
+      "tier": "primitive",
+      "importPath": "src/design-system/primitives/VisuallyHidden.astro",
+      "description": "Visually hidden text accessible to screen readers. Replaces every ad-hoc `.sr` class.",
+      "props": [
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"span\" | \"div\"",
+          "description": "Element rendered."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Badge",
+      "tier": "component",
+      "importPath": "src/design-system/components/Badge.astro",
+      "description": "Canonical status badge / pill / tag component. Replaces UpsetBadge, injury pills, and all Out tags.",
+      "props": [
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "\"neutral\" | \"accent\" | \"positive\" | \"warning\" | \"danger\"",
+          "description": "Semantic color tone."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "\"solid\" | \"subtle\" | \"outline\"",
+          "description": "Surface fill style."
+        },
+        {
+          "name": "compact",
+          "optional": true,
+          "type": "boolean",
+          "description": "Collapse label text on mobile, keeping icon only (used by upset badges in tight rows)."
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "\"bolt\"",
+          "description": "Optional built-in icon."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Button",
+      "tier": "component",
+      "importPath": "src/design-system/components/Button.astro",
+      "description": "Canonical button / action link control. Every interactive button on the site uses this component.",
+      "props": [
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "\"primary\" | \"secondary\" | \"ghost\" | \"toggle\" | \"pill\" | \"search-trigger\"",
+          "description": "Visual role: primary (accent CTA), secondary (default surface), ghost, toggle, pill, or search-trigger."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "\"md\" | \"sm\"",
+          "description": "Size preset."
+        },
+        {
+          "name": "href",
+          "optional": true,
+          "type": "string",
+          "description": "Render as an anchor link when href is supplied."
+        },
+        {
+          "name": "type",
+          "optional": true,
+          "type": "\"button\" | \"submit\" | \"reset\"",
+          "description": "Button type when rendered as <button>."
+        },
+        {
+          "name": "pressed",
+          "optional": true,
+          "type": "boolean",
+          "description": "Pressed state for variant=\"toggle\"."
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean",
+          "description": "Disabled state."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Chip",
+      "tier": "component",
+      "importPath": "src/design-system/components/Chip.astro",
+      "description": "Compact pill/chip used for player comparison selections and schedule Next-5 matchup pills.",
+      "props": [
+        {
+          "name": "href",
+          "optional": true,
+          "type": "string",
+          "description": "Optional link destination; renders as <span> when omitted."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "\"default\" | \"compact\"",
+          "description": "Size preset: default (player compare chip) or compact (schedule matchup chip)."
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "\"neutral\" | \"positive\" | \"negative\"",
+          "description": "Semantic highlight tone for compact schedule chips."
+        },
+        {
+          "name": "b2b",
+          "optional": true,
+          "type": "boolean",
+          "description": "Show corner back-to-back accent dot on compact schedule chips."
+        },
+        {
+          "name": "dotColor",
+          "optional": true,
+          "type": "string",
+          "description": "Optional leading team/series color dot (`#hex` or `var(--...)`)."
+        },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": "string",
+          "description": "Optional muted trailing meta text (e.g. rank)."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "DataTable",
+      "tier": "component",
+      "importPath": "src/design-system/components/DataTable.astro",
+      "description": "Canonical scrollable data table wrapper and styled <table>. Replaces every raw <table> and .wide wrapper.",
+      "props": [
+        {
+          "name": "density",
+          "optional": true,
+          "type": "\"default\" | \"compact\"",
+          "description": "Row vertical density."
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "boolean",
+          "description": "Highlight rows on pointer hover."
+        },
+        {
+          "name": "rowLink",
+          "optional": true,
+          "type": "boolean",
+          "description": "Enable stretched full-row anchor links (.ds-row-anchor)."
+        },
+        {
+          "name": "stackMobile",
+          "optional": true,
+          "type": "boolean",
+          "description": "Stack each row into a vertical card on mobile (<= 640px)."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Dialog",
+      "tier": "component",
+      "importPath": "src/design-system/components/Dialog.astro",
+      "description": "Canonical native <dialog> modal wrapper with unified surface, border, and backdrop scrim. When `searchInput` is passed, renders the canonical dialog search bar with close control.",
+      "props": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible dialog name."
+        },
+        {
+          "name": "searchPlaceholder",
+          "optional": true,
+          "type": "string",
+          "description": "Optional placeholder to render the canonical search header inside the dialog."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Disclosure",
+      "tier": "component",
+      "importPath": "src/design-system/components/Disclosure.astro",
+      "description": "Canonical collapsible disclosure (<details>/<summary>) with uniform +/- toggle indicator.",
+      "props": [
+        {
+          "name": "summary",
+          "optional": false,
+          "type": "string",
+          "description": "Visible summary toggle label."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "\"subtle\" | \"card\"",
+          "description": "Visual container style: subtle inline rule (inside a Panel) or standalone card."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "EmptyState",
+      "tier": "component",
+      "importPath": "src/design-system/components/EmptyState.astro",
+      "description": "Quiet empty-state message when a list, table, or chart has no data.",
+      "props": [],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Legend",
+      "tier": "component",
+      "importPath": "src/design-system/components/Legend.astro",
+      "description": "Unified horizontal swatch/color legend strip shared across charts, heatmaps, odds, and schedules.",
+      "props": [
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string",
+          "description": "Optional leading title text for the legend."
+        },
+        {
+          "name": "items",
+          "optional": false,
+          "type": "readonly LegendItem[]",
+          "description": "Legend entries."
+        },
+        {
+          "name": "decorative",
+          "optional": true,
+          "type": "boolean",
+          "description": "Hide purely visual legends from assistive tech when the underlying table/ARIA already describes it."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "PageHeader",
+      "tier": "component",
+      "importPath": "src/design-system/components/PageHeader.astro",
+      "description": "Entity hero header (team, player, league No. 1, or centered game title) resting on an optional team-tinted rule, with slots for kicker, title extras, top-right action, and headline StatStrip.",
+      "props": [
+        {
+          "name": "align",
+          "optional": true,
+          "type": "\"left\" | \"center\"",
+          "description": "Alignment mode: left (entity pages) or center (game pages)."
+        },
+        {
+          "name": "paint",
+          "optional": true,
+          "type": "string",
+          "description": "Optional CSS custom property paint string (`--tint: ...`) for the bottom accent rule."
+        }
+      ],
+      "slots": [
+        "action",
+        "default",
+        "kicker",
+        "stats"
+      ]
+    },
+    {
+      "name": "Panel",
+      "tier": "component",
+      "importPath": "src/design-system/components/Panel.astro",
+      "description": "Standard titled surface card. Supports page-header level 1, callout/outlined/bilateral variants, right-aligned header controls (aside slot), and 2:3 side-by-side split layout (side slot).",
+      "props": [
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string",
+          "description": "Card heading text. Omit only for borderless/chart-only panels that supply aria-label."
+        },
+        {
+          "name": "level",
+          "optional": true,
+          "type": "1 | 2",
+          "description": "Heading level: 1 for a page's lead card (h1), 2 (default) for every other card."
+        },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": "string",
+          "description": "Quiet metadata context beside the heading."
+        },
+        {
+          "name": "headingId",
+          "optional": true,
+          "type": "string",
+          "description": "Custom heading id for aria-labelledby; auto-derived from title when omitted."
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "\"default\" | \"plain\" | \"callout\" | \"outlined\" | \"bilateral\"",
+          "description": "Visual surface variant."
+        },
+        {
+          "name": "ruled",
+          "optional": true,
+          "type": "boolean",
+          "description": "Add a top hairline divider on plain secondary sections."
+        },
+        {
+          "name": "edges",
+          "optional": true,
+          "type": "{ away: string; home: string }",
+          "description": "Optional bilateral team edge styles (away left, home right) for variant=\"bilateral\"."
+        }
+      ],
+      "slots": [
+        "aside",
+        "default",
+        "side"
+      ]
+    },
+    {
+      "name": "SearchInput",
+      "tier": "component",
+      "importPath": "src/design-system/components/SearchInput.astro",
+      "description": "Canonical search input with leading search icon, screen-reader label, and optional autocomplete menu slot.",
+      "props": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible label for the search field."
+        },
+        {
+          "name": "hasMenu",
+          "optional": true,
+          "type": "boolean",
+          "description": "Render an autocomplete dropdown menu container below the input."
+        },
+        {
+          "name": "wrapperHidden",
+          "optional": true,
+          "type": "boolean",
+          "description": "Data attribute applied to the outer wrapper (for progressive enhancement hidden toggle)."
+        },
+        {
+          "name": "wrapperHook",
+          "optional": true,
+          "type": "string",
+          "description": "Optional data attribute name placed on wrapper (e.g. \"data-live-find\" or \"data-find\")."
+        },
+        {
+          "name": "menuHook",
+          "optional": true,
+          "type": "string",
+          "description": "Optional data attribute name placed on menu element (e.g. \"data-cmp-menu\")."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "SectionHeader",
+      "tier": "component",
+      "importPath": "src/design-system/components/SectionHeader.astro",
+      "description": "Sub-section header inside a Panel (e.g. Upcoming / Results, Seed odds, Playoff path).",
+      "props": [
+        {
+          "name": "title",
+          "optional": false,
+          "type": "string",
+          "description": "Section heading text."
+        },
+        {
+          "name": "id",
+          "optional": true,
+          "type": "string",
+          "description": "Optional heading id."
+        },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": "string",
+          "description": "Optional muted metadata right of the title."
+        },
+        {
+          "name": "ruled",
+          "optional": true,
+          "type": "boolean",
+          "description": "Show bottom divider rule."
+        },
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"h2\" | \"h3\"",
+          "description": "Heading tag level."
+        }
+      ],
+      "slots": [
+        "aside"
+      ]
+    },
+    {
+      "name": "Segmented",
+      "tier": "component",
+      "importPath": "src/design-system/components/Segmented.astro",
+      "description": "Segmented switch between 2–4 options: renders links (<nav>) for sibling routes or toggle buttons (role=\"group\") for in-place filtering/sorting with data-value and aria-pressed.",
+      "props": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible name for the switch (e.g. \"Conference\", \"Range\")."
+        },
+        {
+          "name": "options",
+          "optional": false,
+          "type": "readonly SegmentedLink[] | readonly SegmentedToggle[]",
+          "description": "Link options or toggle options."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Select",
+      "tier": "component",
+      "importPath": "src/design-system/components/Select.astro",
+      "description": "Canonical dropdown select control: wraps native <select> with custom centered SVG chevron.",
+      "props": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible label read by screen readers."
+        },
+        {
+          "name": "options",
+          "optional": false,
+          "type": "readonly SelectOption[]",
+          "description": "Options in display order."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Slider",
+      "tier": "component",
+      "importPath": "src/design-system/components/Slider.astro",
+      "description": "Canonical range slider used by interactive explainers (GapCurve, WinValue).",
+      "props": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible label for the range input."
+        },
+        {
+          "name": "min",
+          "optional": false,
+          "type": "number",
+          "description": "Minimum value."
+        },
+        {
+          "name": "max",
+          "optional": false,
+          "type": "number",
+          "description": "Maximum value."
+        },
+        {
+          "name": "step",
+          "optional": true,
+          "type": "number",
+          "description": "Step increment."
+        },
+        {
+          "name": "value",
+          "optional": false,
+          "type": "number",
+          "description": "Initial value."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "SortHeader",
+      "tier": "component",
+      "importPath": "src/design-system/components/SortHeader.astro",
+      "description": "Unified sortable column header button with one consistent ▾/▴ accent indicator site-wide.",
+      "props": [
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string",
+          "description": "Column header text (optional if provided via default slot)."
+        },
+        {
+          "name": "narrowLabel",
+          "optional": true,
+          "type": "string",
+          "description": "Optional shorter label on narrow mobile screens."
+        },
+        {
+          "name": "sortKey",
+          "optional": true,
+          "type": "string",
+          "description": "Sort key value passed on the data-* attribute when using sortKey/sortAttr props."
+        },
+        {
+          "name": "sortAttr",
+          "optional": true,
+          "type": "\"data-sort\" | \"data-dsort\" | \"data-psort\"",
+          "description": "Data attribute name read by the table's sort script (defaults to \"data-sort\")."
+        },
+        {
+          "name": "dir",
+          "optional": true,
+          "type": "\"ascending\" | \"descending\"",
+          "description": "Initial sort direction, if this column is the default sort."
+        },
+        {
+          "name": "sort",
+          "optional": true,
+          "type": "\"ascending\" | \"descending\"",
+          "description": "Alias for `dir` for ergonomic slot usage."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "StatStrip",
+      "tier": "component",
+      "importPath": "src/design-system/components/StatStrip.astro",
+      "description": "Canonical KPI / headline figure strip replacing all ad-hoc <dl class=\"figs\"> copies across the site.",
+      "props": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible name for the stat group."
+        },
+        {
+          "name": "items",
+          "optional": false,
+          "type": "readonly StatItem[]",
+          "description": "Ordered list of figures."
+        },
+        {
+          "name": "layout",
+          "optional": true,
+          "type": "\"inline\" | \"grid\" | \"vertical\"",
+          "description": "Layout mode: inline flex row, equal ruled grid, or vertical sidebar stack."
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "\"start\" | \"end\"",
+          "description": "Horizontal alignment for inline mode."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Tabs",
+      "tier": "component",
+      "importPath": "src/design-system/components/Tabs.astro",
+      "description": "Horizontal underline tab bar (used for GamesPage month navigation and interactive matchup selectors).",
+      "props": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible name for the tab bar."
+        },
+        {
+          "name": "items",
+          "optional": false,
+          "type": "readonly TabLink[] | readonly TabToggle[]",
+          "description": "Link tabs or button toggle tabs."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Tile",
+      "tier": "component",
+      "importPath": "src/design-system/components/Tile.astro",
+      "description": "Interactive inset game/item tile with stretched cover link and optional upset highlight.",
+      "props": [
+        {
+          "name": "href",
+          "optional": true,
+          "type": "string",
+          "description": "Destination URL for the full-tile stretched cover link."
+        },
+        {
+          "name": "ariaLabel",
+          "optional": true,
+          "type": "string",
+          "description": "Accessible label for the cover link."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "\"default\" | \"spacious\"",
+          "description": "Padding size preset."
+        },
+        {
+          "name": "upset",
+          "optional": true,
+          "type": "boolean",
+          "description": "Highlight tile as an upset win."
+        },
+        {
+          "name": "as",
+          "optional": true,
+          "type": "\"li\" | \"div\"",
+          "description": "Render as <li> (default) or <div>."
+        }
+      ],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "Tooltip",
+      "tier": "component",
+      "importPath": "src/design-system/components/Tooltip.astro",
+      "description": "Floating readout tooltip box positioned by src/scripts/tip.ts.",
+      "props": [
+        {
+          "name": "hook",
+          "optional": true,
+          "type": "string",
+          "description": "Data attribute hook queried by the chart's script (defaults to \"data-tip\")."
+        },
+        {
+          "name": "live",
+          "optional": true,
+          "type": "\"polite\" | \"off\"",
+          "description": "Optional aria-live politeness for dynamic updates."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "CalibrationPlot",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/CalibrationPlot.astro",
+      "description": "Square SVG calibration scatter/curve plot (Model vs Vegas) with interactive cross-highlighting.",
+      "props": [
+        {
+          "name": "bands",
+          "optional": false,
+          "type": "readonly Band[]",
+          "description": "Model calibration bands."
+        },
+        {
+          "name": "vegasBands",
+          "optional": false,
+          "type": "readonly Band[]",
+          "description": "Vegas calibration bands (empty if unavailable)."
+        },
+        {
+          "name": "ariaLabel",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible plot description."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ChanceBar",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ChanceBar.astro",
+      "description": "Two-team pre-game win probability split bar with team-tinted segments and tabular percentage labels.",
+      "props": [
+        {
+          "name": "fixture",
+          "optional": false,
+          "type": "Fixture",
+          "description": "Priced fixture with away/home lines and favorite side."
+        },
+        {
+          "name": "teams",
+          "optional": false,
+          "type": "Record<Abbr, Team>",
+          "description": "Season teams map for resolving team tint pairs."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ColorDot",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ColorDot.astro",
+      "description": "Canonical 8px team or status color indicator dot. Replaces 11 separate `.dot` CSS rules.",
+      "props": [
+        {
+          "name": "paint",
+          "optional": true,
+          "type": "string",
+          "description": "Team paint custom property string (`--tint: #...`) or raw color via paint."
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "\"positive\" | \"negative\" | \"warning\" | \"danger\" | \"accent\"",
+          "description": "Semantic status tone when not team-colored."
+        },
+        {
+          "name": "ring",
+          "optional": true,
+          "type": "boolean",
+          "description": "Add a 2px surface halo ring (used in charts and dense tables)."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "CompareChart",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/CompareChart.astro",
+      "description": "Container for the interactive multi-player SVG comparison chart hydrated by scripts/compare.ts.",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "DivergingBar",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/DivergingBar.astro",
+      "description": "Center-zero diverging bar for positive/negative changes (7-day rating moves, SOS difficulty).",
+      "props": [
+        {
+          "name": "share",
+          "optional": false,
+          "type": "number",
+          "description": "Magnitude as a fraction from 0 to 1."
+        },
+        {
+          "name": "dir",
+          "optional": false,
+          "type": "\"up\" | \"down\"",
+          "description": "Direction from the center spine."
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "\"positive\" | \"negative\" | \"neutral\"",
+          "description": "Semantic bar fill tone."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "\"default\" | \"wide\"",
+          "description": "Width preset: default (56px inline) or wide (96px primary chart column)."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ExplainGapAnswer",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ExplainGapAnswer.astro",
+      "description": "How it works, step 2 readout: favorite vs underdog win probability synced to ExplainGapCurve.",
+      "props": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string",
+          "description": "Element id referenced by ExplainGapCurve's `answer` prop."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ExplainGapCurve",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ExplainGapCurve.astro",
+      "description": "How it works, step 2: interactive logistic win-probability curve paired with Slider and ExplainGapAnswer.",
+      "props": [
+        {
+          "name": "answer",
+          "optional": false,
+          "type": "string",
+          "description": "Element id of the ExplainGapAnswer updated by this curve."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ExplainMatchup",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ExplainMatchup.astro",
+      "description": "How it works, step 5: interactive matchup arithmetic (home - away + court = gap) paired with ChanceBar.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season to draw upcoming games from."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ExplainSeasonFan",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ExplainSeasonFan.astro",
+      "description": "How it works, step 1: interactive season fan showing every team's daily rating from preseason odds.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season to draw."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ExplainWinPair",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ExplainWinPair.astro",
+      "description": "How it works, step 3: two same-margin real wins (favorite vs underdog) showing Elo gain disparity.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season to draw example games from."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ExplainWinValue",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ExplainWinValue.astro",
+      "description": "How it works, step 3 margin explorer: diminishing-returns column bars controlled by Slider.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season to choose a real example blowout margin from."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Heatmap",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/Heatmap.astro",
+      "description": "Team rotation treemap heatmap (tile area = minutes, fill = rating points or 7-day move) with accessible table disclosure.",
+      "props": [
+        {
+          "name": "players",
+          "optional": false,
+          "type": "readonly PlayerPart[]",
+          "description": "Players counted in the team's rating."
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible name for the underlying player table."
+        },
+        {
+          "name": "teamRating",
+          "optional": true,
+          "type": "number",
+          "description": "Optional team rating context."
+        },
+        {
+          "name": "linkOf",
+          "optional": false,
+          "type": "(athlete: number) => string | undefined",
+          "description": "Resolver for each player's profile URL."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "HistoryList",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/HistoryList.astro",
+      "description": "Interactive team game & rating ledger list: each row expands a Walk waterfall breakdown and links to the game page.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season context."
+        },
+        {
+          "name": "rows",
+          "optional": false,
+          "type": "LedgerRow[]",
+          "description": "Daily rating ledger rows (oldest to newest; rendered newest first)."
+        },
+        {
+          "name": "games",
+          "optional": false,
+          "type": "readonly TeamGame[]",
+          "description": "Played team games matching rows by game id."
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string",
+          "description": "Accessible label for the list."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "LeagueTable",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/LeagueTable.astro",
+      "description": "League standings table with integrated season rating chart, scale rail, and 7-day move diverging bars.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season to render."
+        },
+        {
+          "name": "conference",
+          "optional": true,
+          "type": "Conference",
+          "description": "Optional conference filter (East or West)."
+        },
+        {
+          "name": "week",
+          "optional": true,
+          "type": "Week",
+          "description": "Optional 7-day rating change window."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "LotteryMatrix",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/LotteryMatrix.astro",
+      "description": "14x14 NBA Draft Lottery pick-odds probability heat matrix.",
+      "props": [
+        {
+          "name": "matrix",
+          "optional": false,
+          "type": "readonly (readonly number[])[]"
+        },
+        {
+          "name": "seeds",
+          "optional": false,
+          "type": "readonly LotterySeed[]"
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "MatchupPricing",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/MatchupPricing.astro",
+      "description": "Center-zero rating edge tug-of-war: away advantages extend left from the center spine, home advantages extend right.",
+      "props": [
+        {
+          "name": "away",
+          "optional": false,
+          "type": "{ short: string; paint: string }",
+          "description": "Away team short name and paint string."
+        },
+        {
+          "name": "home",
+          "optional": false,
+          "type": "{ short: string; paint: string }",
+          "description": "Home team short name and paint string."
+        },
+        {
+          "name": "rows",
+          "optional": false,
+          "type": "readonly PricingRow[]",
+          "description": "Ordered factor rows ending with net edge."
+        },
+        {
+          "name": "maxBar",
+          "optional": false,
+          "type": "number",
+          "description": "Scale ceiling for bar share normalization."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "PlayerBoard",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/PlayerBoard.astro",
+      "description": "FLIP-animated Top 10 leaderboard rendered by /players/ and updated dynamically by scripts/players.ts.",
+      "props": [
+        {
+          "name": "rows",
+          "optional": false,
+          "type": "readonly BoardRow[]"
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "PlayerCareerChart",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/PlayerCareerChart.astro",
+      "description": "Individual player career/season SVG rating chart container hydrated by scripts/player.ts.",
+      "props": [
+        {
+          "name": "chart",
+          "optional": false,
+          "type": "ChartIn"
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "PlayerImpactStrip",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/PlayerImpactStrip.astro",
+      "description": "Team rating impact dot-strip for an individual player (with vs without him across all 30 teams).",
+      "props": [
+        {
+          "name": "teamName",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "teamShort",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "teamTint",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "out",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "gain",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "placeText",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "rating",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "without",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "now",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "wo",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "others",
+          "optional": false,
+          "type": "readonly number[]"
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "PlayerTimelineChart",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/PlayerTimelineChart.astro",
+      "description": "Players index interactive rating-over-time chart + No. 1 timeline strip.",
+      "props": [
+        {
+          "name": "ticksHtml",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "gridHtml",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "linesHref",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "frontHtml",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "at",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "marksHtml",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "stripHtml",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "axisHtml",
+          "optional": false,
+          "type": "string"
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "PlayerWaterfall",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/PlayerWaterfall.astro",
+      "description": "Player rating breakdown waterfall chart (minutes baseline + box + plus-minus + team results = rating).",
+      "props": [
+        {
+          "name": "zero",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "steps",
+          "optional": false,
+          "type": "readonly WaterfallStep[]"
+        },
+        {
+          "name": "total",
+          "optional": false,
+          "type": "Bar"
+        },
+        {
+          "name": "totalText",
+          "optional": false,
+          "type": "string"
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ProgressBar",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ProgressBar.astro",
+      "description": "Inline horizontal metric/progress bar (player rating, minutes, lottery odds, game score).",
+      "props": [
+        {
+          "name": "pct",
+          "optional": false,
+          "type": "number",
+          "description": "Fill percentage from 0 to 100."
+        },
+        {
+          "name": "paint",
+          "optional": true,
+          "type": "string",
+          "description": "Optional team paint (`--tint: #...`)."
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "\"tint\" | \"accent\" | \"muted\"",
+          "description": "Fill color tone when not using team paint."
+        },
+        {
+          "name": "full",
+          "optional": true,
+          "type": "boolean",
+          "description": "Expand bar to fill its container width (e.g. Playoff path rows)."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "RatingChart",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/RatingChart.astro",
+      "description": "Daily Elo rating chart across a season (whole league or focused team(s) over grey league lines).",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season data to plot."
+        },
+        {
+          "name": "teams",
+          "optional": true,
+          "type": "readonly Abbr[]",
+          "description": "Whole-league subset (defaults to all 30 teams in rating order)."
+        },
+        {
+          "name": "focus",
+          "optional": true,
+          "type": "readonly Abbr[]",
+          "description": "Focused teams drawn in full color over faded league background lines."
+        },
+        {
+          "name": "paint",
+          "optional": true,
+          "type": "Record<Abbr, string>",
+          "description": "Explicit team `--tint` overrides for focused teams."
+        },
+        {
+          "name": "mark",
+          "optional": true,
+          "type": "{ day: string; label: string }",
+          "description": "Vertical reference day mark replacing the regular-season-end mark."
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number",
+          "description": "Plot height in pixels (defaults to PLOT.h)."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "ScaleKey",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ScaleKey.astro",
+      "description": "Canonical one-line Elo scale reference key linking to How it works.",
+      "props": [],
+      "slots": [
+        "default"
+      ]
+    },
+    {
+      "name": "SeedHistogram",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/SeedHistogram.astro",
+      "description": "15-seed conference finish histogram with interactive hover readout and Top-6/Play-in/Lottery legend.",
+      "props": [
+        {
+          "name": "teamShort",
+          "optional": false,
+          "type": "string",
+          "description": "Team short name for aria-label."
+        },
+        {
+          "name": "seeds",
+          "optional": false,
+          "type": "readonly number[]",
+          "description": "15-element probability array (0..100) for conference seeds 1..15."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "StackedBar",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/StackedBar.astro",
+      "description": "Multi-segment ordinal percentage bar (OddsTable Top 6 / Play-in / Lottery breakdown).",
+      "props": [
+        {
+          "name": "segments",
+          "optional": false,
+          "type": "readonly StackedSegment[]",
+          "description": "Ordered segments summing to ~100."
+        },
+        {
+          "name": "ariaLabel",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible summary of all segments."
+        },
+        {
+          "name": "readout",
+          "optional": true,
+          "type": "string",
+          "description": "Optional serialized readout JSON for tooltip hover script."
+        },
+        {
+          "name": "seed",
+          "optional": true,
+          "type": "string",
+          "description": "Optional likeliest seed label for tooltip foot."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "TeamBlocks",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/TeamBlocks.astro",
+      "description": "Bilateral game-page hero banner: away and home team blocks sized proportionally to score or win chance.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season context."
+        },
+        {
+          "name": "view",
+          "optional": false,
+          "type": "GameView",
+          "description": "Computed game view with away/home lines and stats."
+        },
+        {
+          "name": "paint",
+          "optional": false,
+          "type": "Record<string, string>",
+          "description": "Map of team abbr to `--fill` + `--tint` paint string from gamePaint()."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "TitleRace",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/TitleRace.astro",
+      "description": "Title race multi-line chart showing each contender's daily title probability across the regular season.",
+      "props": [
+        {
+          "name": "season",
+          "optional": false,
+          "type": "SeasonView",
+          "description": "Season context."
+        },
+        {
+          "name": "history",
+          "optional": false,
+          "type": "OddsDay[]",
+          "description": "Daily title-odds history."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Walk",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/Walk.astro",
+      "description": "Waterfall breakdown of a single day's Elo rating move (game result + player rotation effects).",
+      "props": [
+        {
+          "name": "walk",
+          "optional": false,
+          "type": "Walk",
+          "description": "Computed ledger walk breakdown."
+        },
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string",
+          "description": "Unique element id."
+        },
+        {
+          "name": "mirror",
+          "optional": true,
+          "type": "boolean",
+          "description": "Mirror columns horizontally on desktop (chart toward center, labels right-aligned on outer edge)."
+        }
+      ],
+      "slots": []
+    }
+  ]
+}

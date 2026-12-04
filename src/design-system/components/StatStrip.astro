@@ -1,0 +1,57 @@
+---
+// Canonical KPI / headline figure strip replacing all ad-hoc <dl class="figs"> copies across the site.
+export interface StatItem {
+  label: string;
+  value: string;
+  /** Optional inline suffix beside the big figure (e.g. "of 412"). */
+  inline?: string;
+  /** Optional secondary line below the figure. */
+  sub?: string;
+  /** Semantic tone for the value. */
+  tone?: "default" | "positive" | "negative" | "accent";
+  /** Semantic tone for the sub-line. */
+  subTone?: "default" | "positive" | "negative";
+  /** Optional status dot tone beside the label. */
+  dotTone?: "positive" | "warning" | "danger" | "accent";
+  /** Optional tooltip title on the stat item. */
+  title?: string;
+  /** Optional data attribute hook for client-side dynamic value updates (e.g. "figure"). */
+  valueHook?: boolean;
+}
+
+interface Props {
+  /** Accessible name for the stat group. */
+  label: string;
+  /** Ordered list of figures. */
+  items: readonly StatItem[];
+  /** Layout mode: inline flex row, equal ruled grid, or vertical sidebar stack. */
+  layout?: "inline" | "grid" | "vertical";
+  /** Horizontal alignment for inline mode. */
+  align?: "start" | "end";
+}
+
+const { label, items, layout = "inline", align = "start" } = Astro.props;
+---
+
+<dl class="ds-stats" data-layout={layout} data-align={align} aria-label={label}>
+  {items.map((item) => (
+    <div class="ds-stat" title={item.title}>
+      <dt class="ds-stat-label">
+        {item.dotTone && <span class="ds-dot" data-tone={item.dotTone} aria-hidden="true" />}
+        {item.label}
+      </dt>
+      <dd
+        class="ds-stat-value"
+        data-tone={item.tone && item.tone !== "default" ? item.tone : undefined}
+        data-figure={item.valueHook ? "" : undefined}
+      >
+        {item.value}{item.inline && <span class="ds-stat-inline">{item.inline}</span>}
+      </dd>
+      {item.sub && (
+        <dd class="ds-stat-sub ds-num" data-tone={item.subTone && item.subTone !== "default" ? item.subTone : undefined}>
+          {item.sub}
+        </dd>
+      )}
+    </div>
+  ))}
+</dl>

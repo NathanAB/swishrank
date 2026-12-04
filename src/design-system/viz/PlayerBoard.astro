@@ -1,0 +1,21 @@
+---
+// FLIP-animated Top 10 leaderboard rendered by /players/ and updated dynamically by scripts/players.ts.
+export interface BoardRow {
+  id: number;
+  tint: string;
+  out: boolean;
+  row: string;
+}
+
+interface Props {
+  rows: readonly BoardRow[];
+}
+
+const { rows } = Astro.props;
+---
+
+<ol class="ds-board" data-board>
+  {rows.map((row) => (
+    <li data-p={row.id} class:list={{ out: row.out }} style={`--tint: ${row.tint}`} set:html={row.row} />
+  ))}
+</ol>

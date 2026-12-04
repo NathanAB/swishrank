@@ -106,10 +106,15 @@ test("the switch names the newest season with ratings by its label, so it is rig
   assert.equal(rangeLabel(t, "all"), "Since 2024");
 });
 
-test("a label is measured at the size global.css sets it", () => {
-  const css = readFileSync(new URL("../styles/global.css", import.meta.url), "utf8");
-  const px = (token: string) => Number(css.match(new RegExp(`--${token}: (\\d+)px;`))?.[1]);
-  assert.deepEqual(LABEL_PX, { tiny: px("fs-tiny"), small: px("fs-small") });
+test("a label is measured at the size tokens.css sets it", () => {
+  const css = readFileSync(new URL("../design-system/styles/tokens.css", import.meta.url), "utf8");
+  const defs = new Map([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const px = (token: string) => {
+    let v = defs.get(`--${token}`);
+    while (v?.startsWith("var(")) v = defs.get(v.slice(4, -1).trim());
+    return Number(v?.match(/^(\d+)px$/)?.[1]);
+  };
+  assert.deepEqual(LABEL_PX, { tiny: px("type-micro"), small: px("type-caption") });
 });
 
 test("a day's header gives the No. 1's points a game over replacement, his lead as the gap between the two shown, and his time at No. 1", () => {
@@ -123,8 +128,8 @@ test("a day's header gives the No. 1's points a game over replacement, his lead 
   assert.deepEqual(view.figures.map((fig) => fig.value), ["10", "+5", "Oct 2024", "5"]);
   assert.deepEqual(view.board.slice(0, 2).map((row) => [row.id, row.out]), [[65, false], [66, true]]);
   assert.equal(view.board.length, 10);
-  assert.match(view.board[0].row, /<a class="nm" href="\/players\/al-65\/">Al<i>Aces<\/i><\/a>/, "a player with a page is a link to it");
-  assert.match(view.board[1].row, /<span class="nm">Bo<i>Aces<\/i><em class="out">Out<\/em><\/span>/, "an out player gets the Out tag");
+  assert.match(view.board[0].row, /<a class="nm" href="\/players\/al-65\/"><span class="nm-text">Al<\/span><i>A<\/i><\/a>/, "a player with a page is a link to it");
+  assert.match(view.board[1].row, /<span class="nm"><span class="nm-text">Bo<\/span><i>A<\/i><em class="out">Out<\/em><\/span>/, "an out player gets the Out tag");
   assert.match(view.lines, /class="hl out"/, "an out player in the top five gets a dashed line");
   assert.match(view.marks, /class="dot out"/, "an out player in the top five gets a hollow dot");
 });

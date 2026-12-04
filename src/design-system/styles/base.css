@@ -1,0 +1,268 @@
+@layer base {
+  html {
+    background: var(--bg-ground);
+    color: var(--text-primary);
+  }
+
+  body {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-ground);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: var(--type-body);
+    line-height: var(--type-body-lh);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-default);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Accessible skip link: hidden off-screen until first Tab, never shifts nav geometry. */
+  .ds-skip-link {
+    position: absolute;
+    left: var(--space-4);
+    top: var(--space-2);
+    z-index: var(--z-modal);
+    padding: var(--space-2) var(--space-3);
+    background: var(--accent-default);
+    color: var(--text-inverse);
+    font-size: var(--type-caption);
+    font-weight: 600;
+    border-radius: var(--radius-md);
+    transform: translateY(-200%);
+    transition: transform var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-skip-link:focus-visible {
+    transform: translateY(0);
+    outline-color: var(--text-primary);
+  }
+
+  /* Visually hidden utility for screen readers. */
+  .ds-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Tabular numerals across figures and tables. */
+  .ds-num,
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Typography roles */
+  h1,
+  .ds-heading[data-scale="title"] {
+    font-family: var(--font-display);
+    font-size: var(--type-title);
+    line-height: var(--type-title-lh);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .ds-heading[data-scale="hero"] {
+    font-family: var(--font-display);
+    font-size: var(--type-hero);
+    line-height: var(--type-hero-lh);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .ds-heading[data-scale="display"] {
+    font-family: var(--font-display);
+    font-size: var(--type-display);
+    line-height: var(--type-display-lh);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  h2,
+  .ds-heading[data-scale="heading"] {
+    font-family: var(--font-display);
+    font-size: var(--type-heading);
+    line-height: var(--type-heading-lh);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .ds-heading[data-scale="sub"] {
+    font-family: var(--font-body);
+    font-size: var(--type-caption);
+    line-height: var(--type-caption-lh);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .ds-text[data-scale="body"] {
+    font-size: var(--type-body);
+    line-height: var(--type-body-lh);
+  }
+
+  .ds-text[data-scale="caption"] {
+    font-size: var(--type-caption);
+    line-height: var(--type-caption-lh);
+  }
+
+  .ds-text[data-scale="micro"] {
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+  }
+
+  .ds-text[data-tone="primary"] { color: var(--text-primary); }
+  .ds-text[data-tone="secondary"] { color: var(--text-secondary); }
+  .ds-text[data-tone="muted"] { color: var(--text-muted); }
+  .ds-text[data-tone="accent"] { color: var(--accent-default); }
+  .ds-text[data-tone="positive"] { color: var(--status-positive); }
+  .ds-text[data-tone="negative"] { color: var(--status-negative); }
+  .ds-text[data-tone="warning"] { color: var(--status-warning); }
+  .ds-text[data-tone="danger"] { color: var(--status-danger); }
+
+  .ds-text[data-weight="medium"] { font-weight: 500; }
+  .ds-text[data-weight="semibold"] { font-weight: 600; }
+  .ds-text[data-weight="bold"] { font-weight: 700; }
+  .ds-text[data-mono="true"] { font-family: var(--font-mono); }
+
+  /* Small contextual note under a table, chart or section. */
+  .ds-note {
+    margin-top: var(--space-3);
+    font-size: var(--type-caption);
+    line-height: var(--type-caption-lh);
+    color: var(--text-muted);
+  }
+
+  /* Canonical link styles — one unified grammar across the entire site. */
+  .ds-link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color var(--motion-fast) var(--motion-ease), text-decoration-color var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-link[data-variant="default"] {
+    color: var(--text-primary);
+    text-decoration-color: var(--border-strong);
+  }
+
+  .ds-link[data-variant="default"]:hover {
+    text-decoration-color: var(--text-primary);
+  }
+
+  .ds-link[data-variant="accent"] {
+    color: var(--accent-default);
+    font-weight: 500;
+    text-decoration-color: color-mix(in oklab, var(--accent-default) 45%, transparent);
+    white-space: nowrap;
+  }
+
+  .ds-link[data-variant="accent"]:hover {
+    color: var(--accent-hover);
+    text-decoration-color: var(--accent-hover);
+  }
+
+  .ds-link[data-variant="muted"] {
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    text-decoration-color: var(--border-default);
+    white-space: nowrap;
+  }
+
+  .ds-link[data-variant="muted"]:hover {
+    color: var(--text-primary);
+    text-decoration-color: var(--text-primary);
+  }
+
+  .ds-link[data-variant="subtle"] {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ds-link[data-variant="subtle"]:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--border-strong);
+  }
+
+  /* Inline code & code blocks */
+  .ds-code-inline,
+  code {
+    font-family: var(--font-mono);
+    font-size: var(--type-caption);
+    color: var(--text-secondary);
+  }
+
+  .ds-code-block {
+    margin: 0;
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-default);
+    background: var(--bg-inset);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: var(--type-caption);
+    line-height: var(--type-body-lh);
+    color: var(--text-primary);
+  }
+
+  /* Dotted abbreviation tooltip hint */
+  abbr[title] {
+    text-decoration: underline dotted var(--border-strong);
+    text-underline-offset: 3px;
+    cursor: help;
+  }
+
+  /* Keyboard shortcut badge */
+  .ds-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--space-1);
+    min-width: 20px;
+    height: 18px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background: var(--bg-ground);
+    font-family: var(--font-mono);
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+  }
+
+  /* Prose copy blocks */
+  .ds-prose {
+    display: grid;
+    gap: var(--space-3);
+    color: var(--text-secondary);
+    font-size: var(--type-body);
+    line-height: var(--type-body-lh);
+  }
+
+  .ds-prose b,
+  .ds-prose strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .ds-prose a {
+    color: var(--text-primary);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+    transition: text-decoration-color var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-prose a:hover {
+    text-decoration-color: var(--text-primary);
+  }
+}

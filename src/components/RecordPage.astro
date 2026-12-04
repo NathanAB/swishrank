@@ -1,32 +1,29 @@
 ---
-// How the model's pre-game chances have scored: either pooled across every season since 2015–16 (/record/) or for one
-// season on its own (/record/<id>/). lib/record.ts works out every figure; this component lays them out with an
-// interactive calibration plot (model vs Vegas, dot size by sample count, cross-highlighted with its table), head-to-head
-// against Vegas, the biggest upsets as clickable ResultTiles, a navigable season-by-season table, and the fine print.
-import Empty from "./Empty.astro";
-import Panel from "./Panel.astro";
+// Track record page: model accuracy vs Vegas, calibration scatter plot, biggest upsets, and season-by-season table.
+import DataTable from "../design-system/components/DataTable.astro";
+import EmptyState from "../design-system/components/EmptyState.astro";
+import Panel from "../design-system/components/Panel.astro";
+import StatStrip, { type StatItem } from "../design-system/components/StatStrip.astro";
+import Grid from "../design-system/primitives/Grid.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Note from "../design-system/primitives/Note.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
+import VisuallyHidden from "../design-system/primitives/VisuallyHidden.astro";
+import CalibrationPlot from "../design-system/viz/CalibrationPlot.astro";
+import Base from "../layouts/Base.astro";
 import ResultTile from "./ResultTile.astro";
 import SeasonMenu from "./SeasonMenu.astro";
-import Base from "../layouts/Base.astro";
 import { dayKey } from "../lib/elo.ts";
 import { UPSET } from "../lib/facts.ts";
 import { dayWithYear, int, pctTenth } from "../lib/format.ts";
 import { RECORD_TITLE, recordDescription, seasonRecordDescription, seasonRecordTitle } from "../lib/meta.ts";
-import {
-  BAND_WIDTH,
-  calibrationScale,
-  dotRadius,
-  recordView,
-  type Band,
-  type Summary,
-  type UpsetGame,
-} from "../lib/record.ts";
+import { BAND_WIDTH, recordView, type Summary, type UpsetGame } from "../lib/record.ts";
 import { href, type Route } from "../lib/routes.ts";
 import { allSeasons, allTrackRecord, currentSeason, vegasChances, type SeasonView } from "../lib/season.ts";
 import { stage } from "../lib/teams.ts";
 
 interface Props {
-  /** One season's track record, or undefined for the all-seasons view. */
   season?: SeasonView;
 }
 
@@ -50,47 +47,9 @@ const { model, vegas } = view.same;
 const hasVegas = model.games > 0;
 const favWins = hasGames ? Math.round(view.all.favouriteWon * view.all.games) : 0;
 
-// Calibration plot geometry: square SVG viewBox so circles and strokes never distort, with model and Vegas on one scale.
-const SIZE = 360;
-const { lo, ticks } = calibrationScale(view.bands, view.vegasBands);
-const pctAt = (v: number) => ((v - lo) / (100 - lo)) * 100;
-const px = (v: number) => ((v - lo) / (100 - lo)) * SIZE;
-const py = (v: number) => SIZE - px(v);
-const maxGames = Math.max(1, ...view.bands.map((b) => b.games), ...view.vegasBands.map((b) => b.games));
-
 const modelByLo = new Map(view.bands.map((b) => [b.lo, b]));
 const vegasByLo = new Map(view.vegasBands.map((b) => [b.lo, b]));
 const bandLos = [...new Set([...view.bands.map((b) => b.lo), ...view.vegasBands.map((b) => b.lo)])].sort((a, b) => a - b);
-
-const polyline = (bs: readonly Band[]) => bs.map((b) => `${px(b.stated * 100).toFixed(1)},${py(won(b) * 100).toFixed(1)}`).join(" ");
-const modelLine = polyline(view.bands);
-const vegasLine = polyline(view.vegasBands);
-
-const pointOf = (b: Band) => ({
-  b,
-  x: px(b.stated * 100),
-  y: py(won(b) * 100),
-  r: dotRadius(b.games, maxGames),
-});
-const modelPts = view.bands.map(pointOf);
-const vegasPts = view.vegasBands.map(pointOf);
-
-type TipSeries = { pct: string; wins: string; games: string };
-type TipBand = { label: string; model?: TipSeries; vegas?: TipSeries };
-const tipData: Record<string, TipBand> = Object.fromEntries(
-  bandLos.map((bLo) => {
-    const mb = modelByLo.get(bLo);
-    const vb = vegasByLo.get(bLo);
-    return [
-      String(bLo),
-      {
-        label: `${bandName(bLo)} favorite`,
-        ...(mb && { model: { pct: pctTenth(won(mb)), wins: int(mb.won), games: int(mb.games) } }),
-        ...(vb && { vegas: { pct: pctTenth(won(vb)), wins: int(vb.won), games: int(vb.games) } }),
-      },
-    ];
-  }),
-);
 
 const sameRows = [
   { name: "This model", s: model },
@@ -123,118 +82,43 @@ const description = season
 const plotAria = hasGames
   ? `Calibration plot${season ? ` for ${season.label}` : ` since ${t.since}`}: model favorite win rate across ${view.bands.length} five-point chance bands${view.vegasBands.length ? ", plotted beside Vegas" : ""}.`
   : "";
+
+const summaryItems: StatItem[] = hasGames
+  ? [
+      { label: "Games scored", value: int(view.all.games), sub: season ? (season.current ? `${season.label} so far` : season.label) : `since ${t.since}` },
+      { label: "Favorite won", value: pctTenth(view.all.favouriteWon), sub: `${int(favWins)} of ${int(view.all.games)}` },
+      { label: "Log loss", value: fixed4(view.all.logLoss), sub: llDelta },
+      { label: "Upsets", value: int(view.all.upsets), sub: `${pctTenth(view.all.upsets / view.all.games)} of games (under ${UPSET}%)` },
+    ]
+  : [];
 ---
 
 <Base title={title} docTitle={docTitle} description={description} route={route} ownHeading>
-  <div class="record">
+  <Stack gap="section">
     <Panel level={1} title={title} meta={season?.note ?? undefined}>
       <SeasonMenu slot="aside" route={route} all={{ label: "All seasons", href: href({ kind: "record" }), active: !season }} />
       {hasGames ? (
-        <>
-          <dl class="figs">
-            <div>
-              <dt>Games scored</dt>
-              <dd class="num">{int(view.all.games)}</dd>
-              <dd class="of">{season ? (season.current ? `${season.label} so far` : season.label) : `since ${t.since}`}</dd>
-            </div>
-            <div>
-              <dt>Favorite won</dt>
-              <dd class="num">{pctTenth(view.all.favouriteWon)}</dd>
-              <dd class="of">{int(favWins)} of {int(view.all.games)}</dd>
-            </div>
-            <div>
-              <dt>Log loss</dt>
-              <dd class="num">{fixed4(view.all.logLoss)}</dd>
-              <dd class="of">{llDelta}</dd>
-            </div>
-            <div>
-              <dt>Upsets</dt>
-              <dd class="num">{int(view.all.upsets)}</dd>
-              <dd class="of">{pctTenth(view.all.upsets / view.all.games)} of games (under {UPSET}%)</dd>
-            </div>
-          </dl>
-        </>
+        <StatStrip label="Track record summary" layout="grid" items={summaryItems} />
       ) : (
-        <p class="lede">No games scored in {season?.label} yet.</p>
+        <EmptyState>No games scored in {season?.label} yet.</EmptyState>
       )}
     </Panel>
 
     <Panel title="Calibration" data-cal={hasGames ? "" : undefined}>
       {hasGames ? (
-        <>
-          <ul class="legend" aria-hidden="true">
-            <li><i class="sw sw-model"></i>This model</li>
-            {view.vegasBands.length > 0 && <li><i class="sw sw-vegas"></i>Vegas</li>}
-            <li><i class="sw sw-diag"></i>Expected</li>
-            <li class="hint">Larger dot = more games</li>
-          </ul>
-          <div class="cal-wrap" data-cal-wrap>
-            <div class="cal">
-              <p class="ytitle" aria-hidden="true">Actual win rate</p>
-              <div class="yticks" aria-hidden="true">{ticks.map((v) => <span style={`top: ${100 - pctAt(v)}%`}>{v}%</span>)}</div>
-              <div class="plot">
-                <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={plotAria} data-cal-svg>
-                  {ticks.map((v) => (
-                    <path class="grid" d={`M0 ${py(v).toFixed(1)} H${SIZE} M${px(v).toFixed(1)} 0 V${SIZE}`} />
-                  ))}
-                  <path class="diag" d={`M0 ${SIZE} L${SIZE} 0`} />
-                  {view.vegasBands.length > 1 && <polyline class="curve vegas" points={vegasLine} />}
-                  {view.bands.length > 1 && <polyline class="curve model" points={modelLine} />}
-                  <g data-cal-layer="vegas">
-                    {vegasPts.map(({ b, x, y, r }) => (
-                      <g
-                        class="pt vegas"
-                        data-cal-pt
-                        data-series="vegas"
-                        data-band={b.lo}
-                        tabindex="0"
-                        role="button"
-                        aria-label={`Vegas ${bandName(b.lo)}: favorite won ${pctTenth(won(b))} (${int(b.won)} of ${int(b.games)} games)`}
-                      >
-                        <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
-                        <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
-                        <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} />
-                      </g>
-                    ))}
-                  </g>
-                  <g data-cal-layer="model">
-                    {modelPts.map(({ b, x, y, r }) => (
-                      <g
-                        class="pt model"
-                        data-cal-pt
-                        data-series="model"
-                        data-band={b.lo}
-                        tabindex="0"
-                        role="button"
-                        aria-label={`This model ${bandName(b.lo)}: favorite won ${pctTenth(won(b))} (${int(b.won)} of ${int(b.games)} games)`}
-                      >
-                        <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
-                        <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
-                        <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} />
-                      </g>
-                    ))}
-                  </g>
-                </svg>
-              </div>
-              <div class="xticks" aria-hidden="true">{ticks.map((v) => <span style={`left: ${pctAt(v)}%`}>{v}%</span>)}</div>
-              <p class="xtitle" aria-hidden="true">Pre-game win chance</p>
-            </div>
-            <div class="tip" data-cal-tip hidden></div>
-          </div>
-          <script type="application/json" data-cal-data set:html={JSON.stringify(tipData).replace(/</g, "\\u003c")} />
-        </>
+        <CalibrationPlot bands={view.bands} vegasBands={view.vegasBands} ariaLabel={plotAria} />
       ) : (
-        <Empty>No games scored yet this season.</Empty>
+        <EmptyState>No games scored yet this season.</EmptyState>
       )}
       {hasGames && (
-        <div class="wide" slot="side">
-          <table class="ruled cal-table">
+        <div slot="side">
+          <DataTable hover>
             <thead>
               <tr>
-                <th scope="col">Pre-game chance</th>
-                <th scope="col" class="n">Model games</th>
-                <th scope="col" class="n">Model win %</th>
-                {view.vegasBands.length > 0 && <th scope="col" class="n">Vegas win %</th>}
+                <th scope="col"><span class="ds-hide-sm">Pre-game chance</span><span class="ds-only-sm">Chance</span></th>
+                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Model games</span><span class="ds-only-sm">Games</span></th>
+                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Model win %</span><span class="ds-only-sm">Model</span></th>
+                {view.vegasBands.length > 0 && <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Vegas win %</span><span class="ds-only-sm">Vegas</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -244,14 +128,14 @@ const plotAria = hasGames
                 return (
                   <tr data-cal-row data-band={bLo} tabindex="0">
                     <th scope="row">{bandName(bLo)}</th>
-                    <td class="n">{mb ? int(mb.games) : "–"}</td>
-                    <td class="n v">{mb ? pctTenth(won(mb)) : "–"}</td>
-                    {view.vegasBands.length > 0 && <td class="n">{vb ? pctTenth(won(vb)) : "–"}</td>}
+                    <td class="ds-cell-r ds-num">{mb ? int(mb.games) : "–"}</td>
+                    <td class="ds-cell-r ds-num ds-strong">{mb ? pctTenth(won(mb)) : "–"}</td>
+                    {view.vegasBands.length > 0 && <td class="ds-cell-r ds-num">{vb ? pctTenth(won(vb)) : "–"}</td>}
                   </tr>
                 );
               })}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       )}
     </Panel>
@@ -259,117 +143,106 @@ const plotAria = hasGames
     <Panel title="Against Vegas">
       {hasVegas ? (
         <>
-          <div class="wide">
-            <table class="ruled">
-              <thead>
+          <DataTable>
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col" class="ds-cell-r">Games</th>
+                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Favorite won</span><span class="ds-only-sm">Fav</span></th>
+                <th scope="col" class="ds-cell-r">Log loss</th>
+                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Brier score</span><span class="ds-only-sm">Brier</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {sameRows.map((r) => (
                 <tr>
-                  <th scope="col">Source</th>
-                  <th scope="col" class="n">Games</th>
-                  <th scope="col" class="n">Favorite won</th>
-                  <th scope="col" class="n">Log loss</th>
-                  <th scope="col" class="n">Brier score</th>
+                  <th scope="row">{r.name}</th>
+                  <td class="ds-cell-r ds-num">{int(r.s.games)}</td>
+                  <td class="ds-cell-r ds-num">{pctTenth(r.s.favouriteWon)}</td>
+                  <td class="ds-cell-r ds-num ds-strong">{fixed4(r.s.logLoss)}</td>
+                  <td class="ds-cell-r ds-num">{fixed4(r.s.brier)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {sameRows.map((r) => (
-                  <tr>
-                    <th scope="row">{r.name}</th>
-                    <td class="n">{int(r.s.games)}</td>
-                    <td class="n">{pctTenth(r.s.favouriteWon)}</td>
-                    <td class="n v">{fixed4(r.s.logLoss)}</td>
-                    <td class="n">{fixed4(r.s.brier)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p class="note">Lower log loss and Brier score are better (0.693 / 0.250 = coin flip).</p>
+              ))}
+            </tbody>
+          </DataTable>
+          <Note>Lower log loss and Brier score are better (0.693 / 0.250 = coin flip).</Note>
         </>
       ) : (
-        <Empty>No betting lines on file for this season yet.</Empty>
+        <EmptyState>No betting lines on file for this season yet.</EmptyState>
       )}
     </Panel>
 
     <Panel title="Biggest upsets">
       {view.upsets.length > 0 ? (
-        <ol class="upsets">
+        <Grid as="ol" cols="3" gap="3">
           {view.upsets.map((u) => (
             <ResultTile season={seasonById[u.seasonId]} outcome={u.outcome} meta={upsetMeta(u)} />
           ))}
-        </ol>
+        </Grid>
       ) : (
-        <Empty>No upsets under {UPSET}% yet{season ? " this season" : ""}.</Empty>
+        <EmptyState>No upsets under {UPSET}% yet{season ? " this season" : ""}.</EmptyState>
       )}
     </Panel>
 
     <Panel title="Season by season">
-      <div class="wide">
-        <table class="ruled seasons-table">
-          <thead>
-            <tr>
-              <th scope="col">Season</th>
-              <th scope="col" class="n">Games</th>
-              <th scope="col" class="n">Favorite won</th>
-              <th scope="col" class="n">Model log loss</th>
-              <th scope="col" class="n">Vegas log loss</th>
-              <th scope="col"><span class="sr">Status</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class:list={["all-row", { active: !season }]}>
-              <th scope="row">
-                <a class="go" href={href({ kind: "record" })} aria-current={!season ? "page" : undefined}>All seasons</a>
-              </th>
-              <td class="n">{int(t.all.games)}</td>
-              <td class="n">{pctTenth(t.all.favouriteWon)}</td>
-              <td class="n v">{fixed4(t.all.logLoss)}</td>
-              <td class="n">{t.same.vegas.games ? fixed4(t.same.vegas.logLoss) : "–"}</td>
-              <td class="state">since {t.since}</td>
-            </tr>
-            {t.seasons.map((s) => {
-              const active = season?.id === s.id;
-              return (
-                <tr class:list={[{ active }]}>
-                  <th scope="row">
-                    <a class="go" href={href({ kind: "record", season: s })} aria-current={active ? "page" : undefined}>{s.label}</a>
-                    {s.current && <span class="live-m">in progress</span>}
-                  </th>
-                  <td class="n">{int(s.games)}</td>
-                  <td class="n">{s.games ? pctTenth(s.favouriteWon) : "–"}</td>
-                  <td class="n v">{s.games ? fixed4(s.logLoss) : "–"}</td>
-                  <td class="n">{s.same.vegas.games ? fixed4(s.same.vegas.logLoss) : "–"}</td>
-                  <td class="state">{s.current && "scored as it is played"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable hover rowLink>
+        <thead>
+          <tr>
+            <th scope="col">Season</th>
+            <th scope="col" class="ds-cell-r">Games</th>
+            <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Favorite won</span><span class="ds-only-sm">Fav</span></th>
+            <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Model log loss</span><span class="ds-only-sm">Model</span></th>
+            <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Vegas log loss</span><span class="ds-only-sm">Vegas</span></th>
+            <th scope="col" class="ds-cell-r ds-hide-sm"><VisuallyHidden>Status</VisuallyHidden></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class:list={["ds-row-cut", { "ds-row-active": !season }]}>
+            <th scope="row">
+              <a class="ds-row-anchor" href={href({ kind: "record" })} aria-current={!season ? "page" : undefined}>All seasons</a>
+            </th>
+            <td class="ds-cell-r ds-num">{int(t.all.games)}</td>
+            <td class="ds-cell-r ds-num">{pctTenth(t.all.favouriteWon)}</td>
+            <td class="ds-cell-r ds-num ds-strong">{fixed4(t.all.logLoss)}</td>
+            <td class="ds-cell-r ds-num">{t.same.vegas.games ? fixed4(t.same.vegas.logLoss) : "–"}</td>
+            <td class="ds-cell-r ds-hide-sm">since {t.since}</td>
+          </tr>
+          {t.seasons.map((s) => {
+            const active = season?.id === s.id;
+            return (
+              <tr class:list={[{ "ds-row-active": active }]}>
+                <th scope="row">
+                  <a class="ds-row-anchor" href={href({ kind: "record", season: s })} aria-current={active ? "page" : undefined}>{s.label}</a>
+                </th>
+                <td class="ds-cell-r ds-num">{int(s.games)}</td>
+                <td class="ds-cell-r ds-num">{s.games ? pctTenth(s.favouriteWon) : "–"}</td>
+                <td class="ds-cell-r ds-num ds-strong">{s.games ? fixed4(s.logLoss) : "–"}</td>
+                <td class="ds-cell-r ds-num">{s.same.vegas.games ? fixed4(s.same.vegas.logLoss) : "–"}</td>
+                <td class="ds-cell-r ds-hide-sm">{s.current && "scored as it is played"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </DataTable>
     </Panel>
 
     <Panel title="Fine print">
-      <div class="print">
+      <div class="ds-prose">
         <p>A pre-game chance here is the chance the model gives a game from what was known before tip-off: the results of earlier games, and who was expected to play.</p>
         <p>For a finished season these are the chances today's model gives each game, worked out again with today's settings, not chances the site published at the time. Those settings were chosen on every finished season, 2015–16 to 2025–26. Every finished season on this page was therefore seen while the model was built, so its scores flatter it.</p>
         <p>{current.label} is scored as it is played. When the model changes, this season's earlier games are worked out again too, so its figures also come from today's model. The model has also been changed during this season, with its games already seen, so this season is not a clean test either.</p>
-        <p><a href={href({ kind: "about" })}>How the ratings work</a>.</p>
+        <p><Link href={href({ kind: "about" })}>How the ratings work</Link>.</p>
       </div>
     </Panel>
-  </div>
+  </Stack>
 </Base>
 
 <script>
+  import { createEl, createTipRow, DS_CLASS } from "../design-system/client.ts";
   import { placeTip, type Pointer } from "../scripts/tip.ts";
 
   type TipSeries = { pct: string; wins: string; games: string };
   type TipBand = { label: string; model?: TipSeries; vegas?: TipSeries };
-
-  const el = (tag: string, text: string, className?: string) => {
-    const node = document.createElement(tag);
-    node.textContent = text;
-    if (className) node.className = className;
-    return node;
-  };
 
   for (const root of document.querySelectorAll<HTMLElement>("[data-cal]")) {
     const wrap = root.querySelector<HTMLElement>("[data-cal-wrap]");
@@ -380,27 +253,24 @@ const plotAria = hasGames
     const bands = JSON.parse(dataNode.textContent ?? "{}") as Record<string, TipBand>;
     const pts = [...root.querySelectorAll<SVGGElement>("[data-cal-pt]")];
     const rows = [...root.querySelectorAll<HTMLTableRowElement>("tr[data-cal-row]")];
-
     let activeBand: string | null = null;
 
     function renderTip(band: string, at: Pointer) {
       const d = bands[band];
       if (!d || !tip || !wrap) return;
-      const lines: HTMLElement[] = [el("span", d.label, "who")];
+      const lines: HTMLElement[] = [createEl("span", DS_CLASS.tipWho, d.label)];
       if (d.model) {
-        const row = el("span", "", "part");
-        const sw = el("i", "");
-        sw.style.background = "var(--accent)";
-        row.append(sw, el("strong", d.model.pct), el("b", `Model won (${d.model.wins} of ${d.model.games})`));
-        lines.push(row);
+        lines.push(createTipRow(d.model.pct, `Model won (${d.model.wins} of ${d.model.games})`, "var(--accent-default)"));
       }
       if (d.vegas) {
-        const row = el("span", "", "part");
-        const sw = el("i", "");
-        sw.style.background = "var(--surface)";
-        sw.style.boxShadow = "inset 0 0 0 1.5px var(--text)";
-        row.append(sw, el("strong", d.vegas.pct), el("b", `Vegas won (${d.vegas.wins} of ${d.vegas.games})`));
-        lines.push(row);
+        lines.push(
+          createTipRow(
+            d.vegas.pct,
+            `Vegas won (${d.vegas.wins} of ${d.vegas.games})`,
+            "var(--bg-surface)",
+            "inset 0 0 0 1.5px var(--text-primary)",
+          ),
+        );
       }
       tip.replaceChildren(...lines);
       tip.hidden = false;
@@ -421,7 +291,7 @@ const plotAria = hasGames
       activeBand = band;
       root.setAttribute("data-active", band);
       for (const p of pts) p.classList.toggle("active", p.dataset.band === band);
-      for (const r of rows) r.classList.toggle("active", r.dataset.band === band);
+      for (const r of rows) r.classList.toggle("ds-row-active", r.dataset.band === band);
       const point = at ?? anchorFor(band);
       if (point) renderTip(band, point);
     }
@@ -431,19 +301,15 @@ const plotAria = hasGames
       activeBand = null;
       root.removeAttribute("data-active");
       for (const p of pts) p.classList.remove("active");
-      for (const r of rows) r.classList.remove("active");
+      for (const r of rows) r.classList.remove("ds-row-active");
       if (tip) tip.hidden = true;
     }
 
     for (const p of pts) {
       const band = p.dataset.band;
       if (!band) continue;
-      p.addEventListener("pointerenter", (e) => {
-        if (e.pointerType !== "touch") activate(band, e);
-      });
-      p.addEventListener("pointermove", (e) => {
-        if (e.pointerType !== "touch") activate(band, e);
-      });
+      p.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") activate(band, e); });
+      p.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") activate(band, e); });
       p.addEventListener("pointerdown", (e) => {
         if (e.pointerType === "touch") {
           e.stopPropagation();
@@ -451,180 +317,34 @@ const plotAria = hasGames
           activate(band, a ? { ...a, pointerType: "touch" } : e);
         }
       });
-      p.addEventListener("click", (e) => {
-        e.stopPropagation();
-        activate(band);
-      });
-      p.addEventListener("pointerleave", (e) => {
-        if (e.pointerType !== "touch") clear();
-      });
+      p.addEventListener("click", (e) => { e.stopPropagation(); activate(band); });
+      p.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") clear(); });
       p.addEventListener("focus", () => activate(band));
-      p.addEventListener("blur", () => {
-        requestAnimationFrame(() => {
-          if (!root.contains(document.activeElement)) clear();
-        });
-      });
+      p.addEventListener("blur", () => { requestAnimationFrame(() => { if (!root.contains(document.activeElement)) clear(); }); });
     }
 
     for (const r of rows) {
       const band = r.dataset.band;
       if (!band) continue;
-      r.addEventListener("pointerenter", (e) => {
-        if (e.pointerType !== "touch") activate(band);
-      });
-      r.addEventListener("pointerleave", (e) => {
-        if (e.pointerType !== "touch") clear();
-      });
+      r.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") activate(band); });
+      r.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") clear(); });
       r.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (window.matchMedia("(max-width: 1023px)").matches) {
+        if (window.matchMedia("(max-width: 1024px)").matches) {
           activeBand = band;
           root.setAttribute("data-active", band);
           for (const p of pts) p.classList.toggle("active", p.dataset.band === band);
-          for (const row of rows) row.classList.toggle("active", row.dataset.band === band);
+          for (const row of rows) row.classList.toggle("ds-row-active", row.dataset.band === band);
           if (tip) tip.hidden = true;
         } else {
           activate(band);
         }
       });
       r.addEventListener("focus", () => activate(band));
-      r.addEventListener("blur", () => {
-        requestAnimationFrame(() => {
-          if (!root.contains(document.activeElement)) clear();
-        });
-      });
+      r.addEventListener("blur", () => { requestAnimationFrame(() => { if (!root.contains(document.activeElement)) clear(); }); });
     }
 
-    document.addEventListener("pointerdown", (e) => {
-      if (!(e.target instanceof Element && root.contains(e.target))) clear();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") clear();
-    });
+    document.addEventListener("pointerdown", (e) => { if (!(e.target instanceof Element && root.contains(e.target))) clear(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") clear(); });
   }
 </script>
-
-<style>
-  .record { display: grid; gap: var(--gap); }
-  .lede { font-size: 15px; line-height: 22px; color: var(--muted); }
-  .figs { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-top: 4px; }
-  .figs dt { margin-bottom: 2px; color: var(--muted); font-size: var(--fs-small); }
-  .figs dd { font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
-  .figs .of { margin-top: 3px; font-size: var(--fs-small); line-height: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
-  .key { margin-bottom: 16px; color: var(--muted); }
-  .say { margin-top: 14px; }
-  .print { display: grid; gap: 10px; color: var(--muted); }
-  .print a { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-
-  /* Calibration legend and interactive SVG plot. */
-  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 14px; font-size: var(--fs-small); line-height: 18px; color: var(--text); }
-  .legend li { display: inline-flex; align-items: center; gap: 7px; }
-  .legend .hint { color: var(--muted); }
-  .sw { display: inline-block; flex: none; }
-  .sw-model { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
-  .sw-vegas { width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 1.75px solid var(--text); }
-  .sw-diag { width: 16px; height: 0; border-top: 1.5px dashed var(--muted); }
-
-  .cal-wrap { position: relative; --tip-figure: 44px; }
-  .cal { display: grid; grid-template-columns: 36px minmax(0, 1fr); width: 100%; max-width: 420px; }
-  .ytitle, .xtitle { grid-column: 2; font-size: var(--fs-small); color: var(--muted); }
-  .ytitle { margin-bottom: 12px; }
-  .xtitle { margin-top: 4px; }
-  .yticks { position: relative; }
-  .yticks span { position: absolute; right: 8px; transform: translateY(-50%); }
-  .plot { position: relative; aspect-ratio: 1; }
-  .plot svg { width: 100%; height: 100%; overflow: visible; }
-  .plot :is(path, polyline) { fill: none; }
-  .grid { stroke: var(--grid); stroke-width: 1; }
-  .diag { stroke: var(--control); stroke-width: 1.25; stroke-dasharray: 4 4; }
-  .curve { stroke-linejoin: round; stroke-linecap: round; transition: opacity 140ms ease; }
-  .curve.model { stroke: var(--accent); stroke-width: 2; }
-  .curve.vegas { stroke: var(--muted); stroke-width: 1.5; }
-
-  .pt { cursor: pointer; outline: none; transition: opacity 140ms ease; }
-  .pt .hit { fill: transparent; stroke: none; }
-  .pt .halo { fill: none; stroke-width: 1.5; opacity: 0; transition: opacity 140ms ease; }
-  .pt.model .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
-  .pt.model .halo { stroke: var(--accent); }
-  .pt.vegas .dot { fill: var(--surface); stroke: var(--text); stroke-opacity: 0.78; stroke-width: 1.75; }
-  .pt.vegas .halo { stroke: var(--text); }
-  .pt:focus-visible .halo, .pt.active .halo { opacity: 1; }
-  .pt.vegas.active .dot { stroke-opacity: 1; stroke-width: 2.25; }
-
-  /* Dim non-active points and curves while a band is inspected so the active pair pops. */
-  [data-cal][data-active] .curve { opacity: 0.45; }
-  [data-cal][data-active] .pt:not(.active) { opacity: 0.3; }
-
-  .xticks { grid-column: 2; position: relative; height: 20px; }
-  .xticks span { position: absolute; top: 4px; transform: translateX(-50%); }
-  .xticks span:first-child { transform: translateX(0); }
-  .xticks span:last-child { transform: translateX(-100%); }
-  :is(.yticks, .xticks) span { font-size: var(--fs-tiny); line-height: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  /* Biggest upsets grid: exact 3x2 on desktop, 2x3 on tablet, 1x6 on mobile so no orphan tiles sit alone. */
-  .upsets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  @media (max-width: 960px) {
-    .upsets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 640px) {
-    .upsets { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  }
-
-  /* Tables: a phone scrolls a wide one inside its card, never the page. */
-  .wide { overflow-x: auto; }
-  th, td { height: 36px; padding: 0 12px 0 0; }
-  th:last-child, td:last-child { padding-right: 0; }
-  th { font-size: var(--fs-small); }
-  /* A row's heading is ruled as its cells are, not as the column headings. */
-  tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
-  tbody tr:last-child th { border-bottom: 0; }
-  .n { text-align: right; }
-  .v { color: var(--text); font-weight: 600; }
-  .state { width: 100%; padding-left: 16px; text-align: right; }
-  .live-m { display: none; font-size: var(--fs-tiny); font-weight: 400; color: var(--muted); }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-  /* Calibration table cross-highlighting. */
-  .cal-table tbody tr { cursor: pointer; transition: background-color 120ms ease; }
-  .cal-table tbody tr :is(th, td):first-child { padding-left: 8px; }
-  .cal-table tbody tr :is(th, td):last-child { padding-right: 8px; }
-  .cal-table thead th:first-child { padding-left: 8px; }
-  .cal-table thead th:last-child { padding-right: 8px; }
-  .cal-table tbody tr.active { background: color-mix(in oklab, var(--accent) 12%, transparent); }
-  .cal-table tbody tr.active th { box-shadow: inset 2px 0 0 var(--accent); }
-  .cal-table tbody tr.active td { color: var(--text); }
-  .cal-table tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-  /* Season-by-season navigable rows, matching seasons.astro. */
-  .seasons-table tbody tr { position: relative; transition: background-color 120ms ease; }
-  .seasons-table tbody tr :is(th, td):first-child { padding-left: 8px; }
-  .seasons-table tbody tr :is(th, td):last-child { padding-right: 8px; }
-  .seasons-table thead th:first-child { padding-left: 8px; }
-  .seasons-table thead th:last-child { padding-right: 8px; }
-  .seasons-table .all-row :is(th, td) { border-bottom-color: var(--border); }
-  .seasons-table .go { color: var(--text); font-weight: 500; }
-  .seasons-table .go::before { content: ""; position: absolute; inset: 0; }
-  .seasons-table tbody tr:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
-  .seasons-table tbody tr:hover .go { text-decoration: underline; text-underline-offset: 3px; }
-  .seasons-table tbody tr.active { background: color-mix(in oklab, var(--accent) 10%, transparent); }
-  .seasons-table tbody tr.active th { box-shadow: inset 2px 0 0 var(--accent); }
-  .seasons-table .go:focus-visible { outline: none; }
-  .seasons-table tbody tr:has(.go:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-  @media (max-width: 640px) {
-    .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
-    .figs dd { font-size: 22px; line-height: 26px; }
-    .figs .of { font-size: var(--fs-tiny); line-height: 15px; }
-    thead th { white-space: normal; }
-    th, td { padding-right: 8px; }
-    /* Drop the trailing status lane and tighten cell padding on narrow phones so all five figure columns fit cleanly. */
-    .seasons-table { font-size: 13px; }
-    .seasons-table tbody th { font-size: 13px; }
-    .seasons-table th, .seasons-table td { padding-right: 6px; }
-    .seasons-table tbody tr :is(th, td):first-child, .seasons-table thead th:first-child { padding-left: 6px; }
-    .seasons-table thead th:last-child, .seasons-table .state { display: none; }
-    .seasons-table tbody tr td:nth-last-child(2), .seasons-table thead th:nth-last-child(2) { padding-right: 6px; }
-    .live-m { display: block; font-size: 10px; line-height: 12px; }
-    .seasons-table tbody tr:has(.live-m) :is(th, td) { height: 42px; }
-  }
-</style>

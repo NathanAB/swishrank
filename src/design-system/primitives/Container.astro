@@ -1,0 +1,13 @@
+---
+// Width-bounded container (full column or narrow reading/index column).
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
+  /** Width preset. */
+  size?: "full" | "narrow";
+}
+
+const { size = "full", ...rest } = Astro.props;
+---
+
+<div class="ds-container" data-size={size} {...rest}><slot /></div>

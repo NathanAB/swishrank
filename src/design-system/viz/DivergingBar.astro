@@ -1,0 +1,25 @@
+---
+// Center-zero diverging bar for positive/negative changes (7-day rating moves, SOS difficulty).
+interface Props {
+  /** Magnitude as a fraction from 0 to 1. */
+  share: number;
+  /** Direction from the center spine. */
+  dir: "up" | "down";
+  /** Semantic bar fill tone. */
+  tone?: "positive" | "negative" | "neutral";
+  /** Width preset: default (56px inline) or wide (96px primary chart column). */
+  size?: "default" | "wide";
+}
+
+const { share, dir, tone = "neutral", size = "default" } = Astro.props;
+const clamped = Math.max(0, Math.min(1, share));
+---
+
+<span class="ds-dbar" data-size={size !== "default" ? size : undefined} aria-hidden="true">
+  <span
+    class="ds-dbar-fill"
+    data-dir={dir}
+    data-tone={tone !== "neutral" ? tone : undefined}
+    style={`--share: ${clamped.toFixed(3)}`}
+  />
+</span>

@@ -1,0 +1,220 @@
+---
+// Dev-only living visual catalog of SwishRank's design system (/design-system/).
+// Emits zero routes in production builds (import.meta.env.DEV === false).
+import Base from "../layouts/Base.astro";
+import Badge from "../design-system/components/Badge.astro";
+import Button from "../design-system/components/Button.astro";
+import Chip from "../design-system/components/Chip.astro";
+import DataTable from "../design-system/components/DataTable.astro";
+import Disclosure from "../design-system/components/Disclosure.astro";
+import EmptyState from "../design-system/components/EmptyState.astro";
+import Legend from "../design-system/components/Legend.astro";
+import PageHeader from "../design-system/components/PageHeader.astro";
+import Panel from "../design-system/components/Panel.astro";
+import SearchInput from "../design-system/components/SearchInput.astro";
+import SectionHeader from "../design-system/components/SectionHeader.astro";
+import Segmented from "../design-system/components/Segmented.astro";
+import Select from "../design-system/components/Select.astro";
+import Slider from "../design-system/components/Slider.astro";
+import SortHeader from "../design-system/components/SortHeader.astro";
+import StatStrip from "../design-system/components/StatStrip.astro";
+import Tabs from "../design-system/components/Tabs.astro";
+import Tile from "../design-system/components/Tile.astro";
+import Cluster from "../design-system/primitives/Cluster.astro";
+import CodeBlock from "../design-system/primitives/CodeBlock.astro";
+import Grid from "../design-system/primitives/Grid.astro";
+import Heading from "../design-system/primitives/Heading.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Note from "../design-system/primitives/Note.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
+import ColorDot from "../design-system/viz/ColorDot.astro";
+import DivergingBar from "../design-system/viz/DivergingBar.astro";
+import ProgressBar from "../design-system/viz/ProgressBar.astro";
+import ScaleKey from "../design-system/viz/ScaleKey.astro";
+import StackedBar from "../design-system/viz/StackedBar.astro";
+import manifest from "../design-system/manifest.json";
+import { DS_TOKENS } from "../design-system/tokens.generated.ts";
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{ params: { devCatalog: "design-system" } }] : [];
+}
+
+const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v === "string") as [string, string][];
+---
+
+<Base title="SwishRank Design System" description="Dev-only visual catalog of tokens, primitives, components, and data viz." ownHeading noindex>
+  <Stack gap="section">
+    <PageHeader>
+      <Fragment slot="kicker">
+        <Badge tone="accent" variant="solid">Dev Catalog</Badge>
+        <Text as="span" scale="caption" tone="muted">W3C DTCG 3-tier tokens · Zero custom CSS outside src/design-system/</Text>
+      </Fragment>
+      <Heading as="h1" scale="hero">SwishRank Design System</Heading>
+      <StatStrip
+        slot="stats"
+        label="Catalog inventory"
+        align="end"
+        items={[
+          { label: "Components", value: String(manifest.components.length) },
+          { label: "Semantic tokens", value: String(Object.keys(manifest.tokens).length) },
+          { label: "Breakpoints", value: "2", inline: "640 / 1024px" },
+          { label: "Page CSS allowed", value: "0", tone: "accent" },
+        ]}
+      />
+    </PageHeader>
+
+    <Panel title="Color tokens" meta="Semantic palette on Pitch Black">
+      <Grid cols="4" gap="3">
+        {colorEntries.map(([name, value]) => (
+          <Tile as="div">
+            <Cluster gap="2" align="center">
+              <ColorDot paint={`--tint: ${value}`} ring />
+              <Stack gap="0">
+                <Text as="span" scale="caption" tone="primary" weight="medium">{name}</Text>
+                <Text as="span" scale="micro" tone="muted" mono>{value}</Text>
+              </Stack>
+            </Cluster>
+          </Tile>
+        ))}
+      </Grid>
+    </Panel>
+
+    <Panel title="Typography scale" meta="Space Grotesk (display) + IBM Plex Sans (body/tables) + IBM Plex Mono (code)">
+      <Stack gap="4">
+        <Heading as="p" scale="display">118 — Display 56px</Heading>
+        <Heading as="p" scale="hero">Oklahoma City Thunder — Hero 40px</Heading>
+        <Heading as="h2" scale="title">2026–27 NBA Elo ratings — Title 24px</Heading>
+        <Heading as="h3" scale="heading">Matchup breakdown — Heading 17px</Heading>
+        <Text scale="body" tone="primary">Body 15px — Every NBA team starts the season from its preseason odds, then moves after every game.</Text>
+        <Text scale="caption" tone="muted">Caption 13px — Table headers, dates, metadata, and secondary labels.</Text>
+        <Text scale="micro" tone="muted">Micro 12px — Axis ticks, compact badges, and chart legends.</Text>
+        <Cluster gap="4">
+          <Link href="#links" variant="default">Default link</Link>
+          <Link href="#links" variant="accent">Accent action link</Link>
+          <Link href="#links" variant="muted">Muted meta link</Link>
+          <Link href="#links" variant="subtle">Subtle hover link</Link>
+        </Cluster>
+        <CodeBlock code={`curl -s https://swishrank.com/api/ratings.json | jq '.teams[:3]'`} />
+      </Stack>
+    </Panel>
+
+    <Panel title="Controls & inputs" meta="Unified 38px desktop / 44px mobile touch height">
+      <Stack gap="5">
+        <Cluster gap="3">
+          <Button variant="primary">Primary CTA</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="toggle" pressed={false}>Toggle off</Button>
+          <Button variant="toggle" pressed={true}>Toggle on</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="pill">Full game</Button>
+          <Button variant="secondary" disabled>Disabled</Button>
+        </Cluster>
+        <Cluster gap="3">
+          <Segmented
+            label="Conference demo"
+            options={[
+              { label: "All", value: "all", pressed: true },
+              { label: "East", value: "east", pressed: false },
+              { label: "West", value: "west", pressed: false },
+            ]}
+          />
+          <Select
+            label="Season demo"
+            options={[
+              { value: "2026-27", label: "2026–27", selected: true },
+              { value: "2025-26", label: "2025–26" },
+            ]}
+          />
+          <SearchInput label="Demo search" placeholder="Find a player or team…" />
+        </Cluster>
+        <Tabs
+          label="Months demo"
+          items={[
+            { label: "Last 7 days", value: "week", active: true },
+            { label: "Nov", value: "nov", active: false },
+            { label: "Oct", value: "oct", active: false },
+          ]}
+        />
+        <Slider label="Demo rating gap slider" min={0} max={400} value={120} />
+      </Stack>
+    </Panel>
+
+    <Panel title="Badges, chips & disclosures">
+      <Stack gap="4">
+        <Cluster gap="2">
+          <Badge tone="accent" variant="solid" icon="bolt">Upset</Badge>
+          <Badge tone="positive" variant="subtle">Probable</Badge>
+          <Badge tone="warning" variant="subtle">Questionable · 54%</Badge>
+          <Badge tone="danger" variant="subtle">Out</Badge>
+          <Badge tone="neutral" variant="outline">Out</Badge>
+          <Badge tone="danger" variant="outline">Doubtful</Badge>
+        </Cluster>
+        <Cluster gap="2">
+          <Chip dotColor={DS_TOKENS.color.vizSeries[0]} meta="#1">Nikola Jokic</Chip>
+          <Chip dotColor={DS_TOKENS.color.vizSeries[1]} meta="#2">Shai Gilgeous-Alexander</Chip>
+          <Chip size="compact" tone="negative">@OKC</Chip>
+          <Chip size="compact" tone="positive" b2b>vs WAS</Chip>
+          <Chip size="compact">vs MIA</Chip>
+        </Cluster>
+        <Disclosure summary="Show methodology details" variant="subtle">
+          <Text tone="muted">All disclosures share the same +/- toggle affordance and tokenized borders.</Text>
+        </Disclosure>
+      </Stack>
+    </Panel>
+
+    <Panel title="Stat strips, data tables & viz primitives">
+      <Stack gap="5">
+        <StatStrip
+          label="Sample KPI grid"
+          layout="grid"
+          items={[
+            { label: "Probable", value: "91.4%", sub: "1,842 of 2,015", dotTone: "positive" },
+            { label: "Questionable", value: "51.8%", sub: "2,410 of 4,652", dotTone: "warning" },
+            { label: "Doubtful", value: "7.2%", sub: "84 of 1,167", dotTone: "danger" },
+            { label: "7-day swing", value: "+24", tone: "positive", sub: "Biggest rise this week" },
+          ]}
+        />
+        <SectionHeader title="Sample sortable table" meta="Unified sort indicators & tabular alignment" />
+        <DataTable hover>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Team</th>
+              <th scope="col" class="ds-cell-r"><SortHeader label="Rating" sortKey="rating" dir="descending" /></th>
+              <th scope="col" class="ds-cell-r">7d move</th>
+              <th scope="col">Finish odds</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="ds-num">1</td>
+              <th scope="row"><span class="ds-team-id">Thunder</span></th>
+              <td class="ds-cell-r ds-num ds-strong">1642 <ProgressBar pct={92} tone="accent" /></td>
+              <td class="ds-cell-r ds-num"><DivergingBar share={0.78} dir="up" tone="positive" /><span class="ds-val" data-tone="positive">+18</span></td>
+              <td><StackedBar ariaLabel="Top 6 94%, Play-in 5%, Lottery 1%" segments={[{ share: 94, tone: "top6" }, { share: 5, tone: "playin" }, { share: 1, tone: "lottery" }]} /></td>
+            </tr>
+            <tr>
+              <td class="ds-num">2</td>
+              <th scope="row"><span class="ds-team-id">Knicks</span></th>
+              <td class="ds-cell-r ds-num ds-strong">1598 <ProgressBar pct={74} tone="accent" /></td>
+              <td class="ds-cell-r ds-num"><DivergingBar share={0.45} dir="down" tone="negative" /><span class="ds-val" data-tone="negative">−11</span></td>
+              <td><StackedBar ariaLabel="Top 6 72%, Play-in 21%, Lottery 7%" segments={[{ share: 72, tone: "top6" }, { share: 21, tone: "playin" }, { share: 7, tone: "lottery" }]} /></td>
+            </tr>
+          </tbody>
+        </DataTable>
+        <Legend
+          title="Regular-season finish"
+          items={[
+            { label: "Top 6 seed", tone: "top6" },
+            { label: "Play-in (7–10)", tone: "playin" },
+            { label: "Miss play-in (11–15)", tone: "lottery" },
+          ]}
+        />
+        <ScaleKey />
+        <EmptyState>Empty states render with consistent spacing and muted ink.</EmptyState>
+        <Note>This catalog exists only when running astro dev and is omitted from production builds.</Note>
+      </Stack>
+    </Panel>
+  </Stack>
+</Base>

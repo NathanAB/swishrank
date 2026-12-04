@@ -1,11 +1,7 @@
 ---
-// A team's played games as a list of rows, each opening the game's page: the date, the opponent and any stage
-// (a playoff round, the play-in, the NBA Cup), W or L, the score and the rating change. A win's row is in ink and a loss's in grey. An upset carries the upset badge on
-// either team's row, and the winner's rating gain is in the accent. Under the pointer or keyboard focus a row's
-// highlight reaches 8px past its columns, clear of the rule below it, and the row turns to ink. With `mirror` the
-// rows read from the right on a wide screen, as the home side of a game's page does. Each row lays itself out by
-// its own width, so the list fits a side column, half a card or a full one.
-import UpsetBadge from "./UpsetBadge.astro";
+// List of a team's played games, each linking to its game page. Supports bilateral mirroring on desktop.
+import Badge from "../design-system/components/Badge.astro";
+import Text from "../design-system/primitives/Text.astro";
 import { pct, record, shortDay, signed, weekdayDay } from "../lib/format.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
@@ -21,58 +17,27 @@ interface Props {
 const { season, games, mirror = false, "aria-label": label } = Astro.props;
 ---
 
-<ol aria-label={label}>
+<ol class="ds-glist" data-mirror={mirror ? "true" : undefined} aria-label={label}>
   {games.map((g) => (
     <li>
-      <a class:list={["row", { won: g.us.won, mirror }]} href={href({ kind: "game", season, game: g.result.game })}>
-        <span class="in">
-          <span class="day" title={weekdayDay(g.result.day)}>{shortDay(g.result.day)}</span>
-          <span class="opp">
-            <span class="nm">{venueWord(g.venue)} {team(season, g.them.abbr).short}</span>
-            {g.upset && <UpsetBadge class="up" title={`${g.us.won ? "Won" : "Lost"} with a ${pct(g.us.chance)} chance`} compact />}
-            {g.stage.label && <span class="tag">{g.stage.label}</span>}
-          </span>
-          <span class="wl">{g.us.won ? "W" : "L"}</span>
-          <span class="num sc">{record(g.us.score, g.them.score)}</span>
-          <span class:list={["num chg", { paid: g.upset && g.us.won }]} title={g.us.change > 0 ? `Gained ${g.us.change} rating points` : g.us.change < 0 ? `Lost ${-g.us.change} rating points` : "No rating change"}>{signed(g.us.change)}</span>
+      <a class="ds-grow" data-win={g.us.won ? "true" : undefined} href={href({ kind: "game", season, game: g.result.game })}>
+        <span class="ds-grow-date" title={weekdayDay(g.result.day)}>{shortDay(g.result.day)}</span>
+        <span class="ds-grow-opp">
+          <span>{venueWord(g.venue)} {team(season, g.them.abbr).short}</span>
+          {g.upset && (
+            <Badge tone="accent" variant="solid" icon="bolt" compact title={`${g.us.won ? "Won" : "Lost"} with a ${pct(g.us.chance)} chance`}>
+              Upset
+            </Badge>
+          )}
+          {g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>}
         </span>
+        <span class="ds-grow-score ds-num">{g.us.won ? "W" : "L"} {record(g.us.score, g.them.score)}</span>
+        <span
+          class="ds-grow-chg ds-val"
+          data-tone={g.upset && g.us.won ? "accent" : undefined}
+          title={g.us.change > 0 ? `Gained ${g.us.change} rating points` : g.us.change < 0 ? `Lost ${-g.us.change} rating points` : "No rating change"}
+        >{signed(g.us.change)}</span>
       </a>
     </li>
   ))}
 </ol>
-
-<style>
-  li + li { border-top: 1px solid var(--rule); }
-  .row { position: relative; isolation: isolate; display: block; container-type: inline-size; color: var(--muted); }
-  .row::before { content: ""; position: absolute; inset: 0 -8px 1px; z-index: -1; border-radius: 4px; transition: background-color 120ms ease; }
-  .won, .row:is(:hover, :focus-visible) { color: var(--text); }
-  .row:is(:hover, :focus-visible)::before { background: color-mix(in oklab, var(--text) 10%, var(--surface)); }
-
-  .in { display: grid; grid-template-columns: 72px minmax(0, 1fr) 20px 96px 48px; align-items: center; column-gap: 16px; min-height: 48px; font-size: var(--fs-card); white-space: nowrap; }
-  .won .wl { font-weight: 600; }
-  .day { color: var(--muted); }
-  .num { text-align: right; }
-  /* The name gives way to the badge when the row is short of room, so an upset never loses its badge; the
-     stage gives way first. */
-  .opp { display: flex; align-items: center; min-width: 0; }
-  .nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .up { margin: 0 6px; }
-  .tag { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 8px; font-size: var(--fs-small); color: var(--muted); }
-  /* Mirrored only where two lists stand side by side (PreviousGames.astro stacks them below 1024px). */
-  @media (min-width: 1024px) {
-    .mirror .in { direction: rtl; }
-    .mirror .in > * { direction: ltr; text-align: right; }
-    .mirror .in > .num { text-align: left; }
-    .mirror .opp { justify-content: flex-end; }
-  }
-  /* A phone's row: the stage gives way. */
-  @container (max-width: 459px) {
-    .in { grid-template-columns: 46px minmax(0, 1fr) 14px 72px 30px; column-gap: 8px; min-height: 44px; font-size: 15px; }
-    .tag { display: none; }
-  }
-  /* In a side column the date gives way too, so the opponent keeps its room. */
-  @container (max-width: 299px) {
-    .in { grid-template-columns: minmax(0, 1fr) 14px 72px 30px; }
-    .day { display: none; }
-  }
-</style>

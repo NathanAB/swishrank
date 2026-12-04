@@ -1,6 +1,12 @@
 ---
 // Open NBA data and feeds (/data/): lists SwishRank's static JSON endpoints, RSS feed, and /llms.txt.
-import Panel from "../components/Panel.astro";
+import DataTable from "../design-system/components/DataTable.astro";
+import Panel from "../design-system/components/Panel.astro";
+import CodeBlock from "../design-system/primitives/CodeBlock.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Note from "../design-system/primitives/Note.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
 import Base from "../layouts/Base.astro";
 import { DATA_DESCRIPTION, DATA_TITLE } from "../lib/meta.ts";
 import { href, withBase } from "../lib/routes.ts";
@@ -46,17 +52,23 @@ const feeds = [
     what: "Current league leaders, top players, how often players on the injury report end up playing, and page links in plain text.",
   },
 ];
+
+const exampleCmd = `# Tonight's game chances
+curl -s ${base}/api/today.json | jq '.games[] | {away: .away.abbr, home: .home.abbr, homeWinProb: .home.winProb}'
+
+# Current top five teams by Elo
+curl -s ${base}/api/ratings.json | jq '.teams[:5] | .[] | {rank, team: .name, rating}'`;
 ---
 
 <Base title="NBA data and feeds" docTitle={DATA_TITLE} description={DATA_DESCRIPTION} route={{ kind: "data" }} ownHeading>
-  <div class="data-page">
-    <Panel level={1} title="NBA data and feeds" meta={`${season.label} season · open JSON and RSS`}>
-      <p class="lede">
-        The ratings, game chances, playoff odds and schedules are also here as static JSON and RSS. No API key or login is needed; link back to <a class="u" href={href({ kind: "home", season })}>SwishRank</a> if you use them in a post or tool.
-      </p>
+  <Stack gap="section">
+    <Panel level={1} title="Data and feeds">
+      <Stack gap="4">
+        <Text tone="muted">
+          The ratings, game chances, playoff odds and schedules are also here as static JSON and RSS. No API key or login is needed; link back to <Link href={href({ kind: "home", season })}>SwishRank</Link> if you use them in a post or tool.
+        </Text>
 
-      <div class="wide">
-        <table class="ruled feed-tbl">
+        <DataTable stackMobile>
           <thead>
             <tr>
               <th scope="col">Feed</th>
@@ -69,58 +81,30 @@ const feeds = [
             {feeds.map((f) => (
               <tr>
                 <th scope="row">{f.name}</th>
-                <td class="ep"><a class="u num" href={withBase(f.path)}>{f.path}</a></td>
-                <td class="muted">{f.cadence}</td>
-                <td class="what">{f.what}</td>
+                <td>
+                  <Text as="span" scale="caption" mono>
+                    <Link href={withBase(f.path)}>{f.path}</Link>
+                  </Text>
+                </td>
+                <td class="ds-muted">{f.cadence}</td>
+                <td class="ds-cell-wrap ds-muted">{f.what}</td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </DataTable>
+      </Stack>
     </Panel>
 
     <Panel title="Examples">
-      <p class="subnote">Each JSON endpoint returns static JSON with <code>Access-Control-Allow-Origin: *</code> (usable directly from a browser).</p>
-      <pre class="code"><code>{`# Tonight's game chances
-curl -s ${base}/api/today.json | jq '.games[] | {away: .away.abbr, home: .home.abbr, homeWinProb: .home.winProb}'
-
-# Current top five teams by Elo
-curl -s ${base}/api/ratings.json | jq '.teams[:5] | .[] | {rank, team: .name, rating}'`}</code></pre>
-      <p class="note">
-        See <a class="u" href={href({ kind: "about" })}>How it works</a> for the math, and <a class="u" href={href({ kind: "record" })}>Track record</a> for how the predictions have scored against Vegas.
-      </p>
+      <Stack gap="3">
+        <Text tone="muted">
+          Each JSON endpoint returns static JSON with <code>Access-Control-Allow-Origin: *</code> (usable directly from a browser).
+        </Text>
+        <CodeBlock code={exampleCmd} />
+        <Note>
+          See <Link href={href({ kind: "about" })}>How it works</Link> for the math, and <Link href={href({ kind: "record" })}>Track record</Link> for how the predictions have scored against Vegas.
+        </Note>
+      </Stack>
     </Panel>
-  </div>
+  </Stack>
 </Base>
-
-<style>
-  .data-page { display: grid; gap: var(--gap); }
-  .lede { font-size: 15px; line-height: 22px; color: var(--muted); margin-bottom: 18px; }
-  .subnote { color: var(--muted); margin-bottom: 12px; }
-  .u { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .u:hover { text-decoration-color: var(--text); }
-  .muted { color: var(--muted); }
-
-  .wide { overflow-x: auto; }
-  .feed-tbl th, .feed-tbl td { padding: 12px 14px 12px 0; vertical-align: top; }
-  .feed-tbl th:last-child, .feed-tbl td:last-child { padding-right: 0; }
-  .feed-tbl tbody th { font-size: var(--fs-body); font-weight: 600; color: var(--text); border-bottom-color: var(--rule); white-space: nowrap; }
-  .feed-tbl tbody tr:last-child th { border-bottom: 0; }
-  .feed-tbl td.what { white-space: normal; color: var(--muted); min-width: 260px; }
-  .ep { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: var(--fs-small); }
-
-  .code {
-    margin: 0; padding: 14px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--raised);
-    overflow-x: auto; font: 13px / 20px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: var(--text);
-  }
-  .note { margin-top: 14px; color: var(--muted); font-size: var(--fs-small); }
-
-  @media (max-width: 640px) {
-    .feed-tbl thead { display: none; }
-    .feed-tbl tbody tr { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
-    .feed-tbl tbody tr:first-child { padding-top: 0; }
-    .feed-tbl tbody tr:last-child { border-bottom: 0; padding-bottom: 0; }
-    .feed-tbl tbody th, .feed-tbl tbody td { display: block; height: auto; padding: 0; border: 0; min-width: 0; white-space: normal; }
-    .feed-tbl td.muted { font-size: var(--fs-small); }
-  }
-</style>

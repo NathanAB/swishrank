@@ -1,0 +1,149 @@
+---
+// Daily Elo rating chart across a season (whole league or focused team(s) over grey league lines).
+import EmptyState from "../components/EmptyState.astro";
+import Tooltip from "../components/Tooltip.astro";
+import { dateTicks, PLOT, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
+import type { Abbr } from "../../lib/elo.ts";
+import { shortDay } from "../../lib/format.ts";
+import { scaleAttr } from "../../lib/readout.ts";
+import { href, withBase } from "../../lib/routes.ts";
+import type { SeasonView } from "../../lib/season.ts";
+import { tintStyles } from "../../lib/tint.ts";
+
+interface Props {
+  /** Season data to plot. */
+  season: SeasonView;
+  /** Whole-league subset (defaults to all 30 teams in rating order). */
+  teams?: readonly Abbr[];
+  /** Focused teams drawn in full color over faded league background lines. */
+  focus?: readonly Abbr[];
+  /** Explicit team `--tint` overrides for focused teams. */
+  paint?: Record<Abbr, string>;
+  /** Vertical reference day mark replacing the regular-season-end mark. */
+  mark?: { day: string; label: string };
+  /** Plot height in pixels (defaults to PLOT.h). */
+  height?: number;
+}
+
+const { season, focus = [], paint, mark, height } = Astro.props;
+const m = season.model;
+const focused = focus.length > 0;
+const teams = focused ? focus : (Astro.props.teams ?? m.order);
+const H = height ?? PLOT.h;
+const plot = seasonPlot(m, { h: H });
+const { n, lo, hi, ticks, x, y } = plot;
+const ser = m.series;
+const X = PLOT.w;
+const pct = (i: number) => `${((x(i) / X) * 100).toFixed(2)}%`;
+const split = runAndTrail(m);
+const lines = Object.fromEntries(teams.map((a) => [a, split(a, plot.pts(a))]));
+const tint = { ...tintStyles(m.data.teams), ...paint };
+const drawOrder = [...teams].reverse();
+const own = focus.length === 1 ? focus[0] : undefined;
+
+const marked = mark ? ser.findIndex((d) => d.day === mark.day) : -1;
+const marker = mark ? (marked >= 0 ? { i: marked, label: mark.label } : null) : seasonEndMark(m);
+
+const PITCH = focused ? 17 : 8.5, GAP = 22, COL = 10 + 9 * Math.max(...m.abbrs.map((a) => a.length));
+const LANE = focused ? GAP + 4 + 8 * Math.max(...focus.map((a) => m.data.teams[a].short.length)) : GAP + 2 * COL;
+const LANE_PHONE = focused ? GAP + 4 + 9 * Math.max(...focus.map((a) => a.length)) : LANE;
+const DAY_LABEL = 40, TICK_LANE = 48;
+const narrowestPlot = (screen: number, pad: number, cardPad: number, lane: number) => screen - 2 * pad - 2 * cardPad - TICK_LANE - lane;
+const xDays = ser.map((d) => d.day);
+const xLabels = [
+  { phone: false, list: dateTicks(xDays, DAY_LABEL / narrowestPlot(641, 24, 20, LANE)) },
+  { phone: true, list: dateTicks(xDays, DAY_LABEL / narrowestPlot(360, 16, 16, LANE_PHONE)) },
+];
+const last = ser[n - 1];
+const labels = teams.map((a) => ({ a, y: last ? y(last.r[a]) : 0, ly: 0 }));
+type Cluster = { list: typeof labels; sum: number; top: number; bot: number };
+const place = (c: Cluster) => {
+  const span = (c.list.length - 1) * PITCH;
+  c.top = Math.min(Math.max(c.sum / c.list.length - span / 2, 6), H - 6 - span);
+  c.bot = c.top + span;
+};
+const clusters: Cluster[] = [...labels].sort((p, q) => p.y - q.y).map((l) => ({ list: [l], sum: l.y, top: 0, bot: 0 }));
+clusters.forEach(place);
+for (let merged = true; merged; ) {
+  merged = false;
+  for (let i = 0; i < clusters.length - 1; i++) {
+    if (clusters[i].bot + PITCH > clusters[i + 1].top + 0.01) {
+      const c: Cluster = { list: [...clusters[i].list, ...clusters[i + 1].list], sum: clusters[i].sum + clusters[i + 1].sum, top: 0, bot: 0 };
+      place(c);
+      clusters.splice(i, 2, c);
+      merged = true;
+      break;
+    }
+  }
+}
+for (const c of clusters) c.list.forEach((l, k) => (l.ly = c.top + k * PITCH));
+
+const whose = focused
+  ? `the ${focus.map((a) => m.data.teams[a].short).join(" and ")} among all ${m.abbrs.length} teams`
+  : `${teams.length === m.abbrs.length ? "all " : ""}${teams.length} teams`;
+const label = `Daily rating of ${whose}${n ? `, ${shortDay(ser[0].day)} to ${shortDay(ser[n - 1].day)}` : ""}, each starting from its preseason odds`;
+---
+
+{n < 2 ? (
+  <EmptyState />
+) : (
+  <div class:list={["ds-rc", focused ? "focus" : "tinted"]} role="img" aria-label={label} style={`--h: ${H}px; --ticks: ${TICK_LANE}px; --lane: ${LANE}px; --lane-phone: ${LANE_PHONE}px`}>
+    {marker && <span class="ds-rc-mark-label" style={`left: ${pct(marker.i)}`}>{marker.label}</span>}
+    <svg class="ds-rc-ticks" width={TICK_LANE} height={H} viewBox={`0 0 ${TICK_LANE} ${H}`}>
+      {ticks.map((t) => <text x="36" y={y(t) + 4} text-anchor="end">{t}</text>)}
+    </svg>
+    <svg
+      class="ds-rc-plot"
+      data-plot={own ? undefined : ""}
+      data-chart
+      data-own={own}
+      data-scale={scaleAttr({ hi, yHi: y(hi), lo, yLo: y(lo) })}
+      data-from={ser[0].day}
+      viewBox={`0 0 ${X} ${H}`}
+      height={H}
+      preserveAspectRatio="none"
+    >
+      {ticks.map((t) => <path class="grid" d={`M0,${y(t).toFixed(1)}H${X}`} />)}
+      {marker && <path class="marker" d={`M${x(marker.i).toFixed(1)},0V${H}`} />}
+      {focused && <use class="league" href={withBase(`/lines/${season.id}.svg#lines`)} />}
+      <path class="cross" data-cross d={`M0,0V${H}`} />
+      <g>
+        {drawOrder.map((a) => (
+          <polyline
+            class="line"
+            data-team={a}
+            data-name={m.data.teams[a].short}
+            data-href={own ? undefined : href({ kind: "team", season, abbr: a })}
+            data-ranks={focused ? plot.ranks(a) : undefined}
+            data-raise
+            style={tint[a]}
+            points={lines[a].run}
+          />
+        ))}
+        {drawOrder.map((a) => lines[a].trail && <polyline class="trail" data-team={a} data-trail data-raise style={tint[a]} points={lines[a].trail} />)}
+      </g>
+    </svg>
+    <svg class="ds-rc-lane" height={H}>
+      {labels.map((l, k) => {
+        const lx = focused ? GAP : GAP + (k % 2) * COL;
+        return (
+          <g data-team={l.a} data-preview={focused ? undefined : ""}>
+            <path class="leader" data-team={l.a} style={tint[l.a]} d={`M2,${l.y.toFixed(1)}L6,${l.y.toFixed(1)}L${GAP - 5},${l.ly.toFixed(1)}L${lx - 3},${l.ly.toFixed(1)}`} />
+            <text class="lab" data-team={l.a} x={lx} y={(l.ly + 4).toFixed(1)}>
+              {focused ? <Fragment><tspan class="name">{m.data.teams[l.a].short}</tspan><tspan class="ab">{l.a}</tspan></Fragment> : l.a}
+            </text>
+          </g>
+        );
+      })}
+      {labels.map((l) => <circle class="end" data-team={l.a} style={tint[l.a]} cx="0" cy={l.y.toFixed(1)} r="4" />)}
+    </svg>
+    {xLabels.map((set) => (
+      <div class:list={["ds-rc-xs", { phone: set.phone }]}>
+        {set.list.map((l) => (
+          <span class:list={{ first: l.i === 0, last: l.i === n - 1 }} style={`left: ${pct(l.i)}`}>{l.text}</span>
+        ))}
+      </div>
+    ))}
+    <Tooltip />
+  </div>
+)}

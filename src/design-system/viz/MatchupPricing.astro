@@ -1,0 +1,64 @@
+---
+// Center-zero rating edge tug-of-war: away advantages extend left from the center spine, home advantages extend right.
+
+export interface PricingRow {
+  label: string;
+  value: number;
+  total?: boolean;
+}
+
+interface Props {
+  /** Away team short name and paint string. */
+  away: { short: string; paint: string };
+  /** Home team short name and paint string. */
+  home: { short: string; paint: string };
+  /** Ordered factor rows ending with net edge. */
+  rows: readonly PricingRow[];
+  /** Scale ceiling for bar share normalization. */
+  maxBar: number;
+}
+
+const { away, home, rows, maxBar } = Astro.props;
+const barShare = (v: number) => {
+  const r = Math.abs(Math.round(v));
+  return r === 0 ? 0 : Math.max(0.06, Math.min(1, r / maxBar));
+};
+---
+
+<div class="ds-pricing" role="region" aria-label="Rating edge breakdown">
+  <div class="ds-pricing-head" aria-hidden="true">
+    <span />
+    <span class="ds-pricing-side" data-side="away">{away.short}</span>
+    <span />
+    <span class="ds-pricing-side" data-side="home">{home.short}</span>
+  </div>
+
+  <div class="ds-pricing-list">
+    {rows.map((row) => {
+      const r = Math.round(row.value);
+      const side = r < 0 ? "away" : r > 0 ? "home" : null;
+      const paint = side === "away" ? away.paint : side === "home" ? home.paint : undefined;
+      const w = barShare(row.value);
+      return (
+        <div class="ds-pricing-row" data-total={row.total ? "true" : undefined}>
+          <span class="ds-pricing-label">{row.label}</span>
+          <span class="ds-pricing-num ds-num" data-side="away">
+            {side === "away" ? `+${Math.abs(r)}` : ""}
+          </span>
+          <span class="ds-pricing-track" aria-hidden="true">
+            {side && paint && (
+              <i
+                class="ds-pricing-bar"
+                data-side={side}
+                style={`${paint}; --w: ${w.toFixed(4)}`}
+              />
+            )}
+          </span>
+          <span class="ds-pricing-num ds-num" data-side="home">
+            {side === "home" ? `+${Math.abs(r)}` : side === null ? "0" : ""}
+          </span>
+        </div>
+      );
+    })}
+  </div>
+</div>

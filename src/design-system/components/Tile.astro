@@ -1,0 +1,29 @@
+---
+// Interactive inset game/item tile with stretched cover link and optional upset highlight.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"li">, "class" | "style"> {
+  /** Destination URL for the full-tile stretched cover link. */
+  href?: string;
+  /** Accessible label for the cover link. */
+  ariaLabel?: string;
+  /** Padding size preset. */
+  size?: "default" | "spacious";
+  /** Highlight tile as an upset win. */
+  upset?: boolean;
+  /** Render as <li> (default) or <div>. */
+  as?: "li" | "div";
+}
+
+const { href, ariaLabel, size = "default", upset = false, as: Tag = "li", ...rest } = Astro.props;
+---
+
+<Tag
+  class="ds-tile"
+  data-size={size}
+  data-upset={upset ? "true" : undefined}
+  {...rest}
+>
+  {href && <a class="ds-cover" href={href} aria-label={ariaLabel}></a>}
+  <slot />
+</Tag>

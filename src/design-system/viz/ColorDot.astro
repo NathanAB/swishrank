@@ -1,0 +1,21 @@
+---
+// Canonical 8px team or status color indicator dot. Replaces 11 separate `.dot` CSS rules.
+interface Props {
+  /** Team paint custom property string (`--tint: #...`) or raw color via paint. */
+  paint?: string;
+  /** Semantic status tone when not team-colored. */
+  tone?: "positive" | "negative" | "warning" | "danger" | "accent";
+  /** Add a 2px surface halo ring (used in charts and dense tables). */
+  ring?: boolean;
+}
+
+const { paint, tone, ring = false } = Astro.props;
+---
+
+<i
+  class="ds-dot"
+  data-tone={tone}
+  data-ring={ring ? "true" : undefined}
+  style={paint}
+  aria-hidden="true"
+/>

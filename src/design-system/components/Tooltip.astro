@@ -1,0 +1,14 @@
+---
+// Floating readout tooltip box positioned by src/scripts/tip.ts.
+interface Props {
+  /** Data attribute hook queried by the chart's script (defaults to "data-tip"). */
+  hook?: string;
+  /** Optional aria-live politeness for dynamic updates. */
+  live?: "polite" | "off";
+}
+
+const { hook = "data-tip", live } = Astro.props;
+const attrs: Record<string, unknown> = { [hook]: "", hidden: true, "aria-live": live };
+---
+
+<div class="ds-tip" {...attrs}></div>

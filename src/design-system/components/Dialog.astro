@@ -1,0 +1,39 @@
+---
+// Canonical native <dialog> modal wrapper with unified surface, border, and backdrop scrim.
+// When `searchInput` is passed, renders the canonical dialog search bar with close control.
+import type { HTMLAttributes } from "astro/types";
+import Button from "./Button.astro";
+
+interface Props extends Omit<HTMLAttributes<"dialog">, "class" | "style" | "aria-label"> {
+  /** Accessible dialog name. */
+  label: string;
+  /** Optional placeholder to render the canonical search header inside the dialog. */
+  searchPlaceholder?: string;
+}
+
+const { label, searchPlaceholder, ...rest } = Astro.props;
+---
+
+<dialog class="ds-dialog" aria-label={label} {...rest}>
+  {searchPlaceholder && (
+    <div class="ds-search-head">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="8.75" cy="8.75" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+        <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={searchPlaceholder}
+        autocomplete="off"
+        spellcheck="false"
+        data-search-input
+      />
+      <Button variant="secondary" size="sm" aria-label="Close search" data-search-close>
+        <span class="ds-search-close-key">Esc</span>
+        <span class="ds-search-close-x" aria-hidden="true">×</span>
+      </Button>
+    </div>
+  )}
+  <slot />
+</dialog>
