@@ -156,7 +156,25 @@
   .ds-foot-links {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2) var(--space-5);
+  }
+
+  .ds-foot-social {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+    transition: color var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-foot-social:hover {
+    color: var(--text-primary);
+  }
+
+  .ds-foot-social svg {
+    width: 15px;
+    height: 15px;
+    display: block;
   }
 
   @media (max-width: 1024px) {

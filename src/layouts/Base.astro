@@ -108,6 +108,7 @@ const devCssHref = import.meta.env.DEV
     <meta property="og:image:width" content={SHARE_SIZE.width} />
     <meta property="og:image:height" content={SHARE_SIZE.height} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@swish_rank" />
     {jsonLd.map((json) => <script type="application/ld+json" is:inline set:html={json} />)}
     <link rel="icon" type="image/svg+xml" href={withBase("/favicon.svg")} />
     <link rel="apple-touch-icon" sizes="180x180" href={withBase("/apple-touch-icon.png")} />
@@ -177,6 +178,17 @@ const devCssHref = import.meta.env.DEV
           <Link href={href({ kind: "injury-report" })}>Injury report</Link>
           <Link href={href({ kind: "data" })}>Data and feeds</Link>
           <Link href={href({ kind: "about" })}>How it works</Link>
+          <a
+            class="ds-foot-social"
+            href="https://x.com/swish_rank"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="SwishRank on X"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+            </svg>
+          </a>
         </nav>
       </div>
     </footer>
