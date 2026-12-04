@@ -1,20 +1,25 @@
 ---
-// The odds: every team's projected record and its chances, for the whole league or one conference, picked by the
-// switch in the card's header. As on the home page, each page holds all three views and the switch shows the picked
-// one in place, with its URL and titles, and without script its links load each view's own page. The season in
-// progress only: a finished season's menu entry leads to its home.
+// Playoff & title odds page: side-by-side West/East odds tables, most likely Finals matchups, and lottery preview.
+import DataTable from "../design-system/components/DataTable.astro";
+import Legend from "../design-system/components/Legend.astro";
+import Panel from "../design-system/components/Panel.astro";
+import SectionHeader from "../design-system/components/SectionHeader.astro";
+import Tooltip from "../design-system/components/Tooltip.astro";
+import Cluster from "../design-system/primitives/Cluster.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Split from "../design-system/primitives/Split.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
+import ProgressBar from "../design-system/viz/ProgressBar.astro";
 import Base from "../layouts/Base.astro";
 import OddsTable from "./OddsTable.astro";
-import Panel from "./Panel.astro";
 import SeasonMenu from "./SeasonMenu.astro";
-import Segmented from "./Segmented.astro";
-import { oddsDescription, oddsTitle, SITE_NAME } from "../lib/meta.ts";
+import { oddsDescription, oddsTitle } from "../lib/meta.ts";
 import type { SeasonOdds } from "../lib/odds.ts";
 import { oddsPct } from "../lib/race.ts";
 import { href, type Route } from "../lib/routes.ts";
-import { team, seasonSwitch, type SeasonView } from "../lib/season.ts";
-import { CONFERENCE_ORDER, type Conference } from "../lib/teams.ts";
-import { tintStyles } from "../lib/tint.ts";
+import { team, type SeasonView } from "../lib/season.ts";
+import type { Conference } from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
@@ -24,193 +29,126 @@ interface Props {
 
 const { season, odds, conference } = Astro.props;
 const route: Route = { kind: "odds", season, conference };
-const tint = tintStyles(season.model.data.teams);
 const title = Object.fromEntries(Object.entries(odds.teams).map(([a, o]) => [a, o.title]));
-const heading = (c?: Conference) => (c ? `${season.label} playoff & title odds · ${c}` : `${season.label} playoff & title odds`);
-const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
-  conference: c,
-  label: c ?? "All",
-  href: href({ kind: "odds", season, conference: c }),
-  current: c === conference,
-}));
+const heading = conference ? `${season.label} playoff & title odds · ${conference}` : `${season.label} playoff & title odds`;
+const conferences: readonly Conference[] = conference ? [conference] : ["West", "East"];
 
-const matchupTabs = [
-  { id: "finals", label: "Finals", rows: odds.matchups.finals },
-  { id: "east", label: "East 1st round", rows: odds.matchups.firstRound.East },
-  { id: "west", label: "West 1st round", rows: odds.matchups.firstRound.West },
-];
-const defaultTab = conference === "East" ? "east" : conference === "West" ? "west" : "finals";
 const lotteryTeams = [...season.model.abbrs]
   .map((abbr) => ({ abbr, o: odds.teams[abbr] }))
   .filter((x) => x.o.firstPick > 0 || x.o.top4Pick >= 0.5)
   .sort((a, b) => b.o.firstPick - a.o.firstPick || b.o.top4Pick - a.o.top4Pick)
   .slice(0, 8);
-const cutItems = CONFERENCE_ORDER.flatMap((c) => {
-  const cut = odds.cuts[c];
-  return [
-    { conf: `${c}ern`, label: "Top 6 seed", p50: cut.top6.p50, lo: cut.top6.p25, hi: cut.top6.p75 },
-    { conf: `${c}ern`, label: "Play-in (10th)", p50: cut.playIn.p50, lo: cut.playIn.p25, hi: cut.playIn.p75 },
-  ];
-});
 ---
 
-<Base title={heading(conference)} docTitle={oddsTitle(season, conference)} description={oddsDescription(season, title, conference)} route={route} ownHeading>
-  <Panel level={1} title={heading(conference)}>
-    <Fragment slot="aside">
-      <Segmented label="Conference" options={views} />
-      <SeasonMenu route={route} />
-    </Fragment>
-    <p class="legend">
-      <span class="key">Regular-season finish</span>
-      <span><i style="background: var(--result-top6)"></i>Top 6 seed</span>
-      <span><i style="background: var(--result-playin)"></i>Play-in (7–10)</span>
-      <span><i style="background: var(--result-lottery)"></i>Miss play-in (11–15)</span>
-    </p>
-    <div class="views">
-      {views.map((v) => (
-        <div
-          hidden={!v.current}
-          data-view={v.href}
-          data-heading={heading(v.conference)}
-          data-doc-title={`${oddsTitle(season, v.conference)} · ${SITE_NAME}`}
-          data-seasons={JSON.stringify(seasonSwitch({ kind: "odds", season, conference: v.conference }).map((o) => o.href))}
-        >
-          <OddsTable season={season} odds={odds} conference={v.conference} />
-        </div>
-      ))}
-      <div class="tip" data-odds-tip hidden></div>
-    </div>
-  </Panel>
-
-  <div class="cutoffs">
-    <Panel title="Playoff cutoffs" meta="Median wins (50% range)">
-      <dl class="cuts">
-        {cutItems.map((item, idx) => (
-          <div class:list={["cut-item", { "conf-break": idx === 2 }]}>
-            <dt><span class="cut-conf">{item.conf}</span> · {item.label}</dt>
-            <dd class="num"><strong>{item.p50} wins</strong><span>({item.lo}–{item.hi})</span></dd>
-          </div>
-        ))}
-      </dl>
-    </Panel>
-  </div>
-
-  <div class:list={["picture", { solo: lotteryTeams.length === 0 }]}>
-    <Panel title="Most likely playoff matchups" data-matchup-card>
-      <div slot="aside" data-matchup-tabs>
-        <Segmented label="Round" options={matchupTabs.map((t) => ({ label: t.label, value: t.id, pressed: t.id === defaultTab }))} />
+<Base title={heading} docTitle={oddsTitle(season, conference)} description={oddsDescription(season, title, conference)} route={route} ownHeading>
+  <Stack gap="section">
+    <Panel level={1} variant="plain" title={heading}>
+      <Cluster slot="aside" gap="6" align="center">
+        <Legend
+          items={[
+            { label: "Win title", tone: "title" },
+            { label: "Top 6", tone: "top6" },
+            { label: "Play-in (7–10)", tone: "playin" },
+            { label: "Out", tone: "lottery" },
+          ]}
+        />
+        <SeasonMenu route={route} />
+      </Cluster>
+      <div class="ds-cal-wrap">
+        {conferences.length === 2 ? (
+          <Split ratio="equal">
+            {conferences.map((conf) => (
+              <Stack gap="2" data-conf-side={conf === "West" ? "left" : "right"}>
+                <SectionHeader as="h2" title={`${conf}ern Conference`} ruled={false} />
+                <OddsTable season={season} odds={odds} conference={conf} compact butterfly={conf === "West" ? "left" : "right"} />
+              </Stack>
+            ))}
+          </Split>
+        ) : (
+          <OddsTable season={season} odds={odds} conference={conferences[0]} />
+        )}
+        <Tooltip hook="data-odds-tip" />
       </div>
-      {matchupTabs.map((tab) => (
-        <div data-matchup-pane={tab.id} hidden={tab.id !== defaultTab}>
-          <table class="ruled pairs">
-            <thead>
-              <tr>
-                <th scope="col">Matchup</th>
-                <th scope="col" class="r">Odds of meeting</th>
-                <th scope="col" class="r">Series favorite</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tab.rows.map((m) => {
-                const fav = m.series >= 50 ? { abbr: m.hi, pct: m.series } : { abbr: m.lo, pct: Math.round((100 - m.series) * 10) / 10 };
-                return (
-                  <tr>
-                    <td class="pair">
-                      <span class="pair-in">
-                        <a href={href({ kind: "team", season, abbr: m.hi })} style={tint[m.hi]}><i class="dot"></i>{team(season, m.hi).short}</a>
-                        <span class="vs">vs</span>
-                        <a href={href({ kind: "team", season, abbr: m.lo })} style={tint[m.lo]}><i class="dot"></i>{team(season, m.lo).short}</a>
-                      </span>
-                    </td>
-                    <td class="r num strong">{oddsPct(m.chance)}</td>
-                    <td class="r num">{team(season, fav.abbr).short} {oddsPct(fav.pct)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ))}
     </Panel>
 
-    {lotteryTeams.length > 0 && (
-      <Panel title="Draft lottery">
-        <a slot="aside" class="lot-sim-link" href={href({ kind: "lottery" })}>Simulate lottery →</a>
-        <table class="ruled lot">
+    <Split ratio="equal" solo={lotteryTeams.length === 0}>
+      <Panel title="Most likely Finals matchups">
+        <DataTable hover>
           <thead>
             <tr>
-              <th scope="col">Team</th>
-              <th scope="col" class="r">Top 4</th>
-              <th scope="col" class="r">No. 1</th>
+              <th scope="col">Matchup</th>
+              <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Odds of meeting</span><span class="ds-only-sm">Odds</span></th>
+              <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Series favorite</span><span class="ds-only-sm">Favorite</span></th>
             </tr>
           </thead>
           <tbody>
-            {lotteryTeams.map(({ abbr, o }) => (
-              <tr style={tint[abbr]}>
-                <td class="lteam"><a href={href({ kind: "team", season, abbr })}><i class="dot"></i>{team(season, abbr).short}</a></td>
-                <td class="r num">
-                  <span class="lbar" aria-hidden="true"><i style={`width: ${Math.min(100, o.top4Pick).toFixed(1)}%`}></i></span>
-                  <span class="lpct">{oddsPct(o.top4Pick)}</span>
-                </td>
-                <td class="r num strong">{oddsPct(o.firstPick)}</td>
-              </tr>
-            ))}
+            {odds.matchups.finals.map((m) => {
+              const fav = m.series >= 50 ? { abbr: m.hi, pct: m.series } : { abbr: m.lo, pct: Math.round((100 - m.series) * 10) / 10 };
+              return (
+                <tr>
+                  <th scope="row">
+                    <Cluster gap="2" align="center" nowrap>
+                      <Link href={href({ kind: "team", season, abbr: m.hi })} variant="subtle">{team(season, m.hi).short}</Link>
+                      <Text as="span" scale="caption" tone="muted">vs</Text>
+                      <Link href={href({ kind: "team", season, abbr: m.lo })} variant="subtle">{team(season, m.lo).short}</Link>
+                    </Cluster>
+                  </th>
+                  <td class="ds-cell-r ds-num ds-strong">{oddsPct(m.chance)}</td>
+                  <td class="ds-cell-r ds-num">{team(season, fav.abbr).short} {oddsPct(fav.pct)}</td>
+                </tr>
+              );
+            })}
           </tbody>
-        </table>
+        </DataTable>
       </Panel>
-    )}
-  </div>
+
+      {lotteryTeams.length > 0 && (
+        <Panel title="Draft lottery">
+          <Link slot="aside" href={href({ kind: "lottery" })} variant="accent">Simulate lottery →</Link>
+          <DataTable hover>
+            <thead>
+              <tr>
+                <th scope="col">Team</th>
+                <th scope="col" class="ds-cell-r">Top 4</th>
+                <th scope="col" class="ds-cell-r">No. 1</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lotteryTeams.map(({ abbr, o }) => (
+                <tr>
+                  <th scope="row">
+                    <Link href={href({ kind: "team", season, abbr })} variant="subtle">{team(season, abbr).short}</Link>
+                  </th>
+                  <td class="ds-cell-r ds-num">
+                    <Cluster gap="2" justify="end" align="center" nowrap>
+                      <span class="ds-hide-sm"><ProgressBar pct={o.top4Pick} tone="accent" /></span>
+                      <span>{oddsPct(o.top4Pick)}</span>
+                    </Cluster>
+                  </td>
+                  <td class="ds-cell-r ds-num ds-strong">{oddsPct(o.firstPick)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </Panel>
+      )}
+    </Split>
+  </Stack>
 </Base>
 
 <script>
+  import { createEl, createTipRow, DS_CLASS, DS_TOKENS } from "../design-system/client.ts";
   import { placeTip, type Pointer } from "../scripts/tip.ts";
 
-  const views = [...document.querySelectorAll<HTMLElement>("[data-view]")];
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Conference"] a')];
-  const heading = document.querySelector("h1");
-  const menu = document.querySelector<HTMLSelectElement>("select[data-season-menu]");
+  const TONE_FILL = {
+    title: DS_TOKENS.color.vizTitle,
+    top6: DS_TOKENS.color.vizTop6,
+    playin: DS_TOKENS.color.vizPlayin,
+    lottery: DS_TOKENS.color.vizLottery,
+  } as const;
 
-  function show(path: string) {
-    const view = views.find((v) => v.dataset.view === path);
-    if (!view) return false;
-    for (const v of views) v.hidden = v !== view;
-    for (const a of links) {
-      if (a.pathname === path) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    if (heading) heading.textContent = view.dataset.heading ?? "";
-    document.title = view.dataset.docTitle ?? document.title;
-    const seasons: unknown = JSON.parse(view.dataset.seasons ?? "[]");
-    if (menu && Array.isArray(seasons)) seasons.forEach((s, i) => menu.options[i] && (menu.options[i].value = String(s)));
-    return true;
-  }
-  for (const a of links) {
-    a.addEventListener("click", (e) => {
-      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      if (a.pathname !== location.pathname && show(a.pathname)) history.pushState(null, "", a.href);
-    });
-  }
-  addEventListener("popstate", () => show(location.pathname) || location.reload());
-
-  // Matchup card round switch (Finals / East R1 / West R1).
-  const mCard = document.querySelector<HTMLElement>("[data-matchup-card]");
-  if (mCard) {
-    const mBtns = [...mCard.querySelectorAll<HTMLButtonElement>("[data-matchup-tabs] button[data-value]")];
-    const panes = [...mCard.querySelectorAll<HTMLElement>("[data-matchup-pane]")];
-    for (const b of mBtns) {
-      b.addEventListener("click", () => {
-        const val = b.dataset.value;
-        for (const o of mBtns) o.setAttribute("aria-pressed", String(o === b));
-        for (const p of panes) p.hidden = p.dataset.matchupPane !== val;
-      });
-    }
-  }
-
-  // Sorting: clicking a header sorts that column descending, and clicking the active header flips direction.
-  // The cut lines after the 6th and 10th rows of a conference stand only in projected descending order.
   for (const table of document.querySelectorAll<HTMLElement>("[data-odds]")) {
-    const rows = [...table.querySelectorAll<HTMLElement>(".row:not(.head)")];
+    const rows = [...table.querySelectorAll<HTMLElement>(".ds-odds-row:not(.head)")];
     const cuts = rows.map((r, i) => (r.classList.contains("cut") ? i : -1)).filter((i) => i >= 0);
     const buttons = [...table.querySelectorAll<HTMLButtonElement>("button[data-sort]")];
     const value = (r: HTMLElement, key: string) => Number(r.dataset[key]);
@@ -237,97 +175,46 @@ const cutItems = CONFERENCE_ORDER.flatMap((c) => {
     }
   }
 
-  // A season result's readout: on hover, focus or a tap, beside the bar.
+  type OddsReadout = {
+    who: string;
+    proj: string;
+    playoffs: string;
+    seed: string;
+    parts: [string, string, keyof typeof TONE_FILL][];
+  };
+
   const tip = document.querySelector<HTMLElement>("[data-odds-tip]");
-  const box = tip?.parentElement;
-  const KEYS = ["var(--result-top6)", "var(--result-playin)", "var(--result-lottery)"];
-  function readout(bar: HTMLElement, at: Pointer) {
-    if (!tip || !box) return;
-    const [name, ...parts] = JSON.parse(bar.dataset.readout ?? "[]") as [string, ...[string, string][]];
-    const head = document.createElement("span");
-    head.className = "who";
-    head.textContent = name;
-    const lines = parts.map(([label, value], i) => {
-      const row = document.createElement("span");
-      row.className = "part";
-      const key = document.createElement("i");
-      key.style.background = KEYS[i];
-      const v = document.createElement("strong");
-      v.textContent = value;
-      const b = document.createElement("b");
-      b.textContent = label;
-      row.append(key, v, b);
-      return row;
-    });
-    const seed = document.createElement("span");
-    seed.textContent = `Likeliest seed: ${bar.dataset.seed ?? ""}`;
-    tip.replaceChildren(head, ...lines, seed);
-    tip.hidden = false;
-    placeTip({ tip, area: box, at });
+  const wrap = tip?.parentElement;
+  if (tip && wrap) {
+    let active: HTMLElement | null = null;
+    const render = (bar: HTMLElement) => {
+      const data = JSON.parse(bar.dataset.readout ?? "{}") as OddsReadout;
+      const head = createEl("span", DS_CLASS.tipWho);
+      head.append(createEl("b", undefined, data.who), createEl("strong", undefined, data.proj));
+      const nodes: HTMLElement[] = [head];
+      for (const [label, pct, tone] of data.parts ?? []) {
+        nodes.push(createTipRow(pct, label, TONE_FILL[tone]));
+      }
+      const foot = createEl("span", DS_CLASS.tipFoot);
+      foot.append("Playoffs ", createEl("b", undefined, data.playoffs), " · Likeliest ", createEl("b", undefined, data.seed));
+      nodes.push(foot);
+      tip.replaceChildren(...nodes);
+    };
+    const show = (bar: HTMLElement, p: Pointer) => {
+      if (bar !== active) { active = bar; render(bar); }
+      tip.hidden = false;
+      placeTip({ tip, area: wrap, at: p, side: "above-or-below" });
+    };
+    const hide = () => { active = null; tip.hidden = true; };
+    for (const bar of wrap.querySelectorAll<HTMLElement>("[data-readout]")) {
+      bar.addEventListener("pointerenter", (e) => show(bar, e));
+      bar.addEventListener("pointermove", (e) => show(bar, e));
+      bar.addEventListener("pointerleave", hide);
+      bar.addEventListener("focus", () => {
+        const r = bar.getBoundingClientRect();
+        show(bar, { clientX: r.left + r.width / 2, clientY: r.top, pointerType: "touch" });
+      });
+      bar.addEventListener("blur", hide);
+    }
   }
-  const hide = () => tip && (tip.hidden = true);
-  for (const bar of document.querySelectorAll<HTMLElement>("[data-readout]")) {
-    bar.addEventListener("pointermove", (e) => readout(bar, e));
-    bar.addEventListener("pointerdown", (e) => readout(bar, e));
-    bar.addEventListener("pointerleave", (e) => e.pointerType !== "touch" && hide());
-    bar.addEventListener("focus", () => { const r = bar.getBoundingClientRect(); readout(bar, { clientX: r.left + r.width / 2, clientY: r.top }); });
-    bar.addEventListener("blur", hide);
-  }
-  document.addEventListener("pointerdown", (e) => { if (!(e.target instanceof Element && e.target.closest("[data-readout]"))) hide(); });
 </script>
-
-<style>
-  .lead { margin: -4px 0 12px; font-size: 17px; line-height: 1.45; }
-  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 14px; font-size: 13px; line-height: 18px; }
-  .legend .key { color: var(--muted); }
-  .legend .hint { margin-left: auto; }
-  .legend span { display: inline-flex; align-items: center; gap: 8px; }
-  .legend i { width: 14px; height: 14px; border-radius: 3px; flex: none; }
-  .views { position: relative; }
-
-  .cutoffs { margin-top: var(--gap); }
-  .cuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
-  .cut-item { padding: 4px 20px; border-left: 1px solid var(--rule); }
-  .cut-item:first-child { padding-left: 0; border-left: 0; }
-  .cut-item.conf-break { border-left-color: var(--border); }
-  .cut-item dt { font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
-  .cut-conf { color: var(--text); font-weight: 500; }
-  .cut-item dd { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
-  .cut-item dd strong { font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
-  .cut-item dd span { font-size: var(--fs-small); color: var(--muted); }
-
-  .picture { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: stretch; margin-top: var(--gap); }
-  .picture.solo { grid-template-columns: minmax(0, 1fr); }
-  .subnote { margin: 2px 0 14px; font-size: var(--fs-body); line-height: 21px; color: var(--muted); }
-
-  .pairs th, .pairs td, .lot th, .lot td { height: 42px; padding: 0 10px 0 0; }
-  .pairs th:last-child, .pairs td:last-child, .lot th:last-child, .lot td:last-child { padding-right: 0; }
-  .r { text-align: right; }
-  .strong { color: var(--text); font-weight: 600; }
-  .pair { color: var(--text); }
-  .pair-in { display: inline-flex; align-items: center; gap: 8px; }
-  .pair a, .lteam a { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-weight: 500; }
-  .pair a:hover, .lteam a:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .vs { color: var(--muted); font-size: var(--fs-small); }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; }
-
-  .lbar { display: inline-block; width: 56px; height: 5px; margin-right: 8px; border-radius: 3px; background: var(--seg-track); vertical-align: middle; overflow: hidden; }
-  .lbar i { display: block; height: 100%; border-radius: 3px; background: var(--result-playin); }
-  .lpct { display: inline-block; min-width: 4ch; text-align: right; }
-  .lot-sim-link { font-size: var(--fs-small); font-weight: 500; color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent); text-underline-offset: 3px; white-space: nowrap; }
-  .lot-sim-link:hover { text-decoration-color: var(--accent); }
-
-  @media (max-width: 999px) {
-    .picture { grid-template-columns: minmax(0, 1fr); }
-    .cuts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
-    .cut-item:nth-child(odd) { padding-left: 0; border-left: 0; }
-    .cut-item.conf-break { padding-top: 14px; border-top: 1px solid var(--rule); }
-    .cut-item:nth-child(4) { padding-top: 14px; border-top: 1px solid var(--rule); }
-  }
-  @media (max-width: 640px) {
-    .lead { font-size: 15px; }
-    .cut-item { padding: 4px 12px; }
-    .cut-item dd strong { font-size: 20px; line-height: 24px; }
-    .lbar { display: none; }
-  }
-</style>

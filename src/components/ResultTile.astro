@@ -1,9 +1,9 @@
 ---
-// One final game as a tile: away over home, each with its score and, smaller, its rating change as displayed.
-// The whole tile opens the game's page; each team's name opens its own.
-// The winner is in ink. An upset's tile lights up in the accent, with a badge naming the winner and the chance
-// the ratings gave them. The games page lists these tiles.
-import UpsetBadge from "./UpsetBadge.astro";
+// One final game tile: away over home with scores, Elo rating changes, and upset highlight treatment.
+import Badge from "../design-system/components/Badge.astro";
+import Tile from "../design-system/components/Tile.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Text from "../design-system/primitives/Text.astro";
 import { upset, type Outcome } from "../lib/facts.ts";
 import { between, matchup, pct, signed } from "../lib/format.ts";
 import { href } from "../lib/routes.ts";
@@ -18,46 +18,32 @@ interface Props {
 
 const { season, outcome: o, meta } = Astro.props;
 const isUpset = upset(o);
+const ariaLabel = `${matchup(team(season, o.away.abbr).short, team(season, o.home.abbr).short, o.result.game.neutral)}, ${o.away.score}–${o.home.score}${meta ? `, ${meta}` : ""}`;
 ---
 
-<li class:list={["tile", { upset: isUpset }]}>
-  <a class="cover" href={href({ kind: "game", season, game: o.result.game })} aria-label={`${matchup(team(season, o.away.abbr).short, team(season, o.home.abbr).short, o.result.game.neutral)}, ${o.away.score}–${o.home.score}${meta ? `, ${meta}` : ""}`}></a>
-  {isUpset && (
-    <p class="top">
-      <span class="up">
-        <UpsetBadge class="tag" />
-        <span class="had">{team(season, o.winner.abbr).short} had a {pct(o.winner.chance)} chance</span>
-      </span>
-    </p>
-  )}
-  {[o.away, o.home].map((l) => (
-    <div class:list={["ln", { win: l.won }]}>
-      <span class="who">{l.side === "h" && `${between(o.result.game.neutral)} `}<a class="nm" href={href({ kind: "team", season, abbr: l.abbr })}>{team(season, l.abbr).short}</a></span>
-      <span class="sc num">{l.score}</span>
-      <span class:list={["ch num", { paid: isUpset && l.won }]} title={l.change > 0 ? `Gained ${l.change} rating points` : l.change < 0 ? `Lost ${-l.change} rating points` : "No rating change"}>{signed(l.change)}</span>
-    </div>
-  ))}
-  {meta && <p class="when">{meta}</p>}
-</li>
-
-<style>
-  /* Name, score and rating change on one grid, so the two lines' figures line up. */
-  .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: start; column-gap: 16px; }
-  .top, .ln { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; }
-  .top { margin-bottom: 2px; font-size: var(--fs-small); line-height: 16px; color: var(--muted); }
-  .up { grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* An upset stands out from every other tile: an accent ring and wash, a filled badge, and the winner's gain
-     in the accent, since the ratings paid out most for it. */
-  .tile.upset { background: color-mix(in oklab, var(--accent) 12%, var(--raised)); box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .tile.upset:has(> .cover:hover) { background: color-mix(in oklab, var(--accent) 24%, var(--raised)); }
-  .tag { margin-right: 6px; }
-  .had { color: var(--text); font-weight: 500; }
-  .ln { color: var(--muted); line-height: 22px; }
-  .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sc, .ch { text-align: right; }
-  .ch { font-size: var(--fs-small); }
-  .win { color: var(--text); font-weight: 500; }
-  .win .ch:not(.paid) { color: var(--muted); font-weight: 400; }
-  .nm:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .when { grid-column: 1 / -1; margin-top: 4px; font-size: var(--fs-tiny); line-height: 16px; color: var(--muted); }
-</style>
+<Tile href={href({ kind: "game", season, game: o.result.game })} ariaLabel={ariaLabel} upset={isUpset}>
+  <div class="ds-result-grid">
+    {[o.away, o.home].map((l) => (
+      <div class="ds-result-row" data-win={l.won ? "true" : undefined}>
+        <span class="ds-result-who">
+          <span>
+            {l.side === "h" && `${between(o.result.game.neutral)} `}
+            <Link href={href({ kind: "team", season, abbr: l.abbr })} variant="subtle">{team(season, l.abbr).short}</Link>
+          </span>
+          {isUpset && l.won && (
+            <Badge tone="accent" variant="solid" icon="bolt" compact title={`${team(season, o.winner.abbr).short} had a ${pct(o.winner.chance)} pre-game win chance`}>
+              Upset
+            </Badge>
+          )}
+        </span>
+        <span class="ds-result-score ds-num">{l.score}</span>
+        <span
+          class="ds-result-chg ds-num"
+          data-paid={isUpset && l.won ? "true" : undefined}
+          title={l.change > 0 ? `Gained ${l.change} rating points` : l.change < 0 ? `Lost ${-l.change} rating points` : "No rating change"}
+        >{signed(l.change)}</span>
+      </div>
+    ))}
+  </div>
+  {meta && <Text as="p" scale="micro" tone="muted">{meta}</Text>}
+</Tile>

@@ -1,0 +1,44 @@
+---
+// Unified horizontal swatch/color legend strip shared across charts, heatmaps, odds, and schedules.
+export interface LegendItem {
+  label: string;
+  /** Optional semantic color tone. */
+  tone?: "title" | "top6" | "playin" | "lottery" | "positive" | "negative" | "accent" | "muted" | "out";
+  /** Optional explicit paint (`--tint: #...`) for team-colored items. */
+  paint?: string;
+  /** Swatch geometry. */
+  shape?: "box" | "line" | "dashed" | "dot";
+  /** Optional mobile-only trailing value (e.g. TitleRace current odds). */
+  mobileValue?: string;
+}
+
+interface Props {
+  /** Optional leading title text for the legend. */
+  title?: string;
+  /** Legend entries. */
+  items: readonly LegendItem[];
+  /** Hide purely visual legends from assistive tech when the underlying table/ARIA already describes it. */
+  decorative?: boolean;
+}
+
+const { title, items, decorative = false } = Astro.props;
+---
+
+<ul class="ds-legend" aria-hidden={decorative ? "true" : undefined}>
+  {title && <li class="ds-legend-item"><span class="ds-strong">{title}</span></li>}
+  {items.map((item) => (
+    <li class="ds-legend-item">
+      {(item.tone || item.paint || item.shape) && (
+        <i
+          class="ds-swatch"
+          data-tone={item.tone}
+          data-shape={item.shape ?? "box"}
+          style={item.paint}
+          aria-hidden="true"
+        />
+      )}
+      <span>{item.label}</span>
+      {item.mobileValue && <span class="ds-race-legend-now ds-num">{item.mobileValue}</span>}
+    </li>
+  ))}
+</ul>

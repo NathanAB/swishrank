@@ -6,6 +6,7 @@
 // scripts/stints/ when the site's version reads the on-court rating, from disk at build time, so no page bundles it.
 import draft from "../data/draft.json" with { type: "json" };
 import list from "../data/seasons.json" with { type: "json" };
+import { cached } from "./dev-cache.ts";
 import type { DraftFile } from "./draft.ts";
 import { addDays, compute, dayKey, type Abbr, type Game, type ModelInputs, type Season, type SeasonData, type Team } from "./elo.ts";
 import { seasonLabel } from "./format.ts";
@@ -114,12 +115,14 @@ const seasonData = (id: string) => {
 // on file adds nothing to its players' on-court ratings.
 let inputs: Map<string, ModelInputs> | undefined;
 const allInputs = () =>
-  (inputs ??= siteInputs(
-    ENTRIES.all.map(({ id }) => ({
-      data: seasonData(id), box: file(BOX_FILES, "box", id), preseason: file(PRESEASON_FILES, "preseason", id),
-      injuries: file(INJURY_FILES, "injuries", id), nbaReports: file(NBA_REPORT_FILES, "nba-reports", id),
-    })),
-    draft as unknown as DraftFile,
+  (inputs ??= cached("site-inputs", () =>
+    siteInputs(
+      ENTRIES.all.map(({ id }) => ({
+        data: seasonData(id), box: file(BOX_FILES, "box", id), preseason: file(PRESEASON_FILES, "preseason", id),
+        injuries: file(INJURY_FILES, "injuries", id), nbaReports: file(NBA_REPORT_FILES, "nba-reports", id),
+      })),
+      draft as unknown as DraftFile,
+    ),
   ));
 
 /** A season's model inputs, as compute() read them. */
@@ -128,17 +131,19 @@ export const seasonInputs = (id: string) => allInputs().get(id);
 function load(entry: Entry): SeasonView {
   const hit = cache.get(entry.id);
   if (hit) return hit;
-  const data = seasonData(entry.id);
-  const teams = entry === ENTRIES.current ? data.teams : coloursOf(data.teams, load(ENTRIES.current).model.data.teams);
-  const view: SeasonView = {
-    id: entry.id,
-    current: entry.end === null,
-    label: seasonLabel(entry.id),
-    start: entry.start,
-    end: entry.end,
-    note: entry.note,
-    model: compute({ ...data, teams }, allInputs().get(entry.id)),
-  };
+  const view = cached(`season-${entry.id}`, () => {
+    const data = seasonData(entry.id);
+    const teams = entry === ENTRIES.current ? data.teams : coloursOf(data.teams, load(ENTRIES.current).model.data.teams);
+    return {
+      id: entry.id,
+      current: entry.end === null,
+      label: seasonLabel(entry.id),
+      start: entry.start,
+      end: entry.end,
+      note: entry.note,
+      model: compute({ ...data, teams }, allInputs().get(entry.id)),
+    } satisfies SeasonView;
+  });
   cache.set(entry.id, view);
   return view;
 }
@@ -209,7 +214,9 @@ export const team = (season: SeasonView, abbr: Abbr): Team => season.model.data.
 let walked: PlayerTimeline | undefined;
 /** The timeline walk with every player in it (lib/player-timeline.ts walkTimeline), walked once per build. */
 const fullTimeline = () =>
-  (walked ??= walkTimeline(allSeasons().map((s) => ({ id: s.id, label: s.label, current: s.current, data: s.model.data, inputs: seasonInputs(s.id) ?? {} })), playerName));
+  (walked ??= cached("player-timeline", () =>
+    walkTimeline(allSeasons().map((s) => ({ id: s.id, label: s.label, current: s.current, data: s.model.data, inputs: seasonInputs(s.id) ?? {} })), playerName),
+  ));
 
 let world: PlayerWorld | undefined;
 /** What every player's page reads (lib/player-page.ts), gathered once per build. */
@@ -273,7 +280,7 @@ export const playerPaths = () => {
   return pageIds(w).map((id) => {
     const view = playerView(w, id);
     const named = new Set([...view.stints.map(([, a]) => a), ...view.log.flatMap((g) => [g.team, g.opp]), ...(view.worth ? Object.keys(view.worth.league) : [])]);
-    const teams = Object.fromEntries([...named].map((a) => [a, looks[a] ?? { name: a, short: a, tint: "var(--line-other)" }]));
+    const teams = Object.fromEntries([...named].map((a) => [a, looks[a] ?? { name: a, short: a, tint: "var(--viz-line-muted)" }]));
     return { params: { player: playerSlug(id, view.name) }, props: { view, teams } satisfies PlayerPageProps };
   });
 };
@@ -281,11 +288,13 @@ export const playerPaths = () => {
 let injuries: InjuryRecord | undefined;
 /** How often each status on the NBA's injury report has played, over every season with a report (lib/injury-record.ts). */
 export const injuryRecord = (): InjuryRecord =>
-  (injuries ??= injuryRecordOf(
-    [...ENTRIES.all].reverse().flatMap(({ id }) => {
-      const raw = file(NBA_REPORT_FILES, "nba-reports", id), box = seasonInputs(id)?.players?.box;
-      return raw === undefined || !box ? [] : listingsOf({ id, games: seasonData(id).games, archive: parseNbaArchive(raw, id), box });
-    }),
+  (injuries ??= cached("injury-record", () =>
+    injuryRecordOf(
+      [...ENTRIES.all].reverse().flatMap(({ id }) => {
+        const raw = file(NBA_REPORT_FILES, "nba-reports", id), box = seasonInputs(id)?.players?.box;
+        return raw === undefined || !box ? [] : listingsOf({ id, games: seasonData(id).games, archive: parseNbaArchive(raw, id), box });
+      }),
+    ),
   ));
 
 // Read through the bundler rather than scripts/vegas.ts loadVegas: that resolves the file against its own module's
@@ -308,7 +317,7 @@ export function vegasChances(id: string): Record<string, number> {
 let recordCache: TrackRecord | undefined;
 /** Every season's pre-game chances scored together and by season (lib/record.ts), computed once per build. */
 export const allTrackRecord = (): TrackRecord =>
-  (recordCache ??= trackRecord(allSeasons().map((s) => ({ ...s, vegas: vegasChances(s.id) }))));
+  (recordCache ??= cached("track-record", () => trackRecord(allSeasons().map((s) => ({ ...s, vegas: vegasChances(s.id) })))));
 
 /** What a list of games still to play says when it has none. */
 export const noGamesAhead = (season: SeasonView) =>
@@ -342,9 +351,11 @@ let sosCache: ScheduleStrength | undefined;
 /** Remaining and played Strength of Schedule for the current season, built once per build. */
 export const scheduleStrength = (): ScheduleStrength => {
   if (sosCache) return sosCache;
-  const season = currentSeason();
-  const sched = parseSchedule(file(SCHEDULE_FILES, "schedule", season.id), season.id);
-  return (sosCache = scheduleStrengthOf(season.model, sched));
+  return (sosCache = cached("schedule-strength", () => {
+    const season = currentSeason();
+    const sched = parseSchedule(file(SCHEDULE_FILES, "schedule", season.id), season.id);
+    return scheduleStrengthOf(season.model, sched);
+  }, TODAY));
 };
 
 let compareCache: CompareDataset | undefined;

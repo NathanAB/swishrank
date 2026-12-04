@@ -1,0 +1,49 @@
+---
+// Canonical button / action link control. Every interactive button on the site uses this component.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"button">, "class" | "style" | "type"> {
+  /** Visual role: primary (accent CTA), secondary (default surface), ghost, toggle, pill, or search-trigger. */
+  variant?: "primary" | "secondary" | "ghost" | "toggle" | "pill" | "search-trigger";
+  /** Size preset. */
+  size?: "md" | "sm";
+  /** Render as an anchor link when href is supplied. */
+  href?: string;
+  /** Button type when rendered as <button>. */
+  type?: "button" | "submit" | "reset";
+  /** Pressed state for variant="toggle". */
+  pressed?: boolean;
+  /** Disabled state. */
+  disabled?: boolean;
+}
+
+const {
+  variant = "secondary",
+  size = "md",
+  href,
+  type = "button",
+  pressed,
+  disabled = false,
+  ...rest
+} = Astro.props;
+---
+
+{href ? (
+  <a
+    class="ds-btn"
+    data-variant={variant}
+    data-size={size}
+    href={href}
+    {...(rest as Record<string, unknown>)}
+  ><slot /></a>
+) : (
+  <button
+    class={variant === "search-trigger" ? "ds-search-trigger" : "ds-btn"}
+    data-variant={variant !== "search-trigger" ? variant : undefined}
+    data-size={variant !== "search-trigger" ? size : undefined}
+    type={type}
+    disabled={disabled}
+    aria-pressed={pressed !== undefined ? String(pressed) : undefined}
+    {...rest}
+  ><slot /></button>
+)}

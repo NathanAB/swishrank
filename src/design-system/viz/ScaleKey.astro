@@ -1,0 +1,13 @@
+---
+// Canonical one-line Elo scale reference key linking to How it works.
+import Link from "../primitives/Link.astro";
+import Text from "../primitives/Text.astro";
+import { START, winProb } from "../../lib/elo.ts";
+import { pct } from "../../lib/format.ts";
+import { href } from "../../lib/routes.ts";
+---
+
+<Text as="p" scale="caption" tone="muted">
+  {START} is an average NBA team; a 100-point edge wins about {pct(winProb(100))} of the time.<slot />{" "}
+  <Link href={href({ kind: "about" })} variant="default">How it works</Link>
+</Text>

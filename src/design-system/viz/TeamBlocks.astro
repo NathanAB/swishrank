@@ -1,0 +1,84 @@
+---
+// Bilateral game-page hero banner: away and home team blocks sized proportionally to score or win chance.
+import Badge from "../components/Badge.astro";
+import { blockShare, type GameView } from "../../lib/game.ts";
+import { pct, rating, record, signed } from "../../lib/format.ts";
+import { href } from "../../lib/routes.ts";
+import { team, type SeasonView } from "../../lib/season.ts";
+
+interface Props {
+  /** Season context. */
+  season: SeasonView;
+  /** Computed game view with away/home lines and stats. */
+  view: GameView;
+  /** Map of team abbr to `--fill` + `--tint` paint string from gamePaint(). */
+  paint: Record<string, string>;
+}
+
+const { season, view, paint } = Astro.props;
+// Keep the narrower block wide enough on desktop that team names and horizontal stat strips never stack vertically.
+const VISUAL_FLOOR = 0.34;
+const visualShare = (side: (typeof view)["away"]) => Math.min(1 - VISUAL_FLOOR, Math.max(VISUAL_FLOOR, blockShare(view, side)));
+const narrow = Math.min(visualShare(view.away), visualShare(view.home));
+const sides = [view.away, view.home];
+---
+
+<div class="ds-blocks-frame" style={`--n: ${narrow.toFixed(3)}`}>
+  <div class="ds-blocks-pair">
+    {sides.map((s) => {
+      const share = visualShare(s);
+      return (
+        <a
+          class="ds-team-block"
+          data-side={s.side}
+          data-dim={s.line?.won === false ? "true" : undefined}
+          href={href({ kind: "team", season, abbr: s.abbr })}
+          style={`${paint[s.abbr]}; --w: ${share.toFixed(3)}`}
+        >
+          <span class="ds-team-block-in">
+            <span class="ds-team-block-id">
+              <span class="ds-team-block-abbr">{s.abbr}</span>
+              <span class="ds-team-block-name">{team(season, s.abbr).name}</span>
+            </span>
+            <span class="ds-team-block-big ds-num">{s.line ? s.line.score : pct(s.chance)}</span>
+            <dl class="ds-team-block-stats">
+              {view.played && (
+                <div>
+                  <dt>Pre-game chance</dt>
+                  <dd class="ds-num">
+                    {pct(s.chance)}
+                    {s.upset && (
+                      <Badge tone="accent" variant="solid" icon="bolt" title="Winner had under a 35% pre-game win chance">
+                        Upset
+                      </Badge>
+                    )}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>{view.played ? "Rating after" : "Rating"}</dt>
+                <dd
+                  class="ds-num"
+                  title={s.line ? `${Math.round(s.rating) - s.line.change} → ${rating(s.rating)} (${signed(s.line.change)})` : "1000 is an average NBA team"}
+                >
+                  {rating(s.rating)}
+                  {s.line && (
+                    <span class="ds-val" data-tone={s.upset ? "accent" : "muted"}>{signed(s.line.change)}</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Rank</dt>
+                <dd class="ds-num">{s.place}</dd>
+              </div>
+              <div>
+                <dt>{view.stage.phase === "regular" ? "Record" : "Postseason"}</dt>
+                <dd class="ds-num">{record(...s.record)}</dd>
+              </div>
+            </dl>
+          </span>
+        </a>
+      );
+    })}
+  </div>
+</div>

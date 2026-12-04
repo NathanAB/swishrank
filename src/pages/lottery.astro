@@ -1,8 +1,16 @@
 ---
 // Interactive NBA Draft Lottery simulator and exact pick odds (src/lib/lottery.ts): draw picks 1 through 4
 // under the official post-2019 NBA ping-pong ball odds from projected or current standings.
-import Panel from "../components/Panel.astro";
-import Segmented from "../components/Segmented.astro";
+import Button from "../design-system/components/Button.astro";
+import DataTable from "../design-system/components/DataTable.astro";
+import Panel from "../design-system/components/Panel.astro";
+import Segmented from "../design-system/components/Segmented.astro";
+import Cluster from "../design-system/primitives/Cluster.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Note from "../design-system/primitives/Note.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
+import LotteryMatrix from "../design-system/viz/LotteryMatrix.astro";
 import Base from "../layouts/Base.astro";
 import { record } from "../lib/format.ts";
 import { lotteryDescription, lotteryTitle } from "../lib/meta.ts";
@@ -19,111 +27,72 @@ const description = lotteryDescription(season, topTeam);
 ---
 
 <Base title={heading} docTitle={lotteryTitle(season)} description={description} route={{ kind: "lottery" }} ownHeading>
-  <div class="lottery" data-lottery>
-    <Panel level={1} title={heading} meta={`${season.label} season`}>
-      <div slot="aside" class="aside-actions">
-        <button type="button" class="btn" data-sim-copy>Copy order</button>
-        <button type="button" class="btn" data-sim-png>Save PNG</button>
-      </div>
+  <Stack gap="section" data-lottery>
+    <Panel level={1} title={heading}>
+      <Button slot="aside" data-sim-share>Share</Button>
 
-      <div class="toolbar">
-        <div class="toolbar-main">
-          <button type="button" class="btn primary" data-sim-one>Simulate lottery</button>
-          <button type="button" class="btn" data-sim-reset hidden>Reset</button>
-          <div data-lot-mode>
-            <Segmented
-              label="Standings order"
-              options={[
-                { label: "Projected order", value: "projected", pressed: true },
-                { label: "Current standings", value: "current", pressed: false },
-              ]}
-            />
-          </div>
-        </div>
-        <p class="status" data-sim-status aria-live="polite">
-          <span data-sim-note>Projected order before the draw.</span>
-          <span class="num muted" data-sim-count></span>
-        </p>
-      </div>
+      <Stack gap="4">
+        <Cluster justify="between" align="center" gap="4">
+          <Cluster align="center" gap="2">
+            <Button variant="primary" data-sim-one>Simulate lottery</Button>
+            <Button data-sim-reset hidden>Reset</Button>
+            <div data-lot-mode>
+              <Segmented
+                label="Standings order"
+                options={[
+                  { label: "Projected order", value: "projected", pressed: true },
+                  { label: "Current standings", value: "current", pressed: false },
+                ]}
+              />
+            </div>
+          </Cluster>
+          <Cluster align="baseline" gap="3" aria-live="polite" data-sim-status>
+            <Text as="span" scale="body" data-sim-note>Projected order before the draw.</Text>
+            <Text as="span" scale="caption" tone="muted" tabular data-sim-count />
+          </Cluster>
+        </Cluster>
 
-      <div class="wide">
-        <table class="ruled lot-tbl">
+        <DataTable hover>
           <thead>
             <tr>
-              <th scope="col" class="c">Pick</th>
-              <th scope="col" class="c">Move</th>
+              <th scope="col" class="ds-cell-c">Pick</th>
+              <th scope="col" class="ds-cell-c">Move</th>
               <th scope="col">Team</th>
-              <th scope="col" class="r">Record</th>
-              <th scope="col" class="r">Proj. wins</th>
-              <th scope="col" class="r">#1 pick</th>
-              <th scope="col" class="r">Top 4</th>
-              <th scope="col" class="r" data-session-col hidden>Sim #1s</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">Record</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">Proj. wins</th>
+              <th scope="col" class="ds-cell-r">#1 pick</th>
+              <th scope="col" class="ds-cell-r">Top 4</th>
+              <th scope="col" class="ds-cell-r" data-session-col hidden>Sim #1s</th>
             </tr>
           </thead>
           <tbody data-lot-body>
             {board.projected.map((t) => (
-              <tr class={t.seed === 4 ? "cut" : undefined}>
-                <td class="c num pick">{t.seed}</td>
-                <td class="c num move muted">—</td>
-                <th scope="row" class="who">
-                  <a href={t.href}>{t.short}</a>
+              <tr class={t.seed === 4 ? "ds-row-cut" : undefined}>
+                <td class="ds-cell-c ds-num ds-strong">{t.seed}</td>
+                <td class="ds-cell-c ds-num ds-muted">—</td>
+                <th scope="row">
+                  <Link href={t.href} variant="subtle">{t.short}</Link>
                 </th>
-                <td class="r num">{record(t.wins, t.losses)}</td>
-                <td class="r num muted">{t.projWins !== null ? t.projWins.toFixed(1) : "—"}</td>
-                <td class="r num strong">{t.slotFirstPick.toFixed(1)}%</td>
-                <td class="r num muted">{t.slotTop4Pick.toFixed(1)}%</td>
-                <td class="r num muted" data-session-cell hidden>0</td>
+                <td class="ds-cell-r ds-num ds-hide-sm">{record(t.wins, t.losses)}</td>
+                <td class="ds-cell-r ds-num ds-muted ds-hide-sm">{t.projWins !== null ? t.projWins.toFixed(1) : "—"}</td>
+                <td class="ds-cell-r ds-num ds-strong">{t.slotFirstPick.toFixed(1)}%</td>
+                <td class="ds-cell-r ds-num ds-muted">{t.slotTop4Pick.toFixed(1)}%</td>
+                <td class="ds-cell-r ds-num ds-muted" data-session-cell hidden>0</td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
-      <p class="note">
-        Traded picks and protections not included. <a class="u" href={href({ kind: "odds", season })}>Playoff odds →</a>
-      </p>
+        </DataTable>
+
+        <Note>
+          Traded picks and protections not included. <Link href={href({ kind: "odds", season })}>Playoff odds →</Link>
+        </Note>
+      </Stack>
     </Panel>
 
     <Panel title="Pick odds by lottery slot">
-      <div class="wide">
-        <table class="ruled matrix">
-          <thead>
-            <tr>
-              <th scope="col" class="sticky-slot">Slot</th>
-              <th scope="col" class="sticky-mteam">Team</th>
-              {Array.from({ length: 14 }, (_, k) => (
-                <th scope="col" class="r num">#{k + 1}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {board.matrix.map((row, s) => {
-              const team = board.projected[s];
-              return (
-                <tr>
-                  <td class="num muted sticky-slot">{s + 1}</td>
-                  <th scope="row" class="mteam sticky-mteam" data-matrix-team={s}>
-                    {team && <a href={team.href}>{team.short}</a>}
-                  </th>
-                  {row.map((p) => {
-                    const pctVal = p * 100;
-                    const alpha = Math.min(0.42, p * 0.52);
-                    return (
-                      <td
-                        class:list={["r num cell", { zero: pctVal < 0.05 }]}
-                        style={pctVal >= 0.05 ? `background: rgb(255 107 26 / ${alpha.toFixed(3)})` : undefined}
-                      >
-                        {pctVal < 0.05 ? "·" : pctVal.toFixed(1)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <LotteryMatrix matrix={board.matrix} seeds={board.projected} />
     </Panel>
-  </div>
+  </Stack>
 
   <script
     type="application/json"
@@ -133,9 +102,10 @@ const description = lotteryDescription(season, topTeam);
 </Base>
 
 <script>
+  import { createEl, DS_CLASS } from "../design-system/client.ts";
   import { drawLottery, type LotterySeed } from "../lib/lottery.ts";
   import { track } from "../scripts/analytics.ts";
-  import { copyWithFlash, exportRowsCard } from "../scripts/share-card.ts";
+  import { sharePage } from "../scripts/share-card.ts";
 
   const root = document.querySelector<HTMLElement>("[data-lottery]");
   const dataEl = document.querySelector<HTMLScriptElement>("script[data-lot-data]");
@@ -149,8 +119,7 @@ const description = lotteryDescription(season, topTeam);
     const modeBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-lot-mode] button[data-value]")];
     const simBtn = root.querySelector<HTMLButtonElement>("[data-sim-one]")!;
     const resetBtn = root.querySelector<HTMLButtonElement>("[data-sim-reset]")!;
-    const copyBtn = root.querySelector<HTMLButtonElement>("[data-sim-copy]")!;
-    const pngBtn = root.querySelector<HTMLButtonElement>("[data-sim-png]")!;
+    const shareBtn = root.querySelector<HTMLButtonElement>("[data-sim-share]");
     const noteEl = root.querySelector<HTMLElement>("[data-sim-note]")!;
     const countEl = root.querySelector<HTMLElement>("[data-sim-count]")!;
     const sessionCol = root.querySelector<HTMLElement>("[data-session-col]")!;
@@ -170,57 +139,41 @@ const description = lotteryDescription(season, topTeam);
       const frag = document.createDocumentFragment();
       for (const r of shown) {
         const t = r.entry;
-        const tr = document.createElement("tr");
-        if (simulated && r.pick === 1) tr.className = "winner";
-        else if (simulated && r.pick <= 4) tr.className = "top4";
-        if (r.pick === 4) tr.classList.add("cut");
+        const tr = createEl("tr");
+        if (simulated && r.pick === 1) tr.className = "ds-row-winner";
+        else if (simulated && r.pick <= 4) tr.className = "ds-row-top";
+        if (r.pick === 4) tr.classList.add("ds-row-cut");
 
-        const tdPick = document.createElement("td");
-        tdPick.className = "c num pick";
-        tdPick.textContent = String(r.pick);
+        const tdPick = createEl("td", `${DS_CLASS.alignCenter} ${DS_CLASS.num} ${DS_CLASS.strong}`, String(r.pick));
 
-        const tdMove = document.createElement("td");
-        tdMove.className = "c num move";
+        const tdMove = createEl("td", `${DS_CLASS.alignCenter} ${DS_CLASS.num} ds-val`);
         if (!simulated) {
           tdMove.textContent = "—";
-          tdMove.classList.add("muted");
+          tdMove.classList.add(DS_CLASS.muted);
         } else if (r.delta > 0) {
           tdMove.textContent = `▲ ${r.delta}`;
-          tdMove.classList.add("up");
+          tdMove.dataset.tone = "accent";
         } else if (r.delta < 0) {
           tdMove.textContent = `▼ ${-r.delta}`;
-          tdMove.classList.add("down");
+          tdMove.classList.add(DS_CLASS.muted);
         } else {
           tdMove.textContent = "0";
-          tdMove.classList.add("muted");
+          tdMove.classList.add(DS_CLASS.muted);
         }
 
-        const th = document.createElement("th");
+        const th = createEl("th");
         th.scope = "row";
-        th.className = "who";
-        const a = document.createElement("a");
+        const a = createEl("a", "ds-link", t.short);
+        a.dataset.variant = "subtle";
         a.href = t.href;
-        a.textContent = t.short;
         th.append(a);
 
-        const tdRec = document.createElement("td");
-        tdRec.className = "r num";
-        tdRec.textContent = `${t.wins}–${t.losses}`;
+        const tdRec = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ds-hide-sm`, `${t.wins}–${t.losses}`);
+        const tdProj = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted} ds-hide-sm`, t.projWins !== null ? t.projWins.toFixed(1) : "—");
+        const tdFirst = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.strong}`, `${t.slotFirstPick.toFixed(1)}%`);
+        const tdTop4 = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted}`, `${t.slotTop4Pick.toFixed(1)}%`);
 
-        const tdProj = document.createElement("td");
-        tdProj.className = "r num muted";
-        tdProj.textContent = t.projWins !== null ? t.projWins.toFixed(1) : "—";
-
-        const tdFirst = document.createElement("td");
-        tdFirst.className = "r num strong";
-        tdFirst.textContent = `${t.slotFirstPick.toFixed(1)}%`;
-
-        const tdTop4 = document.createElement("td");
-        tdTop4.className = "r num muted";
-        tdTop4.textContent = `${t.slotTop4Pick.toFixed(1)}%`;
-
-        const tdSess = document.createElement("td");
-        tdSess.className = "r num muted";
+        const tdSess = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted}`);
         tdSess.hidden = !showSession;
         const w = wins.get(t.abbr) ?? 0;
         tdSess.textContent = w > 0 ? `${w} (${Math.round((w / sims) * 100)}%)` : "0";
@@ -241,9 +194,9 @@ const description = lotteryDescription(season, topTeam);
           cell.replaceChildren();
           return;
         }
-        const a = document.createElement("a");
+        const a = createEl("a", "ds-link", t.short);
+        a.dataset.variant = "subtle";
         a.href = t.href;
-        a.textContent = t.short;
         cell.replaceChildren(a);
       });
     }
@@ -291,94 +244,17 @@ const description = lotteryDescription(season, topTeam);
       });
     }
 
-    copyBtn.addEventListener("click", () => {
-      const lines = [
-        `${payload.draftYear} NBA Draft Lottery${simulated ? ` (Sim #${sims})` : " (Pre-lottery)"}:`,
-        ...shown.slice(0, 14).map((r) => {
-          const mv = simulated && r.delta !== 0 ? ` (${r.delta > 0 ? `+${r.delta}` : r.delta})` : "";
-          return `${r.pick}. ${r.entry.short}${mv}`;
-        }),
-        `https://swishrank.com/lottery/`,
-      ];
-      copyWithFlash(copyBtn, lines.join("\n"), "Copied", "lottery_sim");
-    });
-
-    pngBtn.addEventListener("click", () => {
-      exportRowsCard({
-        title: simulated ? `${payload.draftYear} NBA Draft Lottery Sim #${sims}` : `${payload.draftYear} NBA Draft Lottery`,
-        subtitle: simulated ? `${noteEl.textContent ?? ""} · ${mode} standings` : `Pre-lottery ${mode} standings`,
-        rows: shown.map((r) => ({
-          left: `#${r.pick}  ${r.entry.name}`,
-          color: r.entry.tint,
-          mid: `${r.entry.wins}–${r.entry.losses}${r.entry.projWins !== null ? ` · Proj ${r.entry.projWins.toFixed(1)} W` : ""}`,
-          right: `${r.entry.slotFirstPick.toFixed(1)}% #1`,
-          badge: simulated && r.delta !== 0 ? (r.delta > 0 ? `+${r.delta}` : `${r.delta}`) : undefined,
-          badgeAccent: r.delta > 0,
-        })),
-        filename: `swishrank-lottery-${payload.draftYear}.png`,
-        source: "lottery_sim",
-      });
+    shareBtn?.addEventListener("click", () => {
+      const text = simulated
+        ? [
+            `${payload.draftYear} NBA Draft Lottery (Sim #${sims}):`,
+            ...shown.slice(0, 4).map((r) => {
+              const mv = r.delta !== 0 ? ` (${r.delta > 0 ? `+${r.delta}` : r.delta})` : "";
+              return `${r.pick}. ${r.entry.short}${mv}`;
+            }),
+          ].join("\n")
+        : undefined;
+      sharePage(shareBtn, { title: `${payload.draftYear} NBA Draft Lottery`, text, source: "lottery_sim" });
     });
   }
 </script>
-
-<style>
-  .lottery { display: grid; gap: var(--gap); }
-  .aside-actions { display: flex; gap: 6px; }
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 14px; }
-  .toolbar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .btn {
-    height: var(--control-h); padding: 0 12px; border: 1px solid var(--border); border-radius: 6px;
-    background: var(--raised); color: var(--muted); font-size: var(--fs-small); font-weight: 500;
-    transition: color 120ms ease, border-color 120ms ease, filter 120ms ease;
-  }
-  .btn:hover { color: var(--text); border-color: var(--control); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0c0c0c; font-weight: 700; }
-  .btn.primary:hover { filter: brightness(1.08); color: #0c0c0c; }
-  .btn[hidden] { display: none; }
-
-  .status { display: flex; align-items: baseline; gap: 12px; color: var(--text); font-size: var(--fs-body); }
-  .subnote { margin-bottom: 14px; color: var(--muted); }
-  .note { margin-top: 14px; font-size: var(--fs-small); color: var(--muted); }
-  .u { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .u:hover { text-decoration-color: var(--text); }
-  .muted { color: var(--muted); }
-  .strong { color: var(--text); font-weight: 600; }
-
-  .wide { overflow-x: auto; }
-  .lot-tbl :global(th), .lot-tbl :global(td) { height: 38px; padding: 0 14px 0 0; }
-  .lot-tbl :global(th:last-child), .lot-tbl :global(td:last-child) { padding-right: 0; }
-  .lot-tbl :global(tbody th) { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
-  .lot-tbl :global(tbody tr:last-child th) { border-bottom: 0; }
-  .lot-tbl :global(tr.cut td), .lot-tbl :global(tr.cut th) { border-bottom: 1px solid var(--control); }
-  .lot-tbl :global(tr.winner) { background: color-mix(in oklab, var(--accent) 12%, transparent); }
-  .lot-tbl :global(tr.top4) { background: color-mix(in oklab, var(--text) 4%, transparent); }
-
-  .c, .lot-tbl :global(.c) { text-align: center; }
-  .r, .lot-tbl :global(.r) { text-align: right; }
-  .lot-tbl :global(.muted) { color: var(--muted); }
-  .lot-tbl :global(.strong) { color: var(--text); font-weight: 600; }
-  .lot-tbl :global(.pick) { width: 38px; color: var(--text); font-weight: 700; }
-  .lot-tbl :global(.move) { width: 44px; font-weight: 600; }
-  .lot-tbl :global(.move.up) { color: var(--accent); }
-  .lot-tbl :global(.move.down) { color: var(--muted); }
-
-  .lot-tbl :global(.who a) { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .lot-tbl :global(.who a:hover) { text-decoration-color: var(--text); }
-
-  .matrix th, .matrix td { height: 32px; padding: 0 8px; font-size: var(--fs-small); }
-  .matrix th:first-child, .matrix td:first-child { padding-left: 0; width: 32px; }
-  .matrix .mteam { font-size: var(--fs-small); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); padding-left: 0; }
-  .matrix tbody tr:last-child th { border-bottom: 0; }
-  .matrix .mteam a:hover { text-decoration: underline; text-underline-offset: 2px; }
-  .matrix .cell { color: var(--text); min-width: 44px; }
-  .matrix .cell.zero { color: var(--control); }
-
-  @media (max-width: 640px) {
-    .lot-tbl :global(th), .lot-tbl :global(td) { padding-right: 10px; font-size: var(--fs-small); }
-    .lot-tbl :global(.pick) { width: 26px; }
-    .lot-tbl :global(.move) { width: 36px; }
-    .matrix .sticky-slot { position: sticky; left: 0; z-index: 2; background: var(--surface); }
-    .matrix .sticky-mteam { position: sticky; left: 32px; z-index: 2; background: var(--surface); padding-right: 12px; }
-  }
-</style>

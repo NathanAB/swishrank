@@ -1,0 +1,254 @@
+---
+// How it works, step 1: interactive season fan showing every team's daily rating from preseason odds.
+import Tooltip from "../components/Tooltip.astro";
+import { dateTicks, PLOT, runAndTrail, seasonPlot } from "../../lib/chart.ts";
+import { START, type Abbr } from "../../lib/elo.ts";
+import { spread } from "../../lib/explain/fan.ts";
+import { rating, shortDay } from "../../lib/format.ts";
+import { scaleAttr } from "../../lib/readout.ts";
+import { team, type SeasonView } from "../../lib/season.ts";
+import { tintStyles } from "../../lib/tint.ts";
+
+interface Props {
+  /** Season to draw. */
+  season: SeasonView;
+}
+
+const { season } = Astro.props;
+const m = season.model;
+const H = 160;
+const W = PLOT.w;
+const TICK_LANE = 36;
+const CHAR = 7;
+const DATE = 40;
+const n = m.series.length;
+
+const fan = n > 1 && (() => {
+  const plot = seasonPlot(m, { h: H });
+  const split = runAndTrail(m);
+  const tint = tintStyles(m.data.teams);
+  const name = (a: Abbr) => team(season, a).short;
+  const top = m.order[0];
+  const bottom = m.order[m.order.length - 1];
+  const line = (a: Abbr, named: boolean) => ({ abbr: a, name: name(a), tint: tint[a], named, ...split(a, plot.pts(a)) });
+  const end = (a: Abbr) => ({ abbr: a, tint: tint[a], text: `${name(a)} ${rating(m.r[a])}`, y: plot.y(Math.round(m.r[a])) });
+  const ends = [end(top), end(bottom)];
+  const [topLy, bottomLy] = spread(ends[0].y, ends[1].y, 16);
+  const lane = 10 + CHAR * Math.max(...ends.map((e) => e.text.length));
+  const days = m.series.map((d) => d.day);
+  const beside = ((1024 - 2 * 24 - 2 * 20 - 56) * 3) / 5;
+  const phone = 360 - 2 * 16 - 2 * 16;
+  const dates = [
+    { phone: false, list: dateTicks(days, DATE / (beside - TICK_LANE - lane)) },
+    { phone: true, list: dateTicks(days, DATE / (phone - TICK_LANE - lane)) },
+  ];
+  return {
+    ticks: plot.ticks.map((t) => ({ t, y: plot.y(t) })),
+    scale: scaleAttr({ hi: plot.hi, yHi: plot.y(plot.hi), lo: plot.lo, yLo: plot.y(plot.lo) }),
+    drawn: [...m.order.slice(1, -1).map((a) => line(a, false)), line(top, true), line(bottom, true)],
+    ends: [{ ...ends[0], ly: topLy }, { ...ends[1], ly: bottomLy }],
+    lane,
+    dates,
+    at: (i: number) => `${((plot.x(i) / W) * 100).toFixed(2)}%`,
+    label: `Every team's rating each day from opening night, ${shortDay(days[1])}.`,
+  };
+})();
+---
+
+{fan && (
+  <div class="ds-explain-fan" data-fan data-from={m.series[0].day} style={`--h: ${H}px; --ticks: ${TICK_LANE}px; --lane: ${fan.lane}px`}>
+    <div class="draw" role="img" aria-label={fan.label}>
+      <div class="ticks">
+        {fan.ticks.map((t) => <span class:list={{ ref: t.t === START }} style={`top: ${t.y}px`}>{t.t}</span>)}
+      </div>
+      <div class="field" data-field>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          {fan.ticks.map((t) => <path class:list={["rule", { ref: t.t === START }]} d={`M0,${t.y}H${W}`} />)}
+          <path class="cursor" data-cursor d={`M0,0V${H}`} />
+        </svg>
+        <svg class="lines" data-lines data-scale={fan.scale} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          <g>
+            {fan.drawn.map((l) => (
+              <polyline class:list={["line", l.named ? "named" : "other"]} data-abbr={l.abbr} data-name={l.name} style={l.tint} points={l.run} />
+            ))}
+            {fan.drawn.map((l) => l.trail && (
+              <polyline class:list={["line", "trail", l.named ? "named" : "other"]} data-abbr={l.abbr} data-trail style={l.tint} points={l.trail} />
+            ))}
+          </g>
+        </svg>
+        {fan.ends.map((e) => <span class="dot end" data-abbr={e.abbr} style={`${e.tint}; top: ${e.y}px`}></span>)}
+        <span class="dot here" data-here hidden></span>
+      </div>
+      <div class="lane">
+        {fan.ends.map((e) => <span class="label" data-abbr={e.abbr} style={`top: ${e.ly}px`}>{e.text}</span>)}
+      </div>
+      <div class="axis">
+        {fan.dates.map((set) => (
+          <div class:list={["dates", { phone: set.phone }]}>
+            {set.list.map((d) => <span class:list={{ last: d.i === n - 1 }} style={`left: ${fan.at(d.i)}`}>{d.text}</span>)}
+          </div>
+        ))}
+        <span class="when" data-when></span>
+      </div>
+    </div>
+    <Tooltip live="polite" />
+  </div>
+)}
+
+<script>
+  import { addDays } from "../../lib/elo.ts";
+  import { sweepDay } from "../../lib/explain/fan.ts";
+  import { shortDay, weekdayDay } from "../../lib/format.ts";
+  import { dayAt, nearestLine } from "../../lib/pick.ts";
+  import { parseScale, ratingAt } from "../../lib/readout.ts";
+  import { placeTip } from "../../scripts/tip.ts";
+
+  const SWEEP: KeyframeAnimationOptions = { duration: 1600, easing: "linear", fill: "forwards" };
+  const FEEDBACK: KeyframeAnimationOptions = { duration: 150, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  type Phase = "waiting" | "sweeping" | "rest";
+
+  function mount(root: HTMLElement) {
+    const one = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
+    const field = one<HTMLElement>("[data-field]");
+    const svg = one<SVGSVGElement>("[data-lines]");
+    const group = one<SVGGElement>("[data-lines] g");
+    const cursor = one<SVGPathElement>("[data-cursor]");
+    const when = one<HTMLElement>("[data-when]");
+    const here = one<HTMLElement>("[data-here]");
+    const tip = one<HTMLElement>("[data-tip]");
+    const scale = parseScale(svg.dataset.scale ?? "");
+    const from = root.dataset.from ?? "";
+    const W = svg.viewBox.baseVal.width;
+
+    const strokes = (abbr: string) => [...svg.querySelectorAll<SVGPolylineElement>(`polyline[data-abbr="${abbr}"]`)];
+    const runs = [...svg.querySelectorAll<SVGPolylineElement>("polyline:not([data-trail])")];
+    const runOf = (abbr: string) => runs.find((r) => r.dataset.abbr === abbr);
+    const ys = (line: SVGPolylineElement | null) => Array.from(line?.points ?? [], (p) => p.y);
+    const joined = (run: number[], trail: number[]) => [...run, ...trail.slice(1)];
+    const lines = runs.map((run) => {
+      const trail = svg.querySelector<SVGPolylineElement>(`polyline[data-trail][data-abbr="${run.dataset.abbr}"]`);
+      return { team: run.dataset.abbr ?? "", ys: joined(ys(run), ys(trail)) };
+    });
+    const n = lines[0]?.ys.length ?? 0;
+    const named = [...svg.querySelectorAll<SVGPolylineElement>("polyline.named")];
+    const picks = lines.filter((l) => named.some((p) => p.dataset.abbr === l.team));
+
+    let phase: Phase = "waiting";
+    let picked: string | null = null;
+    let shown = "";
+
+    const lift = (team: string | null) => {
+      for (const el of root.querySelectorAll(".lift")) el.classList.remove("lift");
+      root.classList.toggle("picking", team !== null);
+      if (team === null) { group.append(...named); return; }
+      for (const el of root.querySelectorAll(`[data-abbr="${team}"]`)) el.classList.add("lift");
+      group.append(...strokes(team));
+    };
+
+    function rest() {
+      if (picked === null) return;
+      picked = null;
+      shown = "";
+      lift(null);
+      cursor.classList.remove("on");
+      here.hidden = true;
+      tip.hidden = true;
+    }
+
+    let running: Animation[] = [];
+    function finishSweep() {
+      if (phase === "rest") return;
+      phase = "rest";
+      root.classList.remove("armed", "sweeping");
+      for (const a of running) a.cancel();
+      running = [];
+    }
+
+    function read(e: PointerEvent) {
+      if (phase !== "rest") finishSweep();
+      const box = field.getBoundingClientRect();
+      const fx = (e.clientX - box.left) / box.width;
+      const fy = (e.clientY - box.top) / box.height;
+      if (fx < -0.02 || fx > 1.02 || fy < -0.1 || fy > 1.1) return rest();
+      const i = dayAt(fx, n);
+      const y = fy * svg.viewBox.baseVal.height;
+      const hit = nearestLine(picks, i, y);
+      if (!hit) return rest();
+      if (hit !== picked) lift((picked = hit));
+      const line = lines.find((l) => l.team === hit);
+      const py = line?.ys[i];
+      if (py === undefined) return rest();
+      const at = n <= 1 ? 1 : i / (n - 1);
+      cursor.style.transform = `translateX(${at * W}px)`;
+      cursor.classList.add("on");
+      const rEl = runOf(hit);
+      here.setAttribute("style", `${rEl?.getAttribute("style") ?? ""}; left: ${at * 100}%; top: ${py}px`);
+      here.hidden = false;
+      const day = addDays(from, i);
+      const val = scale ? String(Math.round(ratingAt(scale, py))) : "";
+      const key = `${hit}:${i}`;
+      if (key !== shown) {
+        shown = key;
+        const who = document.createElement("span");
+        const b = document.createElement("b");
+        b.textContent = rEl?.dataset.name ?? hit;
+        const st = document.createElement("strong");
+        st.textContent = val;
+        who.append(b, st);
+        const dt = document.createElement("span");
+        dt.textContent = weekdayDay(day);
+        tip.replaceChildren(who, dt);
+      }
+      tip.hidden = false;
+      placeTip({ tip, area: root, at: e, side: e.pointerType === "touch" ? "above-or-below" : "beside" });
+    }
+
+    field.addEventListener("pointermove", read);
+    field.addEventListener("pointerdown", read);
+    field.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") rest(); });
+    field.addEventListener("pointercancel", rest);
+    document.addEventListener("pointerdown", (e) => { if (!(e.target instanceof Node && field.contains(e.target))) rest(); });
+
+    async function sweep() {
+      if (phase !== "waiting") return;
+      phase = "sweeping";
+      root.classList.add("sweeping");
+      const a1 = svg.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], SWEEP);
+      const a2 = cursor.animate([{ transform: "translateX(0)" }, { transform: `translateX(${W}px)` }], SWEEP);
+      running = [a1, a2];
+      const tick = () => {
+        if (phase !== "sweeping") return;
+        const p = Number(a1.effect?.getComputedTiming().progress ?? 0);
+        const idx = sweepDay(p, n);
+        when.textContent = shortDay(addDays(from, idx));
+        when.style.left = `${(n <= 1 ? 1 : idx / (n - 1)) * 100}%`;
+        when.style.transform = `translateX(${-p * 100}%)`;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      try { await a1.finished; } catch { return; }
+      if (phase !== "sweeping") return;
+      phase = "rest";
+      root.classList.remove("armed", "sweeping");
+      for (const a of running) a.cancel();
+      running = [];
+      for (const el of root.querySelectorAll(".end")) el.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1 }], FEEDBACK);
+      for (const el of root.querySelectorAll(".label")) el.animate([{ opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1 }], FEEDBACK);
+      for (const el of root.querySelectorAll(".dates")) el.animate([{ opacity: 0 }, { opacity: 1 }], FEEDBACK);
+      for (const el of [cursor, when]) el.animate([{ opacity: 1 }, { opacity: 0 }], FEEDBACK);
+    }
+
+    if (still) { phase = "rest"; return; }
+    root.classList.add("armed");
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.intersectionRatio >= 0.4)) return;
+      seen.disconnect();
+      sweep();
+    }, { threshold: 0.4 });
+    seen.observe(root);
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-fan]")) mount(root);
+</script>

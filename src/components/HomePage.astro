@@ -1,17 +1,13 @@
 ---
-// A season's home: the league table with every team's season drawn into it, for the whole league or one
-// conference, picked by the switch in the card's header, which is the page's header too. Each page holds all
-// three tables, so the switch filters in place: it shows the picked one and puts its URL and titles on the
-// page without loading it. Without script the switch's links load each view's own page.
-// In the season under way, a line under the title says what the view's teams did this week: the biggest rise and
-// fall, and a new team in first place. The switch swaps it with the view.
+// Season home view: league table with integrated chart, conference switch, season menu, and title race.
+import Panel from "../design-system/components/Panel.astro";
+import Segmented from "../design-system/components/Segmented.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import LeagueTable from "../design-system/viz/LeagueTable.astro";
+import ScaleKey from "../design-system/viz/ScaleKey.astro";
+import TitleRace from "../design-system/viz/TitleRace.astro";
 import Base from "../layouts/Base.astro";
-import LeagueTable from "./LeagueTable.astro";
-import Panel from "./Panel.astro";
-import ScaleKey from "./ScaleKey.astro";
 import SeasonMenu from "./SeasonMenu.astro";
-import Segmented from "./Segmented.astro";
-import TitleRace from "./TitleRace.astro";
 import { PROVISIONAL } from "../lib/elo.ts";
 import { weekChange } from "../lib/facts.ts";
 import { homeDescription, homeHeading, homeTitle, SITE_NAME } from "../lib/meta.ts";
@@ -23,14 +19,12 @@ import { CONFERENCE_ORDER, type Conference } from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
-  /** The conference this page shows; leave it out for the whole league. */
   conference?: Conference;
 }
 
 const { season, conference } = Astro.props;
 const route: Route = { kind: "home", season, conference };
 const preliminary = season.current && season.model.abbrs.some((a) => season.model.log[a].length < PROVISIONAL);
-// The week's moves, for the season under way only: a finished season's last week is not news.
 const week = season.current ? weekChange(season.model, TODAY) : null;
 const moved = week && season.model.abbrs.some((a) => week.change[a] !== 0) ? week : undefined;
 const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
@@ -49,25 +43,29 @@ const race = oddsHistory(season);
   route={route}
   ownHeading
 >
-  <Panel level={1} title={homeHeading(season, conference)} meta={season.note ?? undefined}>
-    <Fragment slot="aside">
-      <Segmented label="Conference" options={views} />
-      <SeasonMenu route={route} />
-    </Fragment>
-    <ScaleKey class="lead">{preliminary && ` Preliminary until ${PROVISIONAL} games.`}</ScaleKey>
-    {views.map((v) => (
-      <div
-        hidden={!v.current}
-        data-view={v.href}
-        data-heading={homeHeading(season, v.conference)}
-        data-doc-title={`${homeTitle(season, v.conference)} · ${SITE_NAME}`}
-        data-seasons={JSON.stringify(seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href))}
-      >
-        <LeagueTable season={season} conference={v.conference} week={moved} />
-      </div>
-    ))}
-  </Panel>
-  {race && race.length > 0 && <div class="race"><TitleRace season={season} history={race} /></div>}
+  <Stack gap="section">
+    <Panel level={1} variant="plain" title={homeHeading(season, conference)} meta={season.note ?? undefined}>
+      <Fragment slot="aside">
+        <Segmented label="Conference" options={views} />
+        <SeasonMenu route={route} />
+      </Fragment>
+      <Stack gap="4">
+        <ScaleKey>{preliminary && ` Preliminary until ${PROVISIONAL} games.`}</ScaleKey>
+        {views.map((v) => (
+          <div
+            hidden={!v.current}
+            data-view={v.href}
+            data-heading={homeHeading(season, v.conference)}
+            data-doc-title={`${homeTitle(season, v.conference)} · ${SITE_NAME}`}
+            data-seasons={JSON.stringify(seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href))}
+          >
+            <LeagueTable season={season} conference={v.conference} week={moved} />
+          </div>
+        ))}
+      </Stack>
+    </Panel>
+    {race && race.length > 0 && <TitleRace season={season} history={race} />}
+  </Stack>
 </Base>
 
 <script>
@@ -100,10 +98,3 @@ const race = oddsHistory(season);
   }
   addEventListener("popstate", () => show(location.pathname) || location.reload());
 </script>
-
-<style>
-  .race { margin-top: var(--gap); }
-  .finding { margin: -4px 0 6px; font-size: 17px; line-height: 1.45; }
-  .finding:not([hidden]) + .lead { margin-top: 0; }
-  .lead { margin: -4px 0 16px; }
-</style>

@@ -2,6 +2,7 @@
 // again from each day before it for the title race, each earlier day kept in the build cache (src/lib/odds.ts). A
 // finished season's title race is read from src/data/odds/<season>.json, which `npm run odds` writes once the
 // season is over. The odds stop at the regular season's last day: once the play-in starts they hold there.
+import { cached } from "./dev-cache.ts";
 import { addDays, dayKey, fitModel, shownLineups, type SeasonData } from "./elo.ts";
 import { parseArchive } from "./injuries.ts";
 import { longAbsences } from "./inputs.ts";
@@ -38,57 +39,59 @@ let current: SeasonOdds | null | undefined;
 /** The season in progress's odds after its latest day, and each day's title race before it. */
 export function currentOdds(): SeasonOdds | null {
   if (current !== undefined) return current;
-  const season = currentSeason();
-  const m = season.model;
-  const inputs = seasonInputs(season.id);
-  const ended = regularSeasonEnd(m);
-  const days = m.series.length ? m.series.map((s) => s.day).filter((d) => !ended || d <= ended) : [addDays(season.start, -1)];
-  const today = days[days.length - 1];
+  return (current = cached("current-odds", () => {
+    const season = currentSeason();
+    const m = season.model;
+    const inputs = seasonInputs(season.id);
+    const ended = regularSeasonEnd(m);
+    const days = m.series.length ? m.series.map((s) => s.day).filter((d) => !ended || d <= ended) : [addDays(season.start, -1)];
+    const today = days[days.length - 1];
 
-  const scheduled = scheduledFixtures(m.data, parseSchedule(SCHEDULE_FILES[`../data/schedule/${season.id}.json`], season.id), m.home);
-  const end = lastRegularDay(season, scheduled);
-  const known = [...m.data.games.filter((g) => stage(g.note).standings), ...scheduled];
-  const extra = [...scheduled, ...fillSeason(m.abbrs, known, m.home, today, end)];
+    const scheduled = scheduledFixtures(m.data, parseSchedule(SCHEDULE_FILES[`../data/schedule/${season.id}.json`], season.id), m.home);
+    const end = lastRegularDay(season, scheduled);
+    const known = [...m.data.games.filter((g) => stage(g.note).standings), ...scheduled];
+    const extra = [...scheduled, ...fillSeason(m.abbrs, known, m.home, today, end)];
 
-  // The usual rotations without the injury report, which the returning players rejoin.
-  const walked = allSeasons().filter((s) => s.id <= season.id).sort((a, b) => a.id.localeCompare(b.id)).map((s) => ({ data: s.model.data as SeasonData, box: boxOf(s.id) }));
-  const box = boxOf(season.id);
-  const previous = walked.length > 1 ? walked[walked.length - 2].box : undefined;
-  const injuries = INJURY_FILES[`../data/injuries/${season.id}.json`];
-  const archive = injuries === undefined ? undefined : parseArchive(injuries, season.id);
-  const returns = {
-    model: m,
-    fits: inputs ? fitModel(m.data, inputs) : [],
-    usual: shownLineups(m.data, usualRotations(walked).get(season.id)),
-    away: archive === undefined ? undefined : longAbsences(m.data, box, archive),
-    context: archive === undefined ? undefined : absenceContext(m.data, box, archive),
-    minutes: minutesTable(box, previous, m.data),
-    end,
-  };
-  const setup = (day: string) => setupAt(m, day, DRIFT, { outlook: returnsOutlook(returns, day), extra });
-  const horizon = addDays(today, 14);
-  const upcomingStandings = m.upcoming.filter((g) => stage(g.note).standings && dayKey(g.t) < horizon);
-  const watch = upcomingStandings.map((g) => g.id);
+    // The usual rotations without the injury report, which the returning players rejoin.
+    const walked = allSeasons().filter((s) => s.id <= season.id).sort((a, b) => a.id.localeCompare(b.id)).map((s) => ({ data: s.model.data as SeasonData, box: boxOf(s.id) }));
+    const box = boxOf(season.id);
+    const previous = walked.length > 1 ? walked[walked.length - 2].box : undefined;
+    const injuries = INJURY_FILES[`../data/injuries/${season.id}.json`];
+    const archive = injuries === undefined ? undefined : parseArchive(injuries, season.id);
+    const returns = {
+      model: m,
+      fits: inputs ? fitModel(m.data, inputs) : [],
+      usual: shownLineups(m.data, usualRotations(walked).get(season.id)),
+      away: archive === undefined ? undefined : longAbsences(m.data, box, archive),
+      context: archive === undefined ? undefined : absenceContext(m.data, box, archive),
+      minutes: minutesTable(box, previous, m.data),
+      end,
+    };
+    const setup = (day: string) => setupAt(m, day, DRIFT, { outlook: returnsOutlook(returns, day), extra });
+    const horizon = addDays(today, 14);
+    const upcomingStandings = m.upcoming.filter((g) => stage(g.note).standings && dayKey(g.t) < horizon);
+    const watch = upcomingStandings.map((g) => g.id);
 
-  const todaySetup = setup(today);
-  const now = simulate(todaySetup, RUNS, daySeed(today), watch);
-  // Matchup series chances use each team's projected end-of-season rating, matching what simulate() plays the playoffs with.
-  const lastDay = todaySetup.fixtures.reduce((d, f) => (f.day > d ? f.day : d), todaySetup.today);
-  const playoffRatings = Object.fromEntries(m.abbrs.map((a) => {
-    const steps = todaySetup.outlook[a];
-    let r = steps?.[0]?.rating ?? m.r[a];
-    for (const s of steps ?? []) if (s.day <= lastDay) r = s.rating;
-    return [a, r];
-  }));
-  const history: OddsDay[] = [...days.slice(0, -1).map((day) => historyDay(season.id, setup(day), daySeed(day))), oddsDay(today, now)];
-  return (current = {
-    day: today,
-    teams: teamOdds(now),
-    history,
-    matchups: matchupOdds(now, playoffRatings, m.home),
-    cuts: conferenceCuts(now),
-    stakes: gameStakes(now, m.abbrs, upcomingStandings),
-  });
+    const todaySetup = setup(today);
+    const now = simulate(todaySetup, RUNS, daySeed(today), watch);
+    // Matchup series chances use each team's projected end-of-season rating, matching what simulate() plays the playoffs with.
+    const lastDay = todaySetup.fixtures.reduce((d, f) => (f.day > d ? f.day : d), todaySetup.today);
+    const playoffRatings = Object.fromEntries(m.abbrs.map((a) => {
+      const steps = todaySetup.outlook[a];
+      let r = steps?.[0]?.rating ?? m.r[a];
+      for (const s of steps ?? []) if (s.day <= lastDay) r = s.rating;
+      return [a, r];
+    }));
+    const history: OddsDay[] = [...days.slice(0, -1).map((day) => historyDay(season.id, setup(day), daySeed(day))), oddsDay(today, now)];
+    return {
+      day: today,
+      teams: teamOdds(now),
+      history,
+      matchups: matchupOdds(now, playoffRatings, m.home),
+      cuts: conferenceCuts(now),
+      stakes: gameStakes(now, m.abbrs, upcomingStandings),
+    };
+  }, TODAY));
 }
 
 /** A season's title race, day by day: the season in progress's worked out, a finished one's from its file, if it has one. */

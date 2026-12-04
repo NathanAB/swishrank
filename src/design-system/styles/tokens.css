@@ -1,0 +1,246 @@
+/* GENERATED FILE — DO NOT EDIT DIRECTLY.
+ * Source: src/design-system/tokens.json
+ * Rebuild: npm run ds:build
+ */
+@layer tokens {
+  :root {
+    color-scheme: dark;
+
+    /* === Tier 1: Primitives (do not reference directly outside tokens.css) === */
+    --primitive-color-neutral-50: #fafafa;
+    --primitive-color-neutral-100: #ececf0;
+    --primitive-color-neutral-200: #d4d4d8;
+    --primitive-color-neutral-400: #8e8e98;
+    --primitive-color-neutral-500: #686873;
+    --primitive-color-neutral-600: #44444f;
+    --primitive-color-neutral-700: #303039;
+    --primitive-color-neutral-720: #292931;
+    --primitive-color-neutral-750: #2c2c34;
+    --primitive-color-neutral-780: #24242b;
+    --primitive-color-neutral-800: #23232a;
+    --primitive-color-neutral-820: #222228;
+    --primitive-color-neutral-830: #1f1f25;
+    --primitive-color-neutral-850: #1a1a1f;
+    --primitive-color-neutral-880: #17171c;
+    --primitive-color-neutral-900: #141418;
+    --primitive-color-neutral-950: #0d0d10;
+    --primitive-color-neutral-980: #040405;
+    --primitive-color-orange-300: #ff9c6e;
+    --primitive-color-orange-400: #ff7c45;
+    --primitive-color-orange-450: #ff631a;
+    --primitive-color-orange-500: #ff5c1a;
+    --primitive-color-orange-600: #e04a0f;
+    --primitive-color-slate-400: #8a9bb5;
+    --primitive-color-slate-500: #73849e;
+    --primitive-color-slate-800: #2e313a;
+    --primitive-color-blue-400: #4da3ff;
+    --primitive-color-emerald-400: #34d399;
+    --primitive-color-rose-400: #f472b6;
+    --primitive-color-black-alpha65: rgb(0 0 0 / 0.78);
+    --primitive-color-black-shadow: rgb(0 0 0 / 0.65);
+    --primitive-color-white-alpha04: rgb(255 255 255 / 0.04);
+    --primitive-font-display: var(--font-space-grotesk), system-ui, -apple-system, sans-serif;
+    --primitive-font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+    --primitive-font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --primitive-space-0: 0px;
+    --primitive-space-1: 4px;
+    --primitive-space-2: 8px;
+    --primitive-space-3: 12px;
+    --primitive-space-4: 16px;
+    --primitive-space-5: 20px;
+    --primitive-space-6: 24px;
+    --primitive-space-8: 32px;
+    --primitive-space-10: 40px;
+    --primitive-space-12: 48px;
+    --primitive-space-14: 56px;
+    --primitive-radius-none: 0px;
+    --primitive-radius-xs: 2px;
+    --primitive-radius-sm: 4px;
+    --primitive-radius-md: 6px;
+    --primitive-radius-lg: 10px;
+    --primitive-radius-full: 9999px;
+    --primitive-font-size-12: 12px;
+    --primitive-font-size-13: 13px;
+    --primitive-font-size-14: 14px;
+    --primitive-font-size-15: 15px;
+    --primitive-font-size-16: 16px;
+    --primitive-font-size-17: 17px;
+    --primitive-font-size-18: 18px;
+    --primitive-font-size-20: 20px;
+    --primitive-font-size-21: 21px;
+    --primitive-font-size-22: 22px;
+    --primitive-font-size-24: 24px;
+    --primitive-font-size-26: 26px;
+    --primitive-font-size-28: 28px;
+    --primitive-font-size-30: 30px;
+    --primitive-font-size-32: 32px;
+    --primitive-font-size-34: 34px;
+    --primitive-font-size-36: 36px;
+    --primitive-font-size-40: 40px;
+    --primitive-font-size-44: 44px;
+    --primitive-font-size-56: 56px;
+    --primitive-font-size-60: 60px;
+    --primitive-line-height-16: 16px;
+    --primitive-line-height-18: 18px;
+    --primitive-line-height-20: 20px;
+    --primitive-line-height-22: 22px;
+    --primitive-line-height-24: 24px;
+    --primitive-line-height-26: 26px;
+    --primitive-line-height-28: 28px;
+    --primitive-line-height-30: 30px;
+    --primitive-line-height-32: 32px;
+    --primitive-line-height-34: 34px;
+    --primitive-line-height-36: 36px;
+    --primitive-line-height-38: 38px;
+    --primitive-line-height-40: 40px;
+    --primitive-line-height-44: 44px;
+    --primitive-line-height-48: 48px;
+    --primitive-line-height-60: 60px;
+    --primitive-line-height-64: 64px;
+    --primitive-duration-fast: 100ms;
+    --primitive-duration-base: 150ms;
+    --primitive-duration-slow: 240ms;
+    --primitive-duration-reveal: 700ms;
+    --primitive-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+    --primitive-easing-decelerate: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --primitive-z-below: -1;
+    --primitive-z-base: 1;
+    --primitive-z-sticky: 2;
+    --primitive-z-tooltip: 10;
+    --primitive-z-popover: 20;
+    --primitive-z-modal: 30;
+    --primitive-breakpoint-sm: 640px;
+    --primitive-breakpoint-md: 1024px;
+
+    /* === Tier 2: Semantic Tokens === */
+    --bg-chrome: var(--primitive-color-neutral-980);
+    --bg-ground: var(--primitive-color-neutral-950);
+    --bg-surface: var(--primitive-color-neutral-900);
+    --bg-inset: var(--primitive-color-neutral-850);
+    --bg-elevated: var(--primitive-color-neutral-800);
+    --bg-hover: var(--primitive-color-neutral-750);
+    --bg-backdrop: var(--primitive-color-black-alpha65);
+    --text-primary: var(--primitive-color-neutral-50);
+    --text-secondary: var(--primitive-color-neutral-200);
+    --text-muted: var(--primitive-color-neutral-400);
+    --text-inverse: var(--primitive-color-neutral-950);
+    --border-subtle: var(--primitive-color-neutral-780);
+    --border-default: var(--primitive-color-neutral-700);
+    --border-strong: var(--primitive-color-neutral-600);
+    --border-specular: var(--primitive-color-white-alpha04);
+    --accent-default: var(--primitive-color-orange-500);
+    --accent-hover: var(--primitive-color-orange-400);
+    --accent-pressed: var(--primitive-color-orange-600);
+    --status-positive: var(--primitive-color-orange-450);
+    --status-negative: var(--primitive-color-slate-500);
+    --status-warning: var(--primitive-color-neutral-100);
+    --status-danger: var(--primitive-color-slate-400);
+    --viz-grid: var(--primitive-color-neutral-820);
+    --viz-axis: var(--primitive-color-neutral-600);
+    --viz-line-muted: var(--primitive-color-neutral-500);
+    --viz-bar-muted: var(--primitive-color-neutral-500);
+    --viz-title: var(--primitive-color-neutral-50);
+    --viz-top6: var(--primitive-color-orange-500);
+    --viz-playin: var(--primitive-color-orange-300);
+    --viz-lottery: var(--primitive-color-slate-800);
+    --viz-heat-base: var(--primitive-color-neutral-880);
+    --viz-heat-neutral: var(--primitive-color-neutral-720);
+    --viz-heat-out: var(--primitive-color-neutral-830);
+    --viz-series1: var(--primitive-color-orange-500);
+    --viz-series2: var(--primitive-color-blue-400);
+    --viz-series3: var(--primitive-color-emerald-400);
+    --viz-series4: var(--primitive-color-rose-400);
+    --font-display: var(--primitive-font-display);
+    --font-body: var(--primitive-font-sans);
+    --font-mono: var(--primitive-font-mono);
+    --type-display: var(--primitive-font-size-60);
+    --type-display-lh: var(--primitive-line-height-64);
+    --type-hero: var(--primitive-font-size-44);
+    --type-hero-lh: var(--primitive-line-height-48);
+    --type-title: var(--primitive-font-size-30);
+    --type-title-lh: var(--primitive-line-height-36);
+    --type-brand: var(--primitive-font-size-26);
+    --type-stat: var(--primitive-font-size-34);
+    --type-stat-lh: var(--primitive-line-height-38);
+    --type-heading: var(--primitive-font-size-22);
+    --type-heading-lh: var(--primitive-line-height-28);
+    --type-body: var(--primitive-font-size-18);
+    --type-body-lh: var(--primitive-line-height-26);
+    --type-caption: var(--primitive-font-size-16);
+    --type-caption-lh: var(--primitive-line-height-24);
+    --type-micro: var(--primitive-font-size-14);
+    --type-micro-lh: var(--primitive-line-height-20);
+    --space-0: var(--primitive-space-0);
+    --space-1: var(--primitive-space-1);
+    --space-2: var(--primitive-space-2);
+    --space-3: var(--primitive-space-3);
+    --space-4: var(--primitive-space-4);
+    --space-5: var(--primitive-space-5);
+    --space-6: var(--primitive-space-6);
+    --space-8: var(--primitive-space-8);
+    --space-10: var(--primitive-space-10);
+    --space-12: var(--primitive-space-12);
+    --space-14: var(--primitive-space-14);
+    --layout-col: 1360px;
+    --layout-gutter: clamp(20px, 2vw + 8px, 44px);
+    --layout-section-gap: var(--primitive-space-6);
+    --layout-card-pad: clamp(20px, 1.2vw + 8px, 28px);
+    --layout-bar-height: 64px;
+    --radius-none: var(--primitive-radius-none);
+    --radius-xs: var(--primitive-radius-xs);
+    --radius-sm: var(--primitive-radius-sm);
+    --radius-md: var(--primitive-radius-md);
+    --radius-lg: var(--primitive-radius-lg);
+    --radius-full: var(--primitive-radius-full);
+    --motion-fast: var(--primitive-duration-fast);
+    --motion-base: var(--primitive-duration-base);
+    --motion-slow: var(--primitive-duration-slow);
+    --motion-reveal: var(--primitive-duration-reveal);
+    --motion-ease: var(--primitive-easing-standard);
+    --motion-ease-out: var(--primitive-easing-decelerate);
+    --shadow-panel: inset 0 1px 0 var(--primitive-color-white-alpha04);
+    --shadow-popover: 0 12px 32px var(--primitive-color-black-shadow);
+    --z-below: var(--primitive-z-below);
+    --z-base: var(--primitive-z-base);
+    --z-sticky: var(--primitive-z-sticky);
+    --z-tooltip: var(--primitive-z-tooltip);
+    --z-popover: var(--primitive-z-popover);
+    --z-modal: var(--primitive-z-modal);
+
+    /* === Tier 3: Component Tokens === */
+    --ds-control-height: 38px;
+    --ds-control-radius: var(--radius-md);
+    --ds-control-track: var(--bg-inset);
+    --ds-control-pill: var(--bg-elevated);
+    --ds-control-thumb: 20px;
+    --ds-panel-radius: var(--radius-lg);
+    --ds-panel-border: 1px solid var(--border-default);
+    --ds-chart-tint-mix: 54%;
+    --ds-chart-line-dash: 1 3.5;
+    --ds-chart-line-faded: 0.52;
+    --ds-chart-line-dim: 0.35;
+  }
+
+  /* Resting team-colour line shade derived from --ds-tint / --tint (set via lib/tint.ts). */
+  [data-team] {
+    --ds-tint-rest: color-mix(in oklab, var(--tint) var(--ds-chart-tint-mix), var(--viz-line-muted));
+  }
+
+  @media (max-width: 640px) {
+    :root {
+      --type-display: var(--primitive-font-size-36);
+      --type-display-lh: var(--primitive-line-height-40);
+      --type-hero: var(--primitive-font-size-30);
+      --type-hero-lh: var(--primitive-line-height-34);
+      --type-title: var(--primitive-font-size-24);
+      --type-title-lh: var(--primitive-line-height-30);
+      --type-brand: var(--primitive-font-size-22);
+      --type-stat: var(--primitive-font-size-26);
+      --type-stat-lh: var(--primitive-line-height-30);
+      --layout-gutter: 16px;
+      --layout-section-gap: var(--primitive-space-4);
+      --layout-card-pad: var(--primitive-space-4);
+      --ds-control-height: 44px;
+    }
+  }
+}

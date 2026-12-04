@@ -1,0 +1,41 @@
+---
+// Player rating breakdown waterfall chart (minutes baseline + box + plus-minus + team results = rating).
+import type { Bar } from "../../lib/player-page.ts";
+
+export interface WaterfallStep {
+  label: string;
+  v: number;
+  bar: Bar;
+  text: string;
+}
+
+interface Props {
+  zero: number;
+  steps: readonly WaterfallStep[];
+  total: Bar;
+  totalText: string;
+}
+
+const { zero, steps, total, totalText } = Astro.props;
+const barStyle = (b: Bar) => `left: ${b.left.toFixed(2)}%; width: ${b.width.toFixed(2)}%`;
+---
+
+<div class="ds-waterfall">
+  {steps.map((s) => (
+    <>
+      <span>{s.label}</span>
+      <div class="ds-waterfall-lane">
+        <span class="ds-waterfall-zero" style={`left: ${zero.toFixed(2)}%`}></span>
+        <i class="ds-waterfall-bar" data-neg={s.v < 0 ? "true" : undefined} style={barStyle(s.bar)}></i>
+      </div>
+      <b class="ds-num">{s.text}</b>
+    </>
+  ))}
+  <span class="ds-waterfall-sep"></span>
+  <span class="ds-strong">Rating</span>
+  <div class="ds-waterfall-lane" data-total="true">
+    <span class="ds-waterfall-zero" style={`left: ${zero.toFixed(2)}%`}></span>
+    <i class="ds-waterfall-bar" style={barStyle(total)}></i>
+  </div>
+  <b class="ds-num">{totalText}</b>
+</div>

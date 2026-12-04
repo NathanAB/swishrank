@@ -1,0 +1,30 @@
+---
+// Canonical scrollable data table wrapper and styled <table>. Replaces every raw <table> and .wide wrapper.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"table">, "class" | "style"> {
+  /** Row vertical density. */
+  density?: "default" | "compact";
+  /** Highlight rows on pointer hover. */
+  hover?: boolean;
+  /** Enable stretched full-row anchor links (.ds-row-anchor). */
+  rowLink?: boolean;
+  /** Stack each row into a vertical card on mobile (<= 640px). */
+  stackMobile?: boolean;
+}
+
+const { density = "default", hover = false, rowLink = false, stackMobile = false, ...rest } = Astro.props;
+---
+
+<div class="ds-table-wrap">
+  <table
+    class="ds-table"
+    data-density={density}
+    data-hover={hover ? "true" : undefined}
+    data-row-link={rowLink ? "true" : undefined}
+    data-stack-sm={stackMobile ? "true" : undefined}
+    {...rest}
+  >
+    <slot />
+  </table>
+</div>

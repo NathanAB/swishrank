@@ -1,188 +1,128 @@
 ---
 // Remaining and played NBA Strength of Schedule (src/lib/sos.ts): ranks all 30 teams by venue- and rest-adjusted
-// opponent rating, with a Hardest vs. Easiest summary strip, diverging difficulty bars around the 1000 league average,
-// Home/Road splits, remaining back-to-backs, games vs. top-10 opponents, and right-anchored Next 5 matchup chips.
-import Panel from "../components/Panel.astro";
-import Segmented from "../components/Segmented.astro";
+// opponent rating, with league-centered diverging difficulty bars, played SOS, Home/Road splits, B2Bs, and Next 5 games.
+import Chip from "../design-system/components/Chip.astro";
+import DataTable from "../design-system/components/DataTable.astro";
+import Legend from "../design-system/components/Legend.astro";
+import Panel from "../design-system/components/Panel.astro";
+import Segmented from "../design-system/components/Segmented.astro";
+import SortHeader from "../design-system/components/SortHeader.astro";
+import Cluster from "../design-system/primitives/Cluster.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import DivergingBar from "../design-system/viz/DivergingBar.astro";
 import Base from "../layouts/Base.astro";
 import { START } from "../lib/elo.ts";
-import { pctTenth, rating, record, shortDay, signed } from "../lib/format.ts";
+import { rating, record, shortDay } from "../lib/format.ts";
 import { scheduleDescription, scheduleTitle } from "../lib/meta.ts";
 import { href } from "../lib/routes.ts";
 import { currentSeason, scheduleStrength, team } from "../lib/season.ts";
 import { standingsRecord } from "../lib/teams.ts";
-import { lineColor, tintStyles } from "../lib/tint.ts";
 
 const season = currentSeason();
 const m = season.model;
 const sos = scheduleStrength();
-const tint = tintStyles(m.data.teams);
-const heading = `${season.label} NBA strength of schedule`;
+const heading = `${season.label} strength of schedule`;
 const hardest = sos.rows[0];
 const easiest = sos.rows.at(-1);
-const topHard = sos.rows.filter((r) => r.remainingDifficulty !== null).slice(0, 3);
-const topEasy = sos.rows
-  .filter((r) => r.remainingDifficulty !== null)
-  .slice(-3)
-  .reverse();
 
-const maxDelta = Math.max(
-  15,
-  ...sos.rows.map((r) => (r.remainingDifficulty !== null ? Math.abs(r.remainingDifficulty - START) : 0)),
-);
+const diffs = sos.rows.map((r) => r.remainingDifficulty).filter((d): d is number => d !== null);
+const avgDiff = diffs.length ? diffs.reduce((s, x) => s + x, 0) / diffs.length : START;
+const maxDelta = Math.max(8, ...diffs.map((d) => Math.abs(d - avgDiff)));
 
 const description = scheduleDescription(
   season,
   hardest ? team(season, hardest.abbr).short : undefined,
   easiest ? team(season, easiest.abbr).short : undefined,
 );
-
-const sharePayload = {
-  title: `${season.label} NBA Remaining Strength of Schedule`,
-  subtitle: `Ranked #1 hardest to #30 easiest · Opponent rating (${START} = avg)`,
-  rows: sos.rows.map((r) => ({
-    conf: r.conference ?? "",
-    left: `#${r.rank}  ${team(season, r.abbr).short}`,
-    color: lineColor(team(season, r.abbr)),
-    mid: `${r.remainingHome}H / ${r.remainingAway}A · ${r.remainingB2b} B2B · ${r.vsTop10} Top 10`,
-    right: r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—",
-    rightColor:
-      r.rank <= 5 ? "#d9722a" : r.rank >= sos.rows.length - 4 ? "#3987e5" : undefined,
-  })),
-};
 ---
 
 <Base title={heading} docTitle={scheduleTitle(season)} description={description} route={{ kind: "schedule" }} ownHeading>
-  <div class="sos" data-sos>
-    <Panel level={1} title={heading} meta={`~${Math.round(sos.avgRemaining)} games left per team`}>
-      <div slot="aside" class="controls">
-        <div data-sos-conf>
-          <Segmented
-            label="Conference"
-            options={[
-              { label: "All", value: "all", pressed: true },
-              { label: "East", value: "East", pressed: false },
-              { label: "West", value: "West", pressed: false },
-            ]}
-          />
-        </div>
-        <button type="button" class="btn" data-sos-png>Save PNG</button>
+  <Stack gap="section" data-sos>
+    <Panel level={1} variant="plain" title={heading}>
+      <div slot="aside" data-sos-conf>
+        <Segmented
+          label="Conference"
+          options={[
+            { label: "All", value: "all", pressed: true },
+            { label: "East", value: "East", pressed: false },
+            { label: "West", value: "West", pressed: false },
+          ]}
+        />
       </div>
 
-      {topHard.length > 0 && topEasy.length > 0 && (
-        <div class="spotlight">
-          <div class="spot-col">
-            <h2>Hardest remaining</h2>
-            <ol>
-              {topHard.map((r) => {
-                const t = team(season, r.abbr);
-                const diff = Math.round((r.remainingDifficulty ?? START) - START);
-                return (
-                  <li style={tint[r.abbr]}>
-                    <span class="sp-rk num">#{r.rank}</span>
-                    <a class="sp-tm" href={href({ kind: "team", season, abbr: r.abbr })}><i class="dot" aria-hidden="true"></i>{t.short}</a>
-                    <span class="sp-meta num">{r.remainingHome}H / {r.remainingAway}A · {r.vsTop10} vs Top 10</span>
-                    <span class="sp-val num"><strong>{rating(r.remainingDifficulty!)}</strong> <em class="hard-txt">({signed(diff)})</em></span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-          <div class="spot-col">
-            <h2>Easiest remaining</h2>
-            <ol>
-              {topEasy.map((r) => {
-                const t = team(season, r.abbr);
-                const diff = Math.round((r.remainingDifficulty ?? START) - START);
-                return (
-                  <li style={tint[r.abbr]}>
-                    <span class="sp-rk num">#{r.rank}</span>
-                    <a class="sp-tm" href={href({ kind: "team", season, abbr: r.abbr })}><i class="dot" aria-hidden="true"></i>{t.short}</a>
-                    <span class="sp-meta num">{r.remainingHome}H / {r.remainingAway}A · {r.vsBottom10} vs Bottom 10</span>
-                    <span class="sp-val num"><strong>{rating(r.remainingDifficulty!)}</strong> <em class="easy-txt">({signed(diff)})</em></span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </div>
-      )}
+      <Stack gap="4">
+        <Legend
+          items={[
+            { label: "Harder than avg / Top-10 opponent", tone: "negative" },
+            { label: "Easier than avg", tone: "positive" },
+            { label: "Back-to-back", tone: "accent", shape: "dot" },
+          ]}
+        />
 
-      <p class="legend">
-        <span class="legend-keys">
-          <span><i class="sw hard-sw"></i>Harder than {START}</span>
-          <span><i class="sw easy-sw"></i>Easier than {START}</span>
-          <span><i class="sw-chip"></i>Top-10 opp</span>
-        </span>
-      </p>
-
-      <div class="wide">
-        <table class="ruled sos-tbl" data-sos-table>
+        <DataTable hover data-sos-table>
           <thead>
             <tr>
-              <th scope="col" class="c sticky-rk">#</th>
-              <th scope="col" class="sticky-tm">Team</th>
-              <th scope="col" class="r">
-                <button type="button" data-sort="diff" aria-sort="descending" title={`Average remaining opponent rating adjusted for home/road and back-to-backs (${START} = average)`}>Remaining difficulty</button>
+              <th scope="col" class="ds-cell-c ds-sticky-1">#</th>
+              <th scope="col" class="ds-sticky-2">Team</th>
+              <th scope="col" class="ds-cell-r">
+                <SortHeader
+                  data-sort="diff"
+                  sort="descending"
+                  title="Average remaining opponent rating adjusted for home/road and back-to-backs (higher = tougher)"
+                >Remaining</SortHeader>
               </th>
-              <th scope="col" class="r">
-                <button type="button" data-sort="winpct" title={`Expected win % of an average ${START}-rated team against these remaining games (lower = harder schedule)`}>Avg team W%</button>
+              <th scope="col" class="ds-cell-r">
+                <SortHeader
+                  data-sort="played"
+                  title="Average current rating of opponents already faced"
+                >Played</SortHeader>
               </th>
-              <th scope="col" class="r">
-                <button type="button" data-sort="played" title="Average current rating of opponents already faced (raw, unadjusted for venue or rest)">Played difficulty</button>
+              <th scope="col" class="ds-cell-r ds-hide-md">
+                <SortHeader data-sort="away" title="Remaining Home / Road games (sorts by most road games left)">Home / Road</SortHeader>
               </th>
-              <th scope="col" class="r">
-                <button type="button" data-sort="away" title="Remaining Home / Road games (sorts by most road games left)">Home / Road</button>
+              <th scope="col" class="ds-cell-r ds-hide-md">
+                <SortHeader data-sort="b2b" title="Remaining second nights of back-to-backs">B2Bs</SortHeader>
               </th>
-              <th scope="col" class="r">
-                <button type="button" data-sort="b2b" title="Remaining second nights of back-to-backs">B2Bs</button>
-              </th>
-              <th scope="col" class="r">
-                <button type="button" data-sort="top10" title="Remaining games against teams currently in SwishRank's top 10">vs Top 10</button>
-              </th>
-              <th scope="col" class="r next-col">Next 5 games</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">Next 5</th>
             </tr>
           </thead>
           <tbody data-sos-body>
             {sos.rows.map((r) => {
               const t = team(season, r.abbr);
               const [W, L] = standingsRecord(m, r.abbr);
-              const delta = r.remainingDifficulty !== null ? r.remainingDifficulty - START : 0;
+              const delta = r.remainingDifficulty !== null ? r.remainingDifficulty - avgDiff : 0;
               const share = Math.min(1, Math.abs(delta) / maxDelta);
               return (
                 <tr
-                  style={tint[r.abbr]}
                   data-conf={r.conference ?? ""}
                   data-diff={(r.remainingDifficulty ?? 0).toFixed(2)}
-                  data-winpct={(r.avgTeamWinPct ?? 0.5).toFixed(4)}
                   data-played={(r.playedOppElo ?? 0).toFixed(2)}
                   data-away={r.remainingAway}
                   data-b2b={r.remainingB2b}
-                  data-top10={r.vsTop10}
                 >
-                  <td class="c num muted sticky-rk" data-rank>{r.rank}</td>
-                  <th scope="row" class="sticky-tm">
-                    <span class="who">
-                      <i class="dot" aria-hidden="true"></i>
-                      <a href={href({ kind: "team", season, abbr: r.abbr })}>{t.short}</a>
-                      <span class="rec num">{record(W, L)}</span>
+                  <td class="ds-cell-c ds-num ds-muted ds-sticky-1" data-rank>{r.rank}</td>
+                  <th scope="row" class="ds-sticky-2">
+                    <span class="ds-team-id">
+                      <Link href={href({ kind: "team", season, abbr: r.abbr })} variant="subtle">
+                        <span class="ds-team-id-name">{t.short}</span>
+                      </Link>
+                      <span class="ds-team-id-meta ds-num">{record(W, L)}</span>
                     </span>
                   </th>
-                  <td class="r num">
-                    <span class="sos-cell">
-                      <span class="dbar" aria-hidden="true">
-                        <span class:list={["dfill", delta >= 0 ? "hard" : "easy"]} style={`--share: ${share.toFixed(3)}`} />
+                  <td class="ds-cell-r ds-num">
+                    <span class="ds-rating-cell">
+                      <span class="ds-hide-sm">
+                        <DivergingBar size="wide" share={share} dir={delta >= 0 ? "up" : "down"} tone={delta >= 0 ? "negative" : "positive"} />
                       </span>
-                      <strong class="sos-num">{r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}</strong>
+                      <strong class="ds-strong ds-rating-num">{r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}</strong>
                     </span>
                   </td>
-                  <td class="r num">{r.avgTeamWinPct !== null ? pctTenth(r.avgTeamWinPct) : "—"}</td>
-                  <td class="r num muted">{r.playedOppElo !== null ? rating(r.playedOppElo) : "—"}</td>
-                  <td class="r num muted">{r.remainingHome} / {r.remainingAway}</td>
-                  <td class="r num">{r.remainingB2b}</td>
-                  <td class="r num">{r.vsTop10}</td>
-                  <td class="r num next-col">
-                    <span class="next5">
+                  <td class="ds-cell-r ds-num ds-muted">{r.playedOppElo !== null ? rating(r.playedOppElo) : "—"}</td>
+                  <td class="ds-cell-r ds-num ds-muted ds-hide-md">{r.remainingHome} / {r.remainingAway}</td>
+                  <td class="ds-cell-r ds-num ds-hide-md">{r.remainingB2b}</td>
+                  <td class="ds-cell-r ds-num ds-hide-sm">
+                    <Cluster justify="end" gap="1" nowrap>
                       {r.next5.map((n) => {
                         const oppTeam = team(season, n.opp);
                         const prefix = n.neutral ? "" : n.home ? "" : "@";
@@ -191,32 +131,30 @@ const sharePayload = {
                         const isHard = n.oppRank <= 10;
                         const isEasy = n.oppRank >= m.abbrs.length - 9;
                         return (
-                          <a
-                            class:list={["chip", { hard: isHard, easy: isEasy, b2b: n.b2b }]}
+                          <Chip
+                            size="compact"
                             href={link}
+                            tone={isHard ? "negative" : isEasy ? "positive" : "neutral"}
+                            b2b={n.b2b}
                             title={`${shortDay(n.day)} · ${n.neutral ? "Neutral vs " : n.home ? "Home vs " : "At "}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} rating)${n.b2b ? " · Back-to-back" : ""}`}
                           >
                             {prefix}{n.opp}{suffix}
-                          </a>
+                          </Chip>
                         );
                       })}
-                    </span>
+                    </Cluster>
                   </td>
                 </tr>
               );
             })}
           </tbody>
-        </table>
-      </div>
+        </DataTable>
+      </Stack>
     </Panel>
-  </div>
-
-  <script type="application/json" data-sos-share set:html={JSON.stringify(sharePayload).replace(/</g, "\\u003c")} />
+  </Stack>
 </Base>
 
 <script>
-  import { exportRowsCard } from "../scripts/share-card.ts";
-
   const root = document.querySelector<HTMLElement>("[data-sos]");
   if (root) {
     const tbody = root.querySelector<HTMLElement>("[data-sos-body]")!;
@@ -265,141 +203,10 @@ const sharePayload = {
         if (key === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
         else {
           sortKey = key;
-          sortDir = key === "winpct" ? "ascending" : "descending";
+          sortDir = "descending";
         }
         apply();
       });
     }
-
-    const shareEl = document.querySelector<HTMLScriptElement>("script[data-sos-share]");
-    const pngBtn = root.querySelector<HTMLButtonElement>("[data-sos-png]");
-    if (shareEl && pngBtn) {
-      const payload = JSON.parse(shareEl.textContent ?? "{}") as {
-        title: string;
-        subtitle: string;
-        rows: { conf: string; left: string; color: string; mid: string; right: string; rightColor?: string }[];
-      };
-      pngBtn.addEventListener("click", () => {
-        const filtered = conf === "all" ? payload.rows : payload.rows.filter((r) => r.conf === conf);
-        const rows = filtered.map((r, i) => ({
-          ...r,
-          left: conf === "all" ? r.left : r.left.replace(/^#\d+/, `#${i + 1}`),
-        }));
-        exportRowsCard({
-          title: conf === "all" ? payload.title : `${payload.title} · ${conf}`,
-          subtitle: conf === "all" ? payload.subtitle : `Ranked #1 hardest to #${rows.length} easiest in the ${conf} · Opponent rating`,
-          rows,
-          columns: conf === "all" ? 2 : 1,
-          filename: `swishrank-strength-of-schedule${conf === "all" ? "" : `-${conf.toLowerCase()}`}.png`,
-          source: "schedule_sos",
-        });
-      });
-    }
   }
 </script>
-
-<style>
-  .sos { display: grid; gap: var(--gap); }
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .btn {
-    height: var(--control-h); padding: 0 11px; border: 1px solid var(--border); border-radius: 6px;
-    background: var(--raised); color: var(--muted); font-size: var(--fs-small); font-weight: 500;
-    transition: color 120ms ease, border-color 120ms ease;
-  }
-  .btn:hover { color: var(--text); border-color: var(--control); }
-  .lead { margin: -4px 0 16px; font-size: 16px; line-height: 1.45; color: var(--text); }
-
-  /* Hardest vs Easiest spotlight strip: two balanced columns separated by a center rule. */
-  .spotlight {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 32px;
-    padding: 14px 0 16px; margin-bottom: 14px;
-    border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-  }
-  .spot-col:nth-child(2) { padding-left: 32px; border-left: 1px solid var(--rule); }
-  .spot-col h2 { font-size: var(--fs-small); line-height: 18px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
-  .spot-col ol { display: grid; gap: 6px; }
-  .spot-col li { display: flex; align-items: baseline; gap: 10px; font-size: var(--fs-body); line-height: 22px; }
-  .sp-rk { width: 26px; font-size: var(--fs-small); color: var(--muted); flex: none; }
-  .sp-tm { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--text); white-space: nowrap; }
-  .sp-tm:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .sp-meta { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
-  .sp-val { margin-left: auto; white-space: nowrap; }
-  .sp-val strong { font-weight: 600; color: var(--text); }
-  .sp-val em { font-style: normal; font-size: var(--fs-small); }
-  .hard-txt { color: var(--drop); }
-  .easy-txt { color: var(--rise); }
-
-  .legend {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;
-    margin-bottom: 12px; font-size: var(--fs-small); line-height: 18px; color: var(--muted);
-  }
-  .legend-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-  .legend-keys span { display: inline-flex; align-items: center; gap: 6px; }
-  .sw { display: inline-block; width: 12px; height: 6px; border-radius: 2px; flex: none; }
-  .hard-sw { background: var(--drop); }
-  .easy-sw { background: var(--rise); }
-  .sw-chip { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--control); background: var(--raised); flex: none; }
-
-  .wide { overflow-x: auto; }
-  .sos-tbl th, .sos-tbl td { height: 42px; padding: 0 14px 0 0; vertical-align: middle; }
-  .sos-tbl th:last-child, .sos-tbl td:last-child { padding-right: 0; }
-  .sos-tbl tbody tr { transition: background-color 100ms ease; }
-  @media (hover: hover) { .sos-tbl tbody tr:hover { background: color-mix(in oklab, var(--text) 4%, transparent); } }
-  .sos-tbl tbody th { font-size: var(--fs-body); font-weight: 500; color: var(--text); border-bottom-color: var(--rule); }
-  .sos-tbl tbody tr:last-child th { border-bottom: 0; }
-  .sos-tbl thead button { color: inherit; font: inherit; transition: color 120ms ease; }
-  .sos-tbl thead button:hover { color: var(--text); }
-  .sos-tbl thead button[aria-sort] { color: var(--text); font-weight: 600; }
-  /* Place sort arrows BEFORE right-aligned headers so digits stay aligned under the label. */
-  .sos-tbl thead button[aria-sort="descending"]::before { content: "↓ "; color: var(--accent); }
-  .sos-tbl thead button[aria-sort="ascending"]::before { content: "↑ "; color: var(--accent); }
-
-  .c { text-align: center; width: 32px; }
-  .r { text-align: right; }
-  .muted { color: var(--muted); }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; }
-  .who { display: inline-flex; align-items: center; gap: 8px; }
-  .who a { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .who a:hover { text-decoration-color: var(--text); }
-  .rec { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
-
-  /* Diverging SOS bar centered on 1000 league average. */
-  .sos-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; }
-  .dbar { position: relative; display: inline-block; width: 64px; height: 7px; border-radius: 2px; background: var(--seg-track); }
-  .dbar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--control); }
-  .dfill { position: absolute; top: 0; bottom: 0; width: calc(var(--share) * 50%); }
-  .dfill.hard { left: 50%; background: var(--drop); border-radius: 0 2px 2px 0; }
-  .dfill.easy { right: 50%; background: var(--rise); border-radius: 2px 0 0 2px; }
-  .sos-num { display: inline-block; min-width: 4ch; text-align: right; font-weight: 600; color: var(--text); }
-
-  /* Right-anchored uniform Next 5 matchup chips eliminate dead space on the right edge. */
-  .next-col { padding-left: 16px; }
-  .next5 { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; white-space: nowrap; }
-  .chip {
-    position: relative; display: inline-flex; align-items: center; justify-content: center;
-    min-width: 50px; height: 24px; padding: 0 6px; border-radius: 4px;
-    border: 1px solid var(--rule); background: var(--raised);
-    font-size: var(--fs-tiny); line-height: 16px; color: var(--muted);
-    transition: border-color 120ms ease, color 120ms ease;
-  }
-  .chip.hard { border-color: var(--control); color: var(--text); font-weight: 600; }
-  .chip.easy { border-color: transparent; background: color-mix(in oklab, var(--raised) 70%, var(--surface)); color: color-mix(in oklab, var(--muted) 75%, var(--surface)); }
-  .chip.b2b::after {
-    content: ""; position: absolute; top: 3px; right: 3px; width: 4px; height: 4px;
-    border-radius: 50%; background: var(--accent);
-  }
-  .chip:hover { border-color: var(--accent); color: var(--text); }
-
-  .note { margin-top: 14px; font-size: var(--fs-small); color: var(--muted); }
-
-  @media (max-width: 1023px) {
-    .spotlight { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .spot-col:nth-child(2) { padding-left: 0; border-left: 0; padding-top: 14px; border-top: 1px solid var(--rule); }
-  }
-  @media (max-width: 640px) {
-    .sp-meta { display: none; }
-    .dbar { display: none; }
-    .sos-tbl .sticky-rk { position: sticky; left: 0; z-index: 2; background: var(--surface); }
-    .sos-tbl .sticky-tm { position: sticky; left: 32px; z-index: 2; background: var(--surface); padding-right: 12px; }
-  }
-</style>

@@ -8,7 +8,7 @@ import { experimental_getFontFileURL, fontData } from "astro:assets";
 import satori, { type Font, type FontWeight } from "satori";
 import sharp from "sharp";
 import mark from "../../../public/favicon.svg?raw";
-import css from "../../styles/global.css?raw";
+import { DS_TOKENS } from "../../design-system/tokens.generated.ts";
 import { dateTicks, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
 import type { Abbr, Game } from "../../lib/elo.ts";
 import { dayWithYear, figure, int, pct, pctTenth, rating, record, shortDay, signed } from "../../lib/format.ts";
@@ -77,15 +77,27 @@ export function getStaticPaths() {
 
 type Props = { season: SeasonView; image: ShareImage; game?: Game; playerId?: number };
 
-// The tokens before the first media query, so a phone's overrides don't replace them.
-const [base, rest] = css.replace(/\/\*[\s\S]*?\*\//g, "").split("@media");
-if (rest === undefined) throw new Error("styles/global.css has no media query to end the site's tokens");
-const TOKENS = new Map([...base.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+// Design system tokens resolved directly from src/design-system/tokens.generated.ts (W3C DTCG single source of truth).
+const TOKENS: Record<string, string> = {
+  "--ground": DS_TOKENS.color.bgGround,
+  "--surface": DS_TOKENS.color.bgSurface,
+  "--raised": DS_TOKENS.color.bgInset,
+  "--border": DS_TOKENS.color.borderDefault,
+  "--text": DS_TOKENS.color.textPrimary,
+  "--muted": DS_TOKENS.color.textMuted,
+  "--accent": DS_TOKENS.color.accent,
+  "--grid": DS_TOKENS.color.vizGrid,
+  "--line-other": DS_TOKENS.color.vizLineMuted,
+  "--line-faded": String(DS_TOKENS.chart.lineFaded),
+  "--result-playin": DS_TOKENS.color.vizPlayin,
+  "--rise": DS_TOKENS.color.positive,
+  "--tint-rest": `color-mix(in oklab, var(--tint) ${Math.round(DS_TOKENS.chart.tintMix * 100)}%, ${DS_TOKENS.color.vizLineMuted})`,
+};
 
 /** A token with its var()s filled in; `own` adds properties, such as a team's --tint. */
 function token(name: string, own: Record<string, string> = {}): string {
-  const value = own[name] ?? TOKENS.get(name);
-  if (value === undefined) throw new Error(`styles/global.css declares no ${name}`);
+  const value = own[name] ?? TOKENS[name];
+  if (value === undefined) throw new Error(`share/[image].png.ts: unknown design token ${name}`);
   return value.replace(/var\((--[\w-]+)\)/g, (_, inner: string) => token(inner, own));
 }
 
@@ -93,17 +105,24 @@ const WEIGHTS: readonly FontWeight[] = [100, 200, 300, 400, 500, 600, 700, 800, 
 const isWeight = (n: number): n is FontWeight => WEIGHTS.some((w) => w === n);
 
 let faces: Promise<Font[]> | undefined;
-/** The share entry's woff faces in astro.config.mjs, fetched once per build. */
+/** The share entries' woff faces in astro.config.mjs, fetched once per build. */
 const loadFaces = (requestUrl: URL) =>
-  (faces ??= Promise.all(
-    fontData["--font-public-sans-share"].map(async (face) => {
+  (faces ??= Promise.all([
+    ...fontData["--font-ibm-plex-sans-share"].map(async (face) => {
       const src = face.src.find((s) => s.format === "woff");
       const weight = Number(face.weight);
-      if (!src || !isWeight(weight)) throw new Error(`Public Sans ${face.weight} has no woff file for Satori`);
+      if (!src || !isWeight(weight)) throw new Error(`IBM Plex Sans ${face.weight} has no woff file for Satori`);
       const data = await fetch(experimental_getFontFileURL(src.url, requestUrl)).then((res) => res.arrayBuffer());
-      return { name: "Public Sans", data, weight, style: "normal" as const };
+      return { name: "IBM Plex Sans", data, weight, style: "normal" as const };
     }),
-  ));
+    ...fontData["--font-space-grotesk-share"].map(async (face) => {
+      const src = face.src.find((s) => s.format === "woff");
+      const weight = Number(face.weight);
+      if (!src || !isWeight(weight)) throw new Error(`Space Grotesk ${face.weight} has no woff file for Satori`);
+      const data = await fetch(experimental_getFontFileURL(src.url, requestUrl)).then((res) => res.arrayBuffer());
+      return { name: "Space Grotesk", data, weight, style: "normal" as const };
+    }),
+  ]));
 
 type El = { type: string; props: Record<string, unknown> };
 const h = (type: string, props: Record<string, unknown>, ...children: (El | string)[]): El => ({ type, props: { ...props, children } });
@@ -137,7 +156,7 @@ function brandLockup(iconSize: number, fontSize: number): El {
 function frame(heading: string, sub: string, rightTag: string | null, ...body: El[]): El {
   return h(
     "div",
-    { style: { width: W, height: H, display: "flex", background: token("--surface"), color: token("--text"), fontFamily: "Public Sans" } },
+    { style: { width: W, height: H, display: "flex", background: token("--surface"), color: token("--text"), fontFamily: "IBM Plex Sans" } },
     h(
       "div",
       { style: { flexGrow: 1, display: "flex", flexDirection: "column", margin: `48px ${PAD}px 40px` } },
@@ -208,7 +227,7 @@ function seasonOrTeamCard(season: SeasonView, own: Abbr | null): El {
   const fact = standing ? `${standing[0].toUpperCase()}${standing.slice(1)}` : leaders(season);
   return h(
     "div",
-    { style: { width: W, height: H, display: "flex", background: token("--surface"), color: token("--text"), fontFamily: "Public Sans" } },
+    { style: { width: W, height: H, display: "flex", background: token("--surface"), color: token("--text"), fontFamily: "IBM Plex Sans" } },
     h(
       "div",
       { style: { flexGrow: 1, display: "flex", flexDirection: "column", margin: `52px ${PAD}px 36px` } },

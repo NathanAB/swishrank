@@ -3,9 +3,10 @@
 // grey, so a black primary draws in its exact alternate instead, if that shows better. The pages show it as the
 // --tint custom property.
 import type { Abbr, Team } from "./elo.ts";
+import { DS_SURFACE_HEX } from "../design-system/tokens.generated.ts";
 
-/** The chart's surface: --surface in styles/global.css. */
-export const SURFACE = "191919";
+/** The chart's surface: semantic.color.bg.surface from src/design-system/tokens.json. */
+export const SURFACE = DS_SURFACE_HEX;
 /** Below this contrast against the surface a line is hard to pick out: WCAG's minimum for graphics. */
 const MIN_CONTRAST = 3;
 

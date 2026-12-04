@@ -1,0 +1,19 @@
+---
+// Individual player career/season SVG rating chart container hydrated by scripts/player.ts.
+import type { ChartIn } from "../../scripts/player.ts";
+import Tooltip from "../components/Tooltip.astro";
+import VisuallyHidden from "../primitives/VisuallyHidden.astro";
+
+interface Props {
+  chart: ChartIn;
+}
+
+const { chart } = Astro.props;
+---
+
+<div class="ds-player-chart" data-chart>
+  <Tooltip />
+</div>
+<VisuallyHidden aria-live="polite" data-live />
+<p class="ds-player-chart-legend" data-legend hidden><i aria-hidden="true"></i>No. 1 in the league</p>
+<script type="application/json" data-chart-data set:html={JSON.stringify(chart).replace(/</g, "\\u003c")} />

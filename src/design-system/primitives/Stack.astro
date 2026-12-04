@@ -1,0 +1,15 @@
+---
+// Vertical layout rhythm container. Never write margin-top/gap rules in pages; compose with Stack.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
+  /** Spacing token between children. */
+  gap?: "0" | "1" | "2" | "3" | "4" | "5" | "6" | "section";
+  /** Underlying semantic HTML tag. */
+  as?: "div" | "section" | "ol" | "ul";
+}
+
+const { gap = "section", as: Tag = "div", ...rest } = Astro.props;
+---
+
+<Tag class="ds-stack" data-gap={gap} {...rest}><slot /></Tag>

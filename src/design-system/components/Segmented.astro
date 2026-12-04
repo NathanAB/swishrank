@@ -1,0 +1,30 @@
+---
+// Segmented switch between 2–4 options: renders links (<nav>) for sibling routes or toggle buttons
+// (role="group") for in-place filtering/sorting with data-value and aria-pressed.
+export type SegmentedLink = { label: string; href: string; current: boolean };
+export type SegmentedToggle = { label: string; value: string; pressed: boolean };
+
+interface Props {
+  /** Accessible name for the switch (e.g. "Conference", "Range"). */
+  label: string;
+  /** Link options or toggle options. */
+  options: readonly SegmentedLink[] | readonly SegmentedToggle[];
+}
+
+const { label, options } = Astro.props;
+const isLinks = (o: Props["options"]): o is readonly SegmentedLink[] => o.every((x) => "href" in x);
+---
+
+{isLinks(options) ? (
+  <nav class="ds-seg" aria-label={label}>
+    {options.map((o) => (
+      <a href={o.href} aria-current={o.current ? "page" : undefined}>{o.label}</a>
+    ))}
+  </nav>
+) : (
+  <div class="ds-seg" role="group" aria-label={label}>
+    {options.map((o) => (
+      <button type="button" data-value={o.value} aria-pressed={String(o.pressed)}>{o.label}</button>
+    ))}
+  </div>
+)}

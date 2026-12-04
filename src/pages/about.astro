@@ -1,24 +1,28 @@
 ---
 // How the ratings work, for a fan who has never heard of Elo: a three-line summary, five steps that each pair a
-// sentence or two with a drawing of real games the reader can play with (components/explain/), then the fine
-// print. Every figure is worked out from the season's games by lib/, so the page cannot disagree with the ratings,
-// and docs/model.md to docs/model-v5.md hold the backtests behind each setting.
-import GapAnswer from "../components/explain/GapAnswer.astro";
-import GapCurve from "../components/explain/GapCurve.astro";
-import Matchup from "../components/explain/Matchup.astro";
-import SeasonFan from "../components/explain/SeasonFan.astro";
-import WinPair from "../components/explain/WinPair.astro";
-import WinValue from "../components/explain/WinValue.astro";
-import Panel from "../components/Panel.astro";
-import UpsetBadge from "../components/UpsetBadge.astro";
+// sentence or two with a drawing of real games the reader can play with, then the fine print.
+import Badge from "../design-system/components/Badge.astro";
+import DataTable from "../design-system/components/DataTable.astro";
+import Disclosure from "../design-system/components/Disclosure.astro";
+import Panel from "../design-system/components/Panel.astro";
+import Heading from "../design-system/primitives/Heading.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
+import ExplainGapAnswer from "../design-system/viz/ExplainGapAnswer.astro";
+import ExplainGapCurve from "../design-system/viz/ExplainGapCurve.astro";
+import ExplainMatchup from "../design-system/viz/ExplainMatchup.astro";
+import ExplainSeasonFan from "../design-system/viz/ExplainSeasonFan.astro";
+import ExplainWinPair from "../design-system/viz/ExplainWinPair.astro";
+import ExplainWinValue from "../design-system/viz/ExplainWinValue.astro";
 import Base from "../layouts/Base.astro";
 import { EARLY, ELO_PER_SIGMA, PARAMS, START, winProb } from "../lib/elo.ts";
 import { UPSET } from "../lib/facts.ts";
 import { int, pct, placeLabel, signed, weekdayDay } from "../lib/format.ts";
-import { AVAILABLE, LOAD_GAMES, REPLACEMENT_RANKS } from "../lib/player-total.ts";
-import { href } from "../lib/routes.ts";
 import { ABOUT_TITLE } from "../lib/meta.ts";
 import { examples, upsetRatio } from "../lib/method.ts";
+import { AVAILABLE, LOAD_GAMES, REPLACEMENT_RANKS } from "../lib/player-total.ts";
+import { href } from "../lib/routes.ts";
 import { allSeasons, team } from "../lib/season.ts";
 
 const season = allSeasons().find((s) => s.model.results.length > 0) ?? null;
@@ -56,151 +60,110 @@ const game = opener && {
 >
   <Fragment slot="lede">A rating says how strong a team is, from how it has played this season and who is playing for it.</Fragment>
 
-  <section slot="aside" class="short" aria-labelledby="h-in-short">
-    <h2 id="h-in-short">In short</h2>
-    <ul>
+  <Panel slot="aside" variant="callout" title="In short">
+    <ul class="ds-bullets">
       <li><b>Teams sit around {START}.</b> Higher is better.</li>
       <li><b>The gap sets the odds.</b> A team rated 100 points higher wins about {pct(winProb(100))} of the time.</li>
       <li><b>Wins move ratings.</b> Beating a good team, or winning big, counts more.</li>
     </ul>
-  </section>
+  </Panel>
 
-  <ol class="steps">
-    <li><Panel title="Everyone starts from the preseason odds">
-      <p class="say">Before opening night, each team is rated from sportsbooks' win totals, which already count the summer's trades and signings. That head start fades as the team's own games come in.</p>
-      <Fragment slot="side">{season && <SeasonFan season={season} />}</Fragment>
-    </Panel></li>
+  <Stack gap="section">
+    <ol class="ds-steps">
+      <li>
+        <Panel title="Everyone starts from the preseason odds">
+          <Text>Before opening night, each team is rated from sportsbooks' win totals, which already count the summer's trades and signings. That head start fades as the team's own games come in.</Text>
+          <Fragment slot="side">{season && <ExplainSeasonFan season={season} />}</Fragment>
+        </Panel>
+      </li>
 
-    <li><Panel title="The gap between two teams sets the odds">
-      <p class="say">A team rated 100 points higher wins about {pct(winProb(100))} of the time, and 200 points higher about {pct(winProb(200))}. Home court is worth {int(edge)} points, so a home team is a {pct(winProb(edge))} favorite over an equal rival.</p>
-      <GapAnswer id={GAP_ANSWER} />
-      <Fragment slot="side"><GapCurve answer={GAP_ANSWER} /></Fragment>
-    </Panel></li>
+      <li>
+        <Panel title="The gap between two teams sets the odds">
+          <Text>A team rated 100 points higher wins about {pct(winProb(100))} of the time, and 200 points higher about {pct(winProb(200))}. Home court is worth {int(edge)} points, so a home team is a {pct(winProb(edge))} favorite over an equal rival.</Text>
+          <ExplainGapAnswer id={GAP_ANSWER} />
+          <Fragment slot="side"><ExplainGapCurve answer={GAP_ANSWER} /></Fragment>
+        </Panel>
+      </li>
 
-    <li><Panel title="Beating good teams, and winning big, counts more">
-      <p class="say">{upsetSay} Winning big helps too, though each extra point adds less than the one before.</p>
-      {season && <WinPair season={season} />}
-      <Fragment slot="side">{season && <WinValue season={season} />}</Fragment>
-    </Panel></li>
+      <li>
+        <Panel title="Beating good teams, and winning big, counts more">
+          <Text>{upsetSay} Winning big helps too, though each extra point adds less than the one before.</Text>
+          {season && <ExplainWinPair season={season} />}
+          <Fragment slot="side">{season && <ExplainWinValue season={season} />}</Fragment>
+        </Panel>
+      </li>
 
-    <li><Panel title="Every rating is redone each game day">
-      <p class="say">Each time a team plays, its rating is worked out again from all of its games so far. Each game counts the opponent as it was rated going in, so nothing that opponent does later changes an old result. A team that doesn't play keeps its rating unless its injury or rotation picture changes.</p>
-      <Fragment slot="side">
-        {game && (
-          <div class="game">
-            <p class="day">Opening night, {game.day}</p>
-            <p class="score">{game.score}</p>
-            <table class="moves">
-              <thead>
-                <tr>
-                  <th scope="col">Team</th>
-                  <th scope="col" class="r">Before</th>
-                  <th></th>
-                  <th scope="col" class="r">After</th>
-                  <th scope="col" class="r">Change</th>
-                </tr>
-              </thead>
-              <tbody>
-                {game.rows.map((r) => (
-                  <tr>
-                    <th scope="row">{r.name}</th>
-                    <td>{r.before}</td>
-                    <td class="to">→</td>
-                    <td>{r.after}</td>
-                    <td class:list={["change", r.change > 0 ? "up" : "down"]}>{signed(r.change)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Fragment>
-    </Panel></li>
+      <li>
+        <Panel title="Every rating is redone each game day">
+          <Text>Each time a team plays, its rating is worked out again from all of its games so far. Each game counts the opponent as it was rated going in, so nothing that opponent does later changes an old result. A team that doesn't play keeps its rating unless its injury or rotation picture changes.</Text>
+          <Fragment slot="side">
+            {game && (
+              <Stack gap="2">
+                <Text scale="caption" tone="muted">Opening night, {game.day}</Text>
+                <Heading as="h3" scale="heading">{game.score}</Heading>
+                <DataTable density="compact">
+                  <thead>
+                    <tr>
+                      <th scope="col">Team</th>
+                      <th scope="col" class="ds-cell-r">Before</th>
+                      <th scope="col" class="ds-cell-c"></th>
+                      <th scope="col" class="ds-cell-r">After</th>
+                      <th scope="col" class="ds-cell-r">Change</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {game.rows.map((r) => (
+                      <tr>
+                        <th scope="row">{r.name}</th>
+                        <td class="ds-cell-r ds-num">{r.before}</td>
+                        <td class="ds-cell-c ds-muted">→</td>
+                        <td class="ds-cell-r ds-num ds-strong">{r.after}</td>
+                        <td class="ds-cell-r ds-num ds-val" data-tone={r.change > 0 ? "accent" : "muted"}>
+                          {signed(r.change)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              </Stack>
+            )}
+          </Fragment>
+        </Panel>
+      </li>
 
-    <li><Panel title="Each game's chance, worked out">
-      <p class="say">Take the home team's rating, subtract the visitor's and add home court. The curve in step 2 turns that rating gap into each team's win chance. The game's expected lineup then shifts that chance by up to a few percentage points, depending on who is likely to play and for how long. A team playing the second night of a back-to-back gives up another {int(tired)} rating points.</p>
-      <Fragment slot="side">{season && <Matchup season={season} />}</Fragment>
-    </Panel></li>
-  </ol>
+      <li>
+        <Panel title="Each game's chance, worked out">
+          <Text>Take the home team's rating, subtract the visitor's and add home court. The curve in step 2 turns that rating gap into each team's win chance. The game's expected lineup then shifts that chance by up to a few percentage points, depending on who is likely to play and for how long. A team playing the second night of a back-to-back gives up another {int(tired)} rating points.</Text>
+          <Fragment slot="side">{season && <ExplainMatchup season={season} />}</Fragment>
+        </Panel>
+      </li>
+    </ol>
 
-  <section class="fine" aria-labelledby="h-fine-print">
-    <h2 id="h-fine-print">The fine print</h2>
-    <dl class="notes">
-      <dt>Scale</dt>
-      <dd>Borrowed from chess's Elo ratings. Unlike chess Elo, which only nudges a rating after each game, a team's rating here is recalculated from all of its games each time it plays.</dd>
-      <dt>Players</dt>
-      <dd>Each player has one value, built from three things. His box scores say what he did himself, with each stat weighted by how strongly it leads to outscoring opponents in past seasons. His team's scoring margin while he is on the floor, adjusted for teammates and opponents, captures on-court impact beyond the box score. Both carry over from past seasons, and his team's results this season move his value further. A rookie has no past seasons, so his team's results move him sooner, and a top-three draft pick starts from the level such picks have played at. A team's rating counts its usual rotation, each player at his minutes over its last 10 games. A player's rating is the value he adds per game over a replacement-level player (the middle of the league's {placeLabel(REPLACEMENT_RANKS[0], false)} to {placeLabel(REPLACEMENT_RANKS[1], false)} best), weighted by his minutes over his last {LOAD_GAMES} games. After a player misses {AVAILABLE.out} straight team games this season his chart line turns dashed and he is marked Out; after {AVAILABLE.drop} in a row he leaves the ranking until he plays again. Before a season's first game, everyone is ranked.</dd>
-      <dt>Chances</dt>
-      <dd>They follow how often past favorites won at each gap, within one percentage point of Elo's formula, 1 / (1 + 10^(−gap / 400)).</dd>
-      <dt>Later games</dt>
-      <dd>Each one moves a rating less, because it's one result among many.</dd>
-      <dt>Early games</dt>
-      <dd>Until both teams have played {EARLY.games}, the chances stay closer to 50%, because a few games say little about a team.</dd>
-      <dt>Lineups</dt>
-      <dd>A game's chances count each team's recent players: everyone who played in one of its last 10 games and is still with the team. Each counts for his usual minutes times his chance of playing, learned from how often players with the same NBA injury-report status and consecutive games missed have played in past seasons. A player listed as out counts for almost nothing (leaving a tiny chance for late changes). A questionable player counts for part of his minutes, and so does a regular who sat the last game without being listed. When much of the rotation is out, bench players take more minutes, discounted slightly because backups perform worse than regulars. When a team hasn't filed an injury report yet, each player is weighted by typical play rates without a report. Seasons before 2020–21 lack prior injury reports to train those rates, so their games use each team's last-game rotation minus players listed Out.</dd>
-      <dt>Injuries</dt>
-      <dd>A team's overall rating excludes players who are out for weeks. The rest of the rotation takes their minutes (discounted slightly) until the team's last 10 games show who fills them.</dd>
-      <dt>Home court</dt>
-      <dd>Its worth is measured each season from the three seasons before.</dd>
-      <dt>Back-to-backs</dt>
-      <dd>A tired team's game win chance drops, but its overall rating doesn't.</dd>
-      <dt>Upsets</dt>
-      <dd>A win by a team given under {UPSET}% is marked as an <UpsetBadge />.</dd>
-      <dt>Accuracy</dt>
-      <dd><a href={href({ kind: "record" })}>The track record</a> scores every pre-game chance against how the game went.</dd>
-    </dl>
-  </section>
+    <Disclosure variant="card" summary="The fine print">
+      <dl class="ds-dl">
+        <dt>Scale</dt>
+        <dd>Borrowed from chess's Elo ratings. Unlike chess Elo, which only nudges a rating after each game, a team's rating here is recalculated from all of its games each time it plays.</dd>
+        <dt>Players</dt>
+        <dd>Each player has one value, built from three things. His box scores say what he did himself, with each stat weighted by how strongly it leads to outscoring opponents in past seasons. His team's scoring margin while he is on the floor, adjusted for teammates and opponents, captures on-court impact beyond the box score. Both carry over from past seasons, and his team's results this season move his value further. A rookie has no past seasons, so his team's results move him sooner, and a top-three draft pick starts from the level such picks have played at. A team's rating counts its usual rotation, each player at his minutes over its last 10 games. A player's rating is the value he adds per game over a replacement-level player (the middle of the league's {placeLabel(REPLACEMENT_RANKS[0], false)} to {placeLabel(REPLACEMENT_RANKS[1], false)} best), weighted by his minutes over his last {LOAD_GAMES} games. After a player misses {AVAILABLE.out} straight team games this season his chart line turns dashed and he is marked Out; after {AVAILABLE.drop} in a row he leaves the ranking until he plays again. Before a season's first game, everyone is ranked.</dd>
+        <dt>Chances</dt>
+        <dd>They follow how often past favorites won at each gap, within one percentage point of Elo's formula, 1 / (1 + 10^(−gap / 400)).</dd>
+        <dt>Later games</dt>
+        <dd>Each one moves a rating less, because it's one result among many.</dd>
+        <dt>Early games</dt>
+        <dd>Until both teams have played {EARLY.games}, the chances stay closer to 50%, because a few games say little about a team.</dd>
+        <dt>Lineups</dt>
+        <dd>A game's chances count each team's recent players: everyone who played in one of its last 10 games and is still with the team. Each counts for his usual minutes times his chance of playing, learned from how often players with the same NBA injury-report status and consecutive games missed have played in past seasons. A player listed as out counts for almost nothing (leaving a tiny chance for late changes). A questionable player counts for part of his minutes, and so does a regular who sat the last game without being listed. When much of the rotation is out, bench players take more minutes, discounted slightly because backups perform worse than regulars. When a team hasn't filed an injury report yet, each player is weighted by typical play rates without a report. Seasons before 2020–21 lack prior injury reports to train those rates, so their games use each team's last-game rotation minus players listed Out.</dd>
+        <dt>Injuries</dt>
+        <dd>A team's overall rating excludes players who are out for weeks. The rest of the rotation takes their minutes (discounted slightly) until the team's last 10 games show who fills them.</dd>
+        <dt>Home court</dt>
+        <dd>Its worth is measured each season from the three seasons before.</dd>
+        <dt>Back-to-backs</dt>
+        <dd>A tired team's game win chance drops, but its overall rating doesn't.</dd>
+        <dt>Upsets</dt>
+        <dd>A win by a team given under {UPSET}% is marked as an <Badge tone="accent" variant="solid" icon="bolt" title="Winner had under a 35% pre-game win chance">Upset</Badge>.</dd>
+        <dt>Accuracy</dt>
+        <dd><Link href={href({ kind: "record" })}>The track record</Link> scores every pre-game chance against how the game went.</dd>
+      </dl>
+    </Disclosure>
+  </Stack>
 </Base>
-
-<style>
-  /* The summary and the fine print aren't steps, so neither is a filled card: the summary is an accent callout,
-     and the fine print an outlined list of notes, each named on the left. Each is headed by a small label. */
-  .short {
-    padding: var(--card-pad); line-height: 22px; border-radius: var(--radius-card);
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    background: color-mix(in srgb, var(--accent) 7%, var(--ground));
-  }
-  .fine { padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--radius-card); }
-  .notes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; line-height: 22px; }
-  .notes dt { font-weight: 500; }
-  .notes dd { color: var(--muted); }
-  .notes a { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  @media (max-width: 640px) {
-    .notes { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
-    .notes dd + dt { margin-top: 12px; }
-  }
-  :is(.short, .fine) h2 {
-    margin-bottom: 8px; font-size: var(--fs-small); line-height: 16px; font-weight: 600;
-    letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
-  }
-  .short h2 { color: var(--accent); }
-  .short li + li { margin-top: 4px; }
-  .short b { font-weight: 600; }
-
-  /* The numbered steps, as far from the fine print below as from each other. */
-  .steps { display: grid; gap: var(--gap); margin-bottom: var(--gap); counter-reset: step; }
-  .steps > li { counter-increment: step; }
-  /* The number as a disc beside the title, so a title that wraps keeps its lines clear of it. */
-  .steps > li :global(h2) { display: flex; align-items: flex-start; gap: 10px; }
-  .steps > li :global(h2)::before {
-    content: counter(step); flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
-    background: var(--accent); color: var(--ground); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
-  }
-
-  .say { line-height: 22px; }
-  b { color: var(--text); font-weight: 500; }
-
-  /* Step 4: the opener's day and score, then each team's rating before and after. */
-  .day { font-size: var(--fs-small); line-height: 16px; color: var(--muted); margin-bottom: 4px; }
-  .score { font-size: var(--fs-card); line-height: 24px; font-weight: 600; margin-bottom: 8px; }
-  .moves { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .moves thead th { padding-bottom: 4px; font-size: var(--fs-tiny); font-weight: 500; color: var(--muted); }
-  .moves thead th.r { text-align: right; padding-right: 0; }
-  .moves thead th:last-child { padding-left: 16px; }
-  .moves tbody th { text-align: left; font-weight: 500; padding-right: 20px; }
-  .moves td { padding: 2px 0; text-align: right; }
-  .moves .to { padding: 2px 8px; color: var(--muted); }
-  .moves .change { padding-left: 16px; font-weight: 600; }
-  .moves .up { color: var(--accent); }
-  .moves .down { color: var(--muted); }
-</style>

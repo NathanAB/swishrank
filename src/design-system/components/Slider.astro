@@ -1,0 +1,19 @@
+---
+// Canonical range slider used by interactive explainers (GapCurve, WinValue).
+interface Props {
+  /** Accessible label for the range input. */
+  label: string;
+  /** Minimum value. */
+  min: number;
+  /** Maximum value. */
+  max: number;
+  /** Step increment. */
+  step?: number;
+  /** Initial value. */
+  value: number;
+}
+
+const { label, min, max, step = 1, value } = Astro.props;
+---
+
+<input class="ds-slider" type="range" aria-label={label} min={min} max={max} step={step} value={value} />

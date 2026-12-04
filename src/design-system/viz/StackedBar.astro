@@ -1,0 +1,32 @@
+---
+// Multi-segment ordinal percentage bar (OddsTable Top 6 / Play-in / Lottery breakdown).
+export interface StackedSegment {
+  share: number;
+  tone: "title" | "top6" | "playin" | "lottery";
+}
+
+interface Props {
+  /** Ordered segments summing to ~100. */
+  segments: readonly StackedSegment[];
+  /** Accessible summary of all segments. */
+  ariaLabel: string;
+  /** Optional serialized readout JSON for tooltip hover script. */
+  readout?: string;
+  /** Optional likeliest seed label for tooltip foot. */
+  seed?: string;
+}
+
+const { segments, ariaLabel, readout, seed } = Astro.props;
+---
+
+<span
+  class="ds-sbar"
+  tabindex="0"
+  aria-label={ariaLabel}
+  data-readout={readout}
+  data-seed={seed}
+>
+  {segments.filter((s) => s.share >= 0.5).map((s) => (
+    <span class="ds-sbar-seg" data-tone={s.tone} style={`flex: ${s.share} 0 0`} />
+  ))}
+</span>

@@ -1,0 +1,1683 @@
+@layer viz {
+  /* === Shared SVG Rating Chart Grammar ([data-chart]) === */
+  [data-chart] :is(path, polyline) {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+
+  [data-chart] .grid {
+    stroke: var(--viz-grid);
+    stroke-width: 1;
+  }
+
+  [data-chart] .marker {
+    stroke: var(--text-muted);
+    stroke-width: 1;
+  }
+
+  [data-chart] :is(.line, .trail) {
+    stroke: var(--ds-tint-rest);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  [data-chart] :is(.line, .trail).hov {
+    stroke: var(--tint);
+    stroke-width: 2.25;
+  }
+
+  [data-chart] .trail {
+    stroke-dasharray: var(--ds-chart-line-dash);
+    stroke-linecap: round;
+  }
+
+  [data-plot]:has(.line.hov) {
+    cursor: pointer;
+  }
+
+  [data-cross] {
+    visibility: hidden;
+    fill: none;
+    stroke: var(--text-primary);
+    stroke-opacity: 0.35;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+
+  [data-cross].on {
+    visibility: visible;
+  }
+
+  /* === ChanceBar (Two-Team Win Probability Bar) === */
+  .ds-chance {
+    display: grid;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+  }
+
+  .ds-chance-bar {
+    display: grid;
+    gap: 2px;
+    height: 6px;
+  }
+
+  .ds-chance-bar i {
+    display: block;
+    height: 100%;
+    background: var(--tint, var(--viz-bar-muted));
+  }
+
+  .ds-chance-bar i:first-child { border-radius: var(--radius-xs) 0 0 var(--radius-xs); }
+  .ds-chance-bar i:last-child { border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+
+  .ds-chance-nums {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--type-caption);
+    line-height: var(--type-caption-lh);
+    color: var(--text-muted);
+  }
+
+  .ds-chance-nums .fav {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  /* === Inline Progress / Metric Bar & Diverging Bar === */
+  .ds-pbar {
+    display: inline-block;
+    width: var(--ds-bar-w, 56px);
+    height: 6px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-inset);
+    vertical-align: middle;
+    overflow: hidden;
+  }
+
+  .ds-pbar[data-full="true"] {
+    display: block;
+    width: 100%;
+    height: 8px;
+  }
+
+  .ds-pbar-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tint, var(--viz-playin));
+  }
+
+  .ds-pbar-fill[data-tone="accent"] { background: var(--accent-default); }
+  .ds-pbar-fill[data-tone="muted"] { background: var(--viz-bar-muted); }
+
+  /* Diverging center-zero bar (LeagueTable 7d change, Schedule SOS difficulty) */
+  .ds-dbar {
+    position: relative;
+    display: inline-block;
+    width: var(--ds-bar-w, 56px);
+    height: 8px;
+    margin-right: var(--space-2);
+    vertical-align: middle;
+  }
+
+  .ds-dbar[data-size="wide"] {
+    width: 96px;
+    margin-right: 0;
+  }
+
+  .ds-dbar::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -3px;
+    bottom: -3px;
+    width: 1px;
+    background: var(--border-strong);
+  }
+
+  .ds-dbar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(var(--share, 0) * 50%);
+    background: var(--viz-bar-muted);
+    border-radius: var(--radius-xs);
+  }
+
+  .ds-dbar-fill[data-dir="up"] { left: 50%; border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+  .ds-dbar-fill[data-dir="down"] { right: 50%; border-radius: var(--radius-xs) 0 0 var(--radius-xs); }
+  .ds-dbar-fill[data-tone="positive"] { background: var(--status-positive); }
+  .ds-dbar-fill[data-tone="negative"] { background: var(--status-negative); }
+
+  /* === Stacked Ordinal Bar (OddsTable Top-6 / Play-in / Lottery) === */
+  .ds-sbar {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    width: 100%;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: filter var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-sbar:hover,
+  .ds-sbar:focus-visible {
+    filter: brightness(1.12);
+    outline: 1px solid var(--border-strong);
+    outline-offset: 2px;
+  }
+
+  .ds-sbar-seg {
+    height: 100%;
+  }
+
+  .ds-sbar-seg:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+  .ds-sbar-seg:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+  .ds-sbar-seg:only-child { border-radius: var(--radius-sm); }
+  .ds-sbar-seg[data-tone="title"] { background: var(--viz-title); }
+  .ds-sbar-seg[data-tone="top6"] { background: var(--viz-top6); }
+  .ds-sbar-seg[data-tone="playin"] { background: var(--viz-playin); }
+  .ds-sbar-seg[data-tone="lottery"] { background: var(--viz-lottery); }
+
+  /* === OddsTable Responsive Grid Table === */
+  .ds-odds {
+    display: grid;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-odds-row {
+    display: grid;
+    grid-template-columns: 28px minmax(140px, 1.2fr) 72px 88px minmax(200px, 3fr);
+    column-gap: var(--space-3);
+    align-items: center;
+    min-height: 40px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .ds-odds[data-compact="true"] .ds-odds-row {
+    grid-template-columns: 24px minmax(126px, 0.85fr) 56px 62px minmax(180px, 2.35fr);
+    column-gap: var(--space-3);
+  }
+
+  /* Desktop butterfly mirroring: Win-title white tips meet at the center spine */
+  @media (min-width: 1025px) {
+    [data-conf-side="right"] .ds-section-head {
+      justify-content: flex-end;
+    }
+
+    .ds-odds[data-butterfly="left"] .ds-sbar {
+      flex-direction: row-reverse;
+    }
+
+    .ds-odds[data-butterfly="left"] .ds-sbar-seg:first-child {
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    .ds-odds[data-butterfly="left"] .ds-sbar-seg:last-child {
+      border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    }
+
+    .ds-odds[data-butterfly="left"] .ds-sbar-seg:only-child {
+      border-radius: var(--radius-sm);
+    }
+
+    .ds-odds[data-butterfly="left"] .ds-odds-row.head .ds-odds-res {
+      text-align: right;
+    }
+
+    .ds-odds[data-butterfly="right"] .ds-odds-row {
+      grid-template-columns: minmax(180px, 2.35fr) 62px 56px minmax(126px, 0.85fr) 24px;
+    }
+
+    .ds-odds[data-butterfly="right"] .ds-odds-res {
+      order: 1;
+    }
+
+    .ds-odds[data-butterfly="right"] .ds-odds-proj {
+      order: 2;
+      text-align: left;
+    }
+
+    .ds-odds[data-butterfly="right"] .ds-odds-rec {
+      order: 3;
+      text-align: left;
+    }
+
+    .ds-odds[data-butterfly="right"] .ds-odds-team,
+    .ds-odds[data-butterfly="right"] .ds-odds-team-col {
+      order: 4;
+      justify-content: flex-end;
+      text-align: right;
+    }
+
+    .ds-odds[data-butterfly="right"] .ds-odds-rank {
+      order: 5;
+      text-align: right;
+    }
+  }
+
+  .ds-odds-row.head {
+    border-top: 0;
+    min-height: 0;
+    padding-bottom: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    line-height: var(--type-caption-lh);
+    font-weight: 500;
+    align-items: end;
+  }
+
+  .ds-odds-row.cut {
+    border-top-color: var(--border-strong);
+  }
+
+  .ds-odds-row > * { min-width: 0; }
+
+  .ds-odds-r { text-align: right; white-space: nowrap; }
+  .ds-odds-rank,
+  .ds-odds-rec { color: var(--text-muted); white-space: nowrap; }
+
+  .ds-odds-team {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .ds-odds-team:hover .ds-odds-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--border-strong);
+  }
+
+  .ds-odds-name {
+    color: var(--text-primary);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ds-odds-rec-m {
+    display: none;
+    font-size: var(--type-caption);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .ds-odds-narrow { display: none; }
+
+  @media (max-width: 640px) {
+    .ds-odds-row,
+    .ds-odds[data-compact="true"] .ds-odds-row {
+      grid-template-columns: 22px minmax(0, 1fr) 64px;
+      column-gap: var(--space-2);
+      row-gap: var(--space-2);
+      padding-block: var(--space-2);
+      font-size: var(--type-caption);
+      line-height: var(--type-caption-lh);
+    }
+
+    .ds-odds-team {
+      flex-wrap: wrap;
+      row-gap: 0;
+      column-gap: var(--space-1);
+    }
+
+    .ds-odds-rec { display: none; }
+    .ds-odds-rec-m { display: inline; font-size: var(--type-micro); }
+    .ds-odds-res { grid-column: 2 / -1; grid-row: 2; }
+    .ds-odds-row.head .ds-odds-res { display: none; }
+    .ds-odds-row.head { padding-block: 0 var(--space-2); font-size: var(--type-micro); line-height: var(--type-micro-lh); }
+    .ds-odds-wide { display: none; }
+    .ds-odds-narrow { display: inline; }
+  }
+
+  /* === Projections Seed Histogram & Playoff Path === */
+  .ds-proj-top {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    gap: var(--layout-section-gap);
+    align-items: start;
+  }
+
+  .ds-proj-detail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .ds-hist {
+    display: grid;
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+    gap: var(--space-1);
+    height: 128px;
+    padding-top: var(--space-5);
+    align-items: end;
+    margin-bottom: var(--space-3);
+  }
+
+  .ds-hist-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    gap: var(--space-1);
+    position: relative;
+    cursor: pointer;
+  }
+
+  .ds-hist-col::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--space-1) * -1) 0 calc(var(--space-1) * -1);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    pointer-events: none;
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-hist-col[data-cut="true"] {
+    padding-right: var(--space-1);
+    border-right: 1px dashed var(--border-strong);
+  }
+
+  .ds-hist-col[data-cut="true"]::before {
+    right: calc(var(--space-1) + 1px);
+  }
+
+  .ds-hist-bar-wrap {
+    position: relative;
+    z-index: var(--z-base);
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  .ds-hist-bar {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+    transition: opacity var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-hist-bar[data-tone="top6"] { background: var(--viz-top6); }
+  .ds-hist-bar[data-tone="playin"] { background: var(--viz-playin); }
+  .ds-hist-bar[data-tone="lottery"] { background: var(--viz-lottery); }
+
+  .ds-hist-pct {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding-bottom: 2px;
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-primary);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ds-hist-lbl {
+    position: relative;
+    z-index: var(--z-base);
+    font-size: var(--type-micro);
+    color: var(--text-muted);
+    transition: color var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-hist-col[data-peak="true"] .ds-hist-lbl {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .ds-hist-col:hover::before,
+  .ds-hist-col:focus-visible::before,
+  .ds-hist-col[data-active="true"]::before {
+    background: var(--bg-elevated);
+  }
+
+  .ds-hist-col:hover .ds-hist-bar,
+  .ds-hist-col:focus-visible .ds-hist-bar,
+  .ds-hist-col[data-active="true"] .ds-hist-bar {
+    filter: brightness(1.18);
+  }
+
+  .ds-hist-col:hover .ds-hist-lbl,
+  .ds-hist-col:focus-visible .ds-hist-lbl,
+  .ds-hist-col[data-active="true"] .ds-hist-lbl {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .ds-rounds {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .ds-round-row {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) 56px;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: var(--type-body);
+    line-height: var(--type-body-lh);
+  }
+
+  .ds-round-row dt { color: var(--text-muted); white-space: nowrap; }
+  .ds-round-row dd.ds-num { text-align: right; color: var(--text-primary); font-weight: 600; white-space: nowrap; }
+
+  .ds-round-bar {
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: var(--bg-inset);
+    overflow: hidden;
+  }
+
+  .ds-round-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent-default);
+    border-radius: inherit;
+  }
+
+  @media (max-width: 1024px) {
+    .ds-proj-top,
+    .ds-proj-detail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ds-hist-col:not([data-peak="true"]) .ds-hist-pct {
+      display: none;
+    }
+  }
+
+  /* === RatingChart === */
+  .ds-rc {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--ticks) minmax(0, 1fr) var(--lane);
+    grid-template-rows: auto var(--h) 22px;
+  }
+
+  .ds-rc-mark-label {
+    grid-row: 1;
+    grid-column: 2;
+    position: relative;
+    justify-self: start;
+    transform: translateX(calc(-100% - 4px));
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .ds-rc-ticks { grid-row: 2; grid-column: 1; overflow: visible; }
+  .ds-rc-plot { grid-row: 2; grid-column: 2; width: 100%; overflow: visible; }
+  .ds-rc-lane { grid-row: 2; grid-column: 3; width: 100%; overflow: visible; }
+
+  .ds-rc-xs { grid-row: 3; grid-column: 2; position: relative; }
+  .ds-rc-xs span {
+    position: absolute;
+    top: var(--space-1);
+    transform: translateX(-50%);
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .ds-rc-xs .first { transform: none; }
+  .ds-rc-xs .last { transform: translateX(-100%); }
+  .ds-rc-xs.phone { display: none; }
+  .ds-rc .ab { display: none; }
+
+  .ds-rc text {
+    font-family: var(--font-body);
+    font-size: var(--type-micro);
+    font-variant-numeric: tabular-nums;
+    fill: var(--text-muted);
+  }
+
+  .ds-rc.focus :is(.line, .trail) { stroke: var(--tint); stroke-width: 2.5; }
+  .ds-rc.focus :is(.line, .trail).hov { stroke-width: 3.5; }
+  .ds-rc .league { color: var(--viz-line-muted); opacity: var(--ds-chart-line-faded); }
+  .ds-rc .leader {
+    fill: none;
+    stroke: var(--viz-line-muted);
+    stroke-width: 1.5;
+    stroke-dasharray: var(--ds-chart-line-dash);
+    stroke-linecap: round;
+  }
+  .ds-rc.focus .leader { stroke: var(--tint); }
+  .ds-rc.tinted:has(.hov) :is(.line, .trail, .leader):not(.hov) { opacity: var(--ds-chart-line-dim); }
+  .ds-rc .lab.hov { fill: var(--text-primary); }
+  .ds-rc.focus .lab { fill: var(--text-primary); font-weight: 600; }
+  .ds-rc .end { display: none; fill: var(--tint); stroke: var(--panel-bg, var(--bg-surface)); stroke-width: 2; }
+  .ds-rc.focus .end { display: inline; }
+
+  @media (max-width: 640px) {
+    .ds-rc-xs { display: none; }
+    .ds-rc-xs.phone { display: block; }
+    .ds-rc { grid-template-columns: var(--ticks) minmax(0, 1fr) var(--lane-phone); }
+    .ds-rc .name { display: none; }
+    .ds-rc .ab { display: inline; }
+  }
+
+  /* === LeagueTable (Chart + Scale + Standings Table) === */
+  .ds-lt {
+    --row: var(--row-view);
+    --tl: 38px;
+    --cv: 56px;
+  }
+
+  .ds-lt table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-lt th {
+    height: 22px;
+    padding: 0 var(--space-2) var(--space-1);
+    vertical-align: bottom;
+    font-size: var(--type-caption);
+    line-height: var(--type-caption-lh);
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border-default);
+  }
+
+  .ds-lt td {
+    height: var(--row);
+    padding: 0 var(--space-2);
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .ds-lt tbody tr:last-child td { border-bottom: 0; }
+  .ds-lt .ds-cell-r { text-align: right; }
+  .ds-lt th:last-child,
+  .ds-lt td:last-child { padding-right: 0; }
+  .ds-lt .rank { width: 32px; }
+  .ds-lt td.team { color: var(--text-primary); }
+  .ds-lt tbody td:not(.lad) { cursor: pointer; }
+  .ds-lt .go:focus-visible { outline: none; }
+
+  .ds-lt tr:has(.go:focus-visible) > td:not(.lad) {
+    --ring-l: 0 0;
+    --ring-r: 0 0;
+    box-shadow:
+      inset var(--ring-l) var(--accent-default),
+      inset var(--ring-r) var(--accent-default),
+      inset 0 2px var(--accent-default),
+      inset 0 -2px var(--accent-default);
+  }
+
+  .ds-lt tr:has(.go:focus-visible) > td.rank { --ring-l: 2px 0; }
+  .ds-lt tr:has(.go:focus-visible) > td:last-child { --ring-r: -2px 0; }
+
+  .ds-lt .name {
+    position: relative;
+    display: inline-block;
+    min-width: var(--name);
+    font-weight: 500;
+    line-height: calc(var(--row) - 1px);
+  }
+
+  .ds-lt .name::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: transparent;
+  }
+
+  .ds-lt tr.hov .name::after { background: var(--border-strong); }
+  @media (hover: hover) {
+    .ds-lt tr:has(> td:not(.lad):hover) .name::after { background: var(--border-strong); }
+  }
+
+  .ds-lt td.rating { color: var(--text-primary); font-weight: 600; }
+  .ds-lt td.opt { color: var(--text-secondary); }
+  .ds-lt .sub { display: none; }
+  .ds-lt .week { white-space: nowrap; }
+  .ds-lt .move { display: inline-block; min-width: 48px; }
+  .ds-lt .move.rise { color: var(--status-positive); }
+  .ds-lt .move.fall { color: var(--status-negative); }
+
+  .ds-lt .lad { width: calc(var(--tl) + var(--cv)); padding: 0; }
+  .ds-lt th.lad { position: relative; padding-right: var(--space-2); }
+  .ds-lt .xs,
+  .ds-lt .history { display: none; }
+  .ds-lt .lad-head {
+    display: block;
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .ds-lt td.lad { position: relative; border-bottom: 0; }
+  .ds-lt .lad-in { position: absolute; inset: -0.5px 0 0; }
+  .ds-lt .lad svg { position: absolute; top: 0; height: calc(var(--rows) * var(--row)); overflow: visible; }
+  .ds-lt .rail { left: calc(100% - var(--cv)); width: var(--cv); }
+  .ds-lt .history { left: var(--tl); width: calc(100% - var(--tl) - var(--cv)); }
+  .ds-lt .lad path,
+  .ds-lt .lad polyline { fill: none; vector-effect: non-scaling-stroke; }
+  .ds-lt .axis { stroke: var(--viz-grid); stroke-width: 1; }
+  .ds-lt .lead {
+    stroke: var(--viz-line-muted);
+    stroke-width: 1.5;
+    stroke-dasharray: var(--ds-chart-line-dash);
+    stroke-linecap: round;
+  }
+
+  .ds-lt .tick {
+    position: absolute;
+    right: calc(100% - var(--tl) + 8px);
+    transform: translateY(-50%);
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+  }
+
+  .ds-lt .dot { cursor: pointer; }
+  .ds-lt .dot path { stroke-linecap: round; }
+  .ds-lt .ring { stroke: var(--panel-bg, var(--bg-surface)); stroke-width: 9; }
+  .ds-lt .pin { stroke: var(--ds-tint-rest); stroke-width: 6; }
+  .ds-lt .dot.hov .pin { stroke: var(--tint); }
+
+  .ds-lt:has(.hov) :is(.line, .trail, .lead, .dot):not(.hov) { opacity: var(--ds-chart-line-dim); }
+  .ds-lt:has(.hov) tbody tr:not(.hov) > td:not(.lad) { opacity: var(--ds-chart-line-dim); }
+
+  .ds-lt .xs { position: absolute; inset: 0 var(--cv) 0 var(--tl); }
+  .ds-lt .xs span {
+    position: absolute;
+    bottom: 2px;
+    left: calc(var(--at) * 100%);
+    transform: translateX(-50%);
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+  }
+  .ds-lt .xs .first { transform: none; }
+  .ds-lt .xs .last { transform: translateX(-100%); }
+  .ds-lt .xs .mark-label { transform: translateX(calc(-100% - 4px)); font-size: var(--type-micro); }
+  .ds-lt .stacked { margin-bottom: var(--space-4); }
+
+  @media (min-width: 1025px) {
+    .ds-lt.charted table { width: 100%; }
+    .ds-lt.charted .lad { width: 100%; }
+    .ds-lt.charted .stacked { display: none; }
+    .ds-lt.charted .xs,
+    .ds-lt.charted .history { display: block; }
+    .ds-lt.charted .lad-head { display: none; }
+  }
+
+  @media (max-width: 1024px) {
+    .ds-lt { --row: 36px; }
+    .ds-lt .rail { left: var(--tl); width: calc(100% - var(--tl) - 5px); }
+  }
+
+  @media (max-width: 640px) {
+    .ds-lt { --row: 48px; --tl: 26px; --cv: 28px; }
+    .ds-lt th { padding: 0 var(--space-1) var(--space-1); font-size: var(--type-micro); line-height: var(--type-micro-lh); }
+    .ds-lt td { padding: 0 var(--space-1); font-size: var(--type-caption); line-height: var(--type-caption-lh); }
+    .ds-lt th.rank { width: 22px; padding: 0 2px; }
+    .ds-lt td.rank { padding: 0 2px; }
+    .ds-lt .opt,
+    .ds-lt .ds-dbar { display: none; }
+    .ds-lt tr:has(.go:focus-visible) > td.week,
+    .ds-lt tr:has(.go:focus-visible) > td.rating { --ring-r: -2px 0; }
+    .ds-lt .go,
+    .ds-lt .name { display: block; line-height: var(--type-caption-lh); }
+    .ds-lt .sub {
+      display: block;
+      color: var(--text-muted);
+      font-size: var(--type-caption);
+      line-height: var(--type-caption-lh);
+      font-weight: 400;
+    }
+    .ds-lt th .sub { display: inline; font-size: inherit; }
+  }
+
+  /* === Heatmap (Treemap of Team Players) === */
+  .ds-hm {
+    position: relative;
+    container: heatmap / inline-size;
+    --heat-up-1: color-mix(in oklab, var(--status-positive) 35%, var(--viz-heat-base));
+    --heat-up-2: color-mix(in oklab, var(--status-positive) 58%, var(--viz-heat-base));
+    --heat-up-3: color-mix(in oklab, var(--status-positive) 80%, var(--viz-heat-base));
+    --heat-up-4: var(--status-positive);
+    --heat-down-1: color-mix(in oklab, var(--status-negative) 35%, var(--viz-heat-base));
+    --heat-down-2: color-mix(in oklab, var(--status-negative) 58%, var(--viz-heat-base));
+    --heat-down-3: color-mix(in oklab, var(--status-negative) 80%, var(--viz-heat-base));
+    --heat-down-4: var(--status-negative);
+    --stripes: repeating-linear-gradient(135deg, var(--viz-heat-out) 0 4px, var(--viz-heat-neutral) 4px 8px);
+  }
+
+  .ds-hm-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+
+  .ds-hm-canvas {
+    position: relative;
+    width: 100%;
+    container-type: inline-size;
+    background: var(--bg-ground);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .ds-hm-canvas[data-layout="tall"] { display: none; }
+
+  @container heatmap (max-width: 640px) {
+    .ds-hm-canvas[data-layout="wide"] { display: none; }
+    .ds-hm-canvas[data-layout="tall"] { display: block; }
+  }
+
+  .ds-hm-cell {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--pad-y) * 100cqw / var(--W)) calc(var(--pad-x) * 100cqw / var(--W));
+    border-radius: var(--radius-xs);
+    background: var(--c-game);
+    color: var(--text-primary);
+    text-align: center;
+    line-height: var(--line);
+    white-space: nowrap;
+    font-size: calc(var(--fs) * 100cqw / var(--W));
+    transition: background-color var(--motion-base) var(--motion-ease);
+  }
+
+  .ds-hm[data-mode="week"] .ds-hm-cell { background: var(--c-week); }
+  .ds-hm[data-mode="game"] [data-for="week"],
+  .ds-hm[data-mode="week"] [data-for="game"] { display: none; }
+  .ds-hm-cell.out { color: var(--text-muted); }
+  .ds-hm[data-mode="week"] .ds-hm-cell.out {
+    background: repeating-linear-gradient(135deg, var(--bg-backdrop) 0 4px, transparent 4px 8px), var(--c-week);
+    color: var(--text-primary);
+  }
+  .ds-hm-cell:hover { box-shadow: inset 0 0 0 2px var(--text-primary); z-index: var(--z-base); }
+  .ds-hm-nm { font-weight: 700; }
+  .ds-hm-fig { font-size: calc(var(--figure) * 1em); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* === TitleRace Chart === */
+  .ds-race {
+    position: relative;
+    --h: 300px;
+  }
+
+  .ds-race-plot {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 136px;
+    grid-template-rows: var(--h) 24px;
+  }
+
+  .ds-race-ticks,
+  .ds-race-field,
+  .ds-race-lane { position: relative; height: var(--h); }
+
+  .ds-race-ticks span {
+    position: absolute;
+    right: var(--space-2);
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-race-field { touch-action: pan-y pinch-zoom; }
+  .ds-race-field svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ds-race :is(path, polyline) { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+  .ds-race .rule { stroke: var(--viz-grid); stroke-width: 1; }
+  .ds-race .rule.zero { stroke: var(--border-strong); }
+  .ds-race .line { stroke-width: 2; }
+  .ds-race .cross { stroke: var(--text-primary); stroke-opacity: 0.35; stroke-width: 1; opacity: 0; }
+  .ds-race .cross.on { opacity: 1; }
+
+  .ds-race-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: var(--radius-full);
+    box-shadow: 0 0 0 2px var(--panel-bg, var(--bg-surface));
+    pointer-events: none;
+  }
+
+  .ds-race-dot.end { left: 100%; }
+  .ds-race [data-dots] { position: absolute; inset: 0; pointer-events: none; }
+  .ds-race-lane .leader { position: absolute; left: 4px; top: 0; width: 12px; height: 100%; overflow: visible; }
+  .ds-race-lane .leader path { stroke: var(--border-strong); stroke-width: 1; }
+  .ds-race-label {
+    position: absolute;
+    left: 18px;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-race-dates { grid-column: 2; position: relative; }
+  .ds-race-dates span {
+    position: absolute;
+    top: var(--space-1);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  .ds-race-dates .from { transform: none; }
+  .ds-race-dates .to { transform: translateX(-100%); }
+
+  .ds-race-legend-now { display: none; color: var(--text-muted); }
+
+  @media (max-width: 640px) {
+    .ds-race-legend-now { display: inline; }
+    .ds-race { --h: 220px; }
+    .ds-race-plot { grid-template-columns: 36px minmax(0, 1fr) 8px; }
+    .ds-race-lane { display: none; }
+  }
+
+  /* === Calibration Plot (RecordPage) === */
+  .ds-cal-wrap {
+    position: relative;
+    --tip-figure: 44px;
+  }
+
+  .ds-cal {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .ds-cal-ytitle,
+  .ds-cal-xtitle {
+    grid-column: 2;
+    font-size: var(--type-caption);
+    color: var(--text-muted);
+  }
+
+  .ds-cal-ytitle { margin-bottom: var(--space-3); }
+  .ds-cal-xtitle { margin-top: var(--space-1); }
+
+  .ds-cal-yticks { position: relative; }
+  .ds-cal-yticks span {
+    position: absolute;
+    right: var(--space-2);
+    transform: translateY(-50%);
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+  }
+
+  .ds-cal-plot { position: relative; aspect-ratio: 1; }
+  .ds-cal-plot svg { width: 100%; height: 100%; overflow: visible; }
+  .ds-cal-plot :is(path, polyline) { fill: none; }
+  .ds-cal-plot .grid { stroke: var(--viz-grid); stroke-width: 1; }
+  .ds-cal-plot .diag { stroke: var(--border-strong); stroke-width: 1.25; stroke-dasharray: 4 4; }
+  .ds-cal-plot .curve { stroke-linejoin: round; stroke-linecap: round; transition: opacity var(--motion-base) var(--motion-ease); }
+  .ds-cal-plot .curve.model { stroke: var(--accent-default); stroke-width: 2; }
+  .ds-cal-plot .curve.vegas { stroke: var(--text-muted); stroke-width: 1.5; }
+  .ds-cal-plot .pt { cursor: pointer; outline: none; transition: opacity var(--motion-base) var(--motion-ease); }
+  .ds-cal-plot .pt .hit { fill: transparent; stroke: none; }
+  .ds-cal-plot .pt .halo { fill: none; stroke-width: 1.5; opacity: 0; transition: opacity var(--motion-base) var(--motion-ease); }
+  .ds-cal-plot .pt.model .dot { fill: var(--accent-default); stroke: var(--bg-surface); stroke-width: 2; }
+  .ds-cal-plot .pt.model .halo { stroke: var(--accent-default); }
+  .ds-cal-plot .pt.vegas .dot { fill: var(--bg-surface); stroke: var(--text-primary); stroke-opacity: 0.78; stroke-width: 1.75; }
+  .ds-cal-plot .pt.vegas .halo { stroke: var(--text-primary); }
+  .ds-cal-plot .pt:focus-visible .halo,
+  .ds-cal-plot .pt.active .halo { opacity: 1; }
+  .ds-cal-plot .pt.vegas.active .dot { stroke-opacity: 1; stroke-width: 2.25; }
+
+  [data-cal][data-active] .curve { opacity: 0.45; }
+  [data-cal][data-active] .pt:not(.active) { opacity: 0.3; }
+
+  .ds-cal-xticks { grid-column: 2; position: relative; height: 22px; }
+  .ds-cal-xticks span {
+    position: absolute;
+    top: var(--space-1);
+    transform: translateX(-50%);
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .ds-cal-xticks span:first-child { transform: translateX(0); }
+  .ds-cal-xticks span:last-child { transform: translateX(-100%); }
+
+  /* === Walk (History Rating Breakdown Waterfall) === */
+  .ds-walk-wrap { container-type: inline-size; }
+  .ds-walk {
+    --lw: 300px;
+    --cg: var(--space-4);
+    --inset: 52px;
+    --in-l: var(--inset);
+    --in-r: var(--inset);
+    position: relative;
+    padding: var(--space-1) 0 var(--space-2);
+  }
+
+  .ds-walk .step {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--lw) minmax(0, 1fr);
+    column-gap: var(--cg);
+    --top: 0px;
+  }
+
+  .ds-walk .s-label { padding: calc(var(--top) + var(--space-2)) 0 var(--space-2); min-width: 0; }
+  .ds-walk .s-chart { position: relative; grid-column: 2; grid-row: 1 / span 2; min-height: 32px; }
+  .ds-walk .s-name { display: flex; align-items: center; gap: var(--space-2); line-height: var(--type-body-lh); color: var(--text-primary); }
+  .ds-walk .s-why { display: block; color: var(--text-muted); font-size: var(--type-caption); line-height: var(--type-caption-lh); }
+  .ds-walk .step:not(.axis) .s-label { min-height: 52px; }
+  .ds-walk .step.axis .s-chart { min-height: 24px; }
+
+  .ds-walk .tick {
+    --x: calc(var(--in-l) + var(--p) * (100% - var(--in-l) - var(--in-r)));
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    color: var(--text-primary);
+  }
+
+  .ds-walk .t-in,
+  .ds-walk .to-mid { padding: 0 var(--space-2); }
+  .ds-walk .tick.to-left,
+  .ds-walk .tick.to-right { display: flex; justify-content: safe flex-end; }
+  .ds-walk .tick.to-left { left: 0; width: var(--x); }
+  .ds-walk .tick.to-right { left: var(--x); right: 0; direction: rtl; }
+  .ds-walk .t-in { direction: ltr; }
+  .ds-walk .axis.close .tick:not(.both) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ds-walk .step.axis.end { display: none; }
+  .ds-walk .tick.to-mid { left: var(--x); transform: translateX(-50%); }
+  .ds-walk .tick.to-mid.at-lo { transform: none; }
+  .ds-walk .tick.to-mid.at-hi { transform: translateX(-100%); }
+
+  .ds-walk .gridlines { position: absolute; top: 16px; bottom: 8px; left: calc(var(--lw) + var(--cg)); right: 0; pointer-events: none; }
+  .ds-walk .gridlines i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--viz-grid);
+    left: calc(var(--in-l) + var(--p) * (100% - var(--in-l) - var(--in-r)));
+  }
+
+  .ds-walk .bar {
+    position: absolute;
+    top: calc(50% - 9px);
+    height: 18px;
+    left: calc(var(--in-l) + var(--p) * (100% - var(--in-l) - var(--in-r)));
+    width: max(3px, calc(var(--w) * (100% - var(--in-l) - var(--in-r))));
+    --head: min(8px, 100%);
+  }
+
+  .ds-walk .bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-xs);
+    background: var(--status-negative);
+    transform-origin: right center;
+    clip-path: polygon(var(--head) 0, 100% 0, 100% 100%, var(--head) 100%, 0 50%);
+    transition: transform var(--motion-slow) var(--motion-ease-out) calc(var(--i, 0) * 40ms);
+  }
+
+  .ds-walk .bar.up::before {
+    background: var(--status-positive);
+    transform-origin: left center;
+    clip-path: polygon(0 0, calc(100% - var(--head)) 0, 100% 50%, calc(100% - var(--head)) 100%, 0 100%);
+  }
+
+  .ds-walk .fig {
+    position: absolute;
+    top: -1px;
+    line-height: 20px;
+    white-space: nowrap;
+    font-size: var(--type-caption);
+    transition: opacity var(--motion-base) var(--motion-ease) calc(var(--i, 0) * 40ms + 160ms);
+  }
+
+  .ds-walk .down .fig { right: 100%; margin-right: var(--space-2); }
+  .ds-walk .up .fig { left: 100%; margin-left: var(--space-2); }
+  [inert] .ds-walk .bar::before { transform: scaleX(0); }
+  [inert] .ds-walk .fig { opacity: 0; }
+
+  @media (min-width: 1025px) {
+    .ds-walk[data-mirror="true"] .step {
+      grid-template-columns: minmax(0, 1fr) var(--lw);
+    }
+
+    .ds-walk[data-mirror="true"] .s-chart {
+      grid-column: 1;
+    }
+
+    .ds-walk[data-mirror="true"] .s-label {
+      grid-column: 2;
+      text-align: right;
+    }
+
+    .ds-walk[data-mirror="true"] .s-name {
+      justify-content: flex-end;
+    }
+
+    .ds-walk[data-mirror="true"] .gridlines {
+      left: 0;
+      right: calc(var(--lw) + var(--cg));
+    }
+  }
+
+  @container (max-width: 600px) {
+    .ds-walk {
+      --inset: 44px;
+      --track-h: 18px;
+      --track: color-mix(in oklab, var(--text-primary) 5%, transparent);
+      --mark: color-mix(in oklab, var(--text-primary) 20%, transparent);
+      padding: 0 0 var(--space-1);
+    }
+
+    .ds-walk .gridlines { display: none; }
+    .ds-walk .step,
+    .ds-walk[data-mirror="true"] .step { grid-template-columns: minmax(0, 1fr); }
+    .ds-walk .s-label,
+    .ds-walk[data-mirror="true"] .s-label { grid-column: 1; padding: calc(var(--top) + var(--space-3)) 0 0; text-align: left; }
+    .ds-walk[data-mirror="true"] .s-name { justify-content: flex-start; }
+    .ds-walk .s-chart { grid-column: 1; grid-row: 2; min-height: var(--track-h); margin-top: var(--space-2); }
+    .ds-walk .s-chart::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      height: var(--track-h);
+      left: var(--in-l);
+      right: var(--in-r);
+      border-radius: var(--radius-xs);
+      background:
+        linear-gradient(var(--mark), var(--mark)) calc(var(--from) * 100%) 0 / 1px 100% no-repeat,
+        linear-gradient(var(--mark), var(--mark)) calc(var(--to) * 100%) 0 / 1px 100% no-repeat,
+        var(--track);
+    }
+    .ds-walk .bar { top: 0; height: var(--track-h); }
+    .ds-walk .fig {
+      top: 0;
+      line-height: var(--track-h);
+      padding: 0 var(--space-1);
+      border-radius: var(--radius-xs);
+      background: linear-gradient(var(--track), var(--track)), var(--walk-bg, var(--bg-surface));
+    }
+    .ds-walk .down.at-lo .fig,
+    .ds-walk .up.at-hi .fig { background: none; }
+    .ds-walk .down .fig { margin-right: var(--space-1); }
+    .ds-walk .up .fig { margin-left: var(--space-1); }
+    .ds-walk .step.axis .s-label { display: none; }
+    .ds-walk .step.axis .s-chart { --track-h: 1px; --tick: var(--from); grid-row: 1; margin-top: 0; min-height: 0; height: 34px; }
+    .ds-walk .step.axis .s-chart::before { top: 28px; border-radius: 0; background: var(--mark); }
+    .ds-walk .step.axis .s-chart::after {
+      content: "";
+      position: absolute;
+      top: 23px;
+      width: 1px;
+      height: 9px;
+      background: var(--text-muted);
+      left: calc(var(--in-l) + var(--tick) * (100% - var(--in-l) - var(--in-r) - 1px));
+    }
+    .ds-walk .step.axis .tick { left: var(--x); right: auto; width: auto; display: block; direction: ltr; transform: translateX(calc(var(--p) * -100%)); }
+    .ds-walk .step.axis :is(.t-in, .to-mid) { padding: 0; }
+    .ds-walk .step.axis:not(.end) .tick.to { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ds-walk .step.axis.close .tick.both { display: none; }
+    .ds-walk .step.axis.close .tick:not(.both, .to) { width: auto; height: auto; overflow: visible; clip-path: none; }
+    .ds-walk .step.axis.end { display: grid; }
+    .ds-walk .step.axis.end .s-chart { --tick: var(--to); margin-top: var(--space-3); height: 34px; }
+    .ds-walk .step.axis.end .s-chart::before { top: 4px; }
+    .ds-walk .step.axis.end .s-chart::after { top: 0; }
+    .ds-walk .step.axis.end .tick { top: 15px; }
+  }
+
+  /* === Players Index Timeline Chart & No. 1 Strip === */
+  .ds-pchart {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    border-radius: var(--radius-sm);
+  }
+
+  .ds-pchart .ticks { position: relative; }
+  .ds-pchart .ticks span {
+    position: absolute;
+    right: var(--space-2);
+    transform: translateY(-50%);
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-pchart .plot { position: relative; min-width: 0; cursor: crosshair; touch-action: pan-y; }
+  .ds-pchart .plot svg { width: 100%; overflow: hidden; }
+  .ds-pchart .plot :is(path, polyline) { fill: none; vector-effect: non-scaling-stroke; }
+  .ds-pchart .grid { stroke: var(--viz-grid); stroke-width: 1; }
+  .ds-pchart .bg { color: var(--viz-line-muted); opacity: 0.3; }
+  .ds-pchart .bg polyline { stroke: currentColor; stroke-width: 1; }
+  .ds-pchart .hl { stroke: var(--tint); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ds-pchart .hl.out { stroke-dasharray: 5 4; stroke-linecap: butt; opacity: 0.6; }
+  .ds-pchart .day { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-primary); opacity: 0.35; pointer-events: none; }
+
+  .ds-pchart .dot {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    margin: -4.5px 0 0 -4.5px;
+    border-radius: var(--radius-full);
+    background: var(--tint);
+    box-shadow: 0 0 0 2px var(--panel-bg, var(--bg-surface));
+    pointer-events: none;
+  }
+
+  .ds-pchart .dot.out { background: var(--panel-bg, var(--bg-surface)); border: 2px solid var(--tint); }
+
+  .ds-pchart .lab {
+    position: absolute;
+    margin: -8px 0 0 10px;
+    padding: 0 var(--space-1);
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    font-weight: 500;
+    white-space: nowrap;
+    background: color-mix(in oklab, var(--panel-bg, var(--bg-surface)) 84%, transparent);
+    border-radius: var(--radius-xs);
+    pointer-events: none;
+  }
+
+  .ds-pchart .lab.out { color: var(--text-muted); }
+  .ds-pchart .lab.flip { margin-left: -10px; transform: translateX(-100%); }
+  .ds-pchart .lab b { color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+  .ds-pchart .strip-name {
+    grid-column: 1;
+    align-self: start;
+    margin-top: var(--space-3);
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+  }
+
+  .ds-pchart :is(.strip, .xs) { grid-column: 2; position: relative; container: lane / inline-size; }
+  .ds-pchart .strip { height: 34px; margin-top: var(--space-3); }
+  .ds-pchart .strip button {
+    position: absolute;
+    top: 0;
+    height: 12px;
+    min-width: 1px;
+    border-radius: var(--radius-xs);
+    background: var(--tint);
+    opacity: 0.5;
+    text-align: left;
+    transition: opacity var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-pchart .strip button:hover,
+  .ds-pchart .strip button.on { opacity: 1; }
+  .ds-pchart .strip span {
+    position: absolute;
+    top: 16px;
+    left: 0;
+    display: none;
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .ds-pchart .strip .on span { color: var(--text-primary); }
+  .ds-pchart .xs { height: 22px; }
+  .ds-pchart .xs span {
+    position: absolute;
+    top: var(--space-1);
+    padding-left: var(--space-1);
+    display: none;
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* Container-query visibility steps matching STRIP_STEPS in lib/player-chart.ts */
+  @container lane (width >= 240px) and (width < 360px) { .ds-pchart .strip [data-fit~="240"] > span, .ds-pchart .xs > [data-fit~="240"] { display: block; } }
+  @container lane (width >= 360px) and (width < 480px) { .ds-pchart .strip [data-fit~="360"] > span, .ds-pchart .xs > [data-fit~="360"] { display: block; } }
+  @container lane (width >= 480px) and (width < 600px) { .ds-pchart .strip [data-fit~="480"] > span, .ds-pchart .xs > [data-fit~="480"] { display: block; } }
+  @container lane (width >= 600px) and (width < 720px) { .ds-pchart .strip [data-fit~="600"] > span, .ds-pchart .xs > [data-fit~="600"] { display: block; } }
+  @container lane (width >= 720px) and (width < 840px) { .ds-pchart .strip [data-fit~="720"] > span, .ds-pchart .xs > [data-fit~="720"] { display: block; } }
+  @container lane (width >= 840px) and (width < 960px) { .ds-pchart .strip [data-fit~="840"] > span, .ds-pchart .xs > [data-fit~="840"] { display: block; } }
+  @container lane (width >= 960px) and (width < 1080px) { .ds-pchart .strip [data-fit~="960"] > span, .ds-pchart .xs > [data-fit~="960"] { display: block; } }
+  @container lane (width >= 1080px) { .ds-pchart .strip [data-fit~="1080"] > span, .ds-pchart .xs > [data-fit~="1080"] { display: block; } }
+
+  /* === Individual Player Career Chart, Waterfall & Impact Strip === */
+  .ds-player-chart-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+  }
+
+  .ds-player-chart-legend i {
+    display: inline-block;
+    width: 12px;
+    height: 10px;
+    background: color-mix(in oklab, var(--accent-default) 16%, transparent);
+    border-top: 1px solid var(--accent-default);
+  }
+
+  .ds-impact-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+
+  .ds-impact-headline strong {
+    font-family: var(--font-display);
+    font-size: var(--type-hero);
+    line-height: var(--type-hero-lh);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  .ds-impact-headline em {
+    font-family: var(--font-body);
+    font-size: var(--type-caption);
+    font-style: normal;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .ds-impact-headline span {
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+  }
+
+  .ds-impact-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-3);
+    font-size: var(--type-micro);
+    color: var(--text-muted);
+  }
+
+  .ds-impact-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .ds-impact-key i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    flex: none;
+  }
+
+  .ds-impact-key .k-now { background: var(--tint); }
+  .ds-impact-key .k-wo { background: var(--bg-surface); border: 1.5px solid var(--tint); }
+  .ds-impact-key .k-other { width: 6px; height: 6px; background: var(--border-strong); }
+  .ds-player-chart {
+    position: relative;
+    flex: 1;
+    min-height: clamp(220px, 46vw, 320px);
+  }
+
+  .ds-player-chart svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    touch-action: pan-y;
+    border-radius: var(--radius-xs);
+  }
+
+  .ds-player-chart text { fill: var(--text-muted); font-family: var(--font-body); font-size: var(--type-micro); }
+  .ds-player-chart text.team { fill: var(--text-primary); }
+  .ds-player-chart .grid { stroke: var(--viz-grid); }
+  .ds-player-chart .zero,
+  .ds-player-chart .tick { stroke: var(--viz-line-muted); }
+  .ds-player-chart .one { fill: color-mix(in oklab, var(--accent-default) 12%, transparent); }
+  .ds-player-chart .one-edge { stroke: var(--accent-default); }
+  .ds-player-chart .trade { stroke: var(--text-muted); stroke-dasharray: 2 3; }
+  .ds-player-chart .line path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+  .ds-player-chart .end { stroke: var(--bg-surface); stroke-width: 2; }
+  .ds-player-chart .cross { stroke: var(--text-muted); }
+  .ds-player-chart .dot { fill: var(--text-primary); stroke: var(--bg-surface); stroke-width: 2; }
+  .ds-player-chart .hit { fill: transparent; }
+
+  .ds-waterfall {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+  }
+
+  .ds-waterfall b {
+    color: var(--text-primary);
+    font-size: var(--type-body);
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .ds-waterfall-lane { position: relative; height: 10px; }
+  .ds-waterfall-zero { position: absolute; top: -4px; bottom: -4px; border-left: 1px solid var(--viz-line-muted); }
+  .ds-waterfall-bar { position: absolute; top: 0; bottom: 0; border-radius: var(--radius-xs); background: var(--viz-bar-muted); }
+  .ds-waterfall-bar[data-neg="true"] { background: repeating-linear-gradient(135deg, var(--viz-bar-muted) 0 2px, transparent 2px 5px); }
+  .ds-waterfall-lane[data-total="true"] .ds-waterfall-bar { background: var(--accent-default); }
+  .ds-waterfall-sep { grid-column: 1 / -1; border-top: 1px solid var(--border-subtle); }
+
+  .ds-impact-strip {
+    position: relative;
+    height: 42px;
+    margin: var(--space-5) 0 var(--space-1);
+  }
+
+  .ds-impact-track { position: absolute; left: 0; right: 0; top: 6px; border-top: 1px solid var(--border-default); }
+  .ds-impact-other {
+    position: absolute;
+    top: 6px;
+    width: 7px;
+    height: 7px;
+    margin: -3px 0 0 -3px;
+    border-radius: var(--radius-full);
+    background: var(--border-strong);
+  }
+
+  .ds-impact-pin {
+    position: absolute;
+    top: 6px;
+    width: 13px;
+    height: 13px;
+    margin: -6px 0 0 -6px;
+    border-radius: var(--radius-full);
+    box-shadow: 0 0 0 2px var(--bg-surface);
+  }
+
+  .ds-impact-pin[data-kind="now"] { background: var(--tint); }
+  .ds-impact-pin[data-kind="wo"] { background: var(--bg-surface); border: 2px solid var(--tint); }
+  .ds-impact-gap { position: absolute; top: 5px; height: 2px; background: var(--tint); opacity: 0.45; }
+
+  .ds-impact-pin em {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--text-primary);
+    font-size: var(--type-caption);
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ds-impact-pin[data-kind="wo"] em { color: var(--text-muted); font-weight: 400; }
+
+  .ds-impact-ends {
+    display: flex;
+    justify-content: space-between;
+    color: var(--text-muted);
+    font-size: var(--type-micro);
+  }
+
+  /* === Compare Multi-Player SVG Chart === */
+  .ds-compare-chart {
+    position: relative;
+    min-height: 260px;
+  }
+
+  .ds-compare-chart svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  /* === Lottery Matrix Cell Wash === */
+  .ds-matrix-cell {
+    background: color-mix(in oklab, var(--accent-default) var(--heat-pct, 0%), transparent);
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .ds-matrix-cell[data-zero="true"] {
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  /* === Explain Interactive Drawings (About page) === */
+  .ds-explain-fan {
+    position: relative;
+    max-width: 880px;
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+  }
+
+  .ds-explain-fan .draw { display: grid; grid-template-columns: var(--ticks) minmax(0, 1fr) var(--lane); grid-template-rows: var(--h) 22px; }
+  .ds-explain-fan :is(.ticks, .field, .lane) { position: relative; height: var(--h); }
+  .ds-explain-fan .ticks span { position: absolute; right: var(--space-2); transform: translateY(-50%); font-variant-numeric: tabular-nums; }
+  .ds-explain-fan .ticks .ref { color: var(--text-primary); }
+  .ds-explain-fan .field { touch-action: pan-y pinch-zoom; }
+  .ds-explain-fan .field svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ds-explain-fan :is(path, polyline) { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .ds-explain-fan .rule { stroke: var(--viz-grid); stroke-width: 1; }
+  .ds-explain-fan .rule.ref { stroke: var(--border-strong); }
+  .ds-explain-fan .cursor { stroke: var(--text-primary); stroke-opacity: 0.35; stroke-width: 1; opacity: 0; }
+  .ds-explain-fan.sweeping .cursor,
+  .ds-explain-fan .cursor.on { opacity: 1; }
+  .ds-explain-fan .line { transition: opacity var(--motion-base) var(--motion-ease), stroke var(--motion-base) var(--motion-ease), stroke-opacity var(--motion-base) var(--motion-ease); }
+  .ds-explain-fan .other { stroke: var(--viz-line-muted); stroke-opacity: var(--ds-chart-line-faded); stroke-width: 1.5; }
+  .ds-explain-fan .named,
+  .ds-explain-fan .line.lift { stroke: var(--tint); stroke-opacity: 1; stroke-width: 2; }
+  .ds-explain-fan .trail { stroke-dasharray: var(--ds-chart-line-dash); stroke-linecap: round; }
+  .ds-explain-fan.picking [data-abbr]:not(.lift) { opacity: var(--ds-chart-line-dim); }
+  .ds-explain-fan .dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: var(--radius-full);
+    box-shadow: 0 0 0 2px var(--bg-surface);
+    pointer-events: none;
+    background: var(--tint);
+  }
+  .ds-explain-fan .end { left: 100%; }
+  .ds-explain-fan .label { position: absolute; left: 10px; transform: translateY(-50%); transform-origin: left center; color: var(--text-primary); white-space: nowrap; }
+  .ds-explain-fan:not(.armed) :is(.end, .label) { transition: opacity var(--motion-base) var(--motion-ease); }
+  .ds-explain-fan .axis { grid-column: 2; position: relative; }
+  .ds-explain-fan .axis span { position: absolute; top: var(--space-1); white-space: nowrap; }
+  .ds-explain-fan .dates span { transform: translateX(-50%); }
+  .ds-explain-fan .dates .last { transform: translateX(-100%); }
+  .ds-explain-fan .dates.phone { display: none; }
+  .ds-explain-fan .when { left: 0; color: var(--text-primary); opacity: 0; }
+  .ds-explain-fan.sweeping .when { opacity: 1; }
+  .ds-explain-fan.armed .lines { clip-path: inset(0 100% 0 0); }
+  .ds-explain-fan.armed :is(.end, .label, .dates) { opacity: 0; }
+
+  @media (max-width: 640px) {
+    .ds-explain-fan .dates { display: none; }
+    .ds-explain-fan .dates.phone { display: block; }
+  }
+
+  .ds-explain-gap {
+    --lane: 36px;
+    --end: 12px;
+    --ticks: 22px;
+    position: relative;
+    max-width: 760px;
+    padding: 0 var(--end) 0 var(--lane);
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+  }
+
+  .ds-explain-gap .axis-title { margin: 0 0 var(--space-2) calc(-1 * var(--lane)); }
+  .ds-explain-gap .plot { position: relative; height: 150px; margin-bottom: var(--ticks); touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+  .ds-explain-gap .draw { position: absolute; inset: 0; pointer-events: none; }
+  .ds-explain-gap .draw svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ds-explain-gap .draw path { fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ds-explain-gap .grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--viz-grid); }
+  .ds-explain-gap .ytick { position: absolute; right: calc(100% + var(--space-2)); transform: translateY(-50%); font-variant-numeric: tabular-nums; }
+  .ds-explain-gap .xtick { position: absolute; top: calc(100% + 6px); transform: translateX(-50%); font-variant-numeric: tabular-nums; transition: opacity var(--motion-base) var(--motion-ease); }
+  .ds-explain-gap .xtick.off { opacity: 0; visibility: hidden; }
+  .ds-explain-gap .guide { position: absolute; left: var(--x); top: var(--y); bottom: 0; width: 1px; background: var(--border-strong); }
+  .ds-explain-gap .dot {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: var(--radius-full);
+    background: var(--text-primary);
+    box-shadow: 0 0 0 3px var(--accent-default);
+    transition: transform var(--motion-base) var(--motion-ease);
+  }
+  @media (hover: hover) { .ds-explain-gap .plot:hover .dot { transform: scale(1.2); } }
+  .ds-explain-gap .tag { position: absolute; top: calc(100% + 6px); left: var(--x); transform: translateX(calc(-1 * var(--x))); color: var(--text-primary); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ds-explain-gap .ds-slider { width: calc(100% + var(--ds-control-thumb)); margin-inline: calc(-1 * var(--ds-control-thumb) / 2); }
+
+  .ds-explain-answer {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    align-items: baseline;
+    max-width: 320px;
+    margin-top: var(--space-5);
+    font-size: var(--type-caption);
+    line-height: var(--type-micro-lh);
+    color: var(--text-muted);
+  }
+  .ds-explain-answer .side { grid-row: 1; margin-bottom: 2px; }
+  .ds-explain-answer .chance { grid-row: 2; margin-bottom: var(--space-2); font-family: var(--font-display); color: var(--text-primary); font-weight: 700; letter-spacing: -0.02em; }
+  .ds-explain-answer .fav { grid-column: 1; }
+  .ds-explain-answer .dog { grid-column: 2; text-align: right; }
+  .ds-explain-answer .chance.fav { font-size: var(--type-hero); line-height: var(--type-hero-lh); }
+  .ds-explain-answer .chance.dog { font-size: var(--type-heading); line-height: var(--type-heading-lh); color: var(--text-muted); font-weight: 500; }
+  .ds-explain-answer .split { grid-row: 3; grid-column: 1 / -1; display: flex; gap: 2px; height: 6px; }
+  .ds-explain-answer .split i { height: 100%; }
+  .ds-explain-answer .split i:first-child { flex: none; width: calc(var(--p) - 1px); background: var(--accent-default); border-radius: var(--radius-xs) 0 0 var(--radius-xs); transition: width var(--motion-base) var(--motion-ease); }
+  .ds-explain-answer .split i:last-child { flex: 1; background: var(--viz-bar-muted); border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+
+  .ds-explain-pair { margin-top: var(--space-4); }
+  .ds-explain-pair table { width: 100%; max-width: 380px; border-collapse: collapse; }
+  .ds-explain-pair th { padding: 0 var(--space-4) 0 0; text-align: left; font-weight: 400; white-space: nowrap; vertical-align: middle; color: var(--text-primary); }
+  .ds-explain-pair tr + tr > * { padding-top: var(--space-3); }
+  .ds-explain-pair td { width: 100%; vertical-align: middle; }
+  .ds-explain-pair .bar { display: flex; align-items: center; gap: var(--space-2); }
+  .ds-explain-pair .fill {
+    flex: none;
+    width: calc(var(--share) * (100% - 64px));
+    min-width: 2px;
+    height: 6px;
+    background: var(--viz-bar-muted);
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+    transform-origin: left;
+  }
+  .ds-explain-pair .hero .fill { background: var(--accent-default); }
+  .ds-explain-pair .bar b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-primary); }
+  .ds-explain-pair [data-reveal="ready"] .fill { transform: scaleX(0); }
+  .ds-explain-pair [data-reveal="run"] .fill { transition: transform var(--motion-reveal) var(--motion-ease) calc(var(--i) * 80ms); }
+
+  .ds-explain-win { display: grid; gap: var(--space-6); container-type: inline-size; }
+  .ds-explain-win .field {
+    display: flex;
+    height: 112px;
+    margin-inline: calc(var(--ds-control-thumb) / 2 - (100% - var(--ds-control-thumb)) / (2 * (var(--n) - 1)));
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  .ds-explain-win .col { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; min-width: 0; }
+  .ds-explain-win .col::before {
+    content: "";
+    width: min(100% - 2px, 60%);
+    height: calc(var(--v) * 100%);
+    background: var(--border-strong);
+    border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+    transition: background-color var(--motion-base) var(--motion-ease);
+  }
+  .ds-explain-win .col.on::before { background: var(--accent-default); }
+  .ds-explain-win .col:hover::before { background: var(--text-muted); }
+  .ds-explain-win .col.on:hover::before { background: var(--accent-hover); }
+  .ds-explain-win .ends { position: relative; height: 18px; font-size: var(--type-caption); line-height: var(--type-caption-lh); color: var(--text-muted); }
+  .ds-explain-win .ends span { position: absolute; top: 0; white-space: nowrap; }
+  .ds-explain-win .ends span:first-child { left: 0; }
+  .ds-explain-win .ends span:last-child { right: 0; }
+  .ds-explain-win .readout { margin-top: var(--space-3); font-family: var(--font-display); font-size: var(--type-heading); line-height: var(--type-heading-lh); font-weight: 600; }
+  .ds-explain-win .readout .x { color: var(--accent-default); }
+  @container (max-width: 520px) { .ds-explain-win .readout { min-height: 48px; } }
+
+  .ds-explain-matchup { max-width: 760px; container-type: inline-size; }
+  .ds-explain-matchup .ds-tabs { flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+  .ds-explain-matchup .sum {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: var(--space-5) 0;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .ds-explain-matchup .term { display: contents; }
+  .ds-explain-matchup .op { grid-column: 1; font-size: var(--type-heading); color: var(--text-muted); }
+  .ds-explain-matchup .label { grid-column: 2; font-size: var(--type-body); color: var(--text-muted); white-space: nowrap; }
+  .ds-explain-matchup .fig { grid-column: 3; justify-self: end; font-family: var(--font-display); font-size: var(--type-stat); font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); }
+  .ds-explain-matchup .gap .fig { font-size: var(--type-hero); color: var(--accent-default); }
+  .ds-explain-matchup .rule { grid-column: 1 / -1; height: 1px; margin-top: 2px; background: var(--border-subtle); }
+  .ds-explain-matchup .key { display: inline-block; width: 8px; height: 8px; margin-left: var(--space-2); border-radius: var(--radius-full); vertical-align: 1px; background: var(--tint); }
+
+  @container (min-width: 600px) {
+    .ds-explain-matchup .sum {
+      grid: auto auto / auto-flow auto;
+      justify-content: start;
+      column-gap: var(--space-4);
+    }
+    .ds-explain-matchup .term { display: grid; grid-row: 1 / 3; grid-template-rows: subgrid; }
+    .ds-explain-matchup .op { grid-column: auto; grid-row: 2; align-self: center; }
+    .ds-explain-matchup .label { grid-column: auto; grid-row: 1; }
+    .ds-explain-matchup .fig { grid-column: auto; grid-row: 2; justify-self: start; font-size: var(--type-hero); }
+    .ds-explain-matchup .gap .fig { font-size: var(--type-display); }
+    .ds-explain-matchup .rule { display: none; }
+  }
+}

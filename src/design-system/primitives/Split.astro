@@ -1,0 +1,23 @@
+---
+// Asymmetric two-column layout (sidebar + main, 2:1, equal, or side-by-side game columns) collapsing at 1024px.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
+  /** Column ratio preset. */
+  ratio: "sidebar-left" | "sidebar-right" | "two-one" | "equal" | "games";
+  /** Vertical alignment of split columns (default: start). */
+  align?: "start" | "stretch";
+  /** Collapse to a single full-width column when secondary content is absent. */
+  solo?: boolean;
+}
+
+const { ratio, align = "start", solo = false, ...rest } = Astro.props;
+---
+
+<div
+  class="ds-split"
+  data-ratio={ratio}
+  data-align={align === "stretch" ? "stretch" : undefined}
+  data-solo={solo ? "true" : undefined}
+  {...rest}
+><slot /></div>

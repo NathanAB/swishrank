@@ -1,0 +1,48 @@
+---
+// Compact pill/chip used for player comparison selections and schedule Next-5 matchup pills.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"a">, "class" | "style"> {
+  /** Optional link destination; renders as <span> when omitted. */
+  href?: string;
+  /** Size preset: default (player compare chip) or compact (schedule matchup chip). */
+  size?: "default" | "compact";
+  /** Semantic highlight tone for compact schedule chips. */
+  tone?: "neutral" | "positive" | "negative";
+  /** Show corner back-to-back accent dot on compact schedule chips. */
+  b2b?: boolean;
+  /** Optional leading team/series color dot (`#hex` or `var(--...)`). */
+  dotColor?: string;
+  /** Optional muted trailing meta text (e.g. rank). */
+  meta?: string;
+}
+
+const { href, size = "default", tone = "neutral", b2b = false, dotColor, meta, ...rest } = Astro.props;
+---
+
+{href ? (
+  <a
+    class="ds-chip"
+    data-size={size}
+    data-tone={tone !== "neutral" ? tone : undefined}
+    data-b2b={b2b ? "true" : undefined}
+    href={href}
+    {...rest}
+  >
+    {dotColor && <i class="ds-dot" style={`--tint: ${dotColor}`} aria-hidden="true" />}
+    <slot />
+    {meta && <span class="ds-chip-meta ds-num">{meta}</span>}
+  </a>
+) : (
+  <span
+    class="ds-chip"
+    data-size={size}
+    data-tone={tone !== "neutral" ? tone : undefined}
+    data-b2b={b2b ? "true" : undefined}
+    {...(rest as Record<string, unknown>)}
+  >
+    {dotColor && <i class="ds-dot" style={`--tint: ${dotColor}`} aria-hidden="true" />}
+    <slot />
+    {meta && <span class="ds-chip-meta ds-num">{meta}</span>}
+  </span>
+)}

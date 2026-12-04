@@ -1,30 +1,27 @@
 ---
-// One day of games on the games page: a heading row with the day, then the games as tiles in a grid that
-// fills the width it has, in tip-off order along each row. Each game is an li tile (global.css) that labels
-// its own figures, so no column heading is shared between games.
+// One day of games: heading row with optional stage/date metadata, followed by a responsive tile grid.
+import Grid from "../design-system/primitives/Grid.astro";
+import Heading from "../design-system/primitives/Heading.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
+
 interface Props {
-  /** The day as shown: "Sun, Oct 25". */
+  /** Day heading: e.g. "Sun, Oct 25". */
   heading: string;
-  /** Grey context after the day, such as "Finals game 5". */
+  /** Quiet context beside the day (e.g. "Finals game 5"). */
   meta?: string;
-  /** The list's accessible name. */
+  /** Accessible name for the day section. */
   label: string;
-  /** The first day of the week ahead, set larger: the games a reader most likely came for. */
+  /** Set slightly larger when it is the lead upcoming day. */
   lead?: boolean;
 }
 
 const { heading, meta, label, lead = false } = Astro.props;
 ---
 
-<section class:list={["gday", { lead }]} aria-label={label}>
-  <h3>{heading}{meta && <span class="meta"> · {meta}</span>}</h3>
-  <ol class="gs"><slot /></ol>
-</section>
-
-<style>
-  .gday + :global(.gday) { margin-top: 16px; }
-  h3 { padding: 4px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); line-height: 20px; font-weight: 600; }
-  .lead h3 { font-size: var(--fs-card); }
-  .meta { color: var(--muted); font-size: var(--fs-body); font-weight: 400; }
-  .gs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile)), 1fr)); gap: 8px; }
-</style>
+<Stack as="section" gap="2" aria-label={label}>
+  <Heading as="h3" scale={lead ? "heading" : "sub"}>
+    {heading}{meta && <Text as="span" scale="caption" tone="muted"> · {meta}</Text>}
+  </Heading>
+  <Grid as="ol" cols="tiles" gap="2"><slot /></Grid>
+</Stack>

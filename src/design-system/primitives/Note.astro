@@ -1,0 +1,13 @@
+---
+// Quiet caption/fine-print note placed under a table, chart, or card body.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"p">, "class" | "style"> {
+  /** Underlying element. */
+  as?: "p" | "div";
+}
+
+const { as: Tag = "p", ...rest } = Astro.props;
+---
+
+<Tag class="ds-note" {...rest}><slot /></Tag>

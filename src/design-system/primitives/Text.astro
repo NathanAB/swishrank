@@ -1,0 +1,38 @@
+---
+// Semantic text primitive for body copy, captions, metadata, and status-colored values.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"p">, "class" | "style"> {
+  /** HTML tag rendered. */
+  as?: "p" | "span" | "div" | "strong" | "em";
+  /** Typography scale token. */
+  scale?: "body" | "caption" | "micro";
+  /** Semantic ink tone. */
+  tone?: "primary" | "secondary" | "muted" | "accent" | "positive" | "negative" | "warning" | "danger";
+  /** Font weight. */
+  weight?: "regular" | "medium" | "semibold" | "bold";
+  /** Use monospace font (strictly for code, endpoints, or keycaps). */
+  mono?: boolean;
+  /** Enforce tabular numerals. */
+  tabular?: boolean;
+}
+
+const {
+  as: Tag = "p",
+  scale = "body",
+  tone = "secondary",
+  weight = "regular",
+  mono = false,
+  tabular = false,
+  ...rest
+} = Astro.props;
+---
+
+<Tag
+  class:list={["ds-text", { "ds-num": tabular }]}
+  data-scale={scale}
+  data-tone={tone}
+  data-weight={weight !== "regular" ? weight : undefined}
+  data-mono={mono ? "true" : undefined}
+  {...rest}
+><slot /></Tag>

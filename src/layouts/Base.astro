@@ -1,11 +1,14 @@
 ---
-// The shell every page shares: the head with its canonical link and link-preview tags, the top bar (mark,
-// wordmark and nav) and the footer. A page with a season carries its h1
-// and the season menu in its first card's header (Panel.astro, level 1) and says so with `ownHeading`; a
-// page without one, such as the about page, gets its h1, an optional lede and an optional aside from the shell.
-// Pages fill the default slot.
+// The shell every page shares: head metadata, Space Grotesk / IBM Plex Sans / IBM Plex Mono fonts,
+// single layered design-system stylesheet, accessible skip link, top bar, footer, and search dialog.
+import { readdirSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Font } from "astro:assets";
-import "../styles/global.css";
+import "../design-system/styles/index.css";
+import { DS_TOKENS } from "../design-system/tokens.generated.ts";
+import Button from "../design-system/components/Button.astro";
+import Heading from "../design-system/primitives/Heading.astro";
+import Link from "../design-system/primitives/Link.astro";
 import LocalTime from "../components/LocalTime.astro";
 import PostHog from "../components/PostHog.astro";
 import SearchModal from "../components/SearchModal.astro";
@@ -20,28 +23,32 @@ interface Props {
   docTitle?: string;
   /** The meta description; defaults to the site's. */
   description?: string;
-  /**
-   * Which page this is: it decides the active nav item and the season the nav links to. Leave it out for a
-   * page that is none of them, such as the not-found page: no nav item is active.
-   */
+  /** Active route for nav highlight and season context. */
   route?: Route;
-  /** The page draws its h1 in its first card's header, so the shell draws none. */
+  /** The page draws its h1 inside its own header or first Panel. */
   ownHeading?: boolean;
-  /** The page asks search engines to leave it out: it holds too little to be worth a result. */
+  /** Ask search engines to exclude this page. */
   noindex?: boolean;
-  /** Optional entity details for schema.org SportsEvent, SportsTeam, or Person JSON-LD. */
+  /** Optional entity details for schema.org JSON-LD. */
   schema?: StructuredExtra;
 }
 
-const { title, docTitle = title, description = "Elo ratings for all 30 NBA teams. Every team starts the season from its preseason odds.", route, ownHeading = false, noindex = false, schema } = Astro.props;
+const {
+  title,
+  docTitle = title,
+  description = "Elo ratings for all 30 NBA teams. Every team starts the season from its preseason odds.",
+  route,
+  ownHeading = false,
+  noindex = false,
+  schema,
+} = Astro.props;
 
 const season = (route && routeSeason(route)) ?? currentSeason();
 const NAV: { label: string; kinds: Route["kind"][]; to: (s: SeasonView) => Route }[] = [
   { label: "Teams", kinds: ["home"], to: (s) => ({ kind: "home", season: s }) },
   { label: "Today", kinds: ["today"], to: () => ({ kind: "today" }) },
   { label: "Games", kinds: ["games", "game"], to: (s) => ({ kind: "games", season: s }) },
-  // Only the season in progress has odds, so from a finished season the tab goes to the current one's.
-  { label: "Playoff odds", kinds: ["odds"], to: (s) => ({ kind: "odds", season: s.current ? s : currentSeason() }) },
+  { label: "Odds", kinds: ["odds"], to: (s) => ({ kind: "odds", season: s.current ? s : currentSeason() }) },
   { label: "Players", kinds: ["players", "player", "compare"], to: () => ({ kind: "players" }) },
   { label: "Injuries", kinds: ["injury-report"], to: () => ({ kind: "injury-report" }) },
   { label: "Schedules", kinds: ["schedule"], to: () => ({ kind: "schedule" }) },
@@ -49,11 +56,9 @@ const NAV: { label: string; kinds: Route["kind"][]; to: (s: SeasonView) => Route
 ];
 const home = href({ kind: "home", season: currentSeason() });
 
-// Link previews and search engines need absolute URLs: the config's site with the base in front of the path.
 if (!Astro.site) throw new Error("astro.config.mjs has no site to make the canonical and share image URLs absolute");
 const absolute = (r: Route) => new URL(href(r), Astro.site).href;
 const canonical = route && absolute(canonicalRoute(route));
-// A "<" written as its escape, so a name can never close the script element it sits in.
 const jsonLd = structuredData(route, season, title, absolute, schema).map((data) => JSON.stringify(data).replace(/</g, "\\u003c"));
 const scope =
   route?.kind === "game" && route.season.current
@@ -63,14 +68,32 @@ const scope =
       : undefined;
 const image = new URL(withBase(sharePath(shareImage(route, currentSeason(), scope))), Astro.site).href;
 const rss = new URL(withBase("/rss.xml"), Astro.site).href;
+// Synchronous first-paint lock so neither dev reloads nor external CSS fetch ever flash UA dark-mode grey (#121212).
+const criticalCssHref = `data:text/css,${encodeURIComponent(
+  `@layer reset,tokens,base,layout,components,viz;@layer base{html,body{background:${DS_TOKENS.color.bgGround};color:${DS_TOKENS.color.textPrimary}}}@layer layout{.ds-bar{background:${DS_TOKENS.color.bgChrome}}}`,
+)}`;
+const devCssHref = import.meta.env.DEV
+  ? (() => {
+      const dir = fileURLToPath(new URL("../design-system/styles/", import.meta.url));
+      const stamp = readdirSync(dir)
+        .filter((f) => f.endsWith(".css"))
+        .sort()
+        .map((f) => Math.trunc(statSync(`${dir}${f}`).mtimeMs))
+        .join("-");
+      return `/src/design-system/styles/index.css?direct&v=${stamp}`;
+    })()
+  : null;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content={DS_TOKENS.color.bgGround} />
+    <link rel="stylesheet" href={criticalCssHref} />
+    {devCssHref && <link rel="stylesheet" href={devCssHref} />}
     <title>{docTitle === SITE_NAME ? docTitle : `${docTitle} · ${SITE_NAME}`}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
@@ -88,63 +111,73 @@ const rss = new URL(withBase("/rss.xml"), Astro.site).href;
     {jsonLd.map((json) => <script type="application/ld+json" is:inline set:html={json} />)}
     <link rel="icon" type="image/svg+xml" href={withBase("/favicon.svg")} />
     <link rel="apple-touch-icon" sizes="180x180" href={withBase("/apple-touch-icon.png")} />
-    <meta name="theme-color" content="#0c0c0c" />
-    <Font cssVariable="--font-public-sans" preload />
+    <Font cssVariable="--font-space-grotesk" preload />
+    <Font cssVariable="--font-ibm-plex-sans" preload />
+    <Font cssVariable="--font-ibm-plex-mono" />
     <PostHog />
   </head>
   <body>
-    <header class="bar">
-      <div class="bar-in">
-        <a class="brand" href={home} aria-label={`${SITE_NAME}, home`}>
-          <svg viewBox="0 0 32 32" aria-hidden="true">
+    <a class="ds-skip-link" href="#main">Skip to content</a>
+    <header class="ds-bar">
+      <div class="ds-bar-in">
+        <a class="ds-brand" href={home} aria-label={`${SITE_NAME}, home`}>
+          <svg class="ds-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
             <defs><clipPath id="sr-brand-clip"><circle cx="16" cy="16" r="13.4" /></clipPath></defs>
-            <circle cx="16" cy="16" r="13.4" fill="var(--accent)" />
+            <circle cx="16" cy="16" r="13.4" fill="var(--accent-default)" />
             <g clip-path="url(#sr-brand-clip)" fill="none">
-              <path d="M7.4 2.5C12.8 9.8 12.8 22.2 7.4 29.5M24.6 2.5C19.2 9.8 19.2 22.2 24.6 29.5" stroke="var(--ground)" stroke-width="2.3" />
-              <path d="M1 23.2L11.4 15.8L16.6 19.1L29.5 6.8" stroke="var(--ground)" stroke-width="5.2" stroke-linejoin="round" />
-              <path d="M1 23.2L11.4 15.8L16.6 19.1L29.5 6.8" stroke="var(--text)" stroke-width="2.6" stroke-linejoin="round" />
+              <path d="M7.4 2.5C12.8 9.8 12.8 22.2 7.4 29.5M24.6 2.5C19.2 9.8 19.2 22.2 24.6 29.5" stroke="var(--bg-ground)" stroke-width="2.3" />
+              <path d="M1 23.2L11.4 15.8L16.6 19.1L29.5 6.8" stroke="var(--bg-ground)" stroke-width="5.2" stroke-linejoin="round" />
+              <path d="M1 23.2L11.4 15.8L16.6 19.1L29.5 6.8" stroke="var(--text-primary)" stroke-width="2.6" stroke-linejoin="round" />
             </g>
           </svg>
-          <span class="brand-word"><span class="brand-swish">Swish</span><span class="brand-rank">Rank</span></span>
+          <span><span class="ds-brand-swish">Swish</span><span class="ds-brand-rank">Rank</span></span>
         </a>
-        <nav class="nav" aria-label="Site">
+        <nav class="ds-nav" aria-label="Site" data-site-nav>
           {NAV.map((item) => (
-            <a href={href(item.to(season))} aria-current={route && item.kinds.includes(route.kind) ? "page" : undefined}>{item.label}</a>
+            <a
+              class="ds-nav-link"
+              href={href(item.to(season))}
+              aria-current={route && item.kinds.includes(route.kind) ? "page" : undefined}
+            >
+              {item.label}
+            </a>
           ))}
         </nav>
-        <button type="button" class="jump" aria-label="Search teams, players and games" data-search-open>
+        <Button variant="search-trigger" aria-label="Search teams, players and games" data-search-open>
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="8.75" cy="8.75" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
             <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
           </svg>
-          <span class="jump-text">Search</span>
-          <kbd>/</kbd>
-        </button>
+          <span class="ds-search-trigger-label">Search</span>
+          <kbd class="ds-kbd">/</kbd>
+        </Button>
       </div>
     </header>
 
-    <main class="canvas">
+    <main id="main" class="ds-canvas">
       {!ownHeading && (
-        <div class="title">
-          <h1>{title}</h1>
-          {Astro.slots.has("lede") && <p class="lede"><slot name="lede" /></p>}
-          {Astro.slots.has("aside") && <div class="aside"><slot name="aside" /></div>}
+        <div class="ds-shell-title">
+          <Heading as="h1" scale="title">{title}</Heading>
+          {Astro.slots.has("lede") && <p class="ds-shell-lede"><slot name="lede" /></p>}
+          {Astro.slots.has("aside") && <div class="ds-shell-aside"><slot name="aside" /></div>}
         </div>
       )}
       <slot />
     </main>
 
-    <footer class="foot">
-      <div class="foot-in">
+    <footer class="ds-foot">
+      <div class="ds-foot-in">
         <p>
           {season.current ? <>Updated <LocalTime at={BUILT_AT.toISOString()} kind="stamp" />.</> : <>The {season.label} season is over.</>} Not affiliated with the NBA or its teams.
         </p>
-        <a class="foot-link" href={href({ kind: "seasons" })}>Every season</a>
-        <a class="foot-link" href={href({ kind: "compare" })}>Compare players</a>
-        <a class="foot-link" href={href({ kind: "record" })}>Track record</a>
-        <a class="foot-link" href={href({ kind: "injury-report" })}>Injury report</a>
-        <a class="foot-link" href={href({ kind: "data" })}>Data and feeds</a>
-        <a class="foot-link" href={href({ kind: "about" })}>How it works</a>
+        <nav class="ds-foot-links" aria-label="Footer">
+          <Link href={href({ kind: "seasons" })}>Every season</Link>
+          <Link href={href({ kind: "compare" })}>Compare players</Link>
+          <Link href={href({ kind: "record" })}>Track record</Link>
+          <Link href={href({ kind: "injury-report" })}>Injury report</Link>
+          <Link href={href({ kind: "data" })}>Data and feeds</Link>
+          <Link href={href({ kind: "about" })}>How it works</Link>
+        </nav>
       </div>
     </footer>
     <SearchModal />
@@ -152,14 +185,12 @@ const rss = new URL(withBase("/rss.xml"), Astro.site).href;
       import "../scripts/highlight.ts";
       import "../scripts/local-time.ts";
 
-      const nav = document.querySelector<HTMLElement>("nav.nav");
+      const nav = document.querySelector<HTMLElement>("[data-site-nav]");
       if (nav) {
         const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
         const syncFade = () => {
-          const left = nav.scrollLeft > 4;
-          const right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4;
-          nav.classList.toggle("fade-l", left);
-          nav.classList.toggle("fade-r", right);
+          nav.dataset.fadeL = nav.scrollLeft > 4 ? "true" : "false";
+          nav.dataset.fadeR = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4 ? "true" : "false";
         };
         if (active && nav.scrollWidth > nav.clientWidth + 2) {
           active.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" as ScrollBehavior });
@@ -171,88 +202,3 @@ const rss = new URL(withBase("/rss.xml"), Astro.site).href;
     </script>
   </body>
 </html>
-
-<style>
-  /* The footer sits at the bottom of a short page rather than leaving the page's ground under it. */
-  body { display: flex; flex-direction: column; min-height: 100dvh; }
-  .bar { border-bottom: 1px solid var(--border); background: var(--ground); }
-  .bar-in {
-    max-width: calc(var(--col) + 2 * var(--pad)); height: var(--bar-height); margin: 0 auto; padding: 0 var(--pad);
-    display: flex; align-items: center; gap: 28px;
-  }
-  .brand {
-    align-self: stretch; display: flex; align-items: center; gap: 9px;
-    font-weight: 800; font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
-  }
-  .brand svg { width: 26px; height: 26px; flex: none; }
-  .brand-word { display: inline-flex; align-items: baseline; }
-  .brand-swish { color: var(--text); font-weight: 800; }
-  .brand-rank { color: var(--accent); font-weight: 800; }
-  /* On a screen too narrow for every item the row scrolls inside itself, never the page. It reaches 1px
-     past the bar onto its rule, so the scroller does not clip the accent line that marks the page. */
-  .nav { flex: 1 1 auto; display: flex; gap: 22px; font-size: 14px; height: calc(100% + 1px); margin-bottom: -1px; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
-  .nav.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-  .nav.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
-  .nav.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-  .nav a { position: relative; flex: none; display: flex; align-items: center; color: var(--muted); transition: color 150ms ease; }
-  .nav a:hover { color: var(--text); }
-  .nav a[aria-current="page"] { color: var(--text); }
-  .nav a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--accent); }
-  .jump {
-    flex: none; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 9px;
-    border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted);
-    font-size: var(--fs-small); transition: border-color 120ms ease, color 120ms ease;
-  }
-  .jump:hover { color: var(--text); border-color: var(--control); }
-  .jump svg { width: 14px; height: 14px; flex: none; }
-  .jump kbd {
-    padding: 0 5px; border-radius: 3px; border: 1px solid var(--border); background: var(--ground);
-    font: var(--fs-tiny) / 16px var(--font); color: var(--muted);
-  }
-
-  .canvas { flex: 1 0 auto; width: 100%; max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: var(--pad); }
-  .title { min-width: 0; margin-bottom: var(--gap); }
-  .lede { margin-top: 6px; font-size: 15px; line-height: 22px; color: var(--muted); }
-  .lede :global(b) { color: var(--text); font-weight: 500; }
-  /* The "aside" slot, such as the about page's summary, sits right of the h1 and lede at the width its content
-     needs, with the two level with its foot, or under them where the two do not fit side by side. */
-  .title:has(> .aside) { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-rows: 1fr auto; column-gap: 56px; }
-  .title:has(> .aside) > h1 { align-self: end; }
-  .title > .aside { grid-column: 2; grid-row: 1 / 3; }
-  @media (max-width: 1023px) {
-    .title:has(> .aside) { grid-template-columns: minmax(0, 1fr); }
-    .title > .aside { grid-column: auto; grid-row: auto; justify-self: start; margin-top: 16px; }
-  }
-
-
-  .foot { border-top: 1px solid var(--border); color: var(--muted); }
-  .foot-in {
-    max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 20px var(--pad) 32px;
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; text-align: center;
-  }
-  .foot-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-
-  /* On a narrow screen the name keeps to the left and the links to the right, so the two never read as one phrase.
-     The first link's auto margin does it. */
-  @media (max-width: 640px) {
-    .bar-in { gap: 8px; }
-    .nav { gap: 20px; }
-    .nav a:first-child { margin-left: auto; }
-    .brand { font-size: 15px; gap: 8px; }
-    .brand svg { width: 23px; height: 23px; }
-    .jump-text, .jump kbd { display: none; }
-    .jump { padding: 0 7px; }
-  }
-  /* A phone has no room for the name and every link in one row, so the bar takes two: the name and search, then the links
-     spread from edge to edge, in line with the cards under them. Narrower than the links, the row scrolls. */
-  @media (max-width: 560px) {
-    .bar-in { height: auto; flex-wrap: wrap; gap: 0; }
-    .brand { align-self: auto; height: 42px; order: 1; }
-    .jump { order: 2; margin-left: auto; }
-    .nav { order: 3; flex: 0 0 100%; height: 41px; gap: 14px; font-size: 14px; }
-    .nav a:first-child { margin-left: 0; }
-  }
-  @media (max-width: 399px) {
-    .brand { font-size: 14px; }
-  }
-</style>

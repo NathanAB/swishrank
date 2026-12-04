@@ -1,15 +1,18 @@
 // Client-side dark-mode PNG exporter for SwishRank charts and interactive tools: turns any inline SVG chart
 // or structured card into a crisp 1200x675 (2x retina) dark-mode PNG stamped with SwishRank's basketball mark
 // and URL, so fans and analysts can drop charts straight into X, Bluesky, Reddit, or Discord.
+import { DS_TOKENS } from "../design-system/tokens.generated.ts";
 import { track } from "./analytics.ts";
 
-const BRAND_BG = "#191919";
-const BRAND_GROUND = "#0c0c0c";
-const BRAND_BORDER = "#2e2e2e";
-const BRAND_TEXT = "#f5f5f5";
-const BRAND_MUTED = "#999999";
-const BRAND_ACCENT = "#ff6b1a";
-const FONT_STACK = 'Public Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const BRAND_BG = DS_TOKENS.color.bgSurface;
+const BRAND_GROUND = DS_TOKENS.color.bgGround;
+const BRAND_BORDER = DS_TOKENS.color.borderDefault;
+const BRAND_RULE = DS_TOKENS.color.borderSubtle;
+const BRAND_TEXT = DS_TOKENS.color.textPrimary;
+const BRAND_MUTED = DS_TOKENS.color.textMuted;
+const BRAND_ACCENT = DS_TOKENS.color.accent;
+const FONT_DISPLAY = DS_TOKENS.font.display;
+const FONT_STACK = DS_TOKENS.font.body;
 
 function drawEloSphereMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
@@ -77,7 +80,7 @@ function drawChrome(ctx: CanvasRenderingContext2D, w: number, h: number, title: 
 
   // Header brand: Elo Sphere + heavy editorial caps SWISHRANK
   drawEloSphereMark(ctx, 48, 34, 28);
-  ctx.font = `800 20px ${FONT_STACK}`;
+  ctx.font = `700 20px ${FONT_DISPLAY}`;
   ctx.fillStyle = BRAND_TEXT;
   const afterSwish = drawSpacedText(ctx, "SWISH", 86, 55, 1.2);
   ctx.fillStyle = BRAND_ACCENT;
@@ -90,7 +93,7 @@ function drawChrome(ctx: CanvasRenderingContext2D, w: number, h: number, title: 
 
   // Title & subtitle
   ctx.fillStyle = BRAND_TEXT;
-  ctx.font = `700 36px ${FONT_STACK}`;
+  ctx.font = `700 36px ${FONT_DISPLAY}`;
   ctx.fillText(title, 48, 114);
 
   if (subtitle) {
@@ -258,7 +261,7 @@ export function exportRowsCard(opts: {
       const y = topY + i * rowH;
 
       if (i > 0) {
-        ctx.strokeStyle = "#242424";
+        ctx.strokeStyle = BRAND_RULE;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(colX, y - 6);
@@ -293,7 +296,7 @@ export function exportRowsCard(opts: {
     opts.rows.forEach((r, i) => {
       const y = topY + i * rowH;
       if (i > 0) {
-        ctx.strokeStyle = "#242424";
+        ctx.strokeStyle = BRAND_RULE;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(48, y - 6);
@@ -349,4 +352,23 @@ export async function copyWithFlash(btn: HTMLButtonElement, text: string, doneLa
   } catch {
     // Ignore clipboard rejection in restricted contexts.
   }
+}
+
+/** Shares the current URL via Web Share when available, falling back to copying the link. */
+export async function sharePage(
+  btn: HTMLButtonElement,
+  opts: { title?: string; text?: string; url?: string; source?: string } = {},
+): Promise<void> {
+  const url = opts.url ?? location.href;
+  const title = opts.title ?? document.title;
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, text: opts.text, url });
+      if (opts.source) track("share_native", { source: opts.source });
+      return;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+    }
+  }
+  await copyWithFlash(btn, opts.text ? `${opts.text}\n${url}` : url, "Link copied", opts.source);
 }

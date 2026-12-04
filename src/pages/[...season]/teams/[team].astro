@@ -1,27 +1,28 @@
 ---
 // One team's season: its name and headline figures, how its rating moved against the other 29, the players its rating
-// counts, the games it has next and every day its rating moved. /teams/<abbr>/ is the current season,
-// /<id>/teams/<abbr>/ every other one. In a season under way the next five games run down a side column as the games
-// page shows them, with the chart, the players heatmap and the history beside them; a finished season has nothing
-// ahead, so those take the width.
-import Empty from "../../../components/Empty.astro";
+// counts, the games it has next and every day its rating moved.
 import FixtureList from "../../../components/FixtureList.astro";
-import Heatmap from "../../../components/Heatmap.astro";
 import Projections from "../../../components/Projections.astro";
-import Panel from "../../../components/Panel.astro";
-import RatingChart from "../../../components/RatingChart.astro";
 import TeamHeader from "../../../components/TeamHeader.astro";
-import History from "../../../components/history/History.astro";
-import { ledger } from "../../../lib/ledger.ts";
+import EmptyState from "../../../design-system/components/EmptyState.astro";
+import Panel from "../../../design-system/components/Panel.astro";
+import Heading from "../../../design-system/primitives/Heading.astro";
+import Link from "../../../design-system/primitives/Link.astro";
+import Split from "../../../design-system/primitives/Split.astro";
+import Stack from "../../../design-system/primitives/Stack.astro";
+import Heatmap from "../../../design-system/viz/Heatmap.astro";
+import HistoryList from "../../../design-system/viz/HistoryList.astro";
+import RatingChart from "../../../design-system/viz/RatingChart.astro";
 import Base from "../../../layouts/Base.astro";
 import type { Abbr } from "../../../lib/elo.ts";
 import { fixtureDays } from "../../../lib/fixtures.ts";
 import { placeLabel } from "../../../lib/format.ts";
+import { ledger } from "../../../lib/ledger.ts";
 import { teamDescription, teamTitle } from "../../../lib/meta.ts";
 import { href, type Route } from "../../../lib/routes.ts";
 import { playerLink, scheduleStrength, TODAY, team, teamPaths, type SeasonView } from "../../../lib/season.ts";
-import { nextGames, teamGames } from "../../../lib/teams.ts";
 import { currentOdds } from "../../../lib/season-odds.ts";
+import { nextGames, teamGames } from "../../../lib/teams.ts";
 import { teamPaint } from "../../../lib/tint.ts";
 
 export function getStaticPaths() {
@@ -54,68 +55,56 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
   ownHeading
   schema={{ team: { name: me.name } }}
 >
-  <TeamHeader season={season} abbr={abbr} route={route} paint={paint} />
+  <Stack gap="section">
+    <TeamHeader season={season} abbr={abbr} route={route} paint={paint} />
 
-  {projected && (
-    <div class="projections">
+    {projected && (
       <Projections season={season} abbr={abbr} odds={odds}>
-        <p class="sub">Rating so far this season</p>
-        <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} />
+        <Stack gap="4">
+          <Heading as="h2" scale="heading">Rating this season</Heading>
+          <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} height={328} />
+        </Stack>
       </Projections>
-    </div>
-  )}
-
-  <div class:list={["cols", { solo: !ahead }]}>
-    {ahead && (
-      <aside class="side">
-        <Panel title="Coming up">
-          {sos && sos.remainingGames > 0 && (
-            <a slot="aside" class="link sos-link num" href={href({ kind: "schedule" })}>{placeLabel(sos.rank, false)} hardest schedule</a>
-          )}
-          {ahead.length === 0 ? (
-            <Empty>No games scheduled.</Empty>
-          ) : (
-            <div class="days">{ahead.map((day) => <div><FixtureList season={season} day={day} /></div>)}</div>
-          )}
-        </Panel>
-      </aside>
     )}
-    <div class="main">
-      {!projected && (
-        <Panel title="Rating this season">
-          <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} />
-        </Panel>
+
+    <Split ratio="sidebar-left" solo={!ahead}>
+      {ahead && (
+        <aside class="ds-split-sticky">
+          <Panel title="Coming up">
+            {sos && sos.remainingGames > 0 && (
+              <Link slot="aside" variant="muted" href={href({ kind: "schedule" })}>
+                <span class="ds-num">{placeLabel(sos.rank, false)} hardest schedule</span>
+              </Link>
+            )}
+            {ahead.length === 0 ? (
+              <EmptyState>No games scheduled.</EmptyState>
+            ) : (
+              <Stack gap="4">
+                {ahead.map((day) => <FixtureList season={season} day={day} />)}
+              </Stack>
+            )}
+          </Panel>
+        </aside>
       )}
-      {m.players[abbr].length > 0 && (
-        <Panel title="Players">
-          <Heatmap players={m.players[abbr]} label={`${me.short} players`} teamRating={m.r[abbr]} linkOf={playerLink} />
+      <Stack gap="section">
+        {!projected && (
+          <Panel title="Rating this season">
+            <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} />
+          </Panel>
+        )}
+        {m.players[abbr].length > 0 && (
+          <Panel title="Players">
+            <Heatmap players={m.players[abbr]} label={`${me.short} players`} teamRating={m.r[abbr]} linkOf={playerLink} />
+          </Panel>
+        )}
+        <Panel title="Games & rating log">
+          {rows.length === 0 ? (
+            <EmptyState />
+          ) : (
+            <HistoryList season={season} rows={rows} games={log} aria-label={`Rating changes for the ${me.short}, newest first`} />
+          )}
         </Panel>
-      )}
-      <Panel title="Games & rating log">
-        {rows.length === 0 ? <Empty /> : <History season={season} rows={rows} games={log} aria-label={`Rating changes for the ${me.short}, newest first`} />}
-      </Panel>
-    </div>
-  </div>
+      </Stack>
+    </Split>
+  </Stack>
 </Base>
-
-<style>
-  /* The next games down a side column, sticking as the log scrolls past. Under 1024px everything stacks, and on
-     a tablet the days of games sit side by side, as on the games page, so they don't fill the screen above the
-     chart. */
-  .cols { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: var(--gap); align-items: start; margin-top: var(--gap); }
-  .solo { grid-template-columns: minmax(0, 1fr); }
-  .projections { margin-top: var(--gap); }
-  .sub { font-size: 13px; line-height: 18px; font-weight: 600; margin-bottom: 8px; }
-  .side { position: sticky; top: var(--gap); }
-  .main > :global(* + *) { margin-top: var(--gap); }
-  .days { display: grid; gap: 16px; }
-  .link { color: var(--text); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-  .sos-link { font-size: var(--fs-small); color: var(--muted); }
-  .sos-link:hover { color: var(--text); }
-  @media (max-width: 1023px) {
-    .cols { grid-template-columns: minmax(0, 1fr); }
-    .side { position: static; }
-    .days { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 8px; }
-  }
-
-</style>

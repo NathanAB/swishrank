@@ -4,10 +4,22 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig, fontProviders } from 'astro/config';
 import { lastmod, listed } from './src/lib/sitemap.ts';
 
-const publicSans = {
+const spaceGrotesk = {
   provider: fontProviders.google(),
-  name: 'Public Sans',
-  weights: /** @type {[number, ...number[]]} */ ([400, 500, 600, 700, 800]),
+  name: 'Space Grotesk',
+  weights: /** @type {[number, ...number[]]} */ ([500, 600, 700]),
+};
+
+const ibmPlexSans = {
+  provider: fontProviders.google(),
+  name: 'IBM Plex Sans',
+  weights: /** @type {[number, ...number[]]} */ ([400, 500, 600, 700]),
+};
+
+const ibmPlexMono = {
+  provider: fontProviders.google(),
+  name: 'IBM Plex Mono',
+  weights: /** @type {[number, ...number[]]} */ ([400, 500]),
 };
 
 // The pages that only redirect an old URL to its new page, in every season that had them: graph.astro,
@@ -36,12 +48,14 @@ export default defineConfig({
   // Stylesheets as files the pages share and the browser caches, rather than a copy inside each of some fifteen
   // thousand pages (https://docs.astro.build/en/reference/configuration-reference/#buildinlinestylesheets).
   build: { inlineStylesheets: 'never' },
-  // Astro downloads the face at build time and serves it from the site, with metric-matched fallbacks.
+  // Astro downloads the faces at build time and serves them from the site, with metric-matched fallbacks.
   fonts: [
-    { ...publicSans, cssVariable: '--font-public-sans' },
-    // The share images' copy, as woff because Satori cannot read woff2. Google serves each format as its own
-    // faces, so woff in the entry above would put eight more files in every page's preloads; no page loads this one.
-    { ...publicSans, cssVariable: '--font-public-sans-share', styles: ['normal'], formats: ['woff'] },
+    { ...spaceGrotesk, cssVariable: '--font-space-grotesk' },
+    { ...ibmPlexSans, cssVariable: '--font-ibm-plex-sans' },
+    { ...ibmPlexMono, cssVariable: '--font-ibm-plex-mono' },
+    // The share images' copy, as woff because Satori cannot read woff2. No page loads these entries.
+    { ...spaceGrotesk, cssVariable: '--font-space-grotesk-share', styles: ['normal'], formats: ['woff'] },
+    { ...ibmPlexSans, cssVariable: '--font-ibm-plex-sans-share', styles: ['normal'], formats: ['woff'] },
   ],
   // The integration already leaves out the 404 page.
   integrations: [

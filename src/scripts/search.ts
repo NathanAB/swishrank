@@ -1,6 +1,7 @@
 // Site-wide quick-jump search dialog (src/components/SearchModal.astro): lazy-fetches /search.json on first open,
 // filters teams, upcoming games and players with searchItems() (src/lib/player-directory.ts), and supports full
 // keyboard navigation (/, Cmd/Ctrl+K, ArrowUp/Down, Enter, Escape).
+import { createBadge, createEl, DS_CLASS } from "../design-system/client.ts";
 import { searchItems, type SearchIndex } from "../lib/player-directory.ts";
 import { track } from "./analytics.ts";
 
@@ -25,13 +26,6 @@ if (dialog && triggers.length) {
       .catch(() => null));
   }
 
-  const el = (tag: string, cls?: string, text?: string) => {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-
   function links() {
     return [...results.querySelectorAll<HTMLAnchorElement>("a[data-hit]")];
   }
@@ -49,7 +43,7 @@ if (dialog && triggers.length) {
 
   function render() {
     if (!index) {
-      results.replaceChildren(el("p", "empty", "Loading…"));
+      results.replaceChildren(createEl("p", DS_CLASS.empty, "Loading…"));
       return;
     }
     const q = input.value;
@@ -57,32 +51,30 @@ if (dialog && triggers.length) {
     const groups: HTMLElement[] = [];
 
     if (hits.pages.length) {
-      const sec = el("div", "group");
-      sec.append(el("p", "ghead", "Pages"));
+      const sec = createEl("div", DS_CLASS.searchGroup);
+      sec.append(createEl("p", DS_CLASS.searchHead, "Pages"));
       for (const p of hits.pages) {
-        const a = el("a", "hit") as HTMLAnchorElement;
+        const a = createEl("a", DS_CLASS.searchHit);
         a.href = p.u;
         a.dataset.hit = "page";
-        const left = el("span", "left");
-        left.append(el("span", "nm", p.n));
-        a.append(left, el("span", "right", p.d));
+        const left = createEl("span", DS_CLASS.searchLeft);
+        left.append(createEl("span", DS_CLASS.searchName, p.n));
+        a.append(left, createEl("span", DS_CLASS.searchRight, p.d));
         sec.append(a);
       }
       groups.push(sec);
     }
 
     if (hits.teams.length) {
-      const sec = el("div", "group");
-      sec.append(el("p", "ghead", q.trim() ? "Teams" : "Top teams"));
+      const sec = createEl("div", DS_CLASS.searchGroup);
+      sec.append(createEl("p", DS_CLASS.searchHead, q.trim() ? "Teams" : "Top teams"));
       for (const t of hits.teams) {
-        const a = el("a", "hit") as HTMLAnchorElement;
+        const a = createEl("a", DS_CLASS.searchHit);
         a.href = t.u;
         a.dataset.hit = "team";
-        const left = el("span", "left");
-        const dot = el("i", "dot");
-        dot.style.background = t.t;
-        left.append(dot, el("span", "nm", t.n));
-        const right = el("span", "right num", `#${t.k} · ${t.r} rtg`);
+        const left = createEl("span", DS_CLASS.searchLeft);
+        left.append(createEl("span", DS_CLASS.searchName, t.n));
+        const right = createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, `#${t.k} · ${t.r} rtg`);
         a.append(left, right);
         sec.append(a);
       }
@@ -90,42 +82,40 @@ if (dialog && triggers.length) {
     }
 
     if (hits.games.length) {
-      const sec = el("div", "group");
-      sec.append(el("p", "ghead", "Coming up"));
+      const sec = createEl("div", DS_CLASS.searchGroup);
+      sec.append(createEl("p", DS_CLASS.searchHead, "Coming up"));
       for (const g of hits.games) {
-        const a = el("a", "hit") as HTMLAnchorElement;
+        const a = createEl("a", DS_CLASS.searchHit);
         a.href = g.u;
         a.dataset.hit = "game";
-        const left = el("span", "left");
-        left.append(el("span", "nm", g.l), el("span", "sub", g.d));
-        a.append(left, el("span", "right num", g.p));
+        const left = createEl("span", DS_CLASS.searchLeft);
+        left.append(createEl("span", DS_CLASS.searchName, g.l), createEl("span", DS_CLASS.searchSub, g.d));
+        a.append(left, createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, g.p));
         sec.append(a);
       }
       groups.push(sec);
     }
 
     if (hits.players.length) {
-      const sec = el("div", "group");
-      sec.append(el("p", "ghead", q.trim() ? "Players" : "Top players"));
+      const sec = createEl("div", DS_CLASS.searchGroup);
+      sec.append(createEl("p", DS_CLASS.searchHead, q.trim() ? "Players" : "Top players"));
       for (const p of hits.players) {
-        const a = el("a", "hit") as HTMLAnchorElement;
+        const a = createEl("a", DS_CLASS.searchHit);
         a.href = p.u;
         a.dataset.hit = "player";
-        const left = el("span", "left");
-        const dot = el("i", "dot");
-        dot.style.background = p.t;
-        left.append(dot, el("span", "nm", p.n));
-        if (p.s) left.append(el("span", "sub", p.s));
-        if (p.o) left.append(el("span", "out", "Out"));
+        const left = createEl("span", DS_CLASS.searchLeft);
+        left.append(createEl("span", DS_CLASS.searchName, p.n));
+        if (p.s) left.append(createEl("span", DS_CLASS.searchSub, p.s));
+        if (p.o) left.append(createBadge("Out", "danger"));
         const meta = p.k !== null && p.v !== null ? `#${p.k} · ${p.v} rtg` : "Past player";
-        a.append(left, el("span", "right num", meta));
+        a.append(left, createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, meta));
         sec.append(a);
       }
       groups.push(sec);
     }
 
     if (!groups.length) {
-      results.replaceChildren(el("p", "empty", `No teams, games or players match “${q.trim()}”.`));
+      results.replaceChildren(createEl("p", DS_CLASS.empty, `No teams, games or players match “${q.trim()}”.`));
       return;
     }
     results.replaceChildren(...groups);
@@ -172,6 +162,9 @@ if (dialog && triggers.length) {
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       highlight(active - 1);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      dialog.close();
     } else if (e.key === "Enter") {
       const target = links()[active];
       if (target) {

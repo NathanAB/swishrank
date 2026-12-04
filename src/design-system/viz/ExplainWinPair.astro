@@ -1,0 +1,52 @@
+---
+// How it works, step 3: two same-margin real wins (favorite vs underdog) showing Elo gain disparity.
+import Text from "../primitives/Text.astro";
+import { signed } from "../../lib/format.ts";
+import { examples, type ContrastKind } from "../../lib/method.ts";
+import type { SeasonView } from "../../lib/season.ts";
+
+interface Props {
+  /** Season to draw example games from. */
+  season: SeasonView;
+}
+
+const { contrasts } = examples(Astro.props.season.model.results);
+const of = (kind: ContrastKind) => contrasts.find((c) => c.kind === kind);
+const close = of("close");
+const upset = of("upset");
+const pair = close && upset ? [close, upset] : [];
+const most = Math.max(1, ...pair.map((c) => c.game.winner.change));
+const rows = pair.map(({ kind, game: o, margin }) => ({
+  label: `${kind === "upset" ? "Underdog" : "Favorite"} wins by ${margin}`,
+  gain: signed(o.winner.change),
+  share: Math.max(0, o.winner.change) / most,
+  hero: kind === "upset",
+}));
+---
+
+{rows.length > 0 && (
+  <div class="ds-explain-pair">
+    <Text as="p" scale="caption" tone="muted">Rating gain from two real games this season:</Text>
+    <table data-win-pair>
+      {rows.map((r, i) => (
+        <tr class:list={{ hero: r.hero }} style={`--share: ${r.share}; --i: ${i}`}>
+          <th scope="row">{r.label}</th>
+          <td><span class="bar"><span class="fill"></span><b>{r.gain} pts</b></span></td>
+        </tr>
+      ))}
+    </table>
+  </div>
+)}
+
+<script>
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const root of document.querySelectorAll<HTMLElement>("[data-win-pair]")) {
+    if (still) continue;
+    root.dataset.reveal = "ready";
+    new IntersectionObserver((entries, seen) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      root.dataset.reveal = "run";
+    }, { threshold: 0.4 }).observe(root);
+  }
+</script>

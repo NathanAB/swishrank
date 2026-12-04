@@ -1,0 +1,20 @@
+---
+// Inline horizontal metric/progress bar (player rating, minutes, lottery odds, game score).
+interface Props {
+  /** Fill percentage from 0 to 100. */
+  pct: number;
+  /** Optional team paint (`--tint: #...`). */
+  paint?: string;
+  /** Fill color tone when not using team paint. */
+  tone?: "tint" | "accent" | "muted";
+  /** Expand bar to fill its container width (e.g. Playoff path rows). */
+  full?: boolean;
+}
+
+const { pct, paint, tone = "tint", full = false } = Astro.props;
+const clamped = Math.max(0, Math.min(100, pct));
+---
+
+<span class="ds-pbar" data-full={full ? "true" : undefined} style={paint} aria-hidden="true">
+  <i class="ds-pbar-fill" data-tone={tone !== "tint" ? tone : undefined} style={`width: ${clamped.toFixed(1)}%`} />
+</span>

@@ -34,7 +34,7 @@ function start(root: HTMLElement, d: ChartData) {
   const figures = [...root.querySelectorAll<HTMLElement>("[data-figure]")];
   const area = $("[data-chart-area]"), plot = $("[data-plot-area]"), ticks = $("[data-ticks]"), grid = $<SVGGElement>("[data-grid]");
   const bg = $<SVGGElement>("[data-bg]"), front = $<SVGGElement>("[data-front]"), day = $("[data-day]"), marks = $("[data-marks]");
-  const stripEl = $("[data-strip]"), axis = $("[data-axis]"), board = $("[data-board]"), boardDate = $("[data-board-card] .meta");
+  const stripEl = $("[data-strip]"), axis = $("[data-axis]"), board = $("[data-board]"), boardDate = $("[data-board-card] .ds-panel-meta");
   const switches = [...root.querySelectorAll<HTMLButtonElement>("[data-range] button")];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const last = d.days.length - 1;
@@ -182,7 +182,11 @@ if (dirRoot) {
           if (rk) rk.textContent = byRatingDesc ? (r.dataset.trueRank ?? String(shown)) : String(shown);
         }
       }
-      if (countEl) countEl.textContent = `${shown} shown`;
+      const filtered = Boolean(q || team || hideOut);
+      if (countEl) {
+        countEl.textContent = filtered ? `${shown} shown` : "";
+        countEl.hidden = !filtered;
+      }
       if (emptyEl) emptyEl.hidden = shown > 0;
     }
 

@@ -1,0 +1,11 @@
+---
+// Monospace preformatted code snippet block.
+interface Props {
+  /** Raw code text to display. */
+  code: string;
+}
+
+const { code } = Astro.props;
+---
+
+<pre class="ds-code-block"><code>{code}</code></pre>

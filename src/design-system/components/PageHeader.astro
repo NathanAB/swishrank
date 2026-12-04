@@ -1,0 +1,21 @@
+---
+// Entity hero header (team, player, league No. 1, or centered game title) resting on an optional
+// team-tinted rule, with slots for kicker, title extras, top-right action, and headline StatStrip.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"header">, "class" | "style"> {
+  /** Alignment mode: left (entity pages) or center (game pages). */
+  align?: "left" | "center";
+  /** Optional CSS custom property paint string (`--tint: ...`) for the bottom accent rule. */
+  paint?: string;
+}
+
+const { align = "left", paint, ...rest } = Astro.props;
+---
+
+<header class="ds-page-header" data-align={align} style={paint} {...rest}>
+  {Astro.slots.has("kicker") && <div class="ds-page-header-kicker"><slot name="kicker" /></div>}
+  <div class="ds-page-header-title"><slot /></div>
+  {Astro.slots.has("action") && <div class="ds-page-header-action"><slot name="action" /></div>}
+  {Astro.slots.has("stats") && <div class="ds-page-header-stats"><slot name="stats" /></div>}
+</header>

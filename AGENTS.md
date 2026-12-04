@@ -8,6 +8,17 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
+## Design system
+
+All UI across the site comes from one closed design system in `src/design-system/`. See `docs/adr/0003-design-system.md`.
+
+- **Read the catalog first:** before adding or editing any page or component, inspect `src/design-system/manifest.json` (generated inventory of every semantic token, primitive, component, and viz module with props and slots) or open `/design-system/` in the dev server (dev-only route, never emitted in production builds).
+- **Zero custom UI outside `src/design-system/`:** never write `<style>` blocks in any `.astro` file, never create CSS files outside `src/design-system/styles/`, never use raw HTML UI tags (`<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`, `<dialog>`, `<details>`, `<hr>`) outside `src/design-system/`, never hardcode `#hex` / `rgb()` / `hsl()` / `oklch()` colors outside `src/design-system/tokens.json` and `src/lib/tint.ts`, and never add inline `style=` attributes outside `src/design-system/`.
+- **Closed component APIs:** design system components expose typed union props (`variant`, `tone`, `size`, `gap`, `paint`), never arbitrary `class` or `style` escape hatches. Client scripts in `src/scripts/` import shared tokens and class helpers from `src/design-system/client.ts`.
+- **Adding or changing tokens/primitives:** edit `src/design-system/tokens.json` (3-tier W3C DTCG: `primitive` → `semantic` → `component`) or add a typed component inside `src/design-system/{primitives,components,viz}/` and its layered CSS in `src/design-system/styles/`. Run `npm run ds:build` to regenerate `tokens.css`, `tokens.generated.ts`, and `manifest.json`.
+- **Typography floor & roles:** `--type-body` (`18px`) is mandatory for all primary data rows (tables, rosters, pricing/stakes, Top 10, game lists) and nav links; `--type-caption` (`16px`) is for column headers, controls, and secondary metadata; `--type-micro` (`14px`) is strictly for SVG chart ticks, compact badges, and `<kbd>` chips. Never shrink primary rows below `--type-body`.
+- **Gate:** `npm run ds:check` enforces every rule above in ~100ms and runs inside `npm test` (gating every deploy). Every failure names the exact token or component to use instead.
+
 ## Checking a change
 
 A full `npm run build` writes about 15,000 pages and takes over 40 minutes. Don't run it to check a change; the deploy runs it on every push to `main`.

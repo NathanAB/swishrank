@@ -1,12 +1,14 @@
 ---
-// An upcoming game's pre-game pricing breakdown and expected lineups (lib/matchup.ts), split into two spacious
-// cards that follow the game page's bilateral layout (away on the left, home on the right, each in its own --tint
-// from lib/tint.ts gamePaint):
-//   1. "How this game is priced": diverging factor bars behind tonight's expected gap, plus each team's playoff
-//      and title stakes on its own side when meaningful.
-//   2. "Expected lineups": each team's main rotation and notable absences from the latest NBA injury report,
-//      with deep bench players tucked behind a collapsible toggle so the core matchup reads at a glance.
-import { figure, signed } from "../lib/format.ts";
+// Upcoming game pre-game pricing breakdown, compact playoff stakes, and mirrored expected lineups.
+import Badge from "../design-system/components/Badge.astro";
+import Disclosure from "../design-system/components/Disclosure.astro";
+import Panel from "../design-system/components/Panel.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Split from "../design-system/primitives/Split.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import Text from "../design-system/primitives/Text.astro";
+import MatchupPricing from "../design-system/viz/MatchupPricing.astro";
+import { figure } from "../lib/format.ts";
 import { reportClock, type MatchupPreview, type SimPlayer } from "../lib/matchup.ts";
 import type { GameStake } from "../lib/odds.ts";
 import { oddsPct } from "../lib/race.ts";
@@ -22,27 +24,19 @@ const { sim, result, reportPublished } = preview;
 
 const shownFactors = result.factors.filter((f) => f.key !== "b2b" || Math.round(f.value) !== 0);
 const maxBar = Math.max(Math.abs(result.totalGap), ...shownFactors.map((f) => Math.abs(f.value)), 80);
-const barShare = (v: number) => {
-  const r = Math.abs(Math.round(v));
-  return r === 0 ? 0 : Math.max(0.04, Math.min(1, r / maxBar));
-};
-const edgeText = (v: number) => `+${Math.abs(Math.round(v))}`;
 
-/** Formats a player's injury or absence badge, including play chance only when uncertain. */
-const statusPill = (p: SimPlayer): { text: string; tone: "out" | "warn" | "ok" | "muted" } | null => {
+const statusPill = (p: SimPlayer): { text: string; tone: "danger" | "warning" | "positive" | "neutral" } | null => {
   const pct = Math.round(p.plays * 100);
-  const uncertain = pct > 0 && pct < 90 ? ` · ${pct}% to play` : "";
-  if (p.status === "Out") return { text: "Out", tone: "out" };
-  if (p.status === "Doubtful") return { text: `Doubtful${uncertain}`, tone: "out" };
-  if (p.status === "Questionable") return { text: `Questionable${uncertain}`, tone: "warn" };
-  if (p.status === "Probable") return { text: "Probable", tone: "ok" };
-  if (p.status === "Available") return { text: "Available", tone: "ok" };
-  if (p.missed >= 2) return { text: `Missed last ${p.missed}${uncertain}`, tone: "muted" };
-  if (p.missed === 1) return { text: `Missed last game${uncertain}`, tone: "muted" };
+  const uncertain = pct > 0 && pct < 90 ? ` · ${pct}%` : "";
+  if (p.status === "Out") return { text: "Out", tone: "danger" };
+  if (p.status === "Doubtful") return { text: `Doubtful${uncertain}`, tone: "danger" };
+  if (p.status === "Questionable") return { text: `Questionable${uncertain}`, tone: "warning" };
+  if (p.status === "Probable") return { text: "Probable", tone: "positive" };
+  if (p.missed >= 2) return { text: `Missed last ${p.missed}${uncertain}`, tone: "neutral" };
+  if (p.missed === 1) return { text: `Missed last game${uncertain}`, tone: "neutral" };
   return null;
 };
 
-/** Splits a roster into the core rotation + notable absences vs. deep bench players. */
 function splitRoster(players: readonly SimPlayer[]): { main: SimPlayer[]; bench: SimPlayer[] } {
   const main: SimPlayer[] = [];
   const bench: SimPlayer[] = [];
@@ -56,401 +50,119 @@ function splitRoster(players: readonly SimPlayer[]): { main: SimPlayer[]; bench:
 }
 
 const sides = [
-  { key: "away" as const, data: sim.away, shift: result.awayShift, ...splitRoster(sim.away.players) },
-  { key: "home" as const, data: sim.home, shift: result.homeShift, ...splitRoster(sim.home.players) },
+  { key: "away" as const, data: sim.away, ...splitRoster(sim.away.players) },
+  { key: "home" as const, data: sim.home, ...splitRoster(sim.home.players) },
 ];
 
-const reportNote = reportPublished
-  ? `NBA injury report, ${reportClock(reportPublished)}`
-  : "No NBA injury report yet; using each team's recent rotation";
+const reportNote = reportPublished ? `Updated ${reportClock(reportPublished)}` : undefined;
 
-const stakeFor = (side: "away" | "home") => {
-  if (!stake || stake.maxSwing < 0.5) return null;
-  const s = stake[side];
-  const pSwing = Math.round((s.playoffsIfWin - s.playoffsIfLoss) * 10) / 10;
-  const tSwing = Math.round((s.titleIfWin - s.titleIfLoss) * 10) / 10;
-  const hasPlayoffs = Math.abs(pSwing) >= 0.5;
-  const hasTitle = Math.abs(tSwing) >= 0.5;
-  if (!hasPlayoffs && !hasTitle) return null;
-  return { s, hasPlayoffs, hasTitle };
-};
-
-const awayStake = stakeFor("away");
-const homeStake = stakeFor("home");
-const hasStakes = awayStake !== null || homeStake !== null;
+type StakeRow = { abbr: string; short: string; label: string; ifWin: number; ifLoss: number };
+const stakeRows: StakeRow[] = [];
+if (stake && stake.maxSwing >= 0.5) {
+  for (const side of ["away", "home"] as const) {
+    const s = stake[side];
+    const teamData = sim[side];
+    if (Math.abs(Math.round((s.playoffsIfWin - s.playoffsIfLoss) * 10) / 10) >= 0.5) {
+      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Playoffs", ifWin: s.playoffsIfWin, ifLoss: s.playoffsIfLoss });
+    }
+    if (Math.abs(Math.round((s.titleIfWin - s.titleIfLoss) * 10) / 10) >= 0.5) {
+      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Title", ifWin: s.titleIfWin, ifLoss: s.titleIfLoss });
+    }
+  }
+}
+const hasStakes = stakeRows.length > 0;
 
 const rows = [
   ...shownFactors.map((f) => ({ label: f.label, value: f.value, total: false })),
-  { label: "Net rating edge", value: result.totalGap, total: true },
+  { label: "Net edge", value: result.totalGap, total: true },
 ];
+const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
 ---
 
-<section class="card" aria-labelledby="h-pricing">
-  <span class="edge away" style={paint[sim.away.abbr]} aria-hidden="true" />
-  <span class="edge home" style={paint[sim.home.abbr]} aria-hidden="true" />
+<Stack gap="section">
+  <Split ratio="two-one" align="stretch" solo={!hasStakes}>
+    <Panel title="Rating edge" meta={reportNote} headingId="h-pricing">
+      <MatchupPricing
+        away={{ short: sim.away.short, paint: paint[sim.away.abbr] }}
+        home={{ short: sim.home.short, paint: paint[sim.home.abbr] }}
+        rows={rows}
+        maxBar={maxBar}
+      />
+    </Panel>
 
-  <header class="top">
-    <h2 id="h-pricing">Matchup breakdown</h2>
-    <p class="meta">{reportNote}</p>
-  </header>
+    {hasStakes && (
+      <Panel title="Playoff stakes">
+        <div class="ds-stakes" role="region" aria-label="What's at stake">
+          <div class="ds-stakes-head">
+            <span />
+            <span class="ds-stakes-col">Win</span>
+            <span class="ds-stakes-col">Loss</span>
+            <span class="ds-stakes-col">Swing</span>
+          </div>
+          <div class="ds-stakes-list">
+            {stakeRows.map((row) => {
+              const swing = Math.round(row.ifWin - row.ifLoss);
+              return (
+                <div class="ds-stake-row ds-num">
+                  <span class="ds-stake-who">
+                    <span class="ds-strong">{row.short}</span>
+                    <span class="ds-muted">{row.label}</span>
+                  </span>
+                  <strong class="ds-stakes-col ds-strong">{oddsPct(row.ifWin)}</strong>
+                  <span class="ds-stakes-col ds-muted">{oddsPct(row.ifLoss)}</span>
+                  <span class="ds-stakes-col ds-val" data-tone={swing > 0 ? "positive" : undefined}>
+                    {swing > 0 ? `+${swing}%` : "<1%"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Panel>
+    )}
+  </Split>
 
-  <div class="pricing" role="region" aria-label="Expected margin breakdown">
-    <div class="axis-head">
-      <span class="axis-team away" style={paint[sim.away.abbr]}>
-        <i class="dot" aria-hidden="true"></i>
-        <b>{sim.away.short}</b>
-      </span>
-      <span class="axis-mid" aria-hidden="true"></span>
-      <span class="axis-team home" style={paint[sim.home.abbr]}>
-        <b>{sim.home.short}</b>
-        <i class="dot" aria-hidden="true"></i>
-      </span>
-    </div>
-
-    <div class="frows">
-      {rows.map((row) => {
-        const r = Math.round(row.value);
-        const w = barShare(row.value);
+  <Panel title="Expected lineups" variant="bilateral" edges={edges} headingId="h-lineups">
+    <div class="ds-bilateral">
+      {sides.map(({ key, data, main, bench }) => {
+        const renderRow = (p: SimPlayer) => {
+          const pill = statusPill(p);
+          const val = p.rating !== undefined && p.rating !== null ? Math.round(p.rating) : null;
+          return (
+            <li class="ds-roster-row" data-out={p.expected < 0.5 ? "true" : undefined}>
+              <div class="ds-roster-who">
+                {p.link ? <Link href={p.link} variant="subtle"><span class="ds-roster-name">{p.name}</span></Link> : <span class="ds-roster-name">{p.name}</span>}
+                {pill && <Badge tone={pill.tone} variant="subtle">{pill.text}</Badge>}
+              </div>
+              <span class="ds-roster-min ds-num">{Math.round(p.expected)}</span>
+              <span class="ds-roster-val ds-val" data-tone={val !== null && val >= 60 ? "positive" : val !== null && val < 0 ? "negative" : undefined}>
+                {val === null ? "–" : figure(val)}
+              </span>
+            </li>
+          );
+        };
         return (
-          <div class:list={["frow", { total: row.total }]}>
-            <div class="half away" style={paint[sim.away.abbr]}>
-              {r < 0 && (
-                <>
-                  <span class="fval num">{edgeText(r)}</span>
-                  <span class="fbar" style={`--w: ${w.toFixed(4)}`} aria-hidden="true" />
-                </>
-              )}
+          <div class="ds-bilateral-col ds-roster-col" data-side={key}>
+            <div class="ds-bilateral-head ds-roster-team-head" data-uncovered={!data.covered ? "true" : undefined}>
+              <b>{data.short}</b>
+              {!data.covered && <Text as="span" scale="micro" tone="muted">Report not filed</Text>}
             </div>
-            <div class="flabel">
-              <span>{row.label}</span>
-              {r === 0 && <span class="feven num">Even</span>}
+            <div class="ds-roster-head" aria-hidden="true">
+              <span>Player</span>
+              <span class="ds-roster-min">Min</span>
+              <span class="ds-roster-val">Rtg</span>
             </div>
-            <div class="half home" style={paint[sim.home.abbr]}>
-              {r > 0 && (
-                <>
-                  <span class="fbar" style={`--w: ${w.toFixed(4)}`} aria-hidden="true" />
-                  <span class="fval num">{edgeText(r)}</span>
-                </>
-              )}
-            </div>
+            <ul class="ds-roster-list">{main.map(renderRow)}</ul>
+            {bench.length > 0 && (
+              <div class="ds-roster-bench">
+                <Disclosure summary={`Show ${bench.length} more bench ${bench.length === 1 ? "player" : "players"}`} variant="subtle">
+                  <ul class="ds-roster-list">{bench.map(renderRow)}</ul>
+                </Disclosure>
+              </div>
+            )}
           </div>
         );
       })}
     </div>
-  </div>
-
-  {hasStakes && (
-    <div class="stakes-section" role="region" aria-label="What's at stake">
-      <h3 class="sec-h">What's at stake</h3>
-      <div class="stakes-grid">
-        {([
-          { key: "away" as const, data: sim.away, st: awayStake },
-          { key: "home" as const, data: sim.home, st: homeStake },
-        ]).map(({ key, data, st }) => (
-          <div class:list={["stake-col", key, { empty: !st }]} style={paint[data.abbr]}>
-            {st && (
-              <>
-                <p class="stake-team">
-                  <i class="dot" aria-hidden="true"></i>
-                  <b>{data.short}</b>
-                </p>
-                {st.hasPlayoffs && (
-                  <p class="stake-line num">
-                    <span class="sk-lbl">Playoffs</span>
-                    <span class="sk-vals">
-                      <strong>{oddsPct(st.s.playoffsIfWin)}</strong> with a win · <span class="loss">{oddsPct(st.s.playoffsIfLoss)}</span> with a loss
-                    </span>
-                  </p>
-                )}
-                {st.hasTitle && (
-                  <p class="stake-line num">
-                    <span class="sk-lbl">Title</span>
-                    <span class="sk-vals">
-                      <strong>{oddsPct(st.s.titleIfWin)}</strong> with a win · <span class="loss">{oddsPct(st.s.titleIfLoss)}</span> with a loss
-                    </span>
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  )}
-</section>
-
-<section class="card" aria-labelledby="h-lineups">
-  <span class="edge away" style={paint[sim.away.abbr]} aria-hidden="true" />
-  <span class="edge home" style={paint[sim.home.abbr]} aria-hidden="true" />
-
-  <header class="top">
-    <h2 id="h-lineups">Expected lineups</h2>
-  </header>
-
-  <div class="cols">
-    {sides.map(({ key, data, shift, main, bench }) => {
-      const s = Math.round(shift);
-      return (
-        <div class:list={["side", key]} style={paint[data.abbr]}>
-          <div class="side-head">
-            <p class="team">
-              <i class="dot" aria-hidden="true"></i>
-              <b>{data.short}</b>
-              {!data.covered && <span class="uncovered">Team report not filed yet</span>}
-            </p>
-            <p class="shift num" title="How much tonight's injuries and expected minutes shift this team's rating compared to its normal rotation">
-              <span>Lineup impact</span>
-              <strong class:list={[{ up: s > 0, down: s < 0 }]}>{signed(s)} rtg</strong>
-            </p>
-          </div>
-
-          <div class="col-keys" aria-hidden="true">
-            <span class="ck-who">Player</span>
-            <span class="ck-min">Exp. min</span>
-            <span class="ck-val">Rating</span>
-          </div>
-
-          <ul class="roster">
-            {main.map((p) => {
-              const pill = statusPill(p);
-              const val = p.rating !== undefined && p.rating !== null ? Math.round(p.rating) : null;
-              return (
-                <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
-                  <div class="who">
-                    {p.link ? <a class="pname" href={p.link}>{p.name}</a> : <span class="pname">{p.name}</span>}
-                    {pill && <span class:list={["pill", pill.tone]}>{pill.text}</span>}
-                  </div>
-                  <div class="mins num">
-                    <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
-                    <span class="mval">{Math.round(p.expected)}m</span>
-                  </div>
-                  <span class:list={["pval num", { up: val !== null && val >= 60, down: val !== null && val < 0 }]} title="Player rating">{val === null ? "–" : figure(val)}</span>
-                </li>
-              );
-            })}
-          </ul>
-
-          {bench.length > 0 && (
-            <details class="bench">
-              <summary>Show {bench.length} more bench {bench.length === 1 ? "player" : "players"}</summary>
-              <ul class="roster">
-                {bench.map((p) => {
-                  const pill = statusPill(p);
-                  const val = p.rating !== undefined && p.rating !== null ? Math.round(p.rating) : null;
-                  return (
-                    <li class:list={["prow", { "is-out": p.expected < 0.5 }]}>
-                      <div class="who">
-                        {p.link ? <a class="pname" href={p.link}>{p.name}</a> : <span class="pname">{p.name}</span>}
-                        {pill && <span class:list={["pill", pill.tone]}>{pill.text}</span>}
-                      </div>
-                      <div class="mins num">
-                        <span class="mbar" aria-hidden="true"><i style={`width: ${Math.min(100, (p.expected / 42) * 100).toFixed(1)}%`}></i></span>
-                        <span class="mval">{Math.round(p.expected)}m</span>
-                      </div>
-                      <span class:list={["pval num", { up: val !== null && val >= 60, down: val !== null && val < 0 }]} title="Player rating">{val === null ? "–" : figure(val)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          )}
-        </div>
-      );
-    })}
-  </div>
-</section>
-
-<style>
-  .card {
-    position: relative; overflow: hidden; padding: var(--card-pad) calc(var(--card-pad) + 4px);
-    background: var(--surface); border: var(--panel-edge); border-radius: var(--radius-card);
-  }
-  .edge { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--tint); }
-  .edge.away { left: 0; }
-  .edge.home { right: 0; }
-  .num { font-variant-numeric: tabular-nums; }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tint); flex: 0 0 auto; }
-
-  .top { text-align: center; margin-bottom: 20px; }
-  h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
-  .meta { margin-top: 4px; color: var(--muted); font-size: var(--fs-body); }
-
-  /* Diverging factor breakdown: Away on the left (growing left from center in Away's --tint), Home on the right
-     (growing right from center in Home's --tint), factor labels centered down the spine. */
-  .pricing { padding-bottom: 4px; }
-  .axis-head {
-    display: grid; grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr); align-items: center;
-    padding-bottom: 12px; border-bottom: 1px solid var(--border);
-  }
-  .axis-team { display: inline-flex; align-items: center; gap: 9px; font-size: var(--fs-card); font-weight: 600; color: var(--text); }
-  .axis-team.away { justify-content: flex-start; }
-  .axis-team.home { justify-content: flex-end; }
-  .axis-team b { font-weight: 600; }
-
-  .frows { display: grid; }
-  .frow {
-    display: grid; grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr); align-items: center;
-    min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--rule);
-  }
-  .frow:nth-last-child(2) { border-bottom: 0; }
-  .frow.total {
-    min-height: 50px; padding: 12px 0 4px; margin-top: 2px;
-    border-top: 1px solid var(--border); border-bottom: 0;
-  }
-
-  .half { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 26px; }
-  .half.away { justify-content: flex-end; padding-right: 14px; border-right: 1px solid var(--rule); }
-  .half.home { justify-content: flex-start; padding-left: 14px; border-left: 1px solid var(--rule); }
-  .frow.total .half.away { border-right-color: var(--border); }
-  .frow.total .half.home { border-left-color: var(--border); }
-
-  .fbar {
-    flex: 0 0 auto; height: 10px; width: calc((100% - 62px) * var(--w));
-    background: color-mix(in oklab, var(--tint) 82%, var(--surface));
-  }
-  .half.away .fbar { border-radius: 3px 0 0 3px; }
-  .half.home .fbar { border-radius: 0 3px 3px 0; }
-  .frow.total .fbar { height: 14px; background: var(--tint); }
-
-  .fval {
-    flex: 0 0 auto; font-size: 16px; line-height: 22px; font-weight: 600;
-    color: color-mix(in oklab, var(--tint) 38%, var(--text));
-  }
-  .frow.total .fval {
-    font-size: 18px; line-height: 24px; font-weight: 700;
-    color: color-mix(in oklab, var(--tint) 68%, var(--text));
-  }
-
-  .flabel {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 0 10px; text-align: center; font-size: var(--fs-body); line-height: 20px;
-    color: color-mix(in oklab, var(--text) 72%, var(--muted));
-  }
-  .frow.total .flabel { font-size: 16px; font-weight: 600; color: var(--text); }
-  .feven { font-size: var(--fs-small); color: var(--muted); }
-
-  /* What's at stake: Away on the left (left-aligned), Home on the right (right-aligned on desktop). */
-  .stakes-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border); }
-  .sec-h { font-size: var(--fs-card); line-height: 24px; font-weight: 600; color: var(--text); text-align: center; }
-  .stakes-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 56px; margin-top: 14px; }
-  .stake-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .stake-team { display: flex; align-items: center; gap: 8px; font-size: 16px; color: color-mix(in oklab, var(--tint) 58%, var(--text)); }
-  .stake-team b { font-weight: 600; }
-  .stake-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-body); line-height: 22px; color: var(--muted); }
-  .sk-lbl { font-weight: 600; color: var(--muted); min-width: 64px; }
-  .sk-vals strong { color: var(--text); font-weight: 600; }
-  .sk-vals .loss { color: var(--muted); }
-
-  /* Expected lineups: Away on the left, Home on the right (mirrored on desktop so both read from the outer edge in). */
-  .cols { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 56px; }
-  .side { min-width: 0; }
-  .side-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding-bottom: 12px; border-bottom: 1px solid var(--border);
-  }
-  .team { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 24px; }
-  .team b { font-weight: 600; color: var(--text); }
-  .uncovered { font-size: var(--fs-small); color: var(--muted); font-weight: 400; }
-  .shift { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
-  .shift strong { font-size: var(--fs-card); font-weight: 600; color: var(--text); }
-  .shift strong.up { color: var(--rise); }
-  .shift strong.down { color: var(--drop); }
-
-  .col-keys {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto 58px; grid-template-areas: "who mins val";
-    align-items: center; gap: 12px; padding: 10px 0 6px;
-    font-size: var(--fs-small); color: var(--muted); border-bottom: 1px solid var(--rule);
-  }
-  .ck-who { grid-area: who; }
-  .ck-min { grid-area: mins; text-align: right; min-width: 96px; }
-  .ck-val { grid-area: val; text-align: right; }
-
-  .roster { display: grid; }
-  .prow {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto 58px; grid-template-areas: "who mins val";
-    align-items: center; gap: 8px 12px; min-height: 44px;
-    padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-body);
-  }
-  .prow:last-child { border-bottom: 0; }
-  .prow.is-out { opacity: 0.56; }
-  .who { grid-area: who; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
-  .pname { font-size: var(--fs-body); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  a.pname:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
-
-  .pill { padding: 2px 7px; border-radius: 3px; font-size: var(--fs-tiny); line-height: 16px; font-weight: 500; white-space: nowrap; }
-  .pill.out { color: var(--out); background: color-mix(in oklab, var(--out) 15%, transparent); }
-  .pill.warn { color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
-  .pill.ok { color: var(--rise); background: color-mix(in oklab, var(--rise) 14%, transparent); }
-  .pill.muted { color: var(--muted); background: var(--seg-track); }
-
-  .mins { grid-area: mins; display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
-  .mbar { display: flex; width: 52px; height: 6px; border-radius: 3px; background: var(--seg-track); overflow: hidden; }
-  .mbar i { display: block; height: 100%; border-radius: 3px; background: color-mix(in oklab, var(--tint) 82%, var(--surface)); }
-  .mval { min-width: 36px; text-align: right; color: var(--text); font-weight: 500; }
-
-  .pval { grid-area: val; text-align: right; font-weight: 600; color: var(--muted); }
-  .up { color: var(--rise); }
-  .down { color: var(--drop); }
-
-  .bench { margin-top: 4px; border-top: 1px solid var(--rule); }
-  .bench summary {
-    padding: 10px 0; font-size: var(--fs-small); font-weight: 500; color: var(--muted);
-    cursor: pointer; list-style: none; user-select: none;
-  }
-  .bench summary::-webkit-details-marker { display: none; }
-  .bench summary:hover { color: var(--text); }
-  .bench summary::before { content: "+ "; }
-  .bench[open] summary::before { content: "− "; }
-  .bench .roster { border-top: 1px solid var(--rule); }
-
-  @media (min-width: 1024px) {
-    /* On desktop the card's outer edges carry each team's colour; keep dots in the diverging axis key only. */
-    .side .team .dot, .stake-team .dot { display: none; }
-
-    /* Center vertical spine runs down What's at stake and Expected lineups, matching GameBreakdown and PreviousGames. */
-    .stakes-grid::after, .cols::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--border); }
-
-    /* Home stakes mirror Away: right-aligned to the home edge. */
-    .stake-col.home { align-items: flex-end; text-align: right; }
-    .stake-col.home .stake-line { flex-direction: row-reverse; justify-content: flex-start; }
-    .stake-col.home .sk-lbl { text-align: right; }
-
-    /* Home lineup header, column keys, rows and bench toggle mirror Away. */
-    .side.away .side-head { margin-right: -28px; padding-right: 28px; }
-    .side.home .side-head { margin-left: -28px; padding-left: 28px; flex-direction: row-reverse; }
-    .side.home .team { flex-direction: row-reverse; }
-    .side.home .shift { flex-direction: row-reverse; }
-    .side.home .col-keys, .side.home .prow { grid-template-columns: 58px auto minmax(0, 1fr); grid-template-areas: "val mins who"; }
-    .side.home .ck-who { text-align: right; }
-    .side.home .ck-min, .side.home .ck-val { text-align: left; }
-    .side.home .who { flex-direction: row-reverse; justify-content: flex-start; text-align: right; }
-    .side.home .mins { flex-direction: row-reverse; }
-    .side.home .mbar { justify-content: flex-end; }
-    .side.home .mval, .side.home .pval { text-align: left; }
-    .side.home .bench summary { text-align: right; }
-  }
-
-  @media (max-width: 1023px) {
-    .card { padding: var(--card-pad); }
-    .edge { display: none; }
-    .top, .sec-h { text-align: left; }
-    .stakes-grid, .cols { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-    .stake-col.empty { display: none; }
-  }
-
-  @media (max-width: 640px) {
-    h2 { font-size: 18px; line-height: 24px; font-weight: 600; }
-    .axis-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-    .frow {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas: "label label" "away home";
-      row-gap: 6px; padding: 10px 0;
-    }
-    .flabel { grid-area: label; flex-direction: row; gap: 6px; padding: 0; }
-    .half.away { grid-area: away; padding-right: 10px; }
-    .half.home { grid-area: home; padding-left: 10px; }
-    .mbar { display: none; }
-    .ck-min { min-width: 36px; }
-    .col-keys, .prow { grid-template-columns: minmax(0, 1fr) auto 52px; gap: 8px; }
-  }
-</style>
+  </Panel>
+</Stack>

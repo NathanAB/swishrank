@@ -27,7 +27,7 @@ function start(root: HTMLElement) {
   const tip = root.querySelector<HTMLElement>("[data-tip]")!;
   const live = root.querySelector<HTMLElement>("[data-live]")!;
   const legend = root.querySelector<HTMLElement>("[data-legend]")!;
-  const look = (a: string | undefined) => (a && d.teams[a]) || { short: a ?? "", tint: "var(--line-other)" };
+  const look = (a: string | undefined) => (a && d.teams[a]) || { short: a ?? "", tint: "var(--viz-line-muted)" };
   const teamOn = (day: string) => {
     let t = d.stints[0]?.[1];
     for (const [k, a] of d.stints) if (k <= day) t = a;
@@ -65,18 +65,27 @@ function start(root: HTMLElement) {
       }
     });
     let last = "";
+    let lastX = -Infinity;
     pts.forEach(([day], i) => {
       if (range === "season") {
         const month = day.slice(0, 7);
         if (month !== last) {
           last = month;
-          if (x(i) < W - 24) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : "middle"}">${monthShort(month)}</text>`;
+          const xi = x(i);
+          if (xi < W - 24 && xi - lastX >= 32) {
+            lastX = xi;
+            g += `<text x="${xi}" y="${H - 6}" text-anchor="${i === 0 ? "start" : "middle"}">${monthShort(month)}</text>`;
+          }
         }
       } else {
         const s = d.seasons.find((s) => day >= s.from && day <= s.to);
         if (s && s.label !== last) {
           last = s.label;
-          if (x(i) < W - 30) g += `<line class="tick" x1="${x(i)}" x2="${x(i)}" y1="${H - PAD.bottom}" y2="${H - PAD.bottom + 4}"/><text x="${x(i) + 2}" y="${H - 6}">’${s.label.slice(2, 4)}</text>`;
+          const xi = x(i);
+          if (xi < W - 30 && xi - lastX >= 28) {
+            lastX = xi;
+            g += `<line class="tick" x1="${xi}" x2="${xi}" y1="${H - PAD.bottom}" y2="${H - PAD.bottom + 4}"/><text x="${xi + 2}" y="${H - 6}">’${s.label.slice(2, 4)}</text>`;
+          }
         }
       }
     });

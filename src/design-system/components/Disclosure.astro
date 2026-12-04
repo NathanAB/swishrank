@@ -1,0 +1,18 @@
+---
+// Canonical collapsible disclosure (<details>/<summary>) with uniform +/- toggle indicator.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"details">, "class" | "style"> {
+  /** Visible summary toggle label. */
+  summary: string;
+  /** Visual container style: subtle inline rule (inside a Panel) or standalone card. */
+  variant?: "subtle" | "card";
+}
+
+const { summary, variant = "subtle", ...rest } = Astro.props;
+---
+
+<details class="ds-disclosure" data-variant={variant} {...rest}>
+  <summary class="ds-disclosure-summary">{summary}</summary>
+  <div class="ds-disclosure-body"><slot /></div>
+</details>
