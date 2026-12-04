@@ -136,6 +136,11 @@ const summaryItems: StatItem[] = hasGames
               })}
             </tbody>
           </DataTable>
+          {hasVegas && model.games < view.all.games && (
+            <Note>
+              Both series cover the {int(model.games)} games with Vegas lines ({int(view.all.games - model.games)} without lines excluded).
+            </Note>
+          )}
         </div>
       )}
     </Panel>

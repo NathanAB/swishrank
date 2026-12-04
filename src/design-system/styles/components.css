@@ -1755,6 +1755,13 @@
     border-radius: 0;
   }
   .ds-swatch[data-shape="dot"] { width: 9px; height: 9px; border-radius: var(--radius-full); }
+  .ds-swatch[data-shape="ring"] {
+    width: 9px;
+    height: 9px;
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    box-shadow: inset 0 0 0 1.75px var(--text-primary);
+  }
   .ds-swatch[data-tone="title"] { background: var(--viz-title); }
   .ds-swatch[data-tone="top6"] { background: var(--viz-top6); }
   .ds-swatch[data-tone="playin"] { background: var(--viz-playin); }

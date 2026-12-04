@@ -30,6 +30,9 @@ const vegasByLo = new Map(vegasBands.map((b) => [b.lo, b]));
 const bandLos = [...new Set([...bands.map((b) => b.lo), ...vegasBands.map((b) => b.lo)])].sort((a, b) => a - b);
 
 const polyline = (bs: readonly Band[]) => bs.map((b) => `${px(b.stated * 100).toFixed(1)},${py(won(b) * 100).toFixed(1)}`).join(" ");
+// Model dots paint their surface separator behind the fill (visible outer radius = r); Vegas dots are hollow rings
+// stroked at 1.75px, so subtracting half the stroke keeps both series' visible outer diameters equal for equal games.
+const VEGAS_STROKE_HALF = 1.75 / 2;
 const pointOf = (b: Band) => ({ b, x: px(b.stated * 100), y: py(won(b) * 100), r: dotRadius(b.games, maxGames) });
 const modelPts = bands.map(pointOf);
 const vegasPts = vegasBands.map(pointOf);
@@ -55,7 +58,7 @@ const tipData = Object.fromEntries(
     decorative
     items={[
       { label: "This model", tone: "accent", shape: "dot" },
-      ...(vegasBands.length > 0 ? [{ label: "Vegas", tone: "muted" as const, shape: "dot" as const }] : []),
+      ...(vegasBands.length > 0 ? [{ label: "Vegas", shape: "ring" as const }] : []),
       { label: "Expected", shape: "dashed" },
       { label: "Larger dot = more games" },
     ]}
@@ -85,7 +88,7 @@ const tipData = Object.fromEntries(
               >
                 <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
                 <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
-                <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} />
+                <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(1.5, r - VEGAS_STROKE_HALF).toFixed(1)} />
               </g>
             ))}
           </g>

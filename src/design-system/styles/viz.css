@@ -950,7 +950,7 @@
   .ds-cal-plot .pt { cursor: pointer; outline: none; transition: opacity var(--motion-base) var(--motion-ease); }
   .ds-cal-plot .pt .hit { fill: transparent; stroke: none; }
   .ds-cal-plot .pt .halo { fill: none; stroke-width: 1.5; opacity: 0; transition: opacity var(--motion-base) var(--motion-ease); }
-  .ds-cal-plot .pt.model .dot { fill: var(--accent-default); stroke: var(--bg-surface); stroke-width: 2; }
+  .ds-cal-plot .pt.model .dot { fill: var(--accent-default); stroke: var(--bg-surface); stroke-width: 3; paint-order: stroke fill; }
   .ds-cal-plot .pt.model .halo { stroke: var(--accent-default); }
   .ds-cal-plot .pt.vegas .dot { fill: var(--bg-surface); stroke: var(--text-primary); stroke-opacity: 0.78; stroke-width: 1.75; }
   .ds-cal-plot .pt.vegas .halo { stroke: var(--text-primary); }

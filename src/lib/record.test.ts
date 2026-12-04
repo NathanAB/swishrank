@@ -168,3 +168,30 @@ test("recordView and trackRecord handle a young season with zero games alongside
   assert.equal(pooled.seasons[0].games, 0);
   assert.equal(pooled.seasons[1].same.vegas.games, 2);
 });
+
+test("calibration bands align model and Vegas to the same priced games when Vegas lines exist, and keep all model games when none do", () => {
+  const partial: SeasonInput = {
+    id: "2016-17",
+    label: "2016–17",
+    current: false,
+    model: { results: [makeResult("priced", 0.72, 110, 100), makeResult("unpriced", 0.91, 95, 100)] },
+    vegas: { priced: 0.68 },
+  };
+  const view = recordView([partial]);
+  assert.equal(view.all.games, 2);
+  assert.deepEqual(
+    view.bands.map((b) => ({ lo: b.lo, games: b.games })),
+    [{ lo: 70, games: 1 }],
+  );
+  assert.deepEqual(
+    view.vegasBands.map((b) => ({ lo: b.lo, games: b.games })),
+    [{ lo: 65, games: 1 }],
+  );
+
+  const noVegas = recordView([{ ...partial, vegas: {} }]);
+  assert.deepEqual(
+    noVegas.bands.map((b) => ({ lo: b.lo, games: b.games })),
+    [{ lo: 70, games: 1 }, { lo: 90, games: 1 }],
+  );
+  assert.deepEqual(noVegas.vegasBands, []);
+});

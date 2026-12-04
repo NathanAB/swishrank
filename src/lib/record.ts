@@ -90,7 +90,7 @@ export function calibrationScale(modelBands: readonly Band[], vegasBands: readon
   return { lo, step, ticks };
 }
 
-/** Dot radius sized by square root of sample count (area proportional to games), clamped to [minR, maxR]. */
+/** Dot radius scaled monotonically with sqrt of sample count (from `minR` to `maxR`), clamped to `[minR, maxR]`. */
 export function dotRadius(games: number, maxGames: number, minR = 3.5, maxR = 10): number {
   if (maxGames <= 0 || games <= 0) return minR;
   return minR + (maxR - minR) * Math.sqrt(Math.min(1, games / maxGames));
@@ -146,14 +146,23 @@ export type TrackRecord = RecordView & {
   seasons: SeasonRecordRow[];
 };
 
+/**
+ * Model and Vegas calls for calibration: when Vegas lines are available, both series cover the exact same
+ * Vegas-priced games so the plot and table compare apples to apples; otherwise the model covers all calls.
+ */
+function calibrationBands(calls: readonly Call[], vegas: Chances): { bands: Band[]; vegasBands: Band[] } {
+  const vCalls = vegasCalls(calls, vegas);
+  const mCalls = vCalls.length > 0 ? calls.filter((c) => c.id in vegas) : calls;
+  return { bands: bands(mCalls), vegasBands: bands(vCalls) };
+}
+
 /** Score one or more seasons together: summary, calibration bands for model and Vegas, head-to-head and upsets. */
 export function recordView(seasons: readonly SeasonInput[], upsetLimit = UPSET_LIMIT): RecordView {
   const calls = seasons.flatMap((s) => callsOf(s.id, s.model.results));
   const vegas: Record<string, number> = Object.assign({}, ...seasons.map((s) => s.vegas));
   return {
     all: summary(calls),
-    bands: bands(calls),
-    vegasBands: bands(vegasCalls(calls, vegas)),
+    ...calibrationBands(calls, vegas),
     same: sameGames(calls, vegas),
     upsets: biggestUpsets(seasons, upsetLimit),
   };
@@ -167,8 +176,7 @@ export function trackRecord(seasons: readonly SeasonInput[], upsetLimit = UPSET_
   return {
     since: seasons[seasons.length - 1].label,
     all: summary(calls),
-    bands: bands(calls),
-    vegasBands: bands(vegasCalls(calls, vegas)),
+    ...calibrationBands(calls, vegas),
     seasons: per.map(({ s, calls }) => ({
       id: s.id,
       label: s.label,
