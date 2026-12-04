@@ -94,10 +94,10 @@ test("long-absent player still partially inside the 10-game window returns at fu
   );
   const step = outlook.BOS.find((s) => s.day === "2026-12-07");
   assert.ok(step, "expected a return step on 2026-12-07");
-  // Expected share of star when restored at 30 min alongside the remaining ~239.28 min in bosUsual.
-  const restMin = bosUsual.filter((s) => s.athlete !== 1).reduce((s, p) => s + p.share * 48, 0);
-  const expectedRating = START + fit.v.get(1)! * (5 * (30 / (restMin + 30))) * (ELO_PER_SIGMA / PARAMS.sigma);
-  assert.ok(Math.abs(step.rating - expectedRating) < 0.05, `got ${step.rating}, expected ${expectedRating}`);
+  // Restored minutes displace the existing rotation instead of shrinking the returning star proportionally:
+  // star keeps ~30 / 240 of team minutes (share ~30/48), much closer to full healthy minutes than 30 / (239.3 + 30).
+  const fullRating = START + fit.v.get(1)! * (30 / 48) * (ELO_PER_SIGMA / PARAMS.sigma);
+  assert.ok(Math.abs(step.rating - fullRating) < 1.0, `got ${step.rating}, expected near ${fullRating}`);
 });
 
 test("season-ending long absence stays out when another teammate returns", () => {
@@ -171,12 +171,11 @@ test("short/medium injury (<= 21 days) restores on returnDate while healthy DNP-
   );
   // Player 9 (healthy DNP-CD for 9 games, Day-To-Day 1 game) must NOT create a Nov 12 step!
   assert.equal(outlook.BOS.some((s) => s.day === "2026-11-12"), false, "healthy DNP-CD should not be restored");
-  // Player 1 (missed 6/10 injured, returning Nov 18) MUST step up to 35 min on Nov 18!
+  // Player 1 (missed 6/10 injured, returning Nov 18) MUST step up to ~35 min on Nov 18!
   const step = outlook.BOS.find((s) => s.day === "2026-11-18");
   assert.ok(step, "short/medium injury should restore on returnDate");
-  const restMin = bosUsual.filter((s) => s.athlete !== 1).reduce((s, p) => s + p.share * 48, 0);
-  const expectedRating = START + fit.v.get(1)! * (5 * (35 / (restMin + 35))) * (ELO_PER_SIGMA / PARAMS.sigma);
-  assert.ok(Math.abs(step.rating - expectedRating) < 0.05, `got ${step.rating}, expected ${expectedRating}`);
+  const fullRating = START + fit.v.get(1)! * (35 / 48) * (ELO_PER_SIGMA / PARAMS.sigma);
+  assert.ok(Math.abs(step.rating - fullRating) < 2.0, `got ${step.rating}, expected near ${fullRating}`);
 });
 
 test("recently returned player steps back to healthy rate next day without inflating DNP-CDs", () => {
@@ -222,11 +221,8 @@ test("recently returned player steps back to healthy rate next day without infla
   const step = outlook.BOS.find((s) => s.day === "2026-11-11");
   assert.ok(step, "recently returned player should step up the next day");
   // Player 1 healthy rate = 60 / (10 - 8) = 30 min; Player 8 healthy rate = 10 / (10 - 1) = 1.11 min (<= cur + 0.5, stays unchanged).
-  const p8Min = bosUsual.find((s) => s.athlete === 8)!.share * 48;
-  const restMin = bosUsual.filter((s) => s.athlete !== 1).reduce((s, p) => s + p.share * 48, 0);
-  const total = restMin + 30;
-  const expectedRating = START + (fit.v.get(1)! * (5 * (30 / total)) + fit.v.get(8)! * (5 * (p8Min / total))) * (ELO_PER_SIGMA / PARAMS.sigma);
-  assert.ok(Math.abs(step.rating - expectedRating) < 0.05, `got ${step.rating}, expected ${expectedRating}`);
+  const fullStar = START + fit.v.get(1)! * (30 / 48) * (ELO_PER_SIGMA / PARAMS.sigma);
+  assert.ok(step.rating > fullStar - 2.0 && step.rating < fullStar + 5.0, `got ${step.rating}, expected near ${fullStar}`);
 });
 
 test("minutesTable respects day cutoff and falls back to this-season traded team before last season", () => {
@@ -247,4 +243,131 @@ test("minutesTable respects day cutoff and falls back to this-season traded team
   assert.equal(mins(1, "BOS", "2026-10-30"), 14);
   // On Nov 5 (after playing for BOS), uses his BOS minutes (20).
   assert.equal(mins(1, "BOS", "2026-11-05"), 20);
+});
+
+test("multi-starter return trims fill-in excess above co-played minutes rather than diluting everyone equally", () => {
+  // Games 0..2: healthy starters 1 (v=1.2, 36m), 2 (v=0.8, 34m), 3 (v=0.6, 34m), 4 (v=0.2, 34m), 5 (v=0.0, 34m), bench 6..7 (34m each).
+  // Games 3..12 (last 10): stars 2 & 3 out; scrubs 8 (v=-0.8) & 9 (v=-0.8) play 34m each as fill-ins.
+  const days = Array.from({ length: 13 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`);
+  const boxByDay: Record<string, Partial<Record<Abbr, BoxLine[]>>> = {};
+  for (let i = 0; i < 13; i++) {
+    if (i < 3) {
+      boxByDay[days[i]] = {
+        BOS: [boxLine(1, 36), boxLine(2, 34), boxLine(3, 34), boxLine(4, 34), boxLine(5, 34), boxLine(6, 34), boxLine(7, 34)],
+      };
+    } else {
+      boxByDay[days[i]] = {
+        BOS: [boxLine(1, 36), boxLine(4, 34), boxLine(5, 34), boxLine(6, 34), boxLine(7, 34), boxLine(8, 34), boxLine(9, 34)],
+      };
+    }
+  }
+  const { data, box, archive, fit, fits, model, lastDay } = fixture({
+    days,
+    boxByDay,
+    playerValues: { 1: 1.2, 2: 0.8, 3: 0.6, 4: 0.2, 5: 0, 6: 0, 7: 0, 8: -0.8, 9: -0.8 },
+    shown: { BOS: 990, NY: 1000 },
+  });
+  const bosUsual = scaled([
+    { athlete: 1, min: 36 },
+    { athlete: 4, min: 34 },
+    { athlete: 5, min: 34 },
+    { athlete: 6, min: 34 },
+    { athlete: 7, min: 34 },
+    { athlete: 8, min: 34 },
+    { athlete: 9, min: 34 },
+  ]);
+  const usual: ShownLineups = { opening: { BOS: bosUsual, NY: [] }, after: new Map([[lastDay, { BOS: bosUsual, NY: [] }]]) };
+  const away: LongAbsences = new Map([[lastDay, new Map([["BOS", new Map([[2, "2027-01-05"], [3, "2027-01-05"]])]])]]);
+
+  const withCoPlayed = returnsOutlook(
+    { model, fits, usual, away, context: absenceContext(data, box, archive), minutes: () => 34, end: "2027-04-12" },
+    lastDay,
+  );
+  const withoutCoPlayed = returnsOutlook(
+    { model, fits, usual, away, minutes: () => 34, end: "2027-04-12" },
+    lastDay,
+  );
+  const scale = ELO_PER_SIGMA / PARAMS.sigma;
+  // Naive proportional scaling across all 308 raw minutes would yield much lower rating than displacing fill-ins.
+  const naiveLineup = scaled([
+    { athlete: 1, min: 36 }, { athlete: 2, min: 34 }, { athlete: 3, min: 34 },
+    { athlete: 4, min: 34 }, { athlete: 5, min: 34 }, { athlete: 6, min: 34 },
+    { athlete: 7, min: 34 }, { athlete: 8, min: 34 }, { athlete: 9, min: 34 },
+  ]);
+  const naiveRating = START + naiveLineup.reduce((s, p) => s + p.share * (fit.v.get(p.athlete) ?? 0), 0) * scale;
+  const coStep = withCoPlayed.BOS.find((s) => s.day === "2027-01-05")!;
+  const noCoStep = withoutCoPlayed.BOS.find((s) => s.day === "2027-01-05")!;
+  assert.ok(noCoStep.rating > naiveRating + 15, `non-returning scaling (${noCoStep.rating}) should beat naive dilution (${naiveRating})`);
+  assert.ok(coStep.rating > noCoStep.rating + 15, `co-played excess trimming (${coStep.rating}) should beat uniform non-returning scaling (${noCoStep.rating})`);
+});
+
+test("0-game preseason-injured veteran uses fallbackValues rather than 0 when returning", () => {
+  const days = ["2026-11-10"];
+  const { data, box, archive, fits, model, lastDay } = fixture({
+    days,
+    boxByDay: { "2026-11-10": { BOS: [boxLine(2, 48), boxLine(3, 48), boxLine(4, 48), boxLine(5, 48), boxLine(6, 48)] } },
+    // Veteran 99 has 0 appearances this season so is absent from fit.v.
+    playerValues: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+    shown: { BOS: 1000, NY: 1000 },
+  });
+  const bosUsual = scaled([
+    { athlete: 2, min: 48 }, { athlete: 3, min: 48 }, { athlete: 4, min: 48 }, { athlete: 5, min: 48 }, { athlete: 6, min: 48 },
+  ]);
+  const usual: ShownLineups = { opening: { BOS: bosUsual, NY: [] }, after: new Map([[lastDay, { BOS: bosUsual, NY: [] }]]) };
+  const away: LongAbsences = new Map([[lastDay, new Map([["BOS", new Map([[99, "2027-01-02"]])]])]]);
+
+  const withoutFallback = returnsOutlook(
+    { model, fits, usual, away, context: absenceContext(data, box, archive), minutes: (a) => (a === 99 ? 32 : 48), end: "2027-04-12" },
+    lastDay,
+  );
+  const withFallback = returnsOutlook(
+    {
+      model, fits, usual, away,
+      context: absenceContext(data, box, archive),
+      minutes: (a) => (a === 99 ? 32 : 48),
+      fallbackValues: new Map([[99, 0.6]]),
+      end: "2027-04-12",
+    },
+    lastDay,
+  );
+  const noFb = withoutFallback.BOS.find((s) => s.day === "2027-01-02")!;
+  const fb = withFallback.BOS.find((s) => s.day === "2027-01-02")!;
+  const expected = START + 0.6 * (32 / 48) * (ELO_PER_SIGMA / PARAMS.sigma);
+  assert.equal(Math.round(noFb.rating), 1000);
+  assert.ok(Math.abs(fb.rating - expected) < 0.05, `got ${fb.rating}, expected ${expected}`);
+});
+
+test("step 3 skips a player who came off the injury report and sat as a healthy DNP-CD without playing", () => {
+  const days = Array.from({ length: 10 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`);
+  const boxByDay: Record<string, Partial<Record<Abbr, BoxLine[]>>> = {};
+  const reports: InjuryArchive["days"] = {};
+  for (let i = 0; i < 10; i++) {
+    // Player 7 played games 0..2, was Out on games 3..8, then healthy DNP-CD on game 9.
+    const bos = [boxLine(2, 48), boxLine(3, 48), boxLine(4, 48), boxLine(5, 48), boxLine(6, 48)];
+    if (i < 3) bos.push(boxLine(7, 15));
+    boxByDay[days[i]] = { BOS: bos };
+    const nextDay = `2026-11-${String(i + 2).padStart(2, "0")}`;
+    reports[nextDay] = {
+      fetched: `${nextDay}T15:00Z`,
+      injuries: i >= 3 && i <= 8 ? [{ athlete: 7, team: "BOS", status: "Out", date: `${nextDay}T14:00Z`, returnDate: "2026-11-10" }] : [],
+    };
+  }
+  const { data, box, archive, fits, model, lastDay } = fixture({
+    days,
+    boxByDay,
+    reports,
+    playerValues: { 7: -1.0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+    shown: { BOS: 995, NY: 1000 },
+  });
+  const bosUsual = scaled([
+    { athlete: 7, min: 4.5 }, { athlete: 2, min: 48 }, { athlete: 3, min: 48 }, { athlete: 4, min: 48 }, { athlete: 5, min: 48 }, { athlete: 6, min: 48 },
+  ]);
+  const usual: ShownLineups = { opening: { BOS: bosUsual, NY: [] }, after: new Map([[lastDay, { BOS: bosUsual, NY: [] }]]) };
+  const away: LongAbsences = new Map([[lastDay, new Map()]]);
+
+  const outlook = returnsOutlook(
+    { model, fits, usual, away, context: absenceContext(data, box, archive), minutes: () => 15, end: "2027-04-12" },
+    lastDay,
+  );
+  assert.equal(outlook.BOS.length, 1, `healthy post-injury DNP-CD should not add a restore step: ${JSON.stringify(outlook.BOS)}`);
 });

@@ -6,8 +6,13 @@
 // - Short and medium absences still on the injury report with a return date before season's end return on that date
 //   at the player's healthy minutes rate (his minutes over the non-injured games of the last 10, or his season average
 //   when he missed all 10 or arrived in a trade).
-// - Players who already came back within the last 10 games (no longer on the report, but still carrying zero-minute
-//   injury absences in the rolling window) step back to their healthy rate on the next day.
+// - Players who already came back within the last 10 games (no longer on the report, and not sitting as healthy
+//   DNP-CDs after their injury, but still carrying zero-minute injury absences in the rolling window) step back to
+//   their healthy rate on the next day.
+// - Restored minutes displace fill-ins rather than diluting returning players: up to half of the overflow above 240
+//   minutes is trimmed from teammates' excess minutes over their average when the returning players played, and the
+//   rest scales the existing rotation down proportionally.
+// - Veterans with no appearances this season fall back to their prior season's fitted player value rather than 0.
 import { addDays, dayKey, ELO_PER_SIGMA, finalDays, PARAMS, playerPart, START, type Abbr, type Fit, type FitDay, type Season, type SeasonData, type ShownLineups } from "./elo.ts";
 import type { Injury, InjuryArchive } from "./injuries.ts";
 import type { LongAbsences } from "./inputs.ts";
@@ -83,8 +88,12 @@ export type AbsenceContext = {
   reportFor: (day: string) => readonly Injury[];
   /** Athletes listed on any team's injury report for `day`. */
   injuredAnyOn: (day: string) => ReadonlySet<Athlete>;
+  /** All of a team's boxed games on or before `day`, each mapping athlete -> minutes played. */
+  seasonGames: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
   /** A team's last `USUAL` boxed games on or before `day`, each mapping athlete -> minutes played. */
   lastWindow: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
+  /** Whether `athlete` played for a different team on or before `day` (mid-season arrival via trade). */
+  playedElsewhereBy: (abbr: Abbr, athlete: Athlete, day: string) => boolean;
   /** The latest day on or before `day` that `athlete` played for `abbr`, if any. */
   lastPlayedTeam: (abbr: Abbr, athlete: Athlete, day: string) => string | undefined;
   /** The latest game on or before `day` that `athlete` played for any team, if any. */
@@ -131,12 +140,27 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
       }
     }
   }
-  const lastWindow = (abbr: Abbr, day: string) => {
+  const seasonGames = (abbr: Abbr, day: string) => {
     const arr = teamGames.get(abbr);
     if (!arr?.length) return [];
     let end = arr.length;
     while (end > 0 && arr[end - 1].day > day) end--;
-    return arr.slice(Math.max(0, end - USUAL), end);
+    return arr.slice(0, end);
+  };
+  const lastWindow = (abbr: Abbr, day: string) => {
+    const arr = seasonGames(abbr, day);
+    return arr.slice(Math.max(0, arr.length - USUAL));
+  };
+  const playedElsewhereBy = (abbr: Abbr, athlete: Athlete, day: string): boolean => {
+    const hist = byAthlete.get(athlete);
+    if (!hist) return false;
+    let playedHere = false, playedOther = false;
+    for (let i = 0; i < hist.length; i++) {
+      if (hist[i].day > day) break;
+      if (hist[i].abbr === abbr) playedHere = true;
+      else playedOther = true;
+    }
+    return playedOther && !playedHere;
   };
   const lastPlayedTeam = (abbr: Abbr, athlete: Athlete, day: string): string | undefined => {
     const hist = byAthlete.get(athlete);
@@ -154,7 +178,7 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     }
     return undefined;
   };
-  return { reportFor, injuredAnyOn, lastWindow, lastPlayedTeam, lastPlayedAny };
+  return { reportFor, injuredAnyOn, seasonGames, lastWindow, playedElsewhereBy, lastPlayedTeam, lastPlayedAny };
 }
 
 export type ReturnsInputs = {
@@ -168,11 +192,17 @@ export type ReturnsInputs = {
   /** Optional indexed box/injury context to also restore short/medium absences and recently-returned players. */
   context?: AbsenceContext;
   minutes: (athlete: Athlete, abbr: Abbr, day?: string) => number;
+  /** Optional prior-season fitted player values, used when a returning veteran has 0 appearances this season. */
+  fallbackValues?: ReadonlyMap<Athlete, number>;
   /** The regular season's last day: a return after it stays out. */
   end: string;
 };
 
 type Restore = { athlete: Athlete; date: string; target: number; isLong: boolean };
+
+/** Share of minutes overflow trimmed first from fill-ins' excess over their co-played minutes with returning players. */
+const COPLAYED_EXCESS_SHARE = 0.5;
+const TEAM_MINUTES = 240;
 
 /**
  * Each team's ratings for the games after `day`: its shown rating that day, then a step up on each distinct return
@@ -180,13 +210,20 @@ type Restore = { athlete: Athlete; date: string; target: number; isLong: boolean
  * within the last 10 games). A long-absent player with no return date, or one after `end`, stays out. A day before
  * the first game day reads the absences of the first, as the shown rating's opening rotation does.
  */
-export function returnsOutlook({ model, fits, usual, away, context, minutes, end }: ReturnsInputs, day: string): Outlook {
+export function returnsOutlook({ model, fits, usual, away, context, minutes, fallbackValues, end }: ReturnsInputs, day: string): Outlook {
   const outlook = shownOutlook(model, day);
   const upTo = fits.filter((f) => f.day <= day).at(-1);
   const fit: Fit = upTo?.after ?? fits[0]?.before;
   const asOf = upTo?.day ?? fits[0]?.day ?? "";
   const gone = away?.get(asOf);
   if (!fit || (!gone && !context)) return outlook;
+  // Overlay current-season player values on top of prior-season values so 0-game injured veterans aren't priced at 0.
+  let evalFit: Fit = fit;
+  if (fallbackValues?.size) {
+    const merged = new Map(fallbackValues);
+    for (const [athlete, val] of fit.v) merged.set(athlete, val);
+    evalFit = { ...fit, v: merged };
+  }
   const rotation = (upTo && usual.after.get(upTo.day)) || usual.opening;
   const scale = ELO_PER_SIGMA / PARAMS.sigma;
   const nextDay = addDays(day, 1);
@@ -198,17 +235,18 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, end
     if (!baseRot.length) continue;
     const rotMin = new Map<Athlete, number>(baseRot.map((s) => [s.athlete, s.share * 48]));
     const longMap = gone?.get(abbr);
-    const window = context ? context.lastWindow(abbr, asOf) : [];
+    const games = context ? context.seasonGames(abbr, asOf) : [];
+    const window = games.slice(Math.max(0, games.length - USUAL));
     const windowInjured = window.map((g) => context!.injuredAnyOn(g.day));
 
     const statsFor = (athlete: Athlete) => {
-      let played = 0, injured = 0, mins = 0;
+      let played = 0, injured = 0, mins = 0, lastPlayedIdx = -1, lastInjuredIdx = -1;
       for (let k = 0; k < window.length; k++) {
         const m = window[k].minutes.get(athlete);
-        if (m !== undefined) { played++; mins += m; }
-        else if (windowInjured[k].has(athlete)) injured++;
+        if (m !== undefined) { played++; mins += m; lastPlayedIdx = k; }
+        else if (windowInjured[k].has(athlete)) { injured++; lastInjuredIdx = k; }
       }
-      return { n: window.length, played, injured, healthy: window.length - injured, mins };
+      return { n: window.length, played, injured, healthy: window.length - injured, mins, lastPlayedIdx, lastInjuredIdx };
     };
 
     const healthyTarget = (athlete: Athlete, isLong: boolean): number => {
@@ -253,10 +291,13 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, end
     }
 
     // 3. Recently returned players: back from injury within the last 10 games, still diluted by injury zeros in the window.
+    // Skip players who cleared the injury report before the latest game and sat as healthy DNP-CDs without playing since.
     if (context && window.length) {
       for (const s of baseRot) {
         if (permanentlyOut.has(s.athlete) || restores.has(s.athlete)) continue;
-        if (statsFor(s.athlete).injured === 0) continue;
+        const st = statsFor(s.athlete);
+        if (st.injured === 0) continue;
+        if (st.lastPlayedIdx < st.lastInjuredIdx && st.lastInjuredIdx < window.length - 1) continue;
         const cur = s.share * 48;
         const target = healthyTarget(s.athlete, false);
         if (target > cur + 0.5) {
@@ -277,21 +318,78 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, end
         if (r.date <= d) backByD.set(r.athlete, r.target);
         else if (r.isLong) stillLongOut.add(r.athlete);
       }
-      const players: { athlete: Athlete; min: number }[] = [];
+
+      // Measure each teammate's average minutes in games where the returning players played, weighted by added minutes.
+      const deltas = new Map<Athlete, number>();
+      for (const [athlete, target] of backByD) {
+        const delta = Math.max(0, target - (rotMin.get(athlete) ?? 0));
+        if (delta > 0) deltas.set(athlete, delta);
+      }
+      const coSum = new Map<Athlete, number>();
+      let wTotal = 0;
+      let lastCoDay = "";
+      if (games.length && deltas.size) {
+        for (const g of games) {
+          let w = 0;
+          for (const [athlete, del] of deltas) if (g.minutes.has(athlete)) w += del;
+          if (w <= 0) continue;
+          wTotal += w;
+          if (g.day > lastCoDay) lastCoDay = g.day;
+          for (const [aid, m] of g.minutes) coSum.set(aid, (coSum.get(aid) ?? 0) + w * m);
+        }
+      }
+
+      // Split each player's minutes into existing rotation (`baseMin`) and restored (`addedMin`) so restored minutes
+      // displace existing fill-ins instead of proportionally shrinking returning players alongside the whole roster.
+      const entries: { athlete: Athlete; baseMin: number; addedMin: number; excess: number }[] = [];
       const seen = new Set<Athlete>();
       for (const s of baseRot) {
         if (stillLongOut.has(s.athlete)) continue;
+        const cur = s.share * 48;
         const boosted = backByD.get(s.athlete);
-        players.push({ athlete: s.athlete, min: boosted !== undefined ? Math.max(s.share * 48, boosted) : s.share * 48 });
+        const added = boosted !== undefined ? Math.max(0, boosted - cur) : 0;
+        const tradedInLater = lastCoDay !== "" && context!.playedElsewhereBy(abbr, s.athlete, lastCoDay);
+        const coAvg = wTotal > 0 && !tradedInLater ? (coSum.get(s.athlete) ?? 0) / wTotal : cur + added;
+        const isLongRet = restores.get(s.athlete)?.isLong ?? false;
+        const excess = isLongRet ? 0 : Math.max(0, cur + added - coAvg);
+        entries.push({ athlete: s.athlete, baseMin: cur, addedMin: added, excess });
         seen.add(s.athlete);
       }
       for (const [athlete, target] of backByD) {
-        if (target > 0 && !seen.has(athlete)) players.push({ athlete, min: target });
+        if (target > 0 && !seen.has(athlete)) entries.push({ athlete, baseMin: 0, addedMin: target, excess: 0 });
       }
+
+      const rawTotal = entries.reduce((s, e) => s + e.baseMin + e.addedMin, 0);
+      const overflow = Math.max(0, rawTotal - TEAM_MINUTES);
+      const excessSum = entries.reduce((s, e) => s + e.excess, 0);
+      if (overflow > 0 && excessSum > 0) {
+        const cutAmt = Math.min(overflow * COPLAYED_EXCESS_SHARE, excessSum);
+        const f = cutAmt / excessSum;
+        for (const e of entries) {
+          const cut = e.excess * f;
+          const fromAdd = Math.min(e.addedMin, cut);
+          e.addedMin -= fromAdd;
+          e.baseMin = Math.max(0, e.baseMin - (cut - fromAdd));
+        }
+      }
+
+      const addedSum = entries.reduce((s, e) => s + e.addedMin, 0);
+      const baseSum = entries.reduce((s, e) => s + e.baseMin, 0);
+      let players: { athlete: Athlete; min: number }[];
+      if (addedSum >= TEAM_MINUTES) {
+        players = entries.filter((e) => e.addedMin > 0).map((e) => ({ athlete: e.athlete, min: e.addedMin }));
+      } else {
+        const targetBase = Math.max(0, TEAM_MINUTES - addedSum);
+        const k = baseSum > targetBase && baseSum > 0 ? targetBase / baseSum : 1;
+        players = entries
+          .map((e) => ({ athlete: e.athlete, min: e.addedMin + e.baseMin * k }))
+          .filter((p) => p.min > 1e-6);
+      }
+
       // Players still out long-term keep the gap on their minutes (elo.ts gapValue), as the shown rating counts them.
       const gaps = baseRot.filter((s) => stillLongOut.has(s.athlete)).map((s) => ({ athlete: -s.athlete, share: s.share }));
       const lineup: Lineup = players.length ? [...scaled(players), ...gaps] : [];
-      steps.push({ day: d, rating: START + (fit.r[abbr] + playerPart(fit, lineup)) * scale });
+      steps.push({ day: d, rating: START + (evalFit.r[abbr] + playerPart(evalFit, lineup)) * scale });
     }
     outlook[abbr] = steps;
   }

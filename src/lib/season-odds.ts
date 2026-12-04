@@ -9,7 +9,7 @@ import { longAbsences } from "./inputs.ts";
 import { conferenceCuts, daySeed, gameStakes, historyDay, matchupOdds, oddsDay, parseHistory, RUNS, teamOdds, type OddsDay, type SeasonOdds } from "./odds.ts";
 import { buildLotteryBoard, type LotteryBoard } from "./lottery.ts";
 import { playerName } from "./names.ts";
-import { parseBox, usualRotations, type SeasonBox } from "./players.ts";
+import { parseBox, usualRotations, type Athlete, type SeasonBox } from "./players.ts";
 import { DRIFT, setupAt, simulate } from "./project.ts";
 import { absenceContext, minutesTable, returnsOutlook } from "./returns.ts";
 import { href } from "./routes.ts";
@@ -53,7 +53,11 @@ export function currentOdds(): SeasonOdds | null {
     const extra = [...scheduled, ...fillSeason(m.abbrs, known, m.home, today, end)];
 
     // The usual rotations without the injury report, which the returning players rejoin.
-    const walked = allSeasons().filter((s) => s.id <= season.id).sort((a, b) => a.id.localeCompare(b.id)).map((s) => ({ data: s.model.data as SeasonData, box: boxOf(s.id) }));
+    const priorSeasons = allSeasons().filter((s) => s.id < season.id).sort((a, b) => a.id.localeCompare(b.id));
+    const walked = [...priorSeasons, season].map((s) => ({ data: s.model.data as SeasonData, box: boxOf(s.id) }));
+    // Most recent prior season's fitted player values, so veterans injured since preseason aren't restored at 0.
+    const fallbackValues = new Map<Athlete, number>();
+    for (const s of priorSeasons) for (const [athlete, value] of s.model.fit.v) fallbackValues.set(athlete, value);
     const box = boxOf(season.id);
     const previous = walked.length > 1 ? walked[walked.length - 2].box : undefined;
     const injuries = INJURY_FILES[`../data/injuries/${season.id}.json`];
@@ -65,6 +69,7 @@ export function currentOdds(): SeasonOdds | null {
       away: archive === undefined ? undefined : longAbsences(m.data, box, archive),
       context: archive === undefined ? undefined : absenceContext(m.data, box, archive),
       minutes: minutesTable(box, previous, m.data),
+      fallbackValues,
       end,
     };
     const setup = (day: string) => setupAt(m, day, DRIFT, { outlook: returnsOutlook(returns, day), extra });
