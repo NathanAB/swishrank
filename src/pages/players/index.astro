@@ -10,7 +10,6 @@ import Segmented from "../../design-system/components/Segmented.astro";
 import Select from "../../design-system/components/Select.astro";
 import SortHeader from "../../design-system/components/SortHeader.astro";
 import StatStrip from "../../design-system/components/StatStrip.astro";
-import Cluster from "../../design-system/primitives/Cluster.astro";
 import Heading from "../../design-system/primitives/Heading.astro";
 import Link from "../../design-system/primitives/Link.astro";
 import Note from "../../design-system/primitives/Note.astro";
@@ -47,7 +46,6 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
     <PageHeader paint={`--tint: ${view.lead.tint}`} data-top>
       <Fragment slot="kicker">
         <Heading as="h1" scale="sub">The best player in the league on <span data-date>{view.date}</span></Heading>
-        <Button variant="ghost" size="sm" data-back hidden>Back to the latest day</Button>
       </Fragment>
       <span class="ds-heading" data-scale="display">
         <a data-name href={view.lead.link}>{view.lead.name}</a>
@@ -65,15 +63,18 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
     <Split ratio="sidebar-right" align="stretch">
       <Panel variant="plain" aria-label="Rating over time">
         <Stack gap="3">
-          <Cluster justify="between" align="center" gap="3">
+          <div class="ds-pchart-bar">
             <div data-range>
               <Segmented
                 label="Range"
                 options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))}
               />
             </div>
-            <Link href={href({ kind: "compare" })} variant="accent">Compare players →</Link>
-          </Cluster>
+            <Button variant="ghost" size="sm" data-back concealed>Back to the latest day</Button>
+            <span class="ds-pchart-bar-end">
+              <Link href={href({ kind: "compare" })} variant="accent">Compare players →</Link>
+            </span>
+          </div>
           <PlayerTimelineChart
             ticksHtml={tickLabels(f)}
             gridHtml={gridLines(d, f)}

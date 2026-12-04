@@ -470,6 +470,12 @@
     border-bottom: 0;
   }
 
+  .ds-page-header:not([data-align="center"]):not(:has(.ds-page-header-action)) {
+    grid-template-areas:
+      "kicker kicker"
+      "title stats";
+  }
+
   .ds-page-header:not([data-align="center"]):not(:has(.ds-page-header-kicker, .ds-page-header-action)) {
     grid-template-areas: "title stats";
   }
@@ -530,7 +536,16 @@
       gap: var(--space-3) var(--space-4);
     }
 
+    .ds-page-header:not([data-align="center"]):not(:has(.ds-page-header-action)) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "kicker"
+        "title"
+        "stats";
+    }
+
     .ds-page-header:not([data-align="center"]):not(:has(.ds-page-header-kicker, .ds-page-header-action)) {
+      grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
         "title"
         "stats";
@@ -542,7 +557,7 @@
   }
 
   @media (max-width: 640px) {
-    .ds-page-header:not([data-align="center"]) {
+    .ds-page-header:not([data-align="center"]):has(.ds-page-header-action) {
       grid-template-columns: minmax(0, 1fr) auto;
     }
   }

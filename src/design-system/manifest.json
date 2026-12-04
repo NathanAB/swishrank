@@ -956,6 +956,12 @@
           "optional": true,
           "type": "boolean",
           "description": "Disabled state."
+        },
+        {
+          "name": "concealed",
+          "optional": true,
+          "type": "boolean",
+          "description": "Hide visually and disable interaction while preserving layout space to prevent layout shift."
         }
       ],
       "slots": [

@@ -485,7 +485,14 @@
       background-color var(--motion-fast) var(--motion-ease),
       border-color var(--motion-fast) var(--motion-ease),
       color var(--motion-fast) var(--motion-ease),
+      opacity var(--motion-fast) var(--motion-ease),
       transform var(--motion-fast) var(--motion-ease);
+  }
+
+  .ds-btn[data-concealed] {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .ds-btn:hover:not(:disabled) {

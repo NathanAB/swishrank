@@ -15,6 +15,8 @@ interface Props extends Omit<HTMLAttributes<"button">, "class" | "style" | "type
   pressed?: boolean;
   /** Disabled state. */
   disabled?: boolean;
+  /** Hide visually and disable interaction while preserving layout space to prevent layout shift. */
+  concealed?: boolean;
 }
 
 const {
@@ -24,6 +26,7 @@ const {
   type = "button",
   pressed,
   disabled = false,
+  concealed = false,
   ...rest
 } = Astro.props;
 ---
@@ -33,6 +36,8 @@ const {
     class="ds-btn"
     data-variant={variant}
     data-size={size}
+    data-concealed={concealed || undefined}
+    inert={concealed || undefined}
     href={href}
     {...(rest as Record<string, unknown>)}
   ><slot /></a>
@@ -41,6 +46,8 @@ const {
     class={variant === "search-trigger" ? "ds-search-trigger" : "ds-btn"}
     data-variant={variant !== "search-trigger" ? variant : undefined}
     data-size={variant !== "search-trigger" ? size : undefined}
+    data-concealed={concealed || undefined}
+    inert={concealed || undefined}
     type={type}
     disabled={disabled}
     aria-pressed={pressed !== undefined ? String(pressed) : undefined}

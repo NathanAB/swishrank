@@ -1164,6 +1164,38 @@
   }
 
   /* === Players Index Timeline Chart & No. 1 Strip === */
+  .ds-pchart-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+  }
+
+  .ds-pchart-bar-end {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .ds-pchart-bar {
+      justify-content: space-between;
+    }
+
+    .ds-pchart-bar > [data-range] {
+      flex: 1 0 100%;
+    }
+
+    .ds-pchart-bar-end {
+      order: 1;
+      margin-left: 0;
+    }
+
+    .ds-pchart-bar > [data-back] {
+      order: 2;
+    }
+  }
+
   .ds-pchart {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr);

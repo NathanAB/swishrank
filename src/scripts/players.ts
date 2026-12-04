@@ -58,7 +58,9 @@ function start(root: HTMLElement, d: ChartData) {
     leadOut.hidden = !v.lead.out;
     top.style.setProperty("--tint", v.lead.tint);
     figures.forEach((el, k) => (el.textContent = v.figures[k]?.value ?? ""));
-    back.hidden = i === last;
+    const onLatest = i === last;
+    back.toggleAttribute("data-concealed", onLatest);
+    back.inert = onLatest;
     // Most days keep the day before's top five, whose lines are then the same markup: it is not parsed again.
     if (v.lines !== lines) front.innerHTML = lines = v.lines;
     marks.innerHTML = v.marks;
