@@ -1,4 +1,4 @@
-// Lightweight wrapper around SwishRank's cookieless PostHog snippet so interactive tools and share controls
+// Lightweight wrapper around SwishRank's PostHog snippet so interactive tools and share controls
 // can log growth events safely in both dev and production builds.
 declare global {
   interface Window {

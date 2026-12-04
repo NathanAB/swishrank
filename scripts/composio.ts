@@ -837,6 +837,15 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
       cleanFirstCol: true,
     },
     {
+      label: "PostHog Top Landing Pages (last 48h)",
+      sql: `SELECT entry_path, count() AS sessions, uniq(distinct_id) AS visitors FROM (SELECT properties.$session_id AS sid, any(distinct_id) AS distinct_id, argMin(properties.$pathname, timestamp) AS entry_path FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY sid) GROUP BY entry_path ORDER BY sessions DESC LIMIT 15`,
+      cleanFirstCol: true,
+    },
+    {
+      label: "PostHog Returning Visitors (last 14d)",
+      sql: `SELECT days_visited, count() AS visitors FROM (SELECT distinct_id, uniq(toDate(timestamp)) AS days_visited FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 14 DAY GROUP BY distinct_id) GROUP BY days_visited ORDER BY days_visited ASC`,
+    },
+    {
       label: "PostHog Top Referrers (last 48h)",
       sql: `SELECT coalesce(nullIf(properties.$referring_domain, ''), '(direct)') AS ref, count() AS views, uniq(distinct_id) AS visitors FROM events WHERE event = '$pageview' AND ${hostFilter} AND timestamp >= now() - INTERVAL 48 HOUR GROUP BY ref ORDER BY views DESC LIMIT 15`,
     },

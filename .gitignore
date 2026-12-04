@@ -25,6 +25,7 @@ pnpm-debug.log*
 
 # agent worktrees
 .claude/
+.agents/
 
 # Launch research: strategy notes kept out of this public repo.
 docs/research/
