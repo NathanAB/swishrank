@@ -50,8 +50,8 @@ const switcher = [
   route={route}
   ownHeading
   description={month
-    ? `Scores and Elo changes for every ${season.label} NBA game played in ${monthName(month)}.`
-    : `Scores and Elo changes for every ${season.label} NBA game${season.current ? ", and the next few days' games with win chances" : ""}.`}
+    ? `Scores and rating changes for every ${season.label} NBA game played in ${monthName(month)}.`
+    : `Scores and rating changes for every ${season.label} NBA game${season.current ? ", and the next few days' games with win chances" : ""}.`}
 >
   <Panel level={1} variant="plain" title={title}>
     <Fragment slot="aside">

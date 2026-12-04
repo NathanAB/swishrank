@@ -1,5 +1,5 @@
 // Valid RSS 2.0 feed rebuilt daily (and on injury-report updates) with today's NBA slate,
-// weekly Elo movers, title odds leaders, and top NBA player rankings.
+// weekly rating movers, title odds leaders, and top NBA player rankings.
 import type { APIRoute } from "astro";
 import { weekChange, weekFinding } from "../lib/facts.ts";
 import { longDay, pct, rating } from "../lib/format.ts";
@@ -43,7 +43,7 @@ export const GET: APIRoute = ({ site }) => {
 
   const top3Teams = m.order.slice(0, 3).map((a, i) => `#${i + 1} ${m.data.teams[a].short} (${rating(m.r[a])})`).join(", ");
   items.push({
-    title: `${season.label} NBA Elo ratings · ${TODAY}`,
+    title: `${season.label} NBA power rankings · ${TODAY}`,
     link: `${base}/`,
     guid: `${base}/#ratings-${TODAY}`,
     description: `${finding ? `${finding} ` : ""}Top 3: ${top3Teams}.`,
@@ -56,10 +56,10 @@ export const GET: APIRoute = ({ site }) => {
       .map((a) => `${m.data.teams[a].short} ${oddsPct(odds.teams[a].title)}`)
       .join(", ");
     items.push({
-      title: `${season.label} NBA playoff and title odds · ${TODAY}`,
+      title: `${season.label} NBA playoff and championship odds · ${TODAY}`,
       link: `${base}/odds/`,
       guid: `${base}/odds/#${TODAY}`,
-      description: `Title favorites across 20,000 simulated seasons: ${titleTop}.`,
+      description: `Championship favorites across 20,000 simulated seasons: ${titleTop}.`,
     });
   }
 
@@ -90,7 +90,7 @@ export const GET: APIRoute = ({ site }) => {
     <title>SwishRank · NBA ratings, predictions and odds</title>
     <link>${base}/</link>
     <atom:link href="${base}/rss.xml" rel="self" type="application/rss+xml" />
-    <description>NBA Elo ratings adjusted for who plays, daily win chances, injury-report swings, playoff odds and player ratings.</description>
+    <description>NBA power rankings adjusted for who plays, daily win chances, injury-report swings, playoff odds and player ratings.</description>
     <language>en-us</language>
     <lastBuildDate>${pubDate}</lastBuildDate>
 ${items

@@ -21,11 +21,11 @@ const list = (items: readonly string[]) => (items.length < 2 ? items.join("") : 
 
 /** A season home's document title, led by the words people search for. */
 export const homeTitle = (season: Pick<SeasonView, "label">, conference?: Conference) =>
-  conference ? `${season.label} ${conference} power rankings` : `NBA Elo ratings and power rankings ${season.label}`;
+  conference ? `${season.label} ${conference} power rankings` : `NBA power rankings ${season.label}`;
 
 /** A season home's h1, and its share image's heading, which has room for one line at this length. */
 export const homeHeading = (season: Pick<SeasonView, "label">, conference?: Conference) =>
-  conference ? `${season.label} · ${conference}ern Conference` : `${season.label} NBA Elo ratings`;
+  conference ? `${season.label} · ${conference}ern Conference` : `${season.label} NBA power rankings`;
 
 /** Who tops the league's table, or one conference's: "The Timberwolves lead at 1606." */
 export function leaders(season: Shown, conference?: Conference): string {
@@ -43,22 +43,22 @@ export function homeDescription(season: Shown, conference?: Conference): string 
   const count = standings(season.model, conference).order.length;
   const teams = conference ? `all ${count} ${conference}ern Conference teams` : `all ${count} NBA teams`;
   const lede = season.current
-    ? `Elo ratings for ${teams}, fitted again after each day of games to every score this season.`
-    : `How ${teams}' Elo ratings moved through ${season.label}.`;
+    ? `Power rankings for ${teams}, updated after each day of games from every score this season.`
+    : `How ${teams}' ratings moved through ${season.label}.`;
   return `${lede} ${leaders(season, conference)}`;
 }
 
 /** The odds page's document title, led by the words people search for. */
 export const oddsTitle = (season: Pick<SeasonView, "label">, conference?: Conference) =>
-  conference ? `${season.label} ${conference} playoff odds` : `NBA playoff and title odds ${season.label}`;
+  conference ? `${season.label} ${conference} playoff odds` : `NBA playoff and championship odds ${season.label}`;
 
-/** "Every NBA team's projected record and its chances … The Spurs have the best title chance, at 25%." */
+/** "Every NBA team's projected record and its chances … The Spurs have the best championship chance, at 25%." */
 export function oddsDescription(season: Shown, title: Record<Abbr, number>, conference?: Conference): string {
   const { order } = standings(season.model, conference);
   const best = [...order].sort((a, b) => title[b] - title[a])[0];
   const who = conference ? `Every ${conference}ern Conference team's` : "Every NBA team's";
-  const lead = best ? ` The ${season.model.data.teams[best].short} have the best title chance${conference ? ` in the ${conference}` : ""}, at ${Math.round(title[best])}%.` : "";
-  return `${who} projected record and its chances to make the playoffs and win the title.${lead}`;
+  const lead = best ? ` The ${season.model.data.teams[best].short} have the best championship chance${conference ? ` in the ${conference}` : ""}, at ${Math.round(title[best])}%.` : "";
+  return `${who} projected record and its chances to make the playoffs and win the championship.${lead}`;
 }
 
 /**
@@ -78,7 +78,7 @@ export function teamDescription(season: Pick<SeasonView, "model" | "current">, a
   const [W, L] = standingsRecord(m, abbr);
   const name = `The ${m.data.teams[abbr].short}`;
   const holds = season.current
-    ? "Top player ratings, playoff and title odds, strength of schedule, rating chart and next games."
+    ? "Top player ratings, playoff and championship odds, strength of schedule, rating chart and next games."
     : "Top player ratings, rating chart and rating history.";
   if (W + L === 0) return `${name} have not played yet, so they are rated on their preseason odds. ${holds}`;
   return `${name} ${season.current ? "are" : "finished"} ${place(m, abbr)} of ${m.abbrs.length} at ${rating(m.r[abbr])} with a ${record(W, L)} record. ${holds}`;
@@ -114,7 +114,7 @@ export function gameDescription(season: Pick<SeasonView, "model">, view: GameVie
 export const PLAYERS_TITLE = "Best NBA players by rating";
 
 /** The how-it-works page's document title, led by the words people search for. */
-export const ABOUT_TITLE = "How NBA Elo ratings work";
+export const ABOUT_TITLE = "How NBA power rankings work";
 
 /** The track record page's document title, led by the words people search for. */
 export const RECORD_TITLE = "NBA prediction accuracy and track record";
@@ -177,9 +177,9 @@ export const COMPARE_DESCRIPTION =
   "Put up to four NBA players side by side since 2015–16: player ratings, box score and plus-minus parts, career highs, and team impact.";
 
 /** Open data and feeds page title and description. */
-export const DATA_TITLE = "NBA Elo data, JSON feeds and RSS";
+export const DATA_TITLE = "NBA power rankings data, JSON feeds and RSS";
 export const DATA_DESCRIPTION =
-  "Static JSON feeds and RSS for SwishRank's NBA Elo ratings, daily game chances, playoff odds and strength of schedule.";
+  "Static JSON feeds and RSS for SwishRank's NBA power rankings, daily game chances, playoff odds and strength of schedule.";
 
 /** Optional page-specific entity metadata emitted alongside breadcrumbs as schema.org JSON-LD. */
 export type StructuredExtra = {

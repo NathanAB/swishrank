@@ -54,9 +54,11 @@ const figures: StatItem[] = [
           ? []
           : [{ label: "Season change", value: signed(view.now.change), tone: tone(view.now.change) }]),
       ]
-    : view.last
-      ? [{ label: "Last rating", value: num(view.last.value), inline: dayWithYear(view.last.day) }]
-      : []),
+    : view.provisional !== null
+      ? [{ label: "Provisional rating", value: num(view.provisional) }]
+      : view.last
+        ? [{ label: "Last rating", value: num(view.last.value), inline: dayWithYear(view.last.day) }]
+        : []),
   ...(view.peak ? [{ label: "Career high", value: num(view.peak.value), inline: dayWithYear(view.peak.day) }] : []),
   ...(W ? [{ label: "Min / game", value: String(Math.round(W.minutes)) }] : []),
 ];
@@ -75,6 +77,7 @@ const games = [...view.log].reverse().map((g) => {
     where: g.neutral ? "vs " : g.home ? "" : "at ",
     oppShort: teams[g.opp]?.short ?? g.opp,
     teamShort: teams[g.team]?.short ?? g.team,
+    gameHref: href({ kind: "game", season, game: g.game }),
   };
 });
 
@@ -206,12 +209,14 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
                 <td class="ds-num ds-muted">{shortDay(g.day)}</td>
                 {traded && <td class="ds-hide-sm">{g.teamShort}</td>}
                 <td class="ds-strong">
-                  {g.where}
-                  <span class="ds-hide-sm">{g.oppShort}</span>
-                  <span class="ds-only-sm">{g.opp}</span>
+                  <Link href={g.gameHref} variant="subtle">
+                    {g.where}<span class="ds-hide-sm">{g.oppShort}</span><span class="ds-only-sm">{g.opp}</span>
+                  </Link>
                 </td>
                 <td class="ds-num">
-                  <strong class="ds-strong">{g.us > g.them ? "W" : "L"}</strong> {record(g.us, g.them)}
+                  <Link href={g.gameHref} variant="subtle" tabular>
+                    <strong class="ds-strong">{g.us > g.them ? "W" : "L"}</strong> {record(g.us, g.them)}
+                  </Link>
                 </td>
                 <td class={rated ? "ds-cell-r ds-num ds-hide-sm" : "ds-cell-r ds-num"}>{g.line[1]}</td>
                 <td class={rated ? "ds-cell-r ds-num ds-hide-sm" : "ds-cell-r ds-num"}>{g.line[2]}</td>

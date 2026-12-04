@@ -62,9 +62,9 @@ const box = { season: "2026-27", games: { g0: { A: [line(2, 30)] }, g1: { A: [li
 test("a game is dated by its Eastern day, and the rating after it is his sample on that day, its change from the sample before", () => {
   const two = full.players.find((x) => x.id === 2)!;
   const log = gameLog(model({ A: [], B: [] }, { A: 1000, B: 1000 }), box, full, two);
-  assert.deepEqual(log.map((g) => [g.day, g.after, g.change, g.us, g.them, g.home]), [
-    ["2026-11-11", null, null, 100, 90, true],
-    ["2026-11-13", -12.6, -2, 112, 113, false],
+  assert.deepEqual(log.map((g) => [g.day, g.after, g.change, g.us, g.them, g.home, g.game]), [
+    ["2026-11-11", null, null, 100, 90, true, { t: early.t, home: early.home, away: early.away, neutral: early.neutral }],
+    ["2026-11-13", -12.6, -2, 112, 113, false, { t: late.t, home: late.home, away: late.away, neutral: late.neutral }],
   ]);
 });
 
@@ -120,6 +120,20 @@ test("a player who isn't ranked now says why: no game lately, short of the minut
   assert.deepEqual(playerView(w, 7).rank, { kind: "unranked", why: "lately" });
   assert.deepEqual(playerView(w, 5).rank, { kind: "unranked", why: "minutes" });
   assert.deepEqual(playerView(w, 6).rank, { kind: "unranked", why: "season" });
+});
+
+test("a player under 500 minutes stays unranked on the leaderboard but gets provisional ratings in his chart and game log", () => {
+  const preRookie: TimelinePlayer = { id: 8, name: "Rookie", v: [null, null, null, null], total: [null, null, null, null], provisional: [null, -4.2, -2.4, -1.8], stints: [[0, "A"]] };
+  const f2: PlayerTimeline = { ...full, players: [...full.players, preRookie] };
+  const withPre = { ...box, games: { ...box.games, g1: { A: [line(2, 31), line(8, 30)] } } };
+  const w: PlayerWorld = { full: f2, kept, model: model({ A: [], B: [] }, { A: 1000, B: 1000 }), box: withPre, ratings: undefined };
+  const v = playerView(w, 8);
+  assert.deepEqual(v.rank, { kind: "unranked", why: "minutes" });
+  assert.equal(v.now, null);
+  assert.equal(v.provisional, -1.8);
+  assert.equal(v.peak, null, "provisional samples do not set a career high");
+  assert.deepEqual(v.series, [["2026-11-12", -4.2, null], ["2026-11-13", -2.4, null], ["2026-11-14", -1.8, null]]);
+  assert.deepEqual(v.log.map((g) => [g.day, g.after, g.change]), [["2026-11-13", -2.4, 2]]);
 });
 
 test("his rating splits into playing time over replacement, box score, plus-minus against 1x his box rating, and what the games moved, on the latest day", () => {

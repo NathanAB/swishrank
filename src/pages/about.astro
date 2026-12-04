@@ -1,5 +1,5 @@
 ---
-// How the ratings work, for a fan who has never heard of Elo: a three-line summary, five steps that each pair a
+// How the ratings work, in plain language: a three-line summary, five steps that each pair a
 // sentence or two with a drawing of real games the reader can play with, then the fine print.
 import Badge from "../design-system/components/Badge.astro";
 import DataTable from "../design-system/components/DataTable.astro";
@@ -142,11 +142,11 @@ const game = opener && {
     <Disclosure variant="card" summary="The fine print">
       <dl class="ds-dl">
         <dt>Scale</dt>
-        <dd>Borrowed from chess's Elo ratings. Unlike chess Elo, which only nudges a rating after each game, a team's rating here is recalculated from all of its games each time it plays.</dd>
+        <dd>Ratings sit around {START} for an average team, with 100 points equal to roughly a {pct(winProb(100))} win chance. A team's rating is recalculated from all of its games each time it plays.</dd>
         <dt>Players</dt>
         <dd>Each player has one value, built from three things. His box scores say what he did himself per 100 team possessions, adjusted for league scoring era and weighted by position and offensive role based on how strongly each play leads to outscoring opponents in past seasons. His team's scoring margin while he is on the floor, adjusted for teammates and opponents, captures on-court impact beyond the box score. Both carry over from past seasons, and his team's results this season move his value further. A rookie has no past seasons, so a rookie-heavy team's preseason estimate fades sooner while the rookie's own rating is not distorted by team losses, and a top-three draft pick starts from the level such picks have played at. A team's rating counts its recent rotation using an exponentially weighted average of recent games, with returning players stepping back in faster after missing three or more games. A player's rating is the value he adds per game over a replacement-level player (the middle of the league's {placeLabel(REPLACEMENT_RANKS[0], false)} to {placeLabel(REPLACEMENT_RANKS[1], false)} best), weighted by his minutes over his last {LOAD_GAMES} games. After a player misses {AVAILABLE.out} straight team games this season his chart line turns dashed and he is marked Out; after {AVAILABLE.drop} in a row he leaves the ranking until he plays again. Before a season's first game, everyone is ranked.</dd>
         <dt>Chances</dt>
-        <dd>They follow how often past favorites won at each gap, within one percentage point of Elo's formula, 1 / (1 + 10^(−gap / 400)).</dd>
+        <dd>They follow how often past favorites won at each rating gap, close to 1 / (1 + 10^(−gap / 400)).</dd>
         <dt>Later games</dt>
         <dd>Each one moves a rating less, because it's one result among many.</dd>
         <dt>Early games</dt>

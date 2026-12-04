@@ -30,7 +30,7 @@ interface Props {
 const { season, odds, conference } = Astro.props;
 const route: Route = { kind: "odds", season, conference };
 const title = Object.fromEntries(Object.entries(odds.teams).map(([a, o]) => [a, o.title]));
-const heading = conference ? `${season.label} playoff & title odds · ${conference}` : `${season.label} playoff & title odds`;
+const heading = conference ? `${season.label} playoff & championship odds · ${conference}` : `${season.label} playoff & championship odds`;
 const conferences: readonly Conference[] = conference ? [conference] : ["West", "East"];
 
 const lotteryTeams = [...season.model.abbrs]
@@ -46,7 +46,7 @@ const lotteryTeams = [...season.model.abbrs]
       <Cluster slot="aside" gap="6" align="center">
         <Legend
           items={[
-            { label: "Win title", tone: "title" },
+            { label: "Champion", tone: "title" },
             { label: "Top 6", tone: "top6" },
             { label: "Play-in (7–10)", tone: "playin" },
             { label: "Out", tone: "lottery" },

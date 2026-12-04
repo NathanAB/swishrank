@@ -66,7 +66,7 @@ if (stake && stake.maxSwing >= 0.5) {
       stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Playoffs", ifWin: s.playoffsIfWin, ifLoss: s.playoffsIfLoss });
     }
     if (Math.abs(Math.round((s.titleIfWin - s.titleIfLoss) * 10) / 10) >= 0.5) {
-      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Title", ifWin: s.titleIfWin, ifLoss: s.titleIfLoss });
+      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Champion", ifWin: s.titleIfWin, ifLoss: s.titleIfLoss });
     }
   }
 }

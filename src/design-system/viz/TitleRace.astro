@@ -60,10 +60,10 @@ const data = JSON.stringify({
   named, colours: named.map((a) => colour[a]), yMax,
   series: Object.fromEntries(named.map((a) => [a, history.map((d) => Math.round(d.title[a] * 10))])),
 });
-const label = `Title chances by day, ${season.label}. ${named.map((a) => `${name(a)} ${oddsPct(last.title[a])}`).join(", ")} on the last day.`;
+const label = `Championship chances by day, ${season.label}. ${named.map((a) => `${name(a)} ${oddsPct(last.title[a])}`).join(", ")} on the last day.`;
 ---
 
-<Panel title="Title race" meta="Regular-season odds">
+<Panel title="Championship race" meta="Regular-season odds">
   <Stack gap="3">
     <Legend
       items={named.map((a) => ({

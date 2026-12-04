@@ -25,6 +25,8 @@ export type ChartPlayer = {
 export type TimelinePlayer = ChartPlayer & {
   /** His rating, per 48 minutes, at each sample; null where he has none or is short of lib/player-total.ts MIN_MINUTES. Same length as `days`. */
   v: (number | null)[];
+  /** Provisional points a game over replacement at samples before MIN_MINUTES where he has played and is available. Same length as `days`, omitted when all null. */
+  provisional?: (number | null)[];
 };
 
 /** The walk's table: with every part of each player by default, or only what the players page draws. */
@@ -59,6 +61,7 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
   const spans: PlayerTimeline["seasons"] = [];
   const values = new Map<Athlete, (number | null)[]>();
   const totals = new Map<Athlete, (number | null)[]>();
+  const provisionals = new Map<Athlete, (number | null)[]>();
   const stints = new Map<Athlete, [number, Abbr][]>();
   const outs = new Map<Athlete, number[]>();
   const book = ledger();
@@ -75,6 +78,10 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
       series[i] = book.rated(a) ? hundredth(r) : null;
       const g = total.get(a) ?? null;
       (totals.get(a) ?? totals.set(a, []).get(a)!)[i] = g === null ? null : hundredth(g);
+      if (g === null && !book.rated(a)) {
+        const pre = book.provisional(a, r, lastRepl);
+        if (pre !== null) (provisionals.get(a) ?? provisionals.set(a, []).get(a)!)[i] = hundredth(pre);
+      }
       if (g !== null && book.out(a)) (outs.get(a) ?? outs.set(a, []).get(a)!).push(i);
       const t = book.team(a);
       const own = stints.get(a) ?? stints.set(a, []).get(a)!;
@@ -110,11 +117,13 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
     latest: { repl: lastRepl, loads },
     players: [...values].map(([id, series]) => {
       const injured = outs.get(id);
+      const pre = provisionals.get(id);
       return {
         id,
         name: nameOf(id) ?? `Player ${id}`,
         v: Array.from({ length: days.length }, (_, i) => series[i] ?? null),
         total: Array.from({ length: days.length }, (_, i) => totals.get(id)?.[i] ?? null),
+        ...(pre ? { provisional: Array.from({ length: days.length }, (_, i) => pre[i] ?? null) } : {}),
         stints: stints.get(id) ?? [],
         ...(injured?.length ? { out: injured } : {}),
       };

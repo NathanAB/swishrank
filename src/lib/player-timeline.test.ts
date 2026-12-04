@@ -48,6 +48,9 @@ test("a finished season is read the day before its first game, weekly, and on it
 test("a player is ranked once his career minutes reach 500, counted across seasons", () => {
   assert.deepEqual(rated(1), [false, true, true, true, true, true], "500 minutes after A's second game");
   assert.deepEqual(rated(3), [false, false, false, false, true, true], "400 minutes in his first season, 500 after his first game in the next");
+  assert.equal(player(3)?.provisional?.[0], null, "no provisional rating before playing a minute");
+  assert.equal(typeof player(3)?.provisional?.[1], "number", "provisional rating once he has played, before 500 minutes");
+  assert.equal(player(3)?.provisional?.[4], null, "provisional clears once ranked at 500 minutes");
 });
 
 test("a player's stint opens at his first sample and wherever his team changes, the next season's from opening night", () => {

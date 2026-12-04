@@ -44,7 +44,7 @@ const figures: StatItem[] = [
   pick
     ? { label: "No. 1 draft pick", value: oddsPct(o.firstPick), sub: `Top-4 pick ${oddsPct(o.top4Pick)}` }
     : {
-        label: "Win the title",
+        label: "Win the championship",
         value: oddsPct(o.title),
         ...(titleMove ? { sub: titleMove.text, subTone: toTone(titleMove.sign) } : {}),
       },
@@ -63,7 +63,7 @@ const rounds = pick
       { label: "2nd round", value: o.round2 },
       { label: "Conf. finals", value: o.confFinals },
       { label: "Finals", value: o.finals },
-      { label: "Title", value: o.title },
+      { label: "Champion", value: o.title },
     ];
 ---
 

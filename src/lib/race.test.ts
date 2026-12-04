@@ -28,9 +28,9 @@ test("a week's move compares with seven days before, or with opening night in th
 
 test("the headline names the leader and the week's biggest moves, or how a champion's chances ran", () => {
   const h = Array.from({ length: 9 }, (_, i) => day(`2026-10-${String(20 + i).padStart(2, "0")}`, { A: 10 + 2 * i, B: 30 - 2 * i }));
-  assert.equal(raceLead(h, (a) => names[a], "2026–27", null), "The Aces have the best chance to win the title, at 26%. This week the Aces rose the most, from 12% to 26%, and the Bears fell the most, from 28% to 14%.");
+  assert.equal(raceLead(h, (a) => names[a], "2026–27", null), "The Aces have the best chance to win the championship, at 26%. This week the Aces rose the most, from 12% to 26%, and the Bears fell the most, from 28% to 14%.");
   const done = raceLead(h, (a) => names[a], "2025–26", "A");
-  assert.match(done, /^The Aces won the 2025–26 title\. They started the season with a 10% chance and peaked at 26% in late October\./);
+  assert.match(done, /^The Aces won the 2025–26 championship\. They started the season with a 10% chance and peaked at 26% in late October\./);
 });
 
 test("stakeCallout names the team and win/loss odds in plain English, and stays silent on tiny shifts", () => {
@@ -56,7 +56,7 @@ test("stakeCallout names the team and win/loss odds in plain English, and stays 
       "Celtics",
       "Knicks",
     ),
-    "Celtics title odds: 18% with win · 11% with loss",
+    "Celtics championship odds: 18% with win · 11% with loss",
   );
   assert.equal(
     stakeCallout(

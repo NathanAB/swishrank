@@ -21,8 +21,8 @@ export function stakeCallout(
   const best = [
     { team: awayShort, kind: "playoffs" as const, win: stake.away.playoffsIfWin, loss: stake.away.playoffsIfLoss, floor: 10 },
     { team: homeShort, kind: "playoffs" as const, win: stake.home.playoffsIfWin, loss: stake.home.playoffsIfLoss, floor: 10 },
-    { team: awayShort, kind: "title" as const, win: stake.away.titleIfWin, loss: stake.away.titleIfLoss, floor: 5 },
-    { team: homeShort, kind: "title" as const, win: stake.home.titleIfWin, loss: stake.home.titleIfLoss, floor: 5 },
+    { team: awayShort, kind: "championship" as const, win: stake.away.titleIfWin, loss: stake.away.titleIfLoss, floor: 5 },
+    { team: homeShort, kind: "championship" as const, win: stake.home.titleIfWin, loss: stake.home.titleIfLoss, floor: 5 },
   ]
     .map((x) => ({ ...x, diff: Math.abs(x.win - x.loss) }))
     .filter((x) => x.diff >= x.floor)
@@ -92,10 +92,10 @@ export function raceLead(history: readonly OddsDay[], name: (a: Abbr) => string,
     const max = Math.max(...ts);
     const top = abbrs.map((a) => ({ a, days: history.filter((d) => abbrs.every((b) => d.title[b] <= d.title[a])).length })).sort((x, y) => y.days - x.days)[0];
     const fav = top.a === champ ? `They were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.` : `The ${name(top.a)} were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.`;
-    return `The ${name(champ)} won the ${label} title. They started the season with a ${oddsPct(ts[0])} chance and peaked at ${oddsPct(max)} in ${monthPart(history[ts.indexOf(max)].day)}. ${fav}`;
+    return `The ${name(champ)} won the ${label} championship. They started the season with a ${oddsPct(ts[0])} chance and peaked at ${oddsPct(max)} in ${monthPart(history[ts.indexOf(max)].day)}. ${fav}`;
   }
   const lead = [...abbrs].sort((a, b) => last.title[b] - last.title[a])[0];
-  const head = `The ${name(lead)} have the best chance to win the title, at ${oddsPct(last.title[lead])}.`;
+  const head = `The ${name(lead)} have the best chance to win the championship, at ${oddsPct(last.title[lead])}.`;
   if (history.length < 2) return head;
   const { day, since } = weekBefore(history);
   const moves = abbrs.map((a) => ({ a, d: Math.round(last.title[a]) - Math.round(day.title[a]) })).sort((x, y) => y.d - x.d);

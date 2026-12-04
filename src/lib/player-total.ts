@@ -43,6 +43,8 @@ export type Ledger = {
   team(athlete: Athlete): Abbr | undefined;
   /** He has MIN_MINUTES career minutes. */
   rated(athlete: Athlete): boolean;
+  /** He has played at least one minute in the box scores fed so far. */
+  played(athlete: Athlete): boolean;
   /** He has missed at least AVAILABLE.out consecutive team games this season, and fewer than AVAILABLE.drop. */
   out(athlete: Athlete): boolean;
   /** His average minutes a game over his most recent LOAD_GAMES games. */
@@ -53,6 +55,8 @@ export type Ledger = {
    * players among `rates`.
    */
   totals(rates: ReadonlyMap<Athlete, number>): Map<Athlete, number | null>;
+  /** Provisional points a game over replacement for a player with >0 career minutes who is available, given `repl`. */
+  provisional(athlete: Athlete, rate: number, repl: number): number | null;
 };
 
 /** An empty ledger. */
@@ -69,6 +73,7 @@ export function ledger(): Ledger {
   };
 
   const rated = (a: Athlete) => (minutes.get(a) ?? 0) >= MIN_MINUTES;
+  const played = (a: Athlete) => (minutes.get(a) ?? 0) > 0;
   const missed = (a: Athlete) => {
     const days = teamDays.get(teams.get(a) ?? "") ?? [];
     if (!days.length) return 0;
@@ -105,12 +110,16 @@ export function ledger(): Ledger {
     join: (a, team) => void teams.set(a, team),
     team: (a) => teams.get(a),
     rated,
+    played,
     out,
     load,
     totals(rates) {
       const pool = [...rates].filter(([a]) => rated(a));
       const repl = replacement(pool.map(([, r]) => r));
       return new Map(pool.map(([a, r]) => [a, available(a) ? ((r - repl) * load(a)) / 48 : null]));
+    },
+    provisional(a, rate, repl) {
+      return played(a) && available(a) ? ((rate - repl) * load(a)) / 48 : null;
     },
   };
 }

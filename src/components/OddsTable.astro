@@ -37,7 +37,7 @@ const rows = order.map((abbr: Abbr) => {
     { share: lottery, tone: "lottery" as const },
   ];
   const summary: [string, string, "title" | "top6" | "playin" | "lottery"][] = [
-    ["Win title", oddsPct(o.title), "title"],
+    ["Champion", oddsPct(o.title), "title"],
     ["Top 6", oddsPct(o.top6), "top6"],
     ["Play-in (7–10)", oddsPct(o.playIn), "playin"],
     ["Out", oddsPct(lottery), "lottery"],

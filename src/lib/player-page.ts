@@ -7,6 +7,7 @@ import { figure, signed } from "./format.ts";
 import { firstFull, ranking } from "./player-chart.ts";
 import { KEEP_TOP, type PlayerTimeline, type TimelinePlayer } from "./player-timeline.ts";
 import type { Athlete, BoxLine, BoxRatings, SeasonBox } from "./players.ts";
+import type { GameRef } from "./routes.ts";
 import { SITE } from "./site.ts";
 
 const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
@@ -42,6 +43,7 @@ export type Parts = { base: number; box: number; onCourt: number; games: number;
 /** One game of the season under way, dated by its Eastern day, with his rating after it and how far that day moved it. */
 export type GameRow = {
   day: string;
+  game: GameRef;
   team: Abbr;
   opp: Abbr;
   home: boolean;
@@ -61,6 +63,8 @@ export type PlayerView = {
   name: string;
   /** His current rating and its change since the season's pre-opening sample, as the two show rounded, while he is ranked. */
   now: { value: number; change: number | null } | null;
+  /** Provisional rating for a player who has played this season but is still short of MIN_MINUTES. */
+  provisional: number | null;
   /** His current rating and place among everyone ranked at the latest sample, or why he isn't ranked. */
   rank: { kind: "ranked"; total: number; rank: number; of: number } | { kind: "unranked"; why: Unranked };
   /** His last ranked sample, for a player not currently ranked. */
@@ -113,14 +117,17 @@ export const pageIds = (w: Pick<PlayerWorld, "full" | "box">): Athlete[] => {
   return w.full.players.filter((p) => played.has(p.id) || p.v.some((v) => v !== null)).map((p) => p.id);
 };
 
-/** His ranked samples, each with his place when the players page's table ranks him in its top KEEP_TOP that day. */
+const shownTotal = (p: TimelinePlayer, i: number): number | null => p.total[i] ?? p.provisional?.[i] ?? null;
+
+/** His samples (ranked and provisional), each with his place when the players page's table ranks him in its top KEEP_TOP that day. */
 export function seriesOf(p: TimelinePlayer, full: PlayerTimeline, kept: PlayerTimeline): Sample[] {
   const ranked = byId(kept).get(p.id);
   const from = firstFull(kept);
-  return p.total.flatMap((t, i): Sample[] => {
+  return full.days.flatMap((day, i): Sample[] => {
+    const t = shownTotal(p, i);
     if (t === null) return [];
-    const place = ranked && i >= from ? ranking(kept, i).indexOf(ranked) + 1 : 0;
-    return [[full.days[i], t, place > 0 && place <= KEEP_TOP ? place : null]];
+    const place = p.total[i] !== null && ranked && i >= from ? ranking(kept, i).indexOf(ranked) + 1 : 0;
+    return [[day, t, place > 0 && place <= KEEP_TOP ? place : null]];
   });
 }
 
@@ -181,10 +188,12 @@ export function gameLog(m: Season, box: SeasonBox | undefined, full: PlayerTimel
       if (!line) continue;
       const day = dayKey(g.t);
       const i = index.get(day);
-      const after = i === undefined ? null : p.total[i];
-      const before = i === undefined || i === 0 ? null : p.total[i - 1];
+      const after = i === undefined ? null : shownTotal(p, i);
+      const before = i === undefined || i === 0 ? null : shownTotal(p, i - 1);
       rows.push({
-        day, team, opp: home ? g.away : g.home, home, neutral: g.neutral, us: home ? g.hs : g.as, them: home ? g.as : g.hs, line, after,
+        day,
+        game: { t: g.t, home: g.home, away: g.away, neutral: g.neutral },
+        team, opp: home ? g.away : g.home, home, neutral: g.neutral, us: home ? g.hs : g.as, them: home ? g.as : g.hs, line, after,
         change: after === null || before === null ? null : Math.round(after) - Math.round(before),
       });
     }
@@ -202,18 +211,22 @@ export function playerView(w: PlayerWorld, id: Athlete): PlayerView {
   const place = standings(w.full).get(id);
   const value = p.v[at];
   const total = p.total[at];
+  const provisional = total === null ? (p.provisional?.[at] ?? null) : null;
+  const shownNow = total ?? provisional;
   const opening = p.total[season.from];
   const log = gameLog(w.model, w.box, w.full, p);
-  const best = series.reduce<Sample | undefined>((b, s) => (b === undefined || s[1] > b[1] ? s : b), undefined);
+  const rankedSeries = p.total.flatMap((t, i): [string, number][] => (t === null ? [] : [[w.full.days[i], t]]));
+  const best = rankedSeries.reduce<[string, number] | undefined>((b, s) => (b === undefined || s[1] > b[1] ? s : b), undefined);
   return {
     id,
     name: p.name,
     now: total === null ? null : { value: total, change: opening === null ? null : Math.round(total) - Math.round(opening) },
+    provisional,
     rank: total !== null && place ? { kind: "ranked", total, rank: place.rank, of: place.of } : { kind: "unranked", why: value !== null ? "lately" : log.length ? "minutes" : "season" },
-    last: total === null && series.length ? { day: series.at(-1)![0], value: series.at(-1)![1] } : null,
+    last: total === null && rankedSeries.length ? { day: rankedSeries.at(-1)![0], value: rankedSeries.at(-1)![1] } : null,
     peak: best ? { day: best[0], value: best[1] } : null,
     worth: worthOf(w.model, id, log.at(-1)?.team),
-    parts: total === null ? null : partsOf(w.ratings, id, total, w.full.days[at], latestScale(w.full, id)),
+    parts: shownNow === null ? null : partsOf(w.ratings, id, shownNow, w.full.days[at], latestScale(w.full, id)),
     series,
     stints: p.stints.map(([i, a]) => [w.full.days[i], a]),
     seasons: w.full.seasons.map((s) => ({ label: s.label, from: w.full.days[s.from], to: w.full.days[s.to] })),

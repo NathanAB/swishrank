@@ -6,13 +6,13 @@ import { gameView } from "./game.ts";
 import { gameTitle, homeHeading, homeTitle, structuredData, teamDescription, teamTitle } from "./meta.ts";
 import { routePath, type Route } from "./routes.ts";
 
-test("a season home's document title names Elo ratings and power rankings for the league, and power rankings alone for one conference", () => {
-  assert.equal(homeTitle({ label: "2026–27" }), "NBA Elo ratings and power rankings 2026–27");
+test("a season home's document title names power rankings for the league or one conference", () => {
+  assert.equal(homeTitle({ label: "2026–27" }), "NBA power rankings 2026–27");
   assert.equal(homeTitle({ label: "2026–27" }, "East"), "2026–27 East power rankings");
 });
 
-test("a season home's heading names NBA Elo ratings for the league, and the conference for one conference", () => {
-  assert.equal(homeHeading({ label: "2026–27" }), "2026–27 NBA Elo ratings");
+test("a season home's heading names NBA power rankings for the league, and the conference for one conference", () => {
+  assert.equal(homeHeading({ label: "2026–27" }), "2026–27 NBA power rankings");
   assert.equal(homeHeading({ label: "2026–27" }, "East"), "2026–27 · Eastern Conference");
 });
 
@@ -22,8 +22,8 @@ test("a team page's description gives the team's rank of every team, a shared ra
   // The Thunder beat the Celtics and the Knicks by the same score at home, so those two are level behind them.
   const model = compute({ season: "2026-27", teams: { OKC: team("Thunder"), BOS: team("Celtics"), NY: team("Knicks") }, games: [final("1", "BOS"), final("2", "NY")] });
   const season = { model, current: true };
-  assert.equal(teamDescription(season, "OKC"), `The Thunder are 1st of 3 at ${rating(model.r.OKC)} with a 2–0 record. Top player ratings, playoff and title odds, strength of schedule, rating chart and next games.`);
-  assert.equal(teamDescription(season, "BOS"), `The Celtics are tied 2nd of 3 at ${rating(model.r.BOS)} with a 0–1 record. Top player ratings, playoff and title odds, strength of schedule, rating chart and next games.`);
+  assert.equal(teamDescription(season, "OKC"), `The Thunder are 1st of 3 at ${rating(model.r.OKC)} with a 2–0 record. Top player ratings, playoff and championship odds, strength of schedule, rating chart and next games.`);
+  assert.equal(teamDescription(season, "BOS"), `The Celtics are tied 2nd of 3 at ${rating(model.r.BOS)} with a 0–1 record. Top player ratings, playoff and championship odds, strength of schedule, rating chart and next games.`);
 });
 
 test("a team page's document title ends in the team's rank of every team, and has none before its first game", () => {
@@ -44,22 +44,22 @@ test("a page's structured data names the site on the current home, and gives a t
   const item = (position: number, name: string, item: string) => ({ "@type": "ListItem", position, name, item });
   const trail = (...itemListElement: object[]) => [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement }];
 
-  assert.deepEqual(structuredData({ kind: "home", season: now }, { label: "2026–27" }, "2026–27 NBA Elo ratings", url), [
+  assert.deepEqual(structuredData({ kind: "home", season: now }, { label: "2026–27" }, "2026–27 NBA power rankings", url), [
     { "@context": "https://schema.org", "@type": "WebSite", name: "SwishRank", url: "https://swishrank.com/" },
   ]);
   assert.deepEqual(structuredData({ kind: "home", season: now, conference: "East" }, { label: "2026–27" }, "East", url), []);
-  assert.deepEqual(structuredData({ kind: "home", season: then }, { label: "2015–16" }, "2015–16 NBA Elo ratings", url), []);
+  assert.deepEqual(structuredData({ kind: "home", season: then }, { label: "2015–16" }, "2015–16 NBA power rankings", url), []);
   assert.deepEqual(structuredData({ kind: "about" }, { label: "2026–27" }, "How the ratings work", url), []);
   assert.deepEqual(structuredData(undefined, { label: "2026–27" }, "Not found", url), []);
 
   assert.deepEqual(
     structuredData({ kind: "team", season: then, abbr: "ATL" }, { label: "2015–16" }, "Atlanta Hawks", url),
-    trail(item(1, "2015–16 NBA Elo ratings", "https://swishrank.com/2015-16/"), item(2, "Atlanta Hawks", "https://swishrank.com/2015-16/teams/atl/")),
+    trail(item(1, "2015–16 NBA power rankings", "https://swishrank.com/2015-16/"), item(2, "Atlanta Hawks", "https://swishrank.com/2015-16/teams/atl/")),
   );
   assert.deepEqual(
     structuredData({ kind: "game", season: now, game: { t: "2026-11-02T00:00Z", home: "CHI", away: "CLE", neutral: false } }, { label: "2026–27" }, "Cavaliers at Bulls", url),
     trail(
-      item(1, "2026–27 NBA Elo ratings", "https://swishrank.com/"),
+      item(1, "2026–27 NBA power rankings", "https://swishrank.com/"),
       item(2, "Games", "https://swishrank.com/games/"),
       item(3, "Cavaliers at Bulls", "https://swishrank.com/games/2026-11-01/cle-at-chi/"),
     ),

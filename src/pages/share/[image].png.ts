@@ -264,7 +264,7 @@ function todayCard(): El {
   const slate = todaySlate();
   const title = slate.day ? `NBA Games · ${shortDay(slate.day)}` : "Today's NBA Games";
   const sub = slate.games.length
-    ? `${slate.games.length} games · Lineup-adjusted Elo${slate.latestReport ? ` · Injury report ${reportClock(slate.latestReport)}` : ""}`
+    ? `${slate.games.length} games · Lineup-adjusted win chances${slate.latestReport ? ` · Injury report ${reportClock(slate.latestReport)}` : ""}`
     : "Daily NBA win chances and injury-report updates";
   const shown = slate.games.slice(0, 4);
   return frame(
@@ -332,8 +332,8 @@ function oddsCard(season: SeasonView): El {
   const top = rows[0];
   const maxVal = Math.max(1, ...rows.map((r) => r.title));
   return frame(
-    `${season.label} NBA Playoff and Title Odds`,
-    top ? `The ${m.data.teams[top.abbr].short} lead the title race at ${oddsPct(top.title)} across 20,000 simulated seasons.` : "20,000 simulated seasons",
+    `${season.label} NBA Playoff and Championship Odds`,
+    top ? `The ${m.data.teams[top.abbr].short} lead the championship race at ${oddsPct(top.title)} across 20,000 simulated seasons.` : "20,000 simulated seasons",
     "swishrank.com/odds",
     h(
       "div",
@@ -495,7 +495,7 @@ function scheduleCard(season: SeasonView): El {
             h("div", { style: { width: 12, height: 12, borderRadius: 99, background: lineColor(m.data.teams[r.abbr]) } }),
             h("div", { style: { display: "flex", fontWeight: 600 } }, `#${r.rank} ${m.data.teams[r.abbr].short}`),
           ),
-          h("div", { style: { display: "flex", color: token("--muted"), fontSize: 22 } }, `${r.remainingDifficulty ? rating(r.remainingDifficulty) : "—"} Elo`),
+          h("div", { style: { display: "flex", color: token("--muted"), fontSize: 22 } }, `${r.remainingDifficulty ? rating(r.remainingDifficulty) : "—"}`),
         ),
       ),
     );
@@ -522,7 +522,7 @@ function gameCard(season: SeasonView, game: Game): El {
   const title = `${awayTeam.short} ${game.neutral ? "vs" : "at"} ${homeTeam.short}`;
   const sub = view.played
     ? `Final score · ${when} · Pre-game odds ${pct(view.away.chance)} / ${pct(view.home.chance)}`
-    : `${when} · Lineup-adjusted Elo prediction`;
+    : `${when} · Lineup-adjusted prediction`;
 
   const sideBox = (name: string, meta: string, big: string, color: string, alignRight = false): El =>
     h(
@@ -558,14 +558,14 @@ function gameCard(season: SeasonView, game: Game): El {
         { style: { display: "flex", gap: 24 } },
         sideBox(
           awayTeam.name,
-          `#${m.rank[game.away]} · ${awayRec} · ${rating(m.r[game.away])} Elo`,
+          `#${m.rank[game.away]} · ${awayRec} · ${rating(m.r[game.away])}`,
           view.away.line ? String(view.away.line.score) : pct(view.away.chance),
           awayColor,
           false,
         ),
         sideBox(
           homeTeam.name,
-          `#${m.rank[game.home]} · ${homeRec} · ${rating(m.r[game.home])} Elo`,
+          `#${m.rank[game.home]} · ${homeRec} · ${rating(m.r[game.home])}`,
           view.home.line ? String(view.home.line.score) : pct(view.home.chance),
           homeColor,
           true,
