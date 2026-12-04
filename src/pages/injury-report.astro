@@ -17,7 +17,7 @@ import ProgressBar from "../design-system/viz/ProgressBar.astro";
 import Base from "../layouts/Base.astro";
 import { dayKey } from "../lib/elo.ts";
 import { dayWithYear, int, pct, pctTenth, seasonLabel, shortDay } from "../lib/format.ts";
-import { MIN_QUESTIONABLE, share, type Tally } from "../lib/injury-record.ts";
+import { MIN_QUESTIONABLE, MIN_ROTATION_GAMES, MIN_ROTATION_MPG, share, type Tally } from "../lib/injury-record.ts";
 import { reportClock } from "../lib/matchup.ts";
 import { INJURY_REPORT_TITLE, injuryReportDescription } from "../lib/meta.ts";
 import { playerName } from "../lib/names.ts";
@@ -295,7 +295,7 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
         <p>Through {prevSeason ? seasonLabel(prevSeason.id) : "earlier seasons"}, each game uses the afternoon report published on the hour at least 90 minutes before tip-off (11 AM to 5 PM Eastern). Games tipping before 12:30 PM Eastern are excluded.</p>
         {live && <p>For {current.label} (since {dayWithYear(dayKey(live.from))}), each game uses the latest pre-tipoff report checked every half hour.</p>}
         <p>A player counted as having played if he logged any minutes. Because statuses can change after the afternoon report, a small share of players listed Out (~{played(Out)}) still end up playing.</p>
-        <p>The Pacers list two-way G-League players Questionable because of their contracts rather than injuries, which is why Indiana has far more listings than other teams.</p>
+        <p>Includes NBA rotation players averaging at least {MIN_ROTATION_MPG} minutes per game in that season (minimum {MIN_ROTATION_GAMES} games played once a season is under way), filtering out G-League two-way listings and end-of-bench DNP-CDs.</p>
       </div>
     </Disclosure>
   </Stack>

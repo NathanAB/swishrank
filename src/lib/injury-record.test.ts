@@ -4,7 +4,7 @@ import { injuryRecordOf, listingsOf, MIN_QUESTIONABLE, type Listing } from "./in
 import type { NbaStatus } from "./nba-report.ts";
 import type { BoxLine } from "./players.ts";
 
-const line = (athlete: number): BoxLine => [athlete, 24, 10, 4, 9, 2, 2, 1, 3, 2, 1, 0, 1, 2];
+const line = (athlete: number, min = 24): BoxLine => [athlete, min, 10, 4, 9, 2, 2, 1, 3, 2, 1, 0, 1, 2];
 const game = (id: string, t: string, home: string, away: string, final = true) => ({ id, t, home, away, final });
 
 // Player 1 plays for LAL, player 2 for LAL and then DAL, player 3 for BOS.
@@ -105,4 +105,27 @@ test("each team's Questionable listings are tallied, ignoring other statuses, an
     { team: "ORL", questionable: { listed: 2, played: 1 } },
     { team: "IND", questionable: { listed: 4, played: 1 } },
   ]);
+});
+
+test("listingsOf filters out low-minute G-League two-way and deep-bench players below 15 MPG", () => {
+  const mixed = {
+    id: "2025-26",
+    games: [game("g1", "2026-01-01T01:00Z", "IND", "LAL")],
+    archive: {
+      season: "2025-26",
+      games: {
+        g1: {
+          published: "2025-12-31T17:00",
+          home: { "10": "Questionable" as const, "11": "Questionable" as const, "12": "Questionable" as const },
+          away: null,
+        },
+      },
+    },
+    // Athlete 10 averages 28 MPG (kept), athlete 11 averages 6 MPG (dropped), athlete 12 never logged minutes (dropped).
+    box: { season: "2025-26", games: { g1: { IND: [line(10, 28), line(11, 6)], LAL: [] } } },
+  };
+  assert.deepEqual(
+    listingsOf(mixed).map((l) => l.athlete),
+    [10],
+  );
 });

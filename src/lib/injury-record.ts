@@ -11,11 +11,38 @@ export type Listing = { season: string; game: string; t: string; team: Abbr; ath
 /** One season's files: its games, its archive of reports and its box scores. */
 export type SeasonListings = { id: string; games: readonly Pick<Game, "id" | "t" | "home" | "away" | "final">[]; archive: NbaArchive; box: SeasonBox };
 
+/** Minimum season minutes per game to count as an NBA rotation player (filters out G-League two-ways and deep-bench DNP-CDs). */
+export const MIN_ROTATION_MPG = 15;
+/** Minimum games played in a season once it has at least 150 final games on file. */
+export const MIN_ROTATION_GAMES = 5;
+
 /**
- * Every player on the report of each final game with a box score, in the order the games tipped off. A side whose
- * report is null lists no one, and the names the report could not match to a player are left out.
+ * Every rotation player on the report of each final game with a box score, in the order the games tipped off. A side
+ * whose report is null lists no one, names the report could not match are left out, and players below MIN_ROTATION_MPG
+ * in that season (mostly G-League two-ways and end-of-bench DNP-CDs) are excluded.
  */
 export function listingsOf({ id, games, archive, box }: SeasonListings): Listing[] {
+  const stats = new Map<Athlete, { min: number; gp: number }>();
+  let finalWithBox = 0;
+  for (const g of games) {
+    const lines = box.games[g.id];
+    if (!g.final || !lines) continue;
+    finalWithBox++;
+    for (const side of Object.values(lines)) {
+      for (const [athlete, min] of side ?? []) {
+        if (min <= 0) continue;
+        const cur = stats.get(athlete);
+        if (cur) { cur.min += min; cur.gp += 1; }
+        else stats.set(athlete, { min, gp: 1 });
+      }
+    }
+  }
+  const minGp = finalWithBox >= 150 ? MIN_ROTATION_GAMES : 1;
+  const isRotation = (athlete: Athlete): boolean => {
+    const s = stats.get(athlete);
+    return s !== undefined && s.gp >= minGp && s.min / s.gp >= MIN_ROTATION_MPG;
+  };
+
   const out: Listing[] = [];
   for (const g of [...games].sort((x, y) => x.t.localeCompare(y.t))) {
     const report = archive.games[g.id], lines = box.games[g.id];
@@ -23,7 +50,9 @@ export function listingsOf({ id, games, archive, box }: SeasonListings): Listing
     for (const [team, side] of [[g.home, report.home], [g.away, report.away]] as const) {
       const played = new Set((lines[team] ?? []).map((l) => l[0]));
       for (const [athlete, status] of Object.entries(side ?? {})) {
-        out.push({ season: id, game: g.id, t: g.t, team, athlete: Number(athlete), status, played: played.has(Number(athlete)) });
+        const aid = Number(athlete);
+        if (!isRotation(aid)) continue;
+        out.push({ season: id, game: g.id, t: g.t, team, athlete: aid, status, played: played.has(aid) });
       }
     }
   }
