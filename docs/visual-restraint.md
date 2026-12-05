@@ -53,4 +53,5 @@ If either pass finds an item to cut, remove it and re-render before showing the 
 
 Prefer the repo's templated card generator (`scripts/social-card.ts`, shared kit in `scripts/social/kit.ts`) over one-off scripts so recurring post formats stay visually consistent and mobile-legible:
 
-- **Games slate (`games`):** `npm run card -- games --title "NBA Cup Quarterfinals · Dec 5" --out ~/Downloads/cup.png` (one `#141418` game card per matchup on `#0d0d10`, game-page proportional split bars using `gameColours()`, and per-game `INJURY / STATUS / IMPACT` rows). Add new recurring post formats as templates under `scripts/social/templates/`.
+- **Games slate (`games`):** `npm run card -- games --title "NBA Cup Quarterfinals · Dec 5" --out ~/Downloads/cup.png` (one `#141418` game card per matchup on `#0d0d10`, game-page proportional split bars using `gameColours()`, and per-game `INJURY / STATUS / IMPACT` rows).
+- **Weekly 1–30 power rankings (`rankings`):** `npm run card -- rankings` (posted Monday mornings `~9:30 AM ET`; unnamed 7-day rank-move triangles left of `#`, diverging rating bars around `1000 AVG` with direct labels, and `7D` rating change — or `--right spark` / `--right playoffs`). Add new recurring post formats as templates under `scripts/social/templates/`.
