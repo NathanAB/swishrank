@@ -60,8 +60,8 @@ const STAGES: readonly (readonly [RegExp, Phase, string, standings?: false])[] =
   [/^NBA (.+?) Games?(?: \d{4})?$/, "regular", "$1"],
 ];
 
-export function stage(note: string | null): Stage {
-  if (note === null) return { phase: "regular", label: null, standings: true };
+export function stage(note: string | null | undefined): Stage {
+  if (note == null) return { phase: "regular", label: null, standings: true };
   for (const [pattern, phase, label, standings] of STAGES) {
     if (pattern.test(note)) return { phase, label: note.replace(pattern, label), standings: phase === "regular" && standings !== false };
   }
@@ -69,9 +69,9 @@ export function stage(note: string | null): Stage {
 }
 
 /** Short NBA Cup stage label ("NBA Cup", "NBA Cup quarterfinal", ...), or null for non-Cup games. */
-export function cupStage(note: string | null): string | null {
+export function cupStage(note: string | null | undefined): string | null {
   const { label } = stage(note);
-  return label !== null && label.startsWith("NBA Cup") ? label : null;
+  return label?.startsWith("NBA Cup") ? label : null;
 }
 
 /** The last day of the regular season, once the play-in or the playoffs has a game, played or scheduled; null before. */

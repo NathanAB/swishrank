@@ -79,7 +79,7 @@ const games = [...view.log].reverse().map((g) => {
     oppShort: teams[g.opp]?.short ?? g.opp,
     teamShort: teams[g.team]?.short ?? g.team,
     gameHref: href({ kind: "game", season, game: g.game }),
-    cup: cupStage(g.game.note),
+    cup: cupStage(g.note),
   };
 });
 

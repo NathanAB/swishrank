@@ -44,6 +44,7 @@ export type Parts = { base: number; box: number; onCourt: number; games: number;
 export type GameRow = {
   day: string;
   game: GameRef;
+  note: string | null;
   team: Abbr;
   opp: Abbr;
   home: boolean;
@@ -193,6 +194,7 @@ export function gameLog(m: Season, box: SeasonBox | undefined, full: PlayerTimel
       rows.push({
         day,
         game: { t: g.t, home: g.home, away: g.away, neutral: g.neutral },
+        note: g.note,
         team, opp: home ? g.away : g.home, home, neutral: g.neutral, us: home ? g.hs : g.as, them: home ? g.as : g.hs, line, after,
         change: after === null || before === null ? null : Math.round(after) - Math.round(before),
       });
