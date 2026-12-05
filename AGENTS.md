@@ -28,6 +28,16 @@ Counteract the default instinct to fill space with extra text and graphics. Ever
 - **Flat canvas, zero decorative chrome:** place charts directly on the canvas surface without outer card borders or nested boxes. Never add glowing halos/aura rings around dots, gradients, drop shadows, status-dot pills, decorative icons/arrows, bordered callout boxes, or accent-colored axis ticks.
 - **Mandatory subtraction pass:** after rendering any graphic or UI view, inspect the actual rendered image and cut every text string and non-data graphic element whose removal loses zero required facts. Re-render before showing the user.
 
+## Proactive skills
+
+Read and apply the matching installed global skill (`~/.agents/skills/<name>/SKILL.md`) before starting work in any of these branches. Repo rules (`src/design-system/` and `docs/visual-restraint.md`) take precedence over generic styles or extra chrome.
+
+- **UI layout, redesign, or polish:** `design-taste-frontend` (plus `minimalist-ui` / `high-end-visual-design` for editorial layout exploration); `image-to-code` when recreating a screenshot or mockup; `imagegen-frontend-web` / `imagegen-frontend-mobile` for design comps.
+- **Website, page, or product copy:** `copy-taste` (and `social` / `unslop` for X and Reddit posts).
+- **Charts, infographics, and brand visuals:** `data-visualization` for statistical charts, `baoyu-infographic` for structured infographics, `brandkit` for identity assets, and `npm run card -- <template>` (`scripts/social-card.ts`) for recurring SwishRank social graphics.
+- **Motion clips and audio:** `cinetic` (or `remotion`) for animated clips and walkthroughs; `earshot` / `real-sound` for sound design or audio checks.
+- **Substantial multi-part or reference-matching runs:** `unlazy` for upfront acceptance gates; `cook` for long autonomous visual iteration loops.
+
 ## Checking a change
 
 A full `npm run build` writes about 15,000 pages and takes over 40 minutes. Don't run it to check a change; the deploy runs it on every push to `main`.

@@ -48,3 +48,9 @@ Before presenting any rendered graphic, share card, infographic, or UI change to
 2. **Chrome pass:** List every border, box, pill, dot, halo, shadow, icon, arrow, and line that does not directly encode data. Delete every one that is not strictly required to read the data.
 
 If either pass finds an item to cut, remove it and re-render before showing the result. Never hand the user a cluttered first draft and wait to be told to clean it up.
+
+## Reusable social templates
+
+Prefer the repo's templated card generator (`scripts/social-card.ts`, shared kit in `scripts/social/kit.ts`) over one-off scripts so recurring post formats stay visually consistent and mobile-legible:
+
+- **Games slate (`games`):** `npm run card -- games --title "NBA Cup Quarterfinals · Dec 5" --out ~/Downloads/cup.png` (one `#141418` game card per matchup on `#0d0d10`, game-page proportional split bars using `gameColours()`, and per-game `INJURY / STATUS / IMPACT` rows). Add new recurring post formats as templates under `scripts/social/templates/`.
