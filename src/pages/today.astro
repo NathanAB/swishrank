@@ -38,23 +38,27 @@ const description = todayDescription(slate.games.length, fullDay, topGameLabel, 
 const statusTone = (s: ActiveStatus): "danger" | "warning" | "positive" =>
   s === "Out" || s === "Doubtful" ? "danger" : s === "Questionable" ? "warning" : "positive";
 
-const cardNote = (g: SlateGame): { text: string; title?: string; accent?: boolean } | null => {
-  const shift = Math.round(g.lineupsEdge);
-  if (Math.abs(shift) >= 15) {
-    const who = shift > 0 ? g.homeShort : g.awayShort;
-    return {
-      text: `Injury edge: ${who} +${Math.abs(shift)} rtg`,
-      title: `Tonight's injuries shift this matchup by +${Math.abs(shift)} rating points for the ${who}`,
-      accent: true,
-    };
-  }
-  const b2b = Math.round(g.b2bEdge);
-  if (b2b !== 0) {
-    const tired = b2b > 0 ? g.awayShort : g.homeShort;
-    return { text: `${tired} · back-to-back`, title: `${tired} playing the second night of a back-to-back` };
-  }
-  return null;
+const shortStatus = (s: ActiveStatus): string =>
+  s === "Questionable" ? "Q" : s === "Doubtful" ? "D" : s === "Probable" ? "P" : "Out";
+
+const shortCup = (cup: string | null): string | null => {
+  if (!cup) return null;
+  if (cup === "NBA Cup quarterfinal") return "Cup QF";
+  if (cup === "NBA Cup semifinal") return "Cup SF";
+  if (cup === "NBA Cup final") return "Cup Final";
+  if (cup === "NBA Cup") return "Cup";
+  return cup;
 };
+
+const b2bNote = (g: SlateGame): { text: string; title: string } | null => {
+  const b2b = Math.round(g.b2bEdge);
+  if (b2b === 0) return null;
+  const tired = b2b > 0 ? g.awayShort : g.homeShort;
+  return { text: `${tired} back-to-back`, title: `${tired} playing the second night of a back-to-back` };
+};
+
+const injurySummary = (list: SlateGame["injuries"]): string =>
+  list.map((i) => `${i.name} (${i.team}, ${i.status}, −${i.winSwingPct.toFixed(1)}%)`).join(" · ");
 
 const shortName = (full: string) => {
   const parts = full.trim().split(/\s+/);
@@ -89,19 +93,17 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
         <Grid as="ul" cols="cards" gap="3">
           {slate.games.map((g) => {
             const cup = cupStage(g.game.note);
-            const note = cardNote(g);
-            const keyInjuries = g.injuries.filter((i) => i.winSwingPct >= 2).slice(0, 2);
+            const cupShort = shortCup(cup);
+            const keyInjuries = g.injuries.filter((i) => i.winSwingPct >= 2);
+            const leadInjury = keyInjuries[0] ?? null;
+            const extraInjuries = keyInjuries.length - 1;
+            const b2b = leadInjury ? null : b2bNote(g);
             return (
               <Tile
                 size="spacious"
                 href={g.gameHref}
                 ariaLabel={`${matchup(g.awayShort, g.homeShort, g.game.neutral)}${cup ? `, ${cup}` : ""}`}
               >
-                {cup && (
-                  <div class="ds-tile-top">
-                    <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>
-                  </div>
-                )}
                 <div class="ds-tile-teams">
                   <span class="ds-tile-team" data-fav={g.fixture.fav === "a" ? "true" : undefined}>
                     <Link href={g.awayHref} variant="subtle">{g.awayShort}</Link>
@@ -115,31 +117,37 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
                 </div>
                 <ChanceBar fixture={g.fixture} teams={season.model.data.teams} />
                 <div class="ds-tile-foot-row ds-num">
-                  <Cluster gap="2" align="baseline">
-                    <span><LocalTime at={g.game.t} /></span>
-                    {note && (
-                      <Text as="span" scale="caption" tone={note.accent ? "accent" : "muted"} weight={note.accent ? "medium" : "regular"} title={note.title}>
-                        {note.text}
-                      </Text>
+                  <span class="ds-tile-foot-meta">
+                    <LocalTime at={g.game.t} />
+                    {cupShort && (
+                      <>
+                        <span class="ds-tile-foot-sep" aria-hidden="true">·</span>
+                        <span title={cup ?? undefined}>{cupShort}</span>
+                      </>
                     )}
-                  </Cluster>
-                  {keyInjuries.length > 0 && (
-                    <Cluster gap="2" align="center">
-                      {keyInjuries.map((inj) => (
-                        <Cluster gap="1" align="center">
-                          <Badge tone={statusTone(inj.status)} variant="subtle" title={inj.status}>
-                            {inj.status === "Questionable" ? "Q" : inj.status === "Doubtful" ? "D" : inj.status === "Probable" ? "P" : "Out"}
-                          </Badge>
-                          {inj.link ? (
-                            <Link href={inj.link} variant="muted">{shortName(inj.name)}</Link>
-                          ) : (
-                            <Text as="span" scale="caption" tone="muted">{shortName(inj.name)}</Text>
-                          )}
-                          <Text as="span" scale="micro" tone="muted">({inj.team})</Text>
-                        </Cluster>
-                      ))}
-                    </Cluster>
-                  )}
+                  </span>
+                  {leadInjury ? (
+                    <span class="ds-tile-foot-note" title={injurySummary(keyInjuries)}>
+                      <span class="ds-tile-foot-team">{leadInjury.team}</span>
+                      <span class="ds-tile-foot-name">
+                        {leadInjury.link ? (
+                          <Link href={leadInjury.link} variant="subtle">{shortName(leadInjury.name)}</Link>
+                        ) : (
+                          shortName(leadInjury.name)
+                        )}
+                      </span>
+                      <Text as="span" scale="caption" tone={statusTone(leadInjury.status)} weight="medium">
+                        {shortStatus(leadInjury.status)}
+                      </Text>
+                      {extraInjuries > 0 && <span class="ds-tile-foot-more">+{extraInjuries}</span>}
+                    </span>
+                  ) : b2b ? (
+                    <span class="ds-tile-foot-note" title={b2b.title}>
+                      <span class="ds-tile-foot-name">
+                        <Text as="span" scale="caption" tone="muted">{b2b.text}</Text>
+                      </span>
+                    </span>
+                  ) : null}
                 </div>
               </Tile>
             );
