@@ -4,6 +4,12 @@ Ratings and game chances for NBA teams, built from game results and what each pl
 
 ## Language
 
+### Teams
+
+**Power rankings / rating**:
+A team's displayed strength number (1000 = league average) and 1–30 rank.
+_Avoid_: Elo (internal model shorthand only — never use the word "Elo" in UI, graphics, metadata, or social copy)
+
 ### Players
 
 **Box rating**:

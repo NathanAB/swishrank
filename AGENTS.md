@@ -99,3 +99,5 @@ Consult these guides before working on related tasks:
 ## Text
 
 Never force text to wrap. Text runs the full width of its container. Don't shorten lines with `max-width` on paragraphs, headings or captions (in `ch`, `em`, `px` or `%`), don't use `text-wrap: balance` or `text-wrap: pretty`, and don't put manual line breaks (`<br>`) inside sentences. This holds for every page, component, chart label and prototype, at every screen size.
+
+Never use the word "Elo" in user-facing copy, UI, metadata, charts, or social graphics — use "rating" / "RTG" or "power rankings" (see `GLOSSARY.md`).
