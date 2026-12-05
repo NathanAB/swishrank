@@ -19,6 +19,15 @@ All UI across the site comes from one closed design system in `src/design-system
 - **Typography floor & roles:** `--type-body` (`18px`) is mandatory for all primary data rows (tables, rosters, pricing/stakes, Top 10, game lists) and nav links; `--type-caption` (`16px`) is for column headers, controls, and secondary metadata; `--type-micro` (`14px`) is strictly for SVG chart ticks, compact badges, and `<kbd>` chips. Never shrink primary rows below `--type-body`.
 - **Gate:** `npm run ds:check` enforces every rule above in ~100ms and runs inside `npm test` (gating every deploy). Every failure names the exact token or component to use instead.
 
+## Visuals, charts & UI restraint
+
+Counteract the default instinct to fill space with extra text and graphics. Every UI addition, share card, chart, banner, and infographic follows subtraction over addition. Read `docs/visual-restraint.md` before creating or editing any chart, infographic, social graphic, share card, or UI layout.
+
+- **One fact, once:** omit subtitles by default; never restate the title, narrate what the plotted line/bars already show, add redundant KPI summary strips, or put two brand marks (`SWISHRANK` + `swishrank.com`) on the same graphic.
+- **Zero filler text:** leave empty space empty. Never invent explanatory captions, eyebrow labels, marketing badges (`100% FREE`, `NO LOGIN`), helper blurbs, or unrequested "how it works" copy.
+- **Flat canvas, zero decorative chrome:** place charts directly on the canvas surface without outer card borders or nested boxes. Never add glowing halos/aura rings around dots, gradients, drop shadows, status-dot pills, decorative icons/arrows, bordered callout boxes, or accent-colored axis ticks.
+- **Mandatory subtraction pass:** after rendering any graphic or UI view, inspect the actual rendered image and cut every text string and non-data graphic element whose removal loses zero required facts. Re-render before showing the user.
+
 ## Checking a change
 
 A full `npm run build` writes about 15,000 pages and takes over 40 minutes. Don't run it to check a change; the deploy runs it on every push to `main`.
