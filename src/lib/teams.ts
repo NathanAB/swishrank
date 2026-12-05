@@ -68,6 +68,12 @@ export function stage(note: string | null): Stage {
   return { phase: "regular", label: note, standings: true };
 }
 
+/** Short NBA Cup stage label ("NBA Cup", "NBA Cup quarterfinal", ...), or null for non-Cup games. */
+export function cupStage(note: string | null): string | null {
+  const { label } = stage(note);
+  return label !== null && label.startsWith("NBA Cup") ? label : null;
+}
+
 /** The last day of the regular season, once the play-in or the playoffs has a game, played or scheduled; null before. */
 export function regularSeasonEnd(model: Season): string | null {
   const postseason = [...model.results.map((r) => r.game), ...model.upcoming].some((g) => stage(g.note).phase !== "regular");

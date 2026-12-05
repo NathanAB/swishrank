@@ -496,6 +496,10 @@
     color: var(--text-muted);
   }
 
+  .ds-page-header[data-align="center"] .ds-page-header-kicker {
+    justify-content: center;
+  }
+
   .ds-page-header-title {
     grid-area: title;
     display: flex;

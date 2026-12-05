@@ -17,6 +17,7 @@ import { rating, record, shortDay } from "../lib/format.ts";
 import { scheduleDescription, scheduleTitle } from "../lib/meta.ts";
 import { href } from "../lib/routes.ts";
 import { currentSeason, scheduleStrength, team } from "../lib/season.ts";
+import { cupStage } from "../lib/teams.ts";
 import { standingsRecord } from "../lib/teams.ts";
 
 const season = currentSeason();
@@ -130,13 +131,14 @@ const description = scheduleDescription(
                         const link = n.game ? href({ kind: "game", season, game: n.game }) : href({ kind: "team", season, abbr: n.opp });
                         const isHard = n.oppRank <= 10;
                         const isEasy = n.oppRank >= m.abbrs.length - 9;
+                        const cup = n.game ? cupStage(n.game.note) : null;
                         return (
                           <Chip
                             size="compact"
                             href={link}
                             tone={isHard ? "negative" : isEasy ? "positive" : "neutral"}
                             b2b={n.b2b}
-                            title={`${shortDay(n.day)} · ${n.neutral ? "Neutral vs " : n.home ? "Home vs " : "At "}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} rating)${n.b2b ? " · Back-to-back" : ""}`}
+                            title={`${shortDay(n.day)} · ${n.neutral ? "Neutral vs " : n.home ? "Home vs " : "At "}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} rating)${cup ? ` · ${cup}` : ""}${n.b2b ? " · Back-to-back" : ""}`}
                           >
                             {prefix}{n.opp}{suffix}
                           </Chip>

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { compute, type Game, type SeasonData } from "./elo.ts";
-import { conferenceOf, nextGames, regularSeasonEnd, runEnds, stage, standings, standingsRecord, weekAgo } from "./teams.ts";
+import { conferenceOf, cupStage, nextGames, regularSeasonEnd, runEnds, stage, standings, standingsRecord, weekAgo } from "./teams.ts";
 
 const dir = new URL("../data/games/", import.meta.url);
 const seasons: SeasonData[] = readdirSync(dir).map((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")));
@@ -43,6 +43,16 @@ test("Cup semifinals are regular-season games in the standings, the Cup final is
   assert.deepEqual(stage("NBA Cup - Semifinals"), { phase: "regular", label: "NBA Cup semifinal", standings: true });
   assert.deepEqual(stage("NBA Cup Championship"), { phase: "regular", label: "NBA Cup final", standings: false });
   assert.deepEqual(stage("East Semifinals - Game 3"), { phase: "playoffs", label: "East semis game 3", standings: false });
+});
+
+test("cupStage returns the Cup label for Cup and In-Season Tournament games and null for everything else", () => {
+  assert.equal(cupStage("NBA Cup - Group Play"), "NBA Cup");
+  assert.equal(cupStage("NBA Cup - Quarterfinals"), "NBA Cup quarterfinal");
+  assert.equal(cupStage("NBA In-Season Tournament - Semifinals"), "NBA Cup semifinal");
+  assert.equal(cupStage("NBA Cup Championship"), "NBA Cup final");
+  assert.equal(cupStage("NBA Mexico City Game"), null);
+  assert.equal(cupStage("East 1st Round - Game 1"), null);
+  assert.equal(cupStage(null), null);
 });
 
 test("a team's next games are its next five from today on, however far ahead", () => {

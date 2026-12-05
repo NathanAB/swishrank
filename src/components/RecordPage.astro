@@ -21,7 +21,7 @@ import { RECORD_TITLE, recordDescription, seasonRecordDescription, seasonRecordT
 import { BAND_WIDTH, recordView, type Summary, type UpsetGame } from "../lib/record.ts";
 import { href, type Route } from "../lib/routes.ts";
 import { allSeasons, allTrackRecord, currentSeason, vegasChances, type SeasonView } from "../lib/season.ts";
-import { stage } from "../lib/teams.ts";
+import { cupStage, stage } from "../lib/teams.ts";
 
 interface Props {
   season?: SeasonView;
@@ -66,7 +66,7 @@ const llDelta = !hasVegas
 
 const upsetMeta = (u: UpsetGame) => {
   const day = dayWithYear(dayKey(u.outcome.result.game.t));
-  const kind = stage(u.outcome.result.game.note).label;
+  const kind = cupStage(u.outcome.result.game.note) ? null : stage(u.outcome.result.game.note).label;
   return kind ? `${day} · ${kind}` : day;
 };
 

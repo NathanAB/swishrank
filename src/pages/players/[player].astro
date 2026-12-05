@@ -24,6 +24,7 @@ import { MIN_MINUTES } from "../../lib/player-total.ts";
 import { gameScore } from "../../lib/players.ts";
 import { href, playerSlug, type Route } from "../../lib/routes.ts";
 import { currentSeason, playerPaths, type PlayerPageProps } from "../../lib/season.ts";
+import { cupStage } from "../../lib/teams.ts";
 import type { ChartIn } from "../../scripts/player.ts";
 
 export function getStaticPaths() {
@@ -78,6 +79,7 @@ const games = [...view.log].reverse().map((g) => {
     oppShort: teams[g.opp]?.short ?? g.opp,
     teamShort: teams[g.team]?.short ?? g.team,
     gameHref: href({ kind: "game", season, game: g.game }),
+    cup: cupStage(g.game.note),
   };
 });
 
@@ -209,9 +211,12 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
                 <td class="ds-num ds-muted">{shortDay(g.day)}</td>
                 {traded && <td class="ds-hide-sm">{g.teamShort}</td>}
                 <td class="ds-strong">
-                  <Link href={g.gameHref} variant="subtle">
-                    {g.where}<span class="ds-hide-sm">{g.oppShort}</span><span class="ds-only-sm">{g.opp}</span>
-                  </Link>
+                  <Cluster gap="2" align="center" nowrap>
+                    <Link href={g.gameHref} variant="subtle">
+                      {g.where}<span class="ds-hide-sm">{g.oppShort}</span><span class="ds-only-sm">{g.opp}</span>
+                    </Link>
+                    {g.cup && <Badge tone="neutral" variant="outline" icon="trophy" compact title={g.cup}>{g.cup}</Badge>}
+                  </Cluster>
                 </td>
                 <td class="ds-num">
                   <Link href={g.gameHref} variant="subtle" tabular>

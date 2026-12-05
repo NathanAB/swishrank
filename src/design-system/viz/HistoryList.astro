@@ -8,7 +8,7 @@ import { pct, rating as shown, record, shortDay, signed, weekdayDay } from "../.
 import { walk, type LedgerRow } from "../../lib/ledger.ts";
 import { href } from "../../lib/routes.ts";
 import { team, type SeasonView } from "../../lib/season.ts";
-import { venueWord, type TeamGame } from "../../lib/teams.ts";
+import { cupStage, venueWord, type TeamGame } from "../../lib/teams.ts";
 
 interface Props {
   /** Season context. */
@@ -29,6 +29,7 @@ const newest = [...rows].reverse();
 <ol class="ds-glist" aria-label={label}>
   {newest.map((r, i) => {
     const g = r.game ? byId.get(r.game.id) : undefined;
+    const cup = g ? cupStage(g.result.game.note) : null;
     const id = `ledger-${i}`;
     const w = walk(season, r);
     const said = g ? `${venueWord(g.venue)} ${team(season, g.them.abbr).short}, ${g.us.won ? "won" : "lost"} ${record(g.us.score, g.them.score)}` : "no game";
@@ -54,7 +55,11 @@ const newest = [...rows].reverse();
                     Upset
                   </Badge>
                 )}
-                {g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>}
+                {cup ? (
+                  <Badge tone="neutral" variant="outline" icon="trophy" compact title={cup}>{cup}</Badge>
+                ) : (
+                  g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>
+                )}
               </>
             ) : (
               <Text as="span" scale="caption" tone="muted">Off day (roster/injury)</Text>

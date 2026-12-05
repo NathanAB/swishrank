@@ -10,7 +10,7 @@ interface Props extends Omit<HTMLAttributes<"span">, "class" | "style"> {
   /** Collapse label text on mobile, keeping icon only (used by upset badges in tight rows). */
   compact?: boolean;
   /** Optional built-in icon. */
-  icon?: "bolt";
+  icon?: "bolt" | "trophy";
 }
 
 const { tone = "neutral", variant = "subtle", compact = false, icon, ...rest } = Astro.props;
@@ -26,6 +26,11 @@ const { tone = "neutral", variant = "subtle", compact = false, icon, ...rest } =
   {icon === "bolt" && (
     <svg viewBox="0 0 10 12" aria-hidden="true">
       <path d="M5.8 0.5L1 6.8h3.4L3.6 11.5 9 5.2H5.6L5.8 0.5Z" fill="currentColor" />
+    </svg>
+  )}
+  {icon === "trophy" && (
+    <svg viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M3 1.5h6v3a3 3 0 0 1-6 0v-3ZM3 2.5H1.5v1.3A1.7 1.7 0 0 0 3.2 5.5H3.3M9 2.5h1.5v1.3a1.7 1.7 0 0 1-1.7 1.7h-.1M6 7.5v2.3M4 10.5h4" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   )}
   <span class="ds-badge-text"><slot /></span>

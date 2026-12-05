@@ -6,6 +6,7 @@ import LocalTime from "../../../../components/LocalTime.astro";
 import MatchupPreview from "../../../../components/MatchupPreview.astro";
 import PreviousGames from "../../../../components/PreviousGames.astro";
 import GameBreakdown from "../../../../components/history/GameBreakdown.astro";
+import Badge from "../../../../design-system/components/Badge.astro";
 import PageHeader from "../../../../design-system/components/PageHeader.astro";
 import Panel from "../../../../design-system/components/Panel.astro";
 import Heading from "../../../../design-system/primitives/Heading.astro";
@@ -23,6 +24,7 @@ import { playerName } from "../../../../lib/names.ts";
 import type { Route } from "../../../../lib/routes.ts";
 import { gamePaths, nbaReportFor, playerLink, playerRating, seasonInputs, team, type SeasonView } from "../../../../lib/season.ts";
 import { currentOdds } from "../../../../lib/season-odds.ts";
+import { cupStage } from "../../../../lib/teams.ts";
 import { gamePaint } from "../../../../lib/tint.ts";
 
 export function getStaticPaths() {
@@ -40,7 +42,8 @@ const view = gameView(season.model, game);
 const [awayPaint, homePaint] = gamePaint(team(season, game.away), team(season, game.home));
 const paint = { [game.away]: awayPaint, [game.home]: homePaint };
 const title = matchup(team(season, game.away).short, team(season, game.home).short, game.neutral);
-const meta = [view.stage.label, view.series].filter(Boolean).join(" · ");
+const cup = cupStage(game.note);
+const meta = [cup ? null : view.stage.label, view.series].filter(Boolean).join(" · ");
 const preview = !view.played
   ? matchupPreview(season.model, seasonInputs(season.id), nbaReportFor(season.id, game.id), game, {
       nameOf: (id) => playerName(id) ?? `Player ${id}`,
@@ -75,9 +78,12 @@ const description = gameDescription(season, view);
       <Stack gap="4">
         <PageHeader align="center">
           <Heading as="h1" id="h-game" scale="title">{title}</Heading>
-          <Text slot="kicker" scale="body" tone="muted">
-            {longDay(view.day)} · <LocalTime at={game.t} />{meta && ` · ${meta}`}
-          </Text>
+          <Fragment slot="kicker">
+            <Text as="span" scale="body" tone="muted">
+              {longDay(view.day)} · <LocalTime at={game.t} />{meta && ` · ${meta}`}
+            </Text>
+            {cup && <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>}
+          </Fragment>
         </PageHeader>
         <TeamBlocks season={season} view={view} paint={paint} />
       </Stack>

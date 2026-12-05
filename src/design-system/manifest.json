@@ -907,7 +907,7 @@
         {
           "name": "icon",
           "optional": true,
-          "type": "\"bolt\"",
+          "type": "\"bolt\" | \"trophy\"",
           "description": "Optional built-in icon."
         }
       ],
@@ -1569,7 +1569,7 @@
       "name": "ChanceBar",
       "tier": "viz",
       "importPath": "src/design-system/viz/ChanceBar.astro",
-      "description": "Two-team pre-game win probability split bar with team-tinted segments and tabular percentage labels.",
+      "description": "Two-team pre-game win probability split bar with team-tinted fill blocks and tabular percentage labels inside.",
       "props": [
         {
           "name": "fixture",
@@ -1581,7 +1581,7 @@
           "name": "teams",
           "optional": false,
           "type": "Record<Abbr, Team>",
-          "description": "Season teams map for resolving team tint pairs."
+          "description": "Season teams map for resolving team fill/tint pairs."
         }
       ],
       "slots": []

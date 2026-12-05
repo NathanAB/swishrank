@@ -21,6 +21,7 @@ import { todayDescription, todayTitle } from "../lib/meta.ts";
 import { href } from "../lib/routes.ts";
 import { currentSeason } from "../lib/season.ts";
 import { todaySlate } from "../lib/season-odds.ts";
+import { cupStage } from "../lib/teams.ts";
 import type { ActiveStatus, SlateGame } from "../lib/today.ts";
 
 const season = currentSeason();
@@ -87,14 +88,20 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
       ) : (
         <Grid as="ul" cols="cards" gap="3">
           {slate.games.map((g) => {
+            const cup = cupStage(g.game.note);
             const note = cardNote(g);
             const keyInjuries = g.injuries.filter((i) => i.winSwingPct >= 2).slice(0, 2);
             return (
               <Tile
                 size="spacious"
                 href={g.gameHref}
-                ariaLabel={matchup(g.awayShort, g.homeShort, g.game.neutral)}
+                ariaLabel={`${matchup(g.awayShort, g.homeShort, g.game.neutral)}${cup ? `, ${cup}` : ""}`}
               >
+                {cup && (
+                  <div class="ds-tile-top">
+                    <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>
+                  </div>
+                )}
                 <div class="ds-tile-teams">
                   <span class="ds-tile-team" data-fav={g.fixture.fav === "a" ? "true" : undefined}>
                     <Link href={g.awayHref} variant="subtle">{g.awayShort}</Link>

@@ -1,5 +1,6 @@
 ---
 // One upcoming game tile: tip-off time, away at home, and ChanceBar.
+import Badge from "../design-system/components/Badge.astro";
 import Tile from "../design-system/components/Tile.astro";
 import Link from "../design-system/primitives/Link.astro";
 import ChanceBar from "../design-system/viz/ChanceBar.astro";
@@ -8,6 +9,7 @@ import type { Fixture } from "../lib/fixtures.ts";
 import { between, matchup } from "../lib/format.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
+import { cupStage } from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
@@ -18,11 +20,14 @@ const { season, fixture: f } = Astro.props;
 const [away, home] = f.lines;
 const awayShort = team(season, away.abbr).short;
 const homeShort = team(season, home.abbr).short;
+const cup = cupStage(f.game.note);
+const ariaLabel = `${matchup(awayShort, homeShort, f.game.neutral)}${cup ? `, ${cup}` : ""}`;
 ---
 
-<Tile href={href({ kind: "game", season, game: f.game })} ariaLabel={matchup(awayShort, homeShort, f.game.neutral)}>
+<Tile href={href({ kind: "game", season, game: f.game })} ariaLabel={ariaLabel}>
   <div class="ds-tile-top ds-num">
     <span><LocalTime at={f.game.t} /></span>
+    {cup && <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>}
   </div>
   <div class="ds-tile-teams">
     {f.lines.map((l) => (

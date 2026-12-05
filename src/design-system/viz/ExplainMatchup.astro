@@ -99,7 +99,7 @@ const data = {
   import type { Abbr, Team } from "../../lib/elo.ts";
   import { SIDES, told, worked, type Pairing } from "../../lib/explain/matchup.ts";
   import { between, figure, pct } from "../../lib/format.ts";
-  import { pairStyles } from "../../lib/tint.ts";
+  import { gamePaint, pairStyles } from "../../lib/tint.ts";
 
   type Data = { home: number; teams: Record<Abbr, Team>; pairings: Pairing[] };
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -143,14 +143,13 @@ const data = {
       if (teamEls[1]) teamEls[1].dataset.fav = homeFav ? "true" : "false";
       for (const c of chips) c.setAttribute("aria-pressed", String(data.pairings[Number(c.dataset.pairing)] === p));
 
-      all(".ds-chance-nums .num").forEach((n, i) => {
+      const paints = gamePaint(data.teams[p.away], data.teams[p.home]);
+      bar.style.gridTemplateColumns = `minmax(max-content, ${chance.away}fr) minmax(max-content, ${chance.home}fr)`;
+      all(".ds-chance-bar .num").forEach((n, i) => {
         n.textContent = pct(chance[SIDES[i]]);
         n.classList.toggle("fav", (i === 1) === homeFav);
-      });
-      bar.style.gridTemplateColumns = `${chance.away}fr ${chance.home}fr`;
-      all(".ds-chance-bar i").forEach((s, i) => {
-        s.setAttribute("style", tint[i]);
-        s.dataset.team = p[SIDES[i]];
+        n.setAttribute("style", paints[i]);
+        n.dataset.team = p[SIDES[i]];
       });
     }
 

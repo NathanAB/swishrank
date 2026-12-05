@@ -5,7 +5,7 @@ import Text from "../design-system/primitives/Text.astro";
 import { pct, record, shortDay, signed, weekdayDay } from "../lib/format.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
-import { venueWord, type TeamGame } from "../lib/teams.ts";
+import { cupStage, venueWord, type TeamGame } from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
@@ -18,7 +18,9 @@ const { season, games, mirror = false, "aria-label": label } = Astro.props;
 ---
 
 <ol class="ds-glist" data-mirror={mirror ? "true" : undefined} aria-label={label}>
-  {games.map((g) => (
+  {games.map((g) => {
+    const cup = cupStage(g.result.game.note);
+    return (
     <li>
       <a class="ds-grow" data-win={g.us.won ? "true" : undefined} href={href({ kind: "game", season, game: g.result.game })}>
         <span class="ds-grow-date" title={weekdayDay(g.result.day)}>{shortDay(g.result.day)}</span>
@@ -29,7 +31,11 @@ const { season, games, mirror = false, "aria-label": label } = Astro.props;
               Upset
             </Badge>
           )}
-          {g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>}
+          {cup ? (
+            <Badge tone="neutral" variant="outline" icon="trophy" compact title={cup}>{cup}</Badge>
+          ) : (
+            g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>
+          )}
         </span>
         <span class="ds-grow-score ds-num">{g.us.won ? "W" : "L"} {record(g.us.score, g.them.score)}</span>
         <span
@@ -39,5 +45,6 @@ const { season, games, mirror = false, "aria-label": label } = Astro.props;
         >{signed(g.us.change)}</span>
       </a>
     </li>
-  ))}
+    );
+  })}
 </ol>

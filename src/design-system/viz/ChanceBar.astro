@@ -1,28 +1,26 @@
 ---
-// Two-team pre-game win probability split bar with team-tinted segments and tabular percentage labels.
+// Two-team pre-game win probability split bar with team-tinted fill blocks and tabular percentage labels inside.
 import type { Abbr, Team } from "../../lib/elo.ts";
 import type { Fixture } from "../../lib/fixtures.ts";
 import { pct } from "../../lib/format.ts";
-import { pairStyles } from "../../lib/tint.ts";
+import { gamePaint } from "../../lib/tint.ts";
 
 interface Props {
   /** Priced fixture with away/home lines and favorite side. */
   fixture: Fixture;
-  /** Season teams map for resolving team tint pairs. */
+  /** Season teams map for resolving team fill/tint pairs. */
   teams: Record<Abbr, Team>;
 }
 
 const { fixture: f, teams } = Astro.props;
 const [away, home] = f.lines;
-const [awayTint, homeTint] = pairStyles(teams[away.abbr], teams[home.abbr]);
-const tints = [awayTint, homeTint];
+const paints = gamePaint(teams[away.abbr], teams[home.abbr]);
 ---
 
-<div class="ds-chance">
-  <div class="ds-chance-bar" style={`grid-template-columns: ${away.chance}fr ${home.chance}fr`} aria-hidden="true">
-    {f.lines.map((l, i) => <i data-team={l.abbr} style={tints[i]} />)}
-  </div>
-  <div class="ds-chance-nums ds-num">
-    {f.lines.map((l) => <span class:list={["num", { fav: f.fav === l.side }]}>{pct(l.chance)}</span>)}
-  </div>
+<div class="ds-chance-bar ds-num" style={`grid-template-columns: minmax(max-content, ${away.chance}fr) minmax(max-content, ${home.chance}fr)`}>
+  {f.lines.map((l, i) => (
+    <span class:list={["num", { fav: f.fav === l.side }]} data-team={l.abbr} style={paints[i]}>
+      {pct(l.chance)}
+    </span>
+  ))}
 </div>

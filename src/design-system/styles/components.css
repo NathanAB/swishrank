@@ -911,7 +911,7 @@
   }
 
   .ds-badge svg {
-    width: 10px;
+    width: 11px;
     height: 11px;
     flex: none;
   }
@@ -962,6 +962,10 @@
     background: color-mix(in oklab, var(--status-danger) 10%, var(--bg-surface));
     border-color: color-mix(in oklab, var(--status-danger) 24%, transparent);
     color: var(--status-danger);
+  }
+
+  .ds-badge[data-variant="subtle"]:has(svg)::before {
+    display: none;
   }
 
   .ds-badge[data-variant="subtle"][data-tone="accent"] {
@@ -1824,7 +1828,7 @@
 
   .ds-tile-top {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
     min-height: 20px;

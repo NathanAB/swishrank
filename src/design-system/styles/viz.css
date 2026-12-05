@@ -50,36 +50,36 @@
   }
 
   /* === ChanceBar (Two-Team Win Probability Bar) === */
-  .ds-chance {
-    display: grid;
-    gap: var(--space-1);
-    margin-top: var(--space-2);
-  }
-
   .ds-chance-bar {
     display: grid;
     gap: 2px;
-    height: 6px;
+    margin-top: var(--space-2);
   }
 
-  .ds-chance-bar i {
-    display: block;
-    height: 100%;
-    background: var(--tint, var(--viz-bar-muted));
-  }
-
-  .ds-chance-bar i:first-child { border-radius: var(--radius-xs) 0 0 var(--radius-xs); }
-  .ds-chance-bar i:last-child { border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
-
-  .ds-chance-nums {
+  .ds-chance-bar > span {
     display: flex;
-    justify-content: space-between;
-    font-size: var(--type-caption);
-    line-height: var(--type-caption-lh);
-    color: var(--text-muted);
+    align-items: center;
+    height: 26px;
+    padding: 0 var(--space-2);
+    background: var(--fill, var(--bg-elevated));
+    border-top: 2px solid var(--tint, var(--viz-bar-muted));
+    font-size: var(--type-micro);
+    line-height: 1;
+    color: var(--text-secondary);
+    white-space: nowrap;
   }
 
-  .ds-chance-nums .fav {
+  .ds-chance-bar > span:first-child {
+    justify-content: flex-start;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  }
+
+  .ds-chance-bar > span:last-child {
+    justify-content: flex-end;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+
+  .ds-chance-bar > span.fav {
     color: var(--text-primary);
     font-weight: 600;
   }

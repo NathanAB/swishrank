@@ -8,6 +8,7 @@ import { upset, type Outcome } from "../lib/facts.ts";
 import { between, matchup, pct, signed } from "../lib/format.ts";
 import { href } from "../lib/routes.ts";
 import { team, type SeasonView } from "../lib/season.ts";
+import { cupStage } from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
@@ -18,10 +19,16 @@ interface Props {
 
 const { season, outcome: o, meta } = Astro.props;
 const isUpset = upset(o);
-const ariaLabel = `${matchup(team(season, o.away.abbr).short, team(season, o.home.abbr).short, o.result.game.neutral)}, ${o.away.score}–${o.home.score}${meta ? `, ${meta}` : ""}`;
+const cup = cupStage(o.result.game.note);
+const ariaLabel = `${matchup(team(season, o.away.abbr).short, team(season, o.home.abbr).short, o.result.game.neutral)}, ${o.away.score}–${o.home.score}${cup ? `, ${cup}` : ""}${meta ? `, ${meta}` : ""}`;
 ---
 
 <Tile href={href({ kind: "game", season, game: o.result.game })} ariaLabel={ariaLabel} upset={isUpset}>
+  {cup && (
+    <div class="ds-tile-top">
+      <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>
+    </div>
+  )}
   <div class="ds-result-grid">
     {[o.away, o.home].map((l) => (
       <div class="ds-result-row" data-win={l.won ? "true" : undefined}>
