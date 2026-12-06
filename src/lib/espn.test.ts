@@ -42,7 +42,8 @@ test("a re-fetch reads the 2023-24 Cup semifinals, played in Las Vegas, as neutr
 });
 
 const gamesDir = new URL("../data/games/", import.meta.url);
-const storedGames = readdirSync(gamesDir).flatMap((f) => (JSON.parse(readFileSync(new URL(f, gamesDir), "utf8")) as SeasonData).games);
+const storedSeasons = readdirSync(gamesDir).map((f) => JSON.parse(readFileSync(new URL(f, gamesDir), "utf8")) as SeasonData);
+const storedGames = storedSeasons.flatMap((s) => s.games);
 
 test("no stored game tips off between 2 and 10 in the morning US Eastern, when no NBA game does", () => {
   const hour = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" });
@@ -50,10 +51,16 @@ test("no stored game tips off between 2 and 10 in the morning US Eastern, when n
   assert.deepEqual(storedGames.filter((g) => early(g.t)).map((g) => g.id), []);
 });
 
-test("every stored Cup semifinal and final is neutral, as each was played in Las Vegas", () => {
-  const lasVegas = storedGames.filter((g) => /^NBA (Cup|In-Season Tournament)( - Semifinals| Championship)$/.test(g.note ?? ""));
-  assert.equal(lasVegas.length, 9);
-  assert.deepEqual(lasVegas.filter((g) => !g.neutral).map((g) => g.id), []);
+test("every stored Las Vegas Cup semifinal (2023-26) and every Cup final is neutral", () => {
+  // Starting in 2026-27, NBA Cup semifinals moved to higher-seeded home arenas while the final stayed neutral.
+  const neutralCup = storedSeasons.flatMap((s) =>
+    s.games.filter((g) =>
+      /^NBA (Cup|In-Season Tournament) Championship$/.test(g.note ?? "") ||
+      (s.season < "2026-27" && /^NBA (Cup|In-Season Tournament) - Semifinals$/.test(g.note ?? "")),
+    ),
+  );
+  assert.ok(neutralCup.length >= 9, `expected at least 9 neutral Cup games, got ${neutralCup.length}`);
+  assert.deepEqual(neutralCup.filter((g) => !g.neutral).map((g) => g.id), []);
 });
 
 test("older seasons' playoff notes read as the same rounds as today's", () => {

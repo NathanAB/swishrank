@@ -47,7 +47,7 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/tests" HEAD
           ln -s "$PWD/node_modules" "$RUNNER_TEMP/tests/node_modules"
-          (cd "$RUNNER_TEMP/tests" && npm test > "$RUNNER_TEMP/tests.log" 2>&1; echo $? > "$RUNNER_TEMP/tests.exit") &
+          (set +e; cd "$RUNNER_TEMP/tests" && npm test > "$RUNNER_TEMP/tests.log" 2>&1; echo $? > "$RUNNER_TEMP/tests.exit") &
       # A failed fetch never holds back the deploy, so an outage at ESPN never holds back a change to the site. The
       # build reads what is on disk: the scores already committed, or a games file the fetch wrote before it failed
       # later, which the commit step skips. The fetch-failed job below then turns the run red. A skipped fetch skips
