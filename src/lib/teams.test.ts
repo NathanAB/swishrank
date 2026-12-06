@@ -47,9 +47,9 @@ test("Cup semifinals are regular-season games in the standings, the Cup final is
 
 test("cupStage returns the Cup label for Cup and In-Season Tournament games and null for everything else", () => {
   assert.equal(cupStage("NBA Cup - Group Play"), "NBA Cup");
-  assert.equal(cupStage("NBA Cup - Quarterfinals"), "NBA Cup quarterfinal");
-  assert.equal(cupStage("NBA In-Season Tournament - Semifinals"), "NBA Cup semifinal");
-  assert.equal(cupStage("NBA Cup Championship"), "NBA Cup final");
+  assert.equal(cupStage("NBA Cup - Quarterfinals"), "NBA Cup QF");
+  assert.equal(cupStage("NBA In-Season Tournament - Semifinals"), "NBA Cup SF");
+  assert.equal(cupStage("NBA Cup Championship"), "NBA Cup Final");
   assert.equal(cupStage("NBA Mexico City Game"), null);
   assert.equal(cupStage("East 1st Round - Game 1"), null);
   assert.equal(cupStage(null), null);

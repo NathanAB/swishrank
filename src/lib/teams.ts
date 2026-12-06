@@ -68,10 +68,18 @@ export function stage(note: string | null | undefined): Stage {
   return { phase: "regular", label: note, standings: true };
 }
 
-/** Short NBA Cup stage label ("NBA Cup", "NBA Cup quarterfinal", ...), or null for non-Cup games. */
+const CUP_BADGES: Record<string, string> = {
+  "NBA Cup": "NBA Cup",
+  "NBA Cup quarterfinal": "NBA Cup QF",
+  "NBA Cup semifinal": "NBA Cup SF",
+  "NBA Cup final": "NBA Cup Final",
+};
+
+/** Short NBA Cup stage label ("NBA Cup", "NBA Cup QF", "NBA Cup SF", "NBA Cup Final"), or null for non-Cup games. */
 export function cupStage(note: string | null | undefined): string | null {
   const { label } = stage(note);
-  return label?.startsWith("NBA Cup") ? label : null;
+  if (!label?.startsWith("NBA Cup")) return null;
+  return CUP_BADGES[label] ?? label;
 }
 
 /** The last day of the regular season, once the play-in or the playoffs has a game, played or scheduled; null before. */

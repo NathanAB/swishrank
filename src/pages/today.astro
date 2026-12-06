@@ -41,14 +41,8 @@ const statusTone = (s: ActiveStatus): "danger" | "warning" | "positive" =>
 const shortStatus = (s: ActiveStatus): string =>
   s === "Questionable" ? "Q" : s === "Doubtful" ? "D" : s === "Probable" ? "P" : "Out";
 
-const shortCup = (cup: string | null): string | null => {
-  if (!cup) return null;
-  if (cup === "NBA Cup quarterfinal") return "Cup QF";
-  if (cup === "NBA Cup semifinal") return "Cup SF";
-  if (cup === "NBA Cup final") return "Cup Final";
-  if (cup === "NBA Cup") return "Cup";
-  return cup;
-};
+const shortCup = (cup: string | null): string | null =>
+  cup ? cup.replace(/^NBA /, "") : null;
 
 const b2bNote = (g: SlateGame): { text: string; title: string } | null => {
   const b2b = Math.round(g.b2bEdge);

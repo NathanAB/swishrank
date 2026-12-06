@@ -144,7 +144,7 @@ const data = {
       for (const c of chips) c.setAttribute("aria-pressed", String(data.pairings[Number(c.dataset.pairing)] === p));
 
       const paints = gamePaint(data.teams[p.away], data.teams[p.home]);
-      bar.style.gridTemplateColumns = `minmax(max-content, ${chance.away}fr) minmax(max-content, ${chance.home}fr)`;
+      bar.style.gridTemplateColumns = `minmax(max-content, ${(chance.away * 100).toFixed(2)}fr) minmax(max-content, ${(chance.home * 100).toFixed(2)}fr)`;
       all(".ds-chance-bar .num").forEach((n, i) => {
         n.textContent = pct(chance[SIDES[i]]);
         n.classList.toggle("fav", (i === 1) === homeFav);
