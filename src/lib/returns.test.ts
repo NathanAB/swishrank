@@ -371,3 +371,47 @@ test("step 3 skips a player who came off the injury report and sat as a healthy 
   );
   assert.equal(outlook.BOS.length, 1, `healthy post-injury DNP-CD should not add a restore step: ${JSON.stringify(outlook.BOS)}`);
 });
+
+test("healthyTarget weights games with USUAL_DECAY so recent healthy DNP-CDs are not overwritten by stale early minutes", () => {
+  const days = Array.from({ length: 10 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`);
+  const boxByDay: Record<string, Partial<Record<Abbr, BoxLine[]>>> = {};
+  const reports: InjuryArchive["days"] = {};
+  for (let i = 0; i < 10; i++) {
+    // Player 1 played 30m in games 0..5, missed game 6 injured, played 12m in game 7, then sat as healthy DNP-CD in games 8..9.
+    const bos = [boxLine(2, 48), boxLine(3, 48), boxLine(4, 48), boxLine(5, 48), boxLine(6, 48)];
+    if (i <= 5) bos.push(boxLine(1, 30));
+    else if (i === 7) bos.push(boxLine(1, 12));
+    boxByDay[days[i]] = { BOS: bos };
+    const nextDay = `2026-11-${String(i + 2).padStart(2, "0")}`;
+    reports[nextDay] = {
+      fetched: `${nextDay}T15:00Z`,
+      injuries: i === 6 ? [{ athlete: 1, team: "BOS", status: "Out", date: `${nextDay}T14:00Z`, returnDate: "2026-11-08" }] : [],
+    };
+  }
+  const { data, box, archive, fit, fits, model, lastDay } = fixture({
+    days,
+    boxByDay,
+    reports,
+    playerValues: { 1: 1.0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+    shown: { BOS: 1015, NY: 1000 },
+  });
+  // Current EWMA minutes for player 1 across those 10 games is ~13.3m (scaled inside 240m team total).
+  const bosUsual = scaled([
+    { athlete: 1, min: 13.3 }, { athlete: 2, min: 45 }, { athlete: 3, min: 45 }, { athlete: 4, min: 45 }, { athlete: 5, min: 45 }, { athlete: 6, min: 46.7 },
+  ]);
+  const usual: ShownLineups = { opening: { BOS: bosUsual, NY: [] }, after: new Map([[lastDay, { BOS: bosUsual, NY: [] }]]) };
+  const away: LongAbsences = new Map([[lastDay, new Map()]]);
+
+  const outlook = returnsOutlook(
+    { model, fits, usual, away, context: absenceContext(data, box, archive), minutes: () => 27, end: "2027-04-12" },
+    lastDay,
+  );
+  const step = outlook.BOS.find((s) => s.day === "2026-11-11");
+  assert.ok(step, "expected a small next-day step removing the single game-6 injury zero");
+  const scale = ELO_PER_SIGMA / PARAMS.sigma;
+  // Under EWMA 0.85, healthy rate is ~15.1m (removing game 6's ~0.614 weight), whereas flat-10 would jump to 21.3m.
+  const flatRating = START + fit.v.get(1)! * (21.3 / 48) * scale;
+  const ewmaRating = START + fit.v.get(1)! * (15.1 / 48) * scale;
+  assert.ok(Math.abs(step.rating - ewmaRating) < 2.0, `got ${step.rating}, expected near EWMA ${ewmaRating}`);
+  assert.ok(step.rating < flatRating - 8.0, `EWMA (${step.rating}) should stay well below stale flat-10 (${flatRating})`);
+});

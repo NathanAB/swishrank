@@ -179,7 +179,7 @@ export function buildTodaySlate(
             status: p.status as ActiveStatus,
             plays: p.plays,
             value: p.value,
-            usualMinutes: Math.round(p.usual * 240),
+            usualMinutes: Math.round(p.usual),
             eloSwing,
             winSwingPct,
             winIfIn,

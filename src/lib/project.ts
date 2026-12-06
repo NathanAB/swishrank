@@ -156,10 +156,11 @@ export function seriesChance(rHi: number, rLo: number, home: number): number {
 type Tables = { wins: Int32Array; games: Int32Array; h2h: Int32Array; confW: Int32Array; confG: Int32Array; divW: Int32Array; divG: Int32Array };
 
 /**
- * Seeds one conference's teams by win share, ties broken as the league breaks them, in order: a division leader
- * over a team that is not, head-to-head record among the tied teams, division record when they share a division,
- * conference record, then a draw. The league's later steps (records against playoff teams, point differential) are
- * left to the draw, and a division's leader is its best record with the same steps.
+ * Seeds one conference's teams by win share, ties broken as the league breaks them: in a two-team tie, head-to-head
+ * before division leader (when they are in different divisions); in a three-or-more-team tie, division leader before
+ * head-to-head among the tied teams; then division record when they share a division, conference record, and a draw.
+ * The league's later steps (records against playoff teams, point differential) are left to the draw, and a division's
+ * leader is its best record with the same steps.
  */
 function seedConference(teams: number[], t: Tables, n: number, u: () => number, leaders: ReadonlySet<number>, division: readonly number[]): number[] {
   const pct = (i: number) => (t.games[i] ? t.wins[i] / t.games[i] : 0.5);
@@ -184,8 +185,9 @@ function seedConference(teams: number[], t: Tables, n: number, u: () => number, 
     };
     const sameDivision = tied.every((i) => division[i] === division[tied[0]]);
     const keys: ((i: number) => number)[] = [];
-    if (!sameDivision) keys.push((i) => (leaders.has(i) ? 1 : 0));
+    if (!sameDivision && tied.length > 2) keys.push((i) => (leaders.has(i) ? 1 : 0));
     keys.push(h2h);
+    if (!sameDivision && tied.length === 2) keys.push((i) => (leaders.has(i) ? 1 : 0));
     if (sameDivision) keys.push((i) => ratio(t.divW[i], t.divG[i]));
     keys.push((i) => ratio(t.confW[i], t.confG[i]));
     for (const key of keys) {

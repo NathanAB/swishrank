@@ -58,15 +58,34 @@ test("a report's title, teams and entries come out of either layout", () => {
   assert.equal(parseReportText("no title here", teams).published, null);
 });
 
-test("names match by full name, then by last name, ignoring accents, suffixes and punctuation", () => {
-  const match = nameMatcher([[1, "Zion Williamson"], [2, "Zach Norvell Jr."], [3, "Nikola Jokić"], [4, "Jalen Williams"], [5, "Jaylin Williams"], [6, "Herbert Jones"]]);
+test("names match by full name, first-initial or nickname alias with last name, ignoring accents, suffixes and punctuation", () => {
+  const match = nameMatcher([
+    [1, "Zion Williamson"],
+    [2, "Zach Norvell Jr."],
+    [3, "Nikola Jokić"],
+    [4, "Jalen Williams"],
+    [5, "Jaylin Williams"],
+    [6, "Herbert Jones"],
+    [7, "Baba Miller"],
+    [8, "Saben Lee"],
+    [9, "Bones Hyland"],
+    [10, "Bub Carrington"],
+    [11, "Bam Adebayo"],
+    [12, "Shake Milton"],
+  ]);
   assert.equal(match("Williamson, Zion"), 1);
   assert.equal(match("Norvell Jr., Zach"), 2);
   assert.equal(match("Jokic, Nikola"), 3);
   assert.equal(match("Williams, Jalen"), 4);
   assert.equal(match("Williams, Jaylin"), 5);
   assert.equal(match("Williams, J."), null, "two Williamses with a J are not guessed between");
-  assert.equal(match("Jones, Herb"), 6, "a last name only one player has is enough");
+  assert.equal(match("Jones, Herb"), 6, "shortened first name sharing initial and last name matches");
+  assert.equal(match("Miller, Jordan"), null, "0-game injured Jordan Miller must not hijack teammate Baba Miller");
+  assert.equal(match("Lee, Damion"), null, "0-game injured Damion Lee must not hijack teammate Saben Lee");
+  assert.equal(match("Hyland, Nah'Shon"), 9, "known legal-name to nickname alias matches");
+  assert.equal(match("Carrington, Carlton"), 10, "known legal-name to nickname alias matches");
+  assert.equal(match("Adebayo, Edrice"), 11, "known legal-name to nickname alias matches");
+  assert.equal(match("Milton, Malik"), 12, "known legal-name to nickname alias matches");
   assert.equal(match("Nobody, Some"), null);
   assert.equal(normName("D'Angelo Russell"), "dangelo russell");
 });
