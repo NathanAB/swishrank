@@ -2,7 +2,7 @@
 // Mirrors compute() in elo.ts day by day, with each player's on-court part held where his last game left it until the
 // day's last step, the on-court update, brings it up to the day (fitSeasonSteps).
 import { cached } from "./dev-cache.ts";
-import { ELO_PER_SIGMA, PARAMS, START, addDays, counted, dayKey, expected, fitSeasonSteps, gapValue, playerPart, restValue, seasonRule, shownChange, shownLineups, type Abbr, type Fit } from "./elo.ts";
+import { ELO_PER_SIGMA, PARAMS, START, addDays, counted, dayKey, expected, fitSeasonSteps, fitSeasonStepsAll, gapValue, playerPart, restValue, seasonRule, shownChange, shownLineups, type Abbr, type Fit, type FitSteps } from "./elo.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -110,16 +110,90 @@ export function apportion<K extends string>(raw: Record<K, number>, total: numbe
 }
 
 const ledgers = new Map<string, LedgerRow[]>();
+const ledgerByGame = new WeakMap<LedgerRow[], Map<string, LedgerRow>>();
+
+/** O(1) lookup of a team's ledger row for a given game id. */
+export function ledgerGameRow(season: SeasonView, abbr: Abbr, gameId: string): LedgerRow | undefined {
+  const rows = ledger(season, abbr);
+  let byId = ledgerByGame.get(rows);
+  if (!byId) {
+    byId = new Map();
+    for (const r of rows) if (r.game) byId.set(r.game.id, r);
+    ledgerByGame.set(rows, byId);
+  }
+  return byId.get(gameId);
+}
+
+/**
+ * Computes every team's rows for a season in one shared solver pass (9x fewer CG solves than calling fitSeasonSteps
+ * per team) and populates both the in-memory map and disk cache for finished seasons.
+ */
+function populateAllLedgers(season: SeasonView): void {
+  const data = season.model.data;
+  const inputs = seasonInputs(season.id) ?? {};
+  const allSteps = fitSeasonStepsAll(data, seasonRule(inputs), inputs);
+  const key = season.end !== null && CACHE ? cacheKey(season.id) : null;
+  for (const abbr of season.model.abbrs) {
+    const k = `${season.id} ${abbr}`;
+    if (ledgers.has(k)) continue;
+    const rows = buildTeamLedger(season, abbr, allSteps.get(abbr)!);
+    ledgers.set(k, rows);
+    if (key && CACHE) {
+      try {
+        mkdirSync(join(CACHE, season.id), { recursive: true });
+        writeFileSync(join(CACHE, season.id, `${abbr}.json`), JSON.stringify({ key, rows }));
+      } catch {
+        // Non-fatal if cache is read-only.
+      }
+    }
+  }
+}
 
 /** A team's rows for a season, worked out once per build: a team page and every game page of its season read them. */
 export function ledger(season: SeasonView, abbr: Abbr): LedgerRow[] {
   const key = `${season.id} ${abbr}`;
   let rows = ledgers.get(key);
   if (!rows) {
-    rows = cached(`ledger-${season.id}-${abbr}`, () => (season.end === null ? teamLedger(season, abbr) : finishedLedger(season, abbr)));
+    if (season.end !== null) {
+      rows = readCachedLedger(season, abbr);
+      if (rows) {
+        ledgers.set(key, rows);
+        return rows;
+      }
+      if (CACHE) {
+        // On a cold build cache miss, compute all 30 teams of this finished season in one shared pass.
+        populateAllLedgers(season);
+        return ledgers.get(key)!;
+      }
+    } else if (CACHE) {
+      // During static builds, all 30 teams of the current season are rendered: compute them in one shared pass.
+      populateAllLedgers(season);
+      return ledgers.get(key)!;
+    }
+    rows = cached(`ledger-${season.id}-${abbr}`, () => teamLedger(season, abbr));
     ledgers.set(key, rows);
   }
   return rows;
+}
+
+/** Precomputes all 30 teams' ledgers for a season in one shared pass (used by builds and full-season checks). */
+export function seasonLedgers(season: SeasonView): Map<Abbr, LedgerRow[]> {
+  if (season.end !== null && CACHE) {
+    let allHit = true;
+    for (const abbr of season.model.abbrs) {
+      const k = `${season.id} ${abbr}`;
+      if (!ledgers.has(k)) {
+        const hit = readCachedLedger(season, abbr);
+        if (hit) ledgers.set(k, hit);
+        else allHit = false;
+      }
+    }
+    if (!allHit) populateAllLedgers(season);
+  } else {
+    const missing = season.model.abbrs.some((abbr) => !ledgers.has(`${season.id} ${abbr}`));
+    if (missing) populateAllLedgers(season);
+  }
+  return new Map(season.model.abbrs.map((abbr) => [abbr, ledgers.get(`${season.id} ${abbr}`)!]));
 }
 
 /** A player's name as a row shows it. */
@@ -136,18 +210,25 @@ const CACHE = process.env.SWISHRANK_CACHE ? join(process.env.SWISHRANK_CACHE, "l
 const filesUnder = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)])).sort();
 
+/** Only the src/lib modules that actually affect model ratings or ledger rows (UI/copy helpers never invalidate ledgers). */
+const LEDGER_MODEL_FILES = [
+  "box-weights.ts", "draft.ts", "elo.ts", "format.ts", "home.ts", "injuries.ts", "inputs.ts",
+  "ledger.ts", "nba-report.ts", "on-court.ts", "players.ts", "preseason.ts", "report-lineup.ts",
+  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v5.ts", "v6.ts", "v7.ts",
+];
+
 const cacheKeys = new Map<string, string>();
 /**
- * What a finished season's rows are worked out from: the model's code in src/lib, and the season list and every data
- * file of the season and the seasons before it, their play-by-play records included once the site reads them. Player
- * names are left out and looked up again when rows are read.
+ * What a finished season's rows are worked out from: the model and ledger code in src/lib, and the season list and
+ * every data file of the season and the seasons before it, their play-by-play records included once the site reads
+ * them. Player names are left out and looked up again when rows are read.
  */
 function cacheKey(seasonId: string): string {
   let key = cacheKeys.get(seasonId);
   if (key) return key;
   const root = process.cwd();
   const hash = createHash("sha256");
-  const lib = filesUnder(join(root, "src", "lib")).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+  const lib = LEDGER_MODEL_FILES.map((f) => join(root, "src", "lib", f));
   const dirs = [...["games", "box", "preseason", "injuries", "nba-reports"].map((dir) => join(root, "src", "data", dir)), ...(readsStints(SITE) ? [join(root, "scripts", "stints")] : [])];
   const data = dirs.flatMap(filesUnder).filter((f) => (/(\d{4}-\d{2})\.json$/.exec(f)?.[1] ?? "9999") <= seasonId);
   for (const f of [...lib, join(root, "src", "data", "seasons.json"), join(root, "src", "data", "draft.json"), ...data]) hash.update(f.slice(root.length)).update("\0").update(readFileSync(f)).update("\0");
@@ -155,9 +236,9 @@ function cacheKey(seasonId: string): string {
   return key;
 }
 
-/** A finished season's rows from the cache when its key still matches, else worked out and kept there. */
-function finishedLedger(season: SeasonView, abbr: Abbr): LedgerRow[] {
-  if (!CACHE) return teamLedger(season, abbr);
+/** Reads a finished season's cached ledger rows when the content key matches; returns undefined on miss. */
+function readCachedLedger(season: SeasonView, abbr: Abbr): LedgerRow[] | undefined {
+  if (!CACHE) return undefined;
   const file = join(CACHE, season.id, `${abbr}.json`);
   const key = cacheKey(season.id);
   try {
@@ -166,19 +247,18 @@ function finishedLedger(season: SeasonView, abbr: Abbr): LedgerRow[] {
       return kept.rows.map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, name: nameOf(p.athlete) })), box: r.box.map((p) => ({ ...p, name: nameOf(p.athlete) })), former: r.former.map((p) => ({ ...p, name: nameOf(p.athlete) })), courtBy: r.courtBy.map((p) => ({ ...p, name: nameOf(p.athlete) })) }));
     }
   } catch {
-    // No file yet, or one this build cannot read: work the rows out.
+    // No file yet, or one this build cannot read.
   }
-  const rows = teamLedger(season, abbr);
-  try {
-    mkdirSync(join(CACHE, season.id), { recursive: true });
-    writeFileSync(file, JSON.stringify({ key, rows }));
-  } catch {
-    // A build that cannot write the cache still has its rows.
-  }
-  return rows;
+  return undefined;
 }
 
 function teamLedger(season: SeasonView, abbr: Abbr): LedgerRow[] {
+  const data = season.model.data;
+  const inputs = seasonInputs(season.id) ?? {};
+  return buildTeamLedger(season, abbr, fitSeasonSteps(data, seasonRule(inputs), inputs, abbr));
+}
+
+function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): LedgerRow[] {
   const data = season.model.data;
   const inputs = seasonInputs(season.id) ?? {};
   const name = nameOf;
@@ -188,7 +268,6 @@ function teamLedger(season: SeasonView, abbr: Abbr): LedgerRow[] {
   /** Each game's pre-game chance for its home side. */
   const homeChance = new Map(season.model.results.map((r) => [r.game.id, r.p]));
   const { players: pl } = inputs;
-  const days = fitSeasonSteps(data, seasonRule(inputs), inputs, abbr);
   const shown = shownLineups(data, pl?.rotation);
   const box = pl?.box.games ?? {};
   const rate = (fit: Fit, lineup: Lineup) => START + (fit.r[abbr] + playerPart(fit, lineup)) * scale;

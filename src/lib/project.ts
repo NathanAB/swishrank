@@ -156,45 +156,126 @@ export function seriesChance(rHi: number, rLo: number, home: number): number {
 type Tables = { wins: Int32Array; games: Int32Array; h2h: Int32Array; confW: Int32Array; confG: Int32Array; divW: Int32Array; divG: Int32Array };
 
 /**
- * Seeds one conference's teams by win share, ties broken as the league breaks them, in order: a division leader
- * over a team that is not, head-to-head record among the tied teams, division record when they share a division,
- * conference record, then a draw. The league's later steps (records against playoff teams, point differential) are
- * left to the draw, and a division's leader is its best record with the same steps.
+ * Seeds one conference's teams by win share, ties broken as the league breaks them: in a two-team tie, head-to-head
+ * before division leader (when they are in different divisions); in a three-or-more-team tie, division leader before
+ * head-to-head among the tied teams; then division record when they share a division, conference record, and a draw.
+ * The league's later steps (records against playoff teams, point differential) are left to the draw, and a division's
+ * leader is its best record with the same steps.
  */
-function seedConference(teams: number[], t: Tables, n: number, u: () => number, leaders: ReadonlySet<number>, division: readonly number[]): number[] {
-  const pct = (i: number) => (t.games[i] ? t.wins[i] / t.games[i] : 0.5);
-  const ratio = (w: number, g: number) => (g ? w / g : 0.5);
-  const draw = new Map(teams.map((i) => [i, u()]));
-  const order = [...teams].sort((x, y) => pct(y) - pct(x));
-  const out: number[] = [];
-  for (let s = 0; s < order.length; ) {
+function seedConferenceInto(
+  teams: readonly number[],
+  t: Tables,
+  n: number,
+  u: () => number,
+  leaders: Uint8Array,
+  division: Int32Array,
+  draw: Float64Array,
+  pctArr: Float64Array,
+  out: Int32Array,
+): number {
+  const len = teams.length;
+  for (let k = 0; k < len; k++) {
+    const i = teams[k];
+    draw[i] = u();
+    const g = t.games[i];
+    pctArr[i] = g ? t.wins[i] / g : 0.5;
+    out[k] = i;
+  }
+  // Insertion sort (len is 5 for divisions, 15 for conferences) — zero allocations and faster than Array.sort.
+  for (let k = 1; k < len; k++) {
+    const cur = out[k];
+    const cp = pctArr[cur];
+    let j = k - 1;
+    while (j >= 0 && pctArr[out[j]] < cp) {
+      out[j + 1] = out[j];
+      j--;
+    }
+    out[j + 1] = cur;
+  }
+  let s = 0;
+  while (s < len) {
     let e = s + 1;
-    while (e < order.length && pct(order[e]) === pct(order[s])) e++;
-    out.push(...breakTie(order.slice(s, e)));
+    const sp = pctArr[out[s]];
+    while (e < len && pctArr[out[e]] === sp) e++;
+    if (e - s > 1) breakTieSlice(out, s, e, t, n, leaders, division, draw);
     s = e;
   }
-  return out;
+  return len;
+}
 
-  function breakTie(tied: number[]): number[] {
-    if (tied.length === 1) return tied;
-    const h2h = (i: number) => {
-      let w = 0, g = 0;
-      for (const j of tied) if (j !== i) { w += t.h2h[i * n + j]; g += t.h2h[i * n + j] + t.h2h[j * n + i]; }
-      return ratio(w, g);
-    };
-    const sameDivision = tied.every((i) => division[i] === division[tied[0]]);
-    const keys: ((i: number) => number)[] = [];
-    if (!sameDivision) keys.push((i) => (leaders.has(i) ? 1 : 0));
-    keys.push(h2h);
-    if (sameDivision) keys.push((i) => ratio(t.divW[i], t.divG[i]));
-    keys.push((i) => ratio(t.confW[i], t.confG[i]));
-    for (const key of keys) {
-      const best = Math.max(...tied.map(key));
-      const top = tied.filter((i) => key(i) === best);
-      // A step that separates some of the tied teams puts the best of them first and starts again with the rest.
-      if (top.length < tied.length) return [...breakTie(top), ...breakTie(tied.filter((i) => key(i) !== best))];
+function breakTieSlice(
+  arr: Int32Array,
+  start: number,
+  end: number,
+  t: Tables,
+  n: number,
+  leaders: Uint8Array,
+  division: Int32Array,
+  draw: Float64Array,
+): void {
+  const len = end - start;
+  if (len <= 1) return;
+  let sameDivision = true;
+  const d0 = division[arr[start]];
+  for (let k = start + 1; k < end; k++) {
+    if (division[arr[k]] !== d0) { sameDivision = false; break; }
+  }
+  // Try tiebreaker criteria in order; whenever one separates a subset, partition in-place and recurse.
+  for (let step = 0; step < 4; step++) {
+    if (step === 0 && sameDivision) continue;
+    if (step === 2 && !sameDivision) continue;
+    let best = -Infinity;
+    let topCount = 0;
+    const vals = new Float64Array(len);
+    for (let p = 0; p < len; p++) {
+      const i = arr[start + p];
+      let v: number;
+      if (step === 0) {
+        v = leaders[i];
+      } else if (step === 1) {
+        let w = 0, g = 0;
+        const rowI = i * n;
+        for (let q = 0; q < len; q++) {
+          if (q === p) continue;
+          const j = arr[start + q];
+          const wij = t.h2h[rowI + j];
+          w += wij;
+          g += wij + t.h2h[j * n + i];
+        }
+        v = g ? w / g : 0.5;
+      } else if (step === 2) {
+        v = t.divG[i] ? t.divW[i] / t.divG[i] : 0.5;
+      } else {
+        v = t.confG[i] ? t.confW[i] / t.confG[i] : 0.5;
+      }
+      vals[p] = v;
+      if (v > best) { best = v; topCount = 1; }
+      else if (v === best) topCount++;
     }
-    return [...tied].sort((x, y) => draw.get(y)! - draw.get(x)!);
+    if (topCount < len) {
+      // Stable partition: items with vals[p] === best first, rest after.
+      const copy = new Int32Array(len);
+      let hi = 0, lo = topCount;
+      for (let p = 0; p < len; p++) {
+        if (vals[p] === best) copy[hi++] = arr[start + p];
+        else copy[lo++] = arr[start + p];
+      }
+      for (let p = 0; p < len; p++) arr[start + p] = copy[p];
+      breakTieSlice(arr, start, start + topCount, t, n, leaders, division, draw);
+      breakTieSlice(arr, start + topCount, end, t, n, leaders, division, draw);
+      return;
+    }
+  }
+  // Final tiebreaker: random draw descending.
+  for (let k = start + 1; k < end; k++) {
+    const cur = arr[k];
+    const cd = draw[cur];
+    let j = k - 1;
+    while (j >= start && draw[arr[j]] < cd) {
+      arr[j + 1] = arr[j];
+      j--;
+    }
+    arr[j + 1] = cur;
   }
 }
 
@@ -203,138 +284,246 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
   const { abbrs, fixtures, outlook, home, format } = setup;
   const n = abbrs.length;
   const at = new Map(abbrs.map((a, i) => [a, i]));
-  const conf = abbrs.map((a) => conferenceOf(a));
-  const div = abbrs.map((a) => divisionOf(a));
-  const divisionIndex = div.map((d) => Object.keys(DIVISIONS).indexOf(d ?? ""));
-  const confTeams = (["East", "West"] as const).map((c) => abbrs.map((_, i) => i).filter((i) => conf[i] === c));
+  const confNames = abbrs.map((a) => conferenceOf(a));
+  const confIdx = Int32Array.from(confNames, (c) => (c === "East" ? 0 : c === "West" ? 1 : -1));
+  const divKeys = Object.keys(DIVISIONS);
+  const divNames = abbrs.map((a) => divisionOf(a));
+  const divisionIndex = Int32Array.from(divNames, (d) => divKeys.indexOf(d ?? ""));
+  const confTeams = (["East", "West"] as const).map((c) => abbrs.map((_, i) => i).filter((i) => confNames[i] === c));
+  const divMembers = divKeys.map((d) => abbrs.map((_, i) => i).filter((i) => divNames[i] === d)).filter((m) => m.length > 0);
   const rng = generator(seed);
   const u = rng.next;
+  const invSigma = 1 / ELO_PER_SIGMA;
 
   // The season so far, copied into each run.
   const base: Tables = { wins: new Int32Array(n), games: new Int32Array(n), h2h: new Int32Array(n * n), confW: new Int32Array(n), confG: new Int32Array(n), divW: new Int32Array(n), divG: new Int32Array(n) };
-  const record = (t: Tables, w: number, l: number) => {
-    t.wins[w]++; t.games[w]++; t.games[l]++; t.h2h[w * n + l]++;
-    if (conf[w] === conf[l]) { t.confW[w]++; t.confG[w]++; t.confG[l]++; }
-    if (div[w] === div[l]) { t.divW[w]++; t.divG[w]++; t.divG[l]++; }
-  };
   for (const g of setup.played) {
     const h = at.get(g.home)!, a = at.get(g.away)!;
-    record(base, g.homeWon ? h : a, g.homeWon ? a : h);
+    const w = g.homeWon ? h : a, l = g.homeWon ? a : h;
+    base.wins[w]++; base.games[w]++; base.games[l]++; base.h2h[w * n + l]++;
+    if (confIdx[w] === confIdx[l]) { base.confW[w]++; base.confG[w]++; base.confG[l]++; }
+    if (divisionIndex[w] === divisionIndex[l]) { base.divW[w]++; base.divG[w]++; base.divG[l]++; }
   }
 
-  // Each fixture's sides and base ratings, read once; the walk reads its days ahead.
+  // Each fixture's sides and base ratings, flattened into typed arrays for the inner loop.
   const ratingOn = (abbr: Abbr, day: string) => {
     const steps = outlook[abbr];
     let r = steps[0].rating;
     for (const s of steps) if (s.day <= day) r = s.rating;
     return r;
   };
-  const fx = fixtures.map((f) => ({ h: at.get(f.home)!, a: at.get(f.away)!, rh: ratingOn(f.home, f.day), ra: ratingOn(f.away, f.day), edge: f.edge, root: Math.sqrt(daysBetween(setup.today, f.day) / 100) }));
+  const numFx = fixtures.length;
+  const fxH = new Int32Array(numFx);
+  const fxA = new Int32Array(numFx);
+  const fxBase = new Float64Array(numFx);
+  const fxRoot = new Float64Array(numFx);
+  const fxSameConf = new Uint8Array(numFx);
+  const fxSameDiv = new Uint8Array(numFx);
+  for (let k = 0; k < numFx; k++) {
+    const f = fixtures[k];
+    const h = at.get(f.home)!, a = at.get(f.away)!;
+    fxH[k] = h;
+    fxA[k] = a;
+    fxBase[k] = ratingOn(f.home, f.day) - ratingOn(f.away, f.day) + f.edge;
+    fxRoot[k] = Math.sqrt(daysBetween(setup.today, f.day) / 100);
+    fxSameConf[k] = confIdx[h] === confIdx[a] ? 1 : 0;
+    fxSameDiv[k] = divisionIndex[h] === divisionIndex[a] ? 1 : 0;
+  }
   const lastDay = fixtures.reduce((m, f) => (f.day > m ? f.day : m), setup.today);
-  const endRating = abbrs.map((a) => ratingOn(a, lastDay));
+  const endRating = Float64Array.from(abbrs, (a) => ratingOn(a, lastDay));
   const endRoot = Math.sqrt(daysBetween(setup.today, lastDay) / 100);
   const maxGames = Math.max(...abbrs.map((_, i) => base.games[i])) + 82 + 10;
 
   const blank = (): TeamOdds => ({ wins: new Array(maxGames).fill(0), seed: new Array(15).fill(0), playIn: 0, playoffs: 0, round2: 0, confFinals: 0, finals: 0, title: 0, pick: new Array(14).fill(0) });
   const odds = abbrs.map(blank);
-  const firstRound = new Map<string, number>();
-  const finalsPairs = new Map<string, number>();
+  const firstRoundCounts = new Int32Array(n * n);
+  const finalsCounts = new Int32Array(n * n);
   const cut = Object.fromEntries((["East", "West"] as const).map((c) => [c, { 6: new Array(maxGames).fill(0), 8: new Array(maxGames).fill(0), 10: new Array(maxGames).fill(0) }])) as Projection["cut"];
-  const watchOf = new Int32Array(fx.length).fill(-1);
+  const cutArr = [cut.East, cut.West];
+  const watchOf = new Int32Array(numFx).fill(-1);
   watch.forEach((id, w) => { const k = fixtures.findIndex((f) => f.id === id); if (k >= 0) watchOf[k] = w; });
   const watched = watch.length ? { ids: watch, homeWon: watch.map(() => new Uint8Array(runs)), made: new Uint8Array(runs * n), title: new Uint8Array(runs * n) } : undefined;
 
   const t: Tables = { wins: new Int32Array(n), games: new Int32Array(n), h2h: new Int32Array(n * n), confW: new Int32Array(n), confG: new Int32Array(n), divW: new Int32Array(n), divG: new Int32Array(n) };
-  const shift = new Float64Array(n), walkStep = new Float64Array(n);
-  const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  const shift = new Float64Array(n), walkStep = new Float64Array(n), strength = new Float64Array(n);
+  const draw = new Float64Array(n), pctArr = new Float64Array(n);
+  const leaders = new Uint8Array(n), emptyLeaders = new Uint8Array(n);
+  const divBuf = new Int32Array(n), seedBuf = new Int32Array(n), eight = new Int32Array(8);
+  const outBuf = new Int32Array(n), outRatio = new Float64Array(n);
+  const lotIdx = new Int32Array(n), lotComb = new Int32Array(n), picked = new Int32Array(4);
+  const r1Idx = new Int32Array(4), r1Seed = new Int32Array(4);
+  const semiIdx = new Int32Array(2), semiSeed = new Int32Array(2);
+  const fieldChamp = new Int32Array(2);
+
+  const tau = setup.drift.tau;
+  const walk = setup.drift.walk;
+  const carry = setup.drift.playoff ?? 1;
+  const isPlayIn = format === "play-in";
 
   for (let run = 0; run < runs; run++) {
-    for (const k of Object.keys(t) as (keyof Tables)[]) t[k].set(base[k]);
-    for (let i = 0; i < n; i++) { shift[i] = setup.drift.tau * rng.normal(); walkStep[i] = rng.normal(); }
-    // The walk is drawn as one shape per team, scaled by the square root of the days ahead: a team's drift a month
-    // out and four months out are the same direction, the later larger, which keeps a walk's correlation over a
-    // season without drawing every day.
-    const walk = setup.drift.walk;
-    for (let i = 0; i < n; i++) walkStep[i] *= walk;
-    for (let k = 0; k < fx.length; k++) {
-      const f = fx[k];
-      const gap = f.rh - f.ra + f.edge + shift[f.h] - shift[f.a] + (walkStep[f.h] - walkStep[f.a]) * f.root;
-      const homeWon = u() < phi(gap / ELO_PER_SIGMA);
-      record(t, homeWon ? f.h : f.a, homeWon ? f.a : f.h);
-      if (watched) { const w = watchOf[k]; if (w >= 0) watched.homeWon[w][run] = homeWon ? 1 : 0; }
+    t.wins.set(base.wins);
+    t.games.set(base.games);
+    t.h2h.set(base.h2h);
+    t.confW.set(base.confW);
+    t.confG.set(base.confG);
+    t.divW.set(base.divW);
+    t.divG.set(base.divG);
+
+    for (let i = 0; i < n; i++) {
+      shift[i] = tau * rng.normal();
+      walkStep[i] = rng.normal();
     }
-    for (let i = 0; i < n; i++) odds[i].wins[t.wins[i]]++;
-    const carry = setup.drift.playoff ?? 1;
-    const strength = abbrs.map((_, i) => endRating[i] + carry * (shift[i] + walkStep[i] * endRoot));
+    for (let i = 0; i < n; i++) walkStep[i] *= walk;
+
+    for (let k = 0; k < numFx; k++) {
+      const h = fxH[k], a = fxA[k];
+      const gap = fxBase[k] + shift[h] - shift[a] + (walkStep[h] - walkStep[a]) * fxRoot[k];
+      const homeWon = u() < phi(gap * invSigma);
+      const w = homeWon ? h : a, l = homeWon ? a : h;
+      t.wins[w]++; t.games[w]++; t.games[l]++; t.h2h[w * n + l]++;
+      if (fxSameConf[k]) { t.confW[w]++; t.confG[w]++; t.confG[l]++; }
+      if (fxSameDiv[k]) { t.divW[w]++; t.divG[w]++; t.divG[l]++; }
+      if (watched) {
+        const wi = watchOf[k];
+        if (wi >= 0) watched.homeWon[wi][run] = homeWon ? 1 : 0;
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      odds[i].wins[t.wins[i]]++;
+      strength[i] = endRating[i] + carry * (shift[i] + walkStep[i] * endRoot);
+    }
 
     // Division leaders, then each conference's seeds.
-    const leaders = new Set<number>();
-    for (const d of Object.keys(DIVISIONS)) {
-      const members = abbrs.map((_, i) => i).filter((i) => div[i] === d);
-      if (members.length) leaders.add(seedConference(members, t, n, u, new Set(), divisionIndex)[0]);
+    leaders.fill(0);
+    for (let d = 0; d < divMembers.length; d++) {
+      seedConferenceInto(divMembers[d], t, n, u, emptyLeaders, divisionIndex, draw, pctArr, divBuf);
+      leaders[divBuf[0]] = 1;
     }
-    const field: number[][] = [];
-    const out: number[] = [];
+
+    let outLen = 0;
+    const runBase = run * n;
     for (let c = 0; c < 2; c++) {
-      const seeds = seedConference(confTeams[c], t, n, u, leaders, divisionIndex);
-      seeds.forEach((i, s) => odds[i].seed[s]++);
-      const confName = c === 0 ? "East" : "West";
-      for (const k of [6, 8, 10] as const) if (seeds[k - 1] !== undefined) cut[confName][k][t.wins[seeds[k - 1]]]++;
-      let eight: number[];
-      if (format === "play-in") {
-        const [s7, s8, s9, s10] = seeds.slice(6, 10);
-        for (const i of [s7, s8, s9, s10]) odds[i].playIn++;
-        const game = (homeI: number, awayI: number) => u() < phi((strength[homeI] - strength[awayI] + home) / ELO_PER_SIGMA);
-        const aWon = game(s7, s8);
+      const cLen = seedConferenceInto(confTeams[c], t, n, u, leaders, divisionIndex, draw, pctArr, seedBuf);
+      for (let s = 0; s < cLen; s++) odds[seedBuf[s]].seed[s]++;
+      const cCut = cutArr[c];
+      if (cLen > 5) cCut[6][t.wins[seedBuf[5]]]++;
+      if (cLen > 7) cCut[8][t.wins[seedBuf[7]]]++;
+      if (cLen > 9) cCut[10][t.wins[seedBuf[9]]]++;
+
+      if (isPlayIn) {
+        const s7 = seedBuf[6], s8 = seedBuf[7], s9 = seedBuf[8], s10 = seedBuf[9];
+        odds[s7].playIn++; odds[s8].playIn++; odds[s9].playIn++; odds[s10].playIn++;
+        const aWon = u() < phi((strength[s7] - strength[s8] + home) * invSigma);
         const seven = aWon ? s7 : s8, loserA = aWon ? s8 : s7;
-        const bWinner = game(s9, s10) ? s9 : s10;
-        const eighth = game(loserA, bWinner) ? loserA : bWinner;
-        eight = [...seeds.slice(0, 6), seven, eighth];
-        out.push(...seeds.filter((i) => !eight.includes(i)));
+        const bWinner = u() < phi((strength[s9] - strength[s10] + home) * invSigma) ? s9 : s10;
+        const eighth = u() < phi((strength[loserA] - strength[bWinner] + home) * invSigma) ? loserA : bWinner;
+        for (let k = 0; k < 6; k++) eight[k] = seedBuf[k];
+        eight[6] = seven;
+        eight[7] = eighth;
+        for (let s = 6; s < cLen; s++) {
+          const teamIdx = seedBuf[s];
+          if (teamIdx !== seven && teamIdx !== eighth) outBuf[outLen++] = teamIdx;
+        }
       } else {
-        eight = seeds.slice(0, 8);
-        out.push(...seeds.slice(8));
+        for (let k = 0; k < 8; k++) eight[k] = seedBuf[k];
+        for (let s = 8; s < cLen; s++) outBuf[outLen++] = seedBuf[s];
       }
-      for (const i of eight) odds[i].playoffs++;
-      // 1 v 8 and 4 v 5 meet in the semifinal, as do 2 v 7 and 3 v 6.
-      const r1 = [[0, 7], [3, 4], [1, 6], [2, 5]].map(([x, y]) => {
-        inc(firstRound, `${abbrs[eight[x]]}-${abbrs[eight[y]]}`);
-        return series(strength[eight[x]], strength[eight[y]], home, u) ? { i: eight[x], s: x } : { i: eight[y], s: y };
-      });
-      for (const w of r1) odds[w.i].round2++;
-      const semi = [[r1[0], r1[1]], [r1[2], r1[3]]].map(([x, y]) => {
-        const [hi, lo] = x.s < y.s ? [x, y] : [y, x];
-        return series(strength[hi.i], strength[lo.i], home, u) ? hi : lo;
-      });
-      for (const w of semi) odds[w.i].confFinals++;
-      const [hi, lo] = semi[0].s < semi[1].s ? [semi[0], semi[1]] : [semi[1], semi[0]];
-      const champ = series(strength[hi.i], strength[lo.i], home, u) ? hi : lo;
-      odds[champ.i].finals++;
-      field.push([champ.i]);
-      if (watched) for (const i of eight) watched.made[run * n + i] = 1;
+
+      for (let k = 0; k < 8; k++) odds[eight[k]].playoffs++;
+      if (watched) for (let k = 0; k < 8; k++) watched.made[runBase + eight[k]] = 1;
+
+      // 1 v 8, 4 v 5, 2 v 7, 3 v 6
+      const p0x = eight[0], p0y = eight[7];
+      firstRoundCounts[p0x * n + p0y]++;
+      if (series(strength[p0x], strength[p0y], home, u)) { r1Idx[0] = p0x; r1Seed[0] = 0; } else { r1Idx[0] = p0y; r1Seed[0] = 7; }
+      const p1x = eight[3], p1y = eight[4];
+      firstRoundCounts[p1x * n + p1y]++;
+      if (series(strength[p1x], strength[p1y], home, u)) { r1Idx[1] = p1x; r1Seed[1] = 3; } else { r1Idx[1] = p1y; r1Seed[1] = 4; }
+      const p2x = eight[1], p2y = eight[6];
+      firstRoundCounts[p2x * n + p2y]++;
+      if (series(strength[p2x], strength[p2y], home, u)) { r1Idx[2] = p2x; r1Seed[2] = 1; } else { r1Idx[2] = p2y; r1Seed[2] = 6; }
+      const p3x = eight[2], p3y = eight[5];
+      firstRoundCounts[p3x * n + p3y]++;
+      if (series(strength[p3x], strength[p3y], home, u)) { r1Idx[3] = p3x; r1Seed[3] = 2; } else { r1Idx[3] = p3y; r1Seed[3] = 5; }
+
+      odds[r1Idx[0]].round2++; odds[r1Idx[1]].round2++; odds[r1Idx[2]].round2++; odds[r1Idx[3]].round2++;
+
+      for (let m = 0; m < 2; m++) {
+        const a = 2 * m, b = a + 1;
+        const hiI = r1Seed[a] < r1Seed[b] ? r1Idx[a] : r1Idx[b];
+        const hiS = r1Seed[a] < r1Seed[b] ? r1Seed[a] : r1Seed[b];
+        const loI = r1Seed[a] < r1Seed[b] ? r1Idx[b] : r1Idx[a];
+        const loS = r1Seed[a] < r1Seed[b] ? r1Seed[b] : r1Seed[a];
+        if (series(strength[hiI], strength[loI], home, u)) { semiIdx[m] = hiI; semiSeed[m] = hiS; }
+        else { semiIdx[m] = loI; semiSeed[m] = loS; }
+        odds[semiIdx[m]].confFinals++;
+      }
+
+      const hiI = semiSeed[0] < semiSeed[1] ? semiIdx[0] : semiIdx[1];
+      const loI = semiSeed[0] < semiSeed[1] ? semiIdx[1] : semiIdx[0];
+      const champ = series(strength[hiI], strength[loI], home, u) ? hiI : loI;
+      odds[champ].finals++;
+      fieldChamp[c] = champ;
     }
+
     // The Finals: home court to the better record, then a draw.
-    const [e, w] = [field[0][0], field[1][0]];
+    const e = fieldChamp[0], w = fieldChamp[1];
     const pe = t.wins[e] / t.games[e], pw = t.wins[w] / t.games[w];
-    const [fHi, fLo] = pe > pw || (pe === pw && u() < 0.5) ? [e, w] : [w, e];
+    const fHi = pe > pw || (pe === pw && u() < 0.5) ? e : w;
+    const fLo = fHi === e ? w : e;
     const winner = series(strength[fHi], strength[fLo], home, u) ? fHi : fLo;
     odds[winner].title++;
-    if (watched) watched.title[run * n + winner] = 1;
-    inc(finalsPairs, `${abbrs[fHi]}-${abbrs[fLo]}`);
+    if (watched) watched.title[runBase + winner] = 1;
+    finalsCounts[fHi * n + fLo]++;
 
     // The lottery: the fourteen teams left out, worst record first, ties drawn; four picks drawn by combinations.
-    const draw = new Map(out.map((i) => [i, u()]));
-    const slots = [...out].sort((x, y) => t.wins[x] / t.games[x] - t.wins[y] / t.games[y] || draw.get(x)! - draw.get(y)!);
-    const left = slots.map((i, s) => ({ i, c: LOTTERY[s] ?? 0 }));
-    const picked: number[] = [];
-    for (let p = 0; p < 4 && left.length; p++) {
-      const total = left.reduce((s, x) => s + x.c, 0);
-      let r = u() * total, k = 0;
-      while (k < left.length - 1 && r >= left[k].c) { r -= left[k].c; k++; }
-      picked.push(left[k].i);
-      left.splice(k, 1);
+    for (let k = 0; k < outLen; k++) {
+      const i = outBuf[k];
+      draw[i] = u();
+      outRatio[i] = t.wins[i] / t.games[i];
     }
-    [...picked, ...left.map((x) => x.i)].forEach((i, p) => odds[i].pick[p]++);
+    for (let k = 1; k < outLen; k++) {
+      const cur = outBuf[k];
+      const cr = outRatio[cur], cd = draw[cur];
+      let j = k - 1;
+      while (j >= 0 && (outRatio[outBuf[j]] > cr || (outRatio[outBuf[j]] === cr && draw[outBuf[j]] > cd))) {
+        outBuf[j + 1] = outBuf[j];
+        j--;
+      }
+      outBuf[j + 1] = cur;
+    }
+    let leftLen = outLen;
+    let totalComb = 0;
+    for (let s = 0; s < outLen; s++) {
+      lotIdx[s] = outBuf[s];
+      const c = LOTTERY[s] ?? 0;
+      lotComb[s] = c;
+      totalComb += c;
+    }
+    let pickedLen = 0;
+    for (let p = 0; p < 4 && leftLen > 0; p++) {
+      let r = u() * totalComb, k = 0;
+      while (k < leftLen - 1 && r >= lotComb[k]) { r -= lotComb[k]; k++; }
+      picked[pickedLen++] = lotIdx[k];
+      totalComb -= lotComb[k];
+      leftLen--;
+      for (let m = k; m < leftLen; m++) { lotIdx[m] = lotIdx[m + 1]; lotComb[m] = lotComb[m + 1]; }
+    }
+    for (let p = 0; p < pickedLen; p++) odds[picked[p]].pick[p]++;
+    for (let p = 0; p < leftLen; p++) odds[lotIdx[p]].pick[pickedLen + p]++;
+  }
+
+  const firstRound = new Map<string, number>();
+  const finalsPairs = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const row = i * n;
+    for (let j = 0; j < n; j++) {
+      const fr = firstRoundCounts[row + j];
+      if (fr) firstRound.set(`${abbrs[i]}-${abbrs[j]}`, fr);
+      const fn = finalsCounts[row + j];
+      if (fn) finalsPairs.set(`${abbrs[i]}-${abbrs[j]}`, fn);
+    }
   }
 
   return {

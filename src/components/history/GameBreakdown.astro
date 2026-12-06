@@ -5,7 +5,7 @@ import Heading from "../../design-system/primitives/Heading.astro";
 import Walk from "../../design-system/viz/Walk.astro";
 import type { Game } from "../../lib/elo.ts";
 import { signed } from "../../lib/format.ts";
-import { ledger, walk } from "../../lib/ledger.ts";
+import { ledgerGameRow, walk } from "../../lib/ledger.ts";
 import { team, type SeasonView } from "../../lib/season.ts";
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
 
 const { season, game, paint } = Astro.props;
 const sides = [game.away, game.home].flatMap((abbr) => {
-  const row = ledger(season, abbr).find((r) => r.game?.id === game.id);
+  const row = ledgerGameRow(season, abbr, game.id);
   return row ? [{ abbr, row, walk: walk(season, row) }] : [];
 });
 ---

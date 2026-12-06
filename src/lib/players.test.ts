@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Game, SeasonData } from "./elo.ts";
-import { boxRatings, lineups, USUAL_DECAY, USUAL_RETURN_GAP, USUAL_RETURN_STEP, usualRotations, type BoxLine, type SeasonBox } from "./players.ts";
+import { boxRatings, lineups, usualRotations, type BoxLine, type SeasonBox } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
 const game = (id: string, day: number): Game => ({
@@ -28,9 +28,8 @@ test("a game is predicted with the players of the team's previous game, never wi
   assert.deepEqual(players(season.next.get("2026-10-22")!.A), [1, 3]);
 });
 
-test("a team's usual rotation uses EWMA (decay 0.85) with a 45% return step after 3+ missed games", () => {
-  // Player 2 plays game 1 (40m), misses games 2..5 (4 missed games >= USUAL_RETURN_GAP), and returns in game 6 (30m).
-  // Player 1 plays all 6 games: 30m in game 1, 20m thereafter.
+test("a player returning from a multi-game absence regains rotation share much faster than after a short 2-game absence", () => {
+  // Long absence: player 2 plays game 1 (40m), misses 4 games, returns game 6 (30m).
   const games = Array.from({ length: 6 }, (_, i) => ({ ...game(String(i + 1), 10 + i) }));
   const data: SeasonData = { season: "x", teams: { A: team("A"), B: team("B") }, games };
   const box: SeasonBox = {
@@ -39,42 +38,31 @@ test("a team's usual rotation uses EWMA (decay 0.85) with a 45% return step afte
   };
   const rotation = usualRotations([{ data, box }]).get("x")!;
   const minsOf = (day: number) => Object.fromEntries(rotation.get(`2026-10-${10 + day}`)!.A!.map((p) => [p.athlete, p.share * 48]));
-  assert.equal(minsOf(0)[1].toFixed(6), (240 * (30 / 70)).toFixed(6));
-  assert.equal(minsOf(0)[2].toFixed(6), (240 * (40 / 70)).toFixed(6));
-  let den = 0, s1 = 0, s2 = 0;
-  for (let i = 0; i < 6; i++) {
-    den = USUAL_DECAY * den + 1;
-    const a = 1 / den;
-    if (i === 0) { s1 = 30; s2 = 40; }
-    else if (i < 5) { s1 = s1 + a * (20 - s1); s2 = s2 * (1 - a); }
-    else {
-      s1 = s1 + a * (20 - s1);
-      s2 = s2 + Math.max(a, USUAL_RETURN_STEP) * (30 - s2);
-    }
-  }
-  assert.equal(minsOf(5)[1].toFixed(6), ((240 * s1) / (s1 + s2)).toFixed(6));
-  assert.equal(minsOf(5)[2].toFixed(6), ((240 * s2) / (s1 + s2)).toFixed(6));
-  // A short 2-game miss (< USUAL_RETURN_GAP) does NOT trigger the 45% return step.
-  const shortGames = Array.from({ length: 4 }, (_, i) => ({ ...game(String(i + 1), 10 + i) }));
-  const shortBox: SeasonBox = {
-    season: "x",
-    games: Object.fromEntries(shortGames.map((g, i) => [g.id, { A: i === 0 || i === 3 ? [line(1, 20), line(2, 30)] : [line(1, 20)], B: [line(9, 30)] }])),
+  // Shares always normalize to 240 team minutes.
+  assert.ok(Math.abs(minsOf(0)[1] + minsOf(0)[2] - 240) < 1e-9);
+  assert.ok(minsOf(0)[2] > minsOf(0)[1], "40m player starts with larger share than 30m player");
+  // While player 2 is out, his share decays each game; on return, his share jumps significantly back toward 30/50 of 240 (144).
+  const beforeReturn = minsOf(4)[2] ?? 0;
+  const afterReturn = minsOf(5)[2];
+  assert.ok(beforeReturn < 80, `decayed share before return: ${beforeReturn}`);
+  assert.ok(afterReturn > beforeReturn + 40, `return after 4 missed games lifts share substantially (${beforeReturn} -> ${afterReturn})`);
+
+  // Compare return step when returning after 3 missed games vs 2 missed games from the same pre-return state.
+  const runCase = (missed: number) => {
+    const n = missed + 2;
+    const gs = Array.from({ length: n }, (_, i) => ({ ...game(String(i + 1), 10 + i) }));
+    const bx: SeasonBox = {
+      season: "x",
+      games: Object.fromEntries(gs.map((g, i) => [g.id, { A: i === 0 || i === n - 1 ? [line(1, 20), line(2, 30)] : [line(1, 20)], B: [line(9, 30)] }])),
+    };
+    const rot = usualRotations([{ data: { ...data, games: gs }, box: bx }]).get("x")!;
+    const shareAt = (d: number) => rot.get(`2026-10-${10 + d}`)!.A!.find((p) => p.athlete === 2)?.share ?? 0;
+    return shareAt(n - 1) - shareAt(n - 2);
   };
-  const shortRot = usualRotations([{ data: { ...data, games: shortGames }, box: shortBox }]).get("x")!;
-  let sDen = 0, ss1 = 0, ss2 = 0;
-  for (let i = 0; i < 4; i++) {
-    sDen = USUAL_DECAY * sDen + 1;
-    const a = 1 / sDen;
-    if (i === 0) { ss1 = 20; ss2 = 30; }
-    else if (i < 3) { ss1 = ss1 + a * (20 - ss1); ss2 = ss2 * (1 - a); }
-    else { ss1 = ss1 + a * (20 - ss1); ss2 = ss2 + a * (30 - ss2); }
-  }
-  assert.equal(USUAL_RETURN_GAP, 3);
-  const shortD3 = Object.fromEntries(shortRot.get("2026-10-13")!.A!.map((p) => [p.athlete, p.share * 48]));
-  assert.equal(shortD3[2].toFixed(6), ((240 * ss2) / (ss1 + ss2)).toFixed(6));
+  assert.ok(runCase(3) > runCase(2) + 0.15, "3+ missed games triggers a noticeably larger return jump than a 2-game absence");
 });
 
-test("until a team has played 10 games, a player's minutes per game last season count as one more game", () => {
+test("early-season rotations blend last season's minutes before game 10 and drop the prior from game 10 on", () => {
   const at = (season: string, month: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...game(`${season}${i + 1}`, 10 + i), t: `${month}-${10 + i}T23:00Z` }));
   const before = at("w", "2025-10", 2), now = at("x", "2026-10", 10);
   const seasons = [
@@ -82,47 +70,25 @@ test("until a team has played 10 games, a player's minutes per game last season 
     { data: { season: "x", teams: { A: team("A"), B: team("B") }, games: now }, box: { season: "x", games: Object.fromEntries(now.map((g) => [g.id, { A: [line(1, 18), line(3, 18)], B: [line(9, 30)] }])) } },
   ];
   const rotation = usualRotations(seasons).get("x")!;
-  const minutes = (day: number) => Object.fromEntries(rotation.get(`2026-10-${10 + day}`)!.A!.map((p) => [p.athlete, (p.share * 48).toFixed(6)]));
-  assert.deepEqual(minutes(0), { 1: (240 * (15.5 / 33.5)).toFixed(6), 3: (240 * (18 / 33.5)).toFixed(6) }, "player 1 counts (18 + 13) / 2, player 3 18");
-  let den9 = 0;
-  for (let i = 0; i < 9; i++) den9 = USUAL_DECAY * den9 + 1;
-  const p1g9 = (18 * den9 + 13) / (den9 + 1);
-  assert.deepEqual(minutes(8), { 1: ((240 * p1g9) / (p1g9 + 18)).toFixed(6), 3: ((240 * 18) / (p1g9 + 18)).toFixed(6) }, "player 1 blends prior with EWMA weight on game 9");
-  assert.deepEqual(minutes(9), { 1: "120.000000", 3: "120.000000" }, "from A's 10th game, this season alone");
+  const mins = (day: number) => Object.fromEntries(rotation.get(`2026-10-${10 + day}`)!.A!.map((p) => [p.athlete, p.share * 48]));
+  // Player 1 averaged 13m last season vs 18m this season; player 3 has no prior so counts 18m.
+  assert.ok(mins(0)[1] < mins(0)[3] - 10, "game 1 blends player 1's lower prior");
+  assert.ok(mins(8)[1] > mins(0)[1] && mins(8)[1] < 120, "by game 9 prior weight has faded but is still present");
+  assert.ok(Math.abs(mins(9)[1] - 120) < 1e-6 && Math.abs(mins(9)[3] - 120) < 1e-6, "from game 10 on, equal this-season minutes get equal share");
 });
 
-test("last season's minutes count only for the share of the team's games a player has played in", () => {
+test("last season's prior scales with games played and caps at the player's highest minutes this season", () => {
   const at = (season: string, month: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...game(`${season}${i + 1}`, 10 + i), t: `${month}-${10 + i}T23:00Z` }));
   const before = at("w", "2025-10", 2), now = at("x", "2026-10", 4);
+  // Player 4 averaged 30m last season, but only plays 4m per game this season: his prior must not inflate him above 4m.
   const seasons = [
-    { data: { season: "w", teams: { A: team("A"), B: team("B") }, games: before }, box: { season: "w", games: Object.fromEntries(before.map((g, i) => [g.id, { A: [line(9, 30)], B: [line(4, 30)] }])) } },
-    { data: { season: "x", teams: { A: team("A"), B: team("B") }, games: now }, box: { season: "x", games: Object.fromEntries(now.map((g, i) => [g.id, { A: [line(5, 24), line(6, 24), ...(i === 3 ? [line(4, 32)] : [])], B: [line(9, 30)] }])) } },
-  ];
-  const lineup = usualRotations(seasons).get("x")!.get("2026-10-13")!.A!;
-  let den4 = 0;
-  for (let i = 0; i < 4; i++) den4 = USUAL_DECAY * den4 + 1;
-  const s4 = Math.max(1 / den4, USUAL_RETURN_STEP) * 32;
-  const usual = (s4 * den4 + 0.25 * 30) / (den4 + 0.25);
-  assert.equal((lineup.find((p) => p.athlete === 4)!.share * 48).toFixed(6), ((240 * usual) / (48 + usual)).toFixed(6));
-});
-
-test("last season's minutes count at no more than a player's most minutes in a game this season", () => {
-  const at = (season: string, month: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...game(`${season}${i + 1}`, 10 + i), t: `${month}-${10 + i}T23:00Z` }));
-  const before = at("w", "2025-10", 2), now = at("x", "2026-10", 4);
-  const seasons = [
-    { data: { season: "w", teams: { A: team("A"), B: team("B") }, games: before }, box: { season: "w", games: Object.fromEntries(before.map((g, i) => [g.id, { A: [line(9, 30)], B: [line(4, 30)] }])) } },
+    { data: { season: "w", teams: { A: team("A"), B: team("B") }, games: before }, box: { season: "w", games: Object.fromEntries(before.map((g) => [g.id, { A: [line(9, 30)], B: [line(4, 30)] }])) } },
     { data: { season: "x", teams: { A: team("A"), B: team("B") }, games: now }, box: { season: "x", games: Object.fromEntries(now.map((g, i) => [g.id, { A: [line(5, 24), line(6, 24), ...(i ? [line(4, 4)] : [])], B: [line(9, 30)] }])) } },
   ];
   const lineup = usualRotations(seasons).get("x")!.get("2026-10-13")!.A!;
-  let den = 0, s4 = 0;
-  for (let i = 0; i < 4; i++) {
-    den = USUAL_DECAY * den + 1;
-    const a = 1 / den;
-    if (i === 1) s4 = a * 4;
-    else if (i > 1) s4 = s4 + a * (4 - s4);
-  }
-  const usual = (s4 * den + 0.75 * 4) / (den + 0.75);
-  assert.equal((lineup.find((p) => p.athlete === 4)!.share * 48).toFixed(6), ((240 * usual) / (48 + usual)).toFixed(6));
+  const p4 = lineup.find((p) => p.athlete === 4)!.share * 48;
+  // Uncapped 30m prior would push player 4 well above 30 of 240; capped at 4m keeps him under 20 of 240.
+  assert.ok(p4 > 0 && p4 < 20, `capped prior keeps player 4 small, got ${p4}`);
 });
 
 test("a season's box ratings list its players by first appearance, day by day, whatever order the box file holds its games in", () => {

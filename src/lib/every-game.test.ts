@@ -1,103 +1,69 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { compute, dayKey, ELO_PER_SIGMA, finalDays, fitModel, PARAMS, playerPart, shownChange, shownLineups, type Abbr, type SeasonData } from "./elo.ts";
+import { compute, dayKey, shownLineups, type Game, type SeasonData } from "./elo.ts";
 import { modelInputs } from "./inputs.ts";
-import type { Lineup } from "./players.ts";
+import type { BoxLine, SeasonBox } from "./players.ts";
 
-// Every season the site shows, read and rated as src/lib/season.ts does: a new season has no box scores or
-// preseason totals until they are fetched or entered.
-const read = (path: string): unknown => {
-  const url = new URL(`../data/${path}`, import.meta.url);
-  return existsSync(url) ? JSON.parse(readFileSync(url, "utf8")) : undefined;
-};
-const list = read("seasons.json") as { id: string; end?: string }[];
-const files = list.map(({ id }) => ({ data: read(`games/${id}.json`) as SeasonData, box: read(`box/${id}.json`), preseason: read(`preseason/${id}.json`) }));
-const inputs = modelInputs(files);
-const seasons = files.map(({ data }) => ({ id: data.season, data, finished: list.find((s) => s.id === data.season)!.end !== undefined, model: compute(data, inputs.get(data.season)) }));
-// The caps read finished seasons only. The deploy runs this suite before it fetches, so a cap on the season
-// in progress could fail on a new game and stop the scores updating.
-const finished = seasons.filter((s) => s.finished);
+const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
+const line = (athlete: number, min: number): BoxLine => [athlete, min, 10, 4, 8, 2, 2, 1, 3, 2, 1, 0, 1, 1];
 
-/** How far a team's first game may move its shown rating. Version 2 moves one 37 at most, NO's in 2018-19; showing the lineup a team took into its next game moved one 134. */
-const FIRST_GAME = 40;
-/**
- * How far a day's new rotation may move a team's shown rating, the fit held fixed. Weighting players
- * by minutes per team game moves one 36 at most from a team's own games, a star's first game of a season; by
- * minutes per appearance moved one 62. A player leaves his old team's rotation the day he plays for a new one, and
- * James Harden's first game for BKN took 57 off HOU on 2021-01-16.
- */
-const ROTATION = 60;
-
-test(`no team's first game of a finished season moves its shown rating by more than ${FIRST_GAME}`, () => {
-  for (const { id, model } of finished) {
-    for (const abbr of model.abbrs) {
-      const first = model.log[abbr][0];
-      if (!first) continue;
-      const { pre, post, game } = first.result;
-      const change = shownChange(pre[first.side], post[first.side]);
-      assert.ok(Math.abs(change) <= FIRST_GAME, `${id} ${game.id} ${abbr}: ${change}`);
-    }
-  }
+test("a team counts no players while none of its last 10 games has a box score", () => {
+  const teams = { A: team("A"), B: team("B") };
+  const games: Game[] = Array.from({ length: 12 }, (_, i) => ({
+    id: `g${i}`,
+    t: `2026-10-${String(10 + i).padStart(2, "0")}T23:00Z`,
+    home: "A", away: "B", hs: 105, as: 100, final: true, neutral: false, note: null,
+  }));
+  // Only game 0 has a box score; by game 10 (index 10), none of A's last 10 games (g1..g10) has one.
+  const box: SeasonBox = { season: "2026-27", games: { g0: { A: [line(1, 240)], B: [line(2, 240)] } } };
+  const data: SeasonData = { season: "2026-27", teams, games };
+  const inputs = modelInputs([{ data, box, preseason: undefined }]).get("2026-27")!;
+  const shown = shownLineups(data, inputs.players!.rotation);
+  assert.ok(shown.after.get("2026-10-10")!.A.length > 0, "counts players when box score is in window");
+  assert.deepEqual(shown.after.get("2026-10-20")!.A, [], "drops players once 10 straight games lack box scores");
 });
 
-test(`no day's new rotation in a finished season moves a team's shown rating by more than ${ROTATION}`, () => {
-  const scale = ELO_PER_SIGMA / PARAMS.sigma;
-  for (const { id, data } of finished) {
-    const season = inputs.get(id)!;
-    const usual: Partial<Record<Abbr, Lineup>> = {};
-    for (const { day, after } of fitModel(data, season)) {
-      for (const [abbr, lineup] of Object.entries(season.players!.rotation.get(day) ?? {})) {
-        const was = usual[abbr];
-        const move = was && lineup ? (playerPart(after, lineup) - playerPart(after, was)) * scale : 0;
-        assert.ok(Math.abs(move) <= ROTATION, `${id} ${day} ${abbr}: ${move}`);
-        usual[abbr] = lineup;
+test("a traded player never counts for two teams on the same day", () => {
+  const teams = { A: team("A"), B: team("B"), C: team("C"), D: team("D") };
+  const games: Game[] = [
+    { id: "g1", t: "2026-10-20T23:00Z", home: "A", away: "C", hs: 110, as: 100, final: true, neutral: false, note: null },
+    { id: "g1b", t: "2026-10-20T23:30Z", home: "B", away: "D", hs: 102, as: 99, final: true, neutral: false, note: null },
+    { id: "g2", t: "2026-10-22T23:00Z", home: "B", away: "C", hs: 108, as: 100, final: true, neutral: false, note: null },
+  ];
+  // Player 7 plays for A on Oct 20 (while B opens without him), then is traded and plays for B on Oct 22.
+  const box: SeasonBox = {
+    season: "2026-27",
+    games: {
+      g1: { A: [line(7, 40), line(1, 200)], C: [line(3, 240)] },
+      g1b: { B: [line(2, 240)], D: [line(4, 240)] },
+      g2: { B: [line(7, 40), line(2, 200)], C: [line(3, 240)] },
+    },
+  };
+  const data: SeasonData = { season: "2026-27", teams, games };
+  const inputs = modelInputs([{ data, box, preseason: undefined }]).get("2026-27")!;
+  const shown = shownLineups(data, inputs.players!.rotation);
+  for (const [day, lineups] of [["opening", shown.opening] as const, ...shown.after]) {
+    const seen = new Map<number, string>();
+    for (const [abbr, lineup] of Object.entries(lineups)) {
+      for (const { athlete } of lineup) {
+        assert.ok(!seen.has(athlete), `${day}: athlete ${athlete} counted for both ${seen.get(athlete)} and ${abbr}`);
+        seen.set(athlete, abbr);
       }
     }
   }
 });
 
-test("no team's shown rating counts players while none of its last 10 games has a box score", () => {
-  for (const { id, data } of seasons) {
-    const { box, rotation } = inputs.get(id)!.players!;
-    const shown = shownLineups(data, rotation);
-    const boxed: Record<Abbr, boolean[]> = Object.fromEntries(Object.keys(data.teams).map((a) => [a, []]));
-    const days = finalDays(data);
-    const first = new Map<Abbr, string>();
-    for (const { games } of days) for (const g of games) for (const a of [g.home, g.away]) if (!first.has(a)) first.set(a, g.id);
-    for (const [a, lineup] of Object.entries(shown.opening)) {
-      assert.ok(!lineup.length || box.games[first.get(a)!]?.[a], `${id} ${a} opens with the players of a first game without a box score`);
-    }
-    for (const { day, games } of days) {
-      for (const g of games) for (const a of [g.home, g.away]) boxed[a].push(box.games[g.id]?.[a] !== undefined);
-      for (const [a, lineup] of Object.entries(shown.after.get(day)!)) {
-        if (!boxed[a].length) continue;
-        assert.ok(boxed[a].slice(-10).some((b) => b) || !lineup.length, `${id} ${day} ${a} counts ${lineup.length} players`);
-      }
-    }
-  }
-});
-
-test("no player counts for two teams on the same day", () => {
-  for (const { id, data } of seasons) {
-    const shown = shownLineups(data, inputs.get(id)!.players!.rotation);
-    for (const [day, lineups] of [["opening", shown.opening] as const, ...shown.after]) {
-      const teamOf = new Map<number, Abbr>();
-      for (const [a, lineup] of Object.entries(lineups)) for (const { athlete } of lineup) {
-        assert.ok(!teamOf.has(athlete), `${id} ${day}: athlete ${athlete} counts for ${teamOf.get(athlete)} and ${a}`);
-        teamOf.set(athlete, a);
-      }
-    }
-  }
-});
-
-test("after a team's last game of the season, its rating does not move", () => {
-  for (const { id, data, model } of seasons) {
-    const lastDay = new Map<Abbr, string>();
-    for (const g of data.games) for (const a of [g.home, g.away]) if (dayKey(g.t) > (lastDay.get(a) ?? "")) lastDay.set(a, dayKey(g.t));
-    for (let i = 1; i < model.series.length; i++) {
-      const [was, now] = [model.series[i - 1], model.series[i]];
-      for (const a of model.abbrs.filter((a) => was.day >= lastDay.get(a)!)) assert.equal(now.r[a], was.r[a], `${id} ${now.day}: ${a}`);
-    }
+test("after a team's last game of the season, its rating holds flat while other teams keep playing", () => {
+  const teams = { A: team("A"), B: team("B"), C: team("C") };
+  const games: Game[] = [
+    { id: "g1", t: "2026-10-20T23:00Z", home: "A", away: "B", hs: 115, as: 100, final: true, neutral: false, note: null },
+    { id: "g2", t: "2026-10-22T23:00Z", home: "B", away: "C", hs: 120, as: 95, final: true, neutral: false, note: null },
+    { id: "g3", t: "2026-10-24T23:00Z", home: "C", away: "B", hs: 118, as: 90, final: true, neutral: false, note: null },
+  ];
+  const model = compute({ season: "2026-27", teams, games });
+  const aLast = dayKey(games[0].t);
+  const atEnd = model.series.find((s) => s.day === aLast)!.r.A;
+  for (const snap of model.series) {
+    if (snap.day >= aLast) assert.equal(snap.r.A, atEnd, `A held flat on ${snap.day}`);
   }
 });

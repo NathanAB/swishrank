@@ -109,19 +109,25 @@ test("structuredData emits SportsEvent, SportsTeam, Person, and compare breadcru
     game: { awayName: "Denver Nuggets", homeName: "Philadelphia 76ers", startDate: game.t, final: false, awayScore: null, homeScore: null },
   });
   assert.equal(gameLd.length, 2);
-  assert.equal((gameLd[1] as { "@type": string })["@type"], "SportsEvent");
+  const ev = gameLd[1] as Record<string, unknown>;
+  assert.equal(ev["@type"], "SportsEvent");
+  assert.equal(ev.startDate, game.t);
+  assert.equal((ev.homeTeam as Record<string, unknown>).name, "Philadelphia 76ers");
+  assert.equal((ev.awayTeam as Record<string, unknown>).name, "Denver Nuggets");
 
   const teamLd = structuredData({ kind: "team", season: now, abbr: "OKC" }, { label: "2026–27" }, "Oklahoma City Thunder", url, {
     team: { name: "Oklahoma City Thunder" },
   });
   assert.equal(teamLd.length, 2);
-  assert.equal((teamLd[1] as { "@type": string })["@type"], "SportsTeam");
+  assert.equal((teamLd[1] as Record<string, unknown>)["@type"], "SportsTeam");
+  assert.equal((teamLd[1] as Record<string, unknown>).name, "Oklahoma City Thunder");
 
   const playerLd = structuredData({ kind: "player", id: 3112335, name: "Nikola Jokić" }, { label: "2026–27" }, "Nikola Jokić", url, {
     player: { name: "Nikola Jokić", teamName: "Denver Nuggets" },
   });
   assert.equal(playerLd.length, 2);
-  assert.equal((playerLd[1] as { "@type": string })["@type"], "Person");
+  assert.equal((playerLd[1] as Record<string, unknown>)["@type"], "Person");
+  assert.equal((playerLd[1] as Record<string, unknown>).name, "Nikola Jokić");
 
   const compareLd = structuredData({ kind: "compare" }, { label: "2026–27" }, "Compare NBA players", url);
   assert.equal(compareLd.length, 1);

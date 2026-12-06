@@ -3,6 +3,9 @@
 // - Bespoke dark-mode cards for flagship pages (today, odds, players, compare, injury-report, record, lottery, schedule)
 // - Bespoke matchup cards for active current-season games (last 2 days + next 4 days)
 // - Bespoke career-curve cards for the top 50 currently ranked NBA players
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { APIRoute } from "astro";
 import { experimental_getFontFileURL, fontData } from "astro:assets";
 import satori, { type Font, type FontWeight } from "satori";
@@ -10,6 +13,7 @@ import sharp from "sharp";
 import mark from "../../../public/favicon.svg?raw";
 import { DS_TOKENS } from "../../design-system/tokens.generated.ts";
 import { dateTicks, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
+import { cacheDir, fileContentHash, finishedModelFingerprint } from "../../lib/dev-cache.ts";
 import type { Abbr, Game } from "../../lib/elo.ts";
 import { dayWithYear, figure, int, pct, pctTenth, rating, record, shortDay, signed } from "../../lib/format.ts";
 import { gameView } from "../../lib/game.ts";
@@ -24,6 +28,7 @@ import {
   allTrackRecord,
   currentSeason,
   injuryRecord,
+  MAX_FINISHED,
   playerDirectory,
   playerViewById,
   scheduleStrength,
@@ -664,8 +669,65 @@ function renderCard(props: Props): El {
   }
 }
 
-export const GET: APIRoute<Props> = async ({ props, url }) => {
+let shareCacheKeyMemo: string | undefined;
+function finishedShareKey(): string | null {
+  if (!MAX_FINISHED) return null;
+  if (shareCacheKeyMemo) return shareCacheKeyMemo;
+  const root = process.cwd();
+  const hash = createHash("sha256");
+  hash.update(`share-v1:${finishedModelFingerprint(MAX_FINISHED)}\n`);
+  for (const rel of [
+    "src/pages/share/[image].png.ts",
+    "src/design-system/tokens.generated.ts",
+    "public/favicon.svg",
+    "src/lib/chart.ts",
+    "src/lib/meta.ts",
+    "src/lib/tint.ts",
+    "src/lib/format.ts",
+    "src/lib/teams.ts",
+  ]) {
+    const abs = join(root, rel);
+    if (existsSync(abs)) hash.update(`${rel}:${fileContentHash(abs)}\n`);
+  }
+  return (shareCacheKeyMemo = hash.digest("hex").slice(0, 16));
+}
+
+let sharePruned = false;
+function ensureShareKeyDir(baseDir: string, key: string): void {
+  if (!sharePruned) {
+    sharePruned = true;
+    if (existsSync(baseDir)) {
+      for (const entry of readdirSync(baseDir)) {
+        if (entry !== key) {
+          try {
+            rmSync(join(baseDir, entry), { recursive: true, force: true });
+          } catch {
+            // Non-fatal.
+          }
+        }
+      }
+    }
+  }
+  mkdirSync(join(baseDir, key), { recursive: true });
+}
+
+export const GET: APIRoute<Props> = async ({ props, params, url }) => {
+  const isFinishedStatic = !props.season.current && (props.image.kind === "season" || props.image.kind === "team");
+  const dir = isFinishedStatic ? cacheDir("share") : null;
+  const key = dir ? finishedShareKey() : null;
+  const cachedFile = dir && key && params.image ? join(dir, key, `${params.image}.png`) : null;
+  if (cachedFile && existsSync(cachedFile)) {
+    return new Response(new Uint8Array(readFileSync(cachedFile)), { headers: { "Content-Type": "image/png" } });
+  }
   const svg = await satori(renderCard(props), { ...SHARE_SIZE, fonts: await loadFaces(url) });
   const png = await sharp(Buffer.from(svg)).png().toBuffer();
+  if (cachedFile) {
+    try {
+      ensureShareKeyDir(dir!, key!);
+      writeFileSync(cachedFile, png);
+    } catch {
+      // Non-fatal if cache is read-only.
+    }
+  }
   return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png" } });
 };

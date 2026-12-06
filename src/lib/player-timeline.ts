@@ -7,7 +7,7 @@
 // (lib/player-page.ts); keepEver cuts it to the table.
 import { addDays, ELO_PER_SIGMA, fitModel, PARAMS, type Abbr, type Fit, type ModelInputs, type SeasonData } from "./elo.ts";
 import { ranking } from "./player-chart.ts";
-import { ledger, replacement } from "./player-total.ts";
+import { ledger, replacement, type LedgerState } from "./player-total.ts";
 import type { Athlete } from "./players.ts";
 
 /** A player as the players page draws him: what it ranks him by, his teams, and the samples where he is out. */
@@ -55,17 +55,35 @@ export type SeasonIn = { id: string; label: string; current: boolean; data: Seas
 const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
 const hundredth = (x: number) => Math.round(x * 100) / 100;
 
-/** The table for `seasons` with every player in it, walked oldest first whatever their order, each named by `nameOf`. */
-export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) => string | undefined): PlayerTimeline {
-  const days: string[] = [];
-  const spans: PlayerTimeline["seasons"] = [];
-  const values = new Map<Athlete, (number | null)[]>();
-  const totals = new Map<Athlete, (number | null)[]>();
-  const provisionals = new Map<Athlete, (number | null)[]>();
-  const stints = new Map<Athlete, [number, Abbr][]>();
-  const outs = new Map<Athlete, number[]>();
-  const book = ledger();
-  let lastRepl = 0;
+/** Serializable mid-walk checkpoint at a season boundary, so finished seasons walk once and cache across builds. */
+export type TimelinePrefix = {
+  days: string[];
+  spans: PlayerTimeline["seasons"];
+  values: Map<Athlete, (number | null)[]>;
+  totals: Map<Athlete, (number | null)[]>;
+  provisionals: Map<Athlete, (number | null)[]>;
+  stints: Map<Athlete, [number, Abbr][]>;
+  outs: Map<Athlete, number[]>;
+  book: LedgerState;
+  lastRepl: number;
+};
+
+function cloneNumMap(src: Map<Athlete, (number | null)[]>): Map<Athlete, (number | null)[]> {
+  return new Map([...src].map(([k, v]) => [k, [...v]]));
+}
+
+function stepWalk(seasons: readonly SeasonIn[], initial?: TimelinePrefix): TimelinePrefix {
+  const days = initial ? [...initial.days] : [];
+  const spans: PlayerTimeline["seasons"] = initial ? initial.spans.map((s) => ({ ...s })) : [];
+  const values = initial ? cloneNumMap(initial.values) : new Map<Athlete, (number | null)[]>();
+  const totals = initial ? cloneNumMap(initial.totals) : new Map<Athlete, (number | null)[]>();
+  const provisionals = initial ? cloneNumMap(initial.provisionals) : new Map<Athlete, (number | null)[]>();
+  const stints = initial
+    ? new Map([...initial.stints].map(([k, v]) => [k, v.map((s): [number, Abbr] => [s[0], s[1]])]))
+    : new Map<Athlete, [number, Abbr][]>();
+  const outs = initial ? new Map([...initial.outs].map(([k, v]) => [k, [...v]])) : new Map<Athlete, number[]>();
+  const book = ledger(initial?.book);
+  let lastRepl = initial?.lastRepl ?? 0;
 
   const sample = (day: string, fit: Fit) => {
     const i = days.push(day) - 1;
@@ -108,6 +126,12 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
     spans.push({ id: s.id, label: s.label, from, to: days.length - 1 });
   }
 
+  return { days, spans, values, totals, provisionals, stints, outs, book: book.snapshot(), lastRepl };
+}
+
+function finalizeTimeline(state: TimelinePrefix, nameOf: (a: Athlete) => string | undefined): PlayerTimeline {
+  const { days, spans, values, totals, provisionals, stints, outs, lastRepl } = state;
+  const book = ledger(state.book);
   const loads: Record<Athlete, number> = {};
   for (const id of values.keys()) loads[id] = book.load(id);
 
@@ -129,6 +153,25 @@ export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) 
       };
     }),
   };
+}
+
+/** Walks a prefix of finished seasons and returns a serializable checkpoint for walkTimelineContinue(). */
+export function walkTimelinePrefix(seasons: readonly SeasonIn[]): TimelinePrefix {
+  return stepWalk(seasons);
+}
+
+/** Resumes a walk from a cached finished-seasons prefix across the remaining seasons (e.g. the season in progress). */
+export function walkTimelineContinue(
+  prefix: TimelinePrefix,
+  rest: readonly SeasonIn[],
+  nameOf: (a: Athlete) => string | undefined,
+): PlayerTimeline {
+  return finalizeTimeline(stepWalk(rest, prefix), nameOf);
+}
+
+/** The table for `seasons` with every player in it, walked oldest first whatever their order, each named by `nameOf`. */
+export function walkTimeline(seasons: readonly SeasonIn[], nameOf: (a: Athlete) => string | undefined): PlayerTimeline {
+  return finalizeTimeline(stepWalk(seasons), nameOf);
 }
 
 /** The table's players who were in the top `top` by points a game over replacement at some sample, in the table's order. */

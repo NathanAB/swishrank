@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "report: only build and deploy, skipping the tests and the ESPN fetch"
+        description: "report: build, test, and deploy, skipping the ESPN fetch"
         type: string
         default: ""
 
@@ -39,15 +39,24 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json') }}
       # The tests load the History ledger through Vite, so the packages go in before them.
-      - run: npm ci
-      # The tests run beside the fetch and the build, in a worktree of the commit as pushed, so the fetch's new files
-      # never reach them, as when they ran first. They take up to a minute; the deploy waits for them below.
-      - name: Start the tests
+      - if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+      # The tests and typecheck run beside the fetch and the build, in a worktree of the commit as pushed, so neither
+      # the fetch's new files nor astro build's .astro/ writes race with them. The deploy waits for them below.
+      - name: Start tests and typecheck
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
         run: |
           git worktree add --detach "$RUNNER_TEMP/tests" HEAD
           ln -s "$PWD/node_modules" "$RUNNER_TEMP/tests/node_modules"
-          (set +e; cd "$RUNNER_TEMP/tests" && npm test > "$RUNNER_TEMP/tests.log" 2>&1; echo $? > "$RUNNER_TEMP/tests.exit") &
+          (set +e; cd "$RUNNER_TEMP/tests" && npm run typecheck > "$RUNNER_TEMP/tests.log" 2>&1 && npm test >> "$RUNNER_TEMP/tests.log" 2>&1; echo $? > "$RUNNER_TEMP/tests.exit") &
       # A failed fetch never holds back the deploy, so an outage at ESPN never holds back a change to the site. The
       # build reads what is on disk: the scores already committed, or a games file the fetch wrote before it failed
       # later, which the commit step skips. The fetch-failed job below then turns the run red. A skipped fetch skips
@@ -81,22 +90,36 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/data/injuries
           git diff --cached --quiet || { git commit -m "Update the injury report" && git pull --rebase --autostash && git push; }
-      # Each run keeps finished seasons' team histories for the next (src/lib/ledger.ts, SWISHRANK_CACHE), so a day's
-      # build works out only the season in progress. The key changes every run, so each saves a fresh copy, and
-      # restore-keys brings back the latest. A history whose code or data has changed since is worked out again.
-      - name: Restore finished seasons' team histories
-        uses: actions/cache@v4
+      # Finished seasons' rendered game/team pages and share PNGs only change when site templates, styles, scripts, or
+      # finished-season inputs change. Keying them separately gives daily score and 30-minute injury-report deploys an
+      # exact cache hit with zero re-upload at the end of the job.
+      - name: Restore finished-season pages and share images
+        uses: actions/cache@v5
         with:
-          path: .cache
-          key: site-cache-${{ github.run_id }}
-          restore-keys: site-cache-
+          path: |
+            .cache/pages
+            .cache/share
+          key: finished-assets-v1-${{ hashFiles('src/pages/**', 'src/components/**', 'src/layouts/**', 'src/design-system/**', 'src/scripts/**', 'src/lib/**', 'src/data/seasons.json', 'src/data/draft.json', 'astro.config.mjs', 'public/favicon.svg') }}
+          restore-keys: finished-assets-v1-
+      # Model checkpoints (finished-season RAPM/timeline prefixes, ledgers, daily odds) stay warm across runs so each
+      # daily or report build recomputes only the season in progress.
+      - name: Restore model and daily caches
+        uses: actions/cache@v5
+        with:
+          path: |
+            .cache/v8
+            .cache/ledger
+            .cache/odds
+          key: model-cache-v1-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/nba-reports/*.json', 'src/data/injuries/*.json', 'src/data/seasons.json', 'src/lib/*.ts') }}
+          restore-keys: model-cache-v1-
       - run: npm run build
         env:
           SWISHRANK_CACHE: .cache
-      - name: Test the Elo math
+          ASTRO_TELEMETRY_DISABLED: "1"
+      - name: Wait for tests and typecheck
         timeout-minutes: 10
         run: |
-          until [ -f "$RUNNER_TEMP/tests.exit" ]; do sleep 2; done
+          until [ -f "$RUNNER_TEMP/tests.exit" ]; do sleep 1; done
           cat "$RUNNER_TEMP/tests.log"
           exit "$(cat "$RUNNER_TEMP/tests.exit")"
       - name: Deploy to Cloudflare

@@ -41,5 +41,9 @@ test("buildGamesCard scales height cleanly across 0-injury and multi-game slates
   assert.equal(zeroInj.width, 960);
   assert.ok(oneInj.height > zeroInj.height);
   assert.ok(twoGames.height > oneInj.height);
+  const rendered = JSON.stringify(twoGames.tree);
+  assert.match(rendered, /NBA Cup Quarterfinals · Dec 5/);
+  assert.match(rendered, /Cade Cunningham/);
+  assert.match(rendered, /BOS/);
   assert.throws(() => buildGamesCard({ title: "Empty", games: [] }));
 });

@@ -69,9 +69,17 @@ export const coloursOf = (teams: Record<Abbr, Team>, now: Record<Abbr, Team>): R
 
 const style = (colour: string) => `--tint: ${colour}`;
 
+const tintStylesCache = new WeakMap<Record<Abbr, Team>, Record<Abbr, string>>();
+
 /** Each team's style attribute for what draws it on a chart: its line colour. */
-export const tintStyles = (teams: Record<Abbr, Team>): Record<Abbr, string> =>
-  Object.fromEntries(Object.entries(teams).map(([a, t]) => [a, style(lineColor(t))]));
+export function tintStyles(teams: Record<Abbr, Team>): Record<Abbr, string> {
+  let hit = tintStylesCache.get(teams);
+  if (!hit) {
+    hit = Object.fromEntries(Object.entries(teams).map(([a, t]) => [a, style(lineColor(t))]));
+    tintStylesCache.set(teams, hit);
+  }
+  return hit;
+}
 
 /** Below this distance in RGB, 0 to 441, two colours side by side read as one. */
 const MIN_APART = 100;

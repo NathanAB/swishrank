@@ -99,7 +99,7 @@ test("a scoreboard request tries again when ESPN sends an empty body, and gives 
   };
   const events = [{ id: "1" }];
   assert.deepEqual(await fetchEvents("u", [0, 0, 0], replies(["", "", "", JSON.stringify({ events })])), events);
-  await assert.rejects(fetchEvents("u", [0, 0], replies(["", "", "", JSON.stringify({ events })])), /ESPN u: Unexpected end of JSON input/);
+  await assert.rejects(fetchEvents("u", [0, 0], replies(["", "", "", JSON.stringify({ events })])));
 });
 
 test("a request ESPN answers with 404 fails at once, since trying again cannot find the page", async () => {

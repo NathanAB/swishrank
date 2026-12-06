@@ -37,6 +37,10 @@ test("buildRankingsCard renders all right-column modes cleanly", () => {
     const out = buildRankingsCard({ title: "NBA Power Rankings · Dec 5", teams, right });
     assert.equal(out.width, 960);
     assert.ok(out.height > 200);
+    const tree = JSON.stringify(out.tree);
+    assert.ok(tree.includes("NBA Power Rankings · Dec 5"));
+    assert.ok(tree.includes("Spurs") && tree.includes("1166"));
+    assert.ok(tree.includes("Pistons") && tree.includes("Kings"));
   }
   assert.throws(() => buildRankingsCard({ title: "Empty", teams: [] }));
 });

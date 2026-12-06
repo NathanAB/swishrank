@@ -82,11 +82,18 @@ export function cupStage(note: string | null | undefined): string | null {
   return CUP_BADGES[label] ?? label;
 }
 
+const regularEndCache = new WeakMap<Season, string | null>();
+const runEndsCache = new WeakMap<Season, Record<Abbr, string | null>>();
+const teamGamesCache = new WeakMap<Season, Map<Abbr, readonly TeamGame[]>>();
+
 /** The last day of the regular season, once the play-in or the playoffs has a game, played or scheduled; null before. */
 export function regularSeasonEnd(model: Season): string | null {
+  if (regularEndCache.has(model)) return regularEndCache.get(model)!;
   const postseason = [...model.results.map((r) => r.game), ...model.upcoming].some((g) => stage(g.note).phase !== "regular");
   const days = model.results.filter((r) => stage(r.game.note).phase === "regular").map((r) => r.day);
-  return postseason && days.length ? days.reduce((a, b) => (b > a ? b : a)) : null;
+  const res = postseason && days.length ? days.reduce((a, b) => (b > a ? b : a)) : null;
+  regularEndCache.set(model, res);
+  return res;
 }
 
 /**
@@ -96,6 +103,8 @@ export function regularSeasonEnd(model: Season): string | null {
  * in 2019-20 the eight left out of the bubble. The same rule serves a finished season and one in progress.
  */
 export function runEnds(model: Season): Record<Abbr, string | null> {
+  const hit = runEndsCache.get(model);
+  if (hit) return hit;
   const last: Record<Abbr, string> = {};
   for (const r of model.results) for (const a of [r.game.home, r.game.away]) if (!(a in last) || r.day > last[a]) last[a] = r.day;
   const out = new Set<Abbr>();
@@ -110,7 +119,9 @@ export function runEnds(model: Season): Record<Abbr, string | null> {
   const playoffGames = [...model.results.map((r) => r.game), ...model.upcoming].filter((g) => stage(g.note).phase === "playoffs");
   const field = new Set(playoffGames.flatMap((g) => [g.home, g.away]));
   if (field.size >= 16) for (const a of model.abbrs) if (!field.has(a)) out.add(a);
-  return Object.fromEntries(model.abbrs.map((a) => [a, out.has(a) ? (last[a] ?? null) : null]));
+  const res = Object.fromEntries(model.abbrs.map((a) => [a, out.has(a) ? (last[a] ?? null) : null]));
+  runEndsCache.set(model, res);
+  return res;
 }
 
 export type Venue = "home" | "away" | "neutral";
@@ -122,17 +133,27 @@ export const venueWord = (venue: Venue) => (venue === "away" ? "at" : "vs");
 export type TeamGame = { result: Result; us: Line; them: Line; venue: Venue; stage: Stage; upset: boolean };
 
 export function teamGames(model: Season, abbr: Abbr): TeamGame[] {
-  return model.log[abbr].map(({ result, side }) => {
-    const o = outcome(result);
-    return {
-      result,
-      us: side === "h" ? o.home : o.away,
-      them: side === "h" ? o.away : o.home,
-      venue: result.game.neutral ? "neutral" : side === "h" ? "home" : "away",
-      stage: stage(result.game.note),
-      upset: upset(o),
-    };
-  });
+  let byTeam = teamGamesCache.get(model);
+  if (!byTeam) {
+    byTeam = new Map();
+    teamGamesCache.set(model, byTeam);
+  }
+  let cached = byTeam.get(abbr);
+  if (!cached) {
+    cached = model.log[abbr].map(({ result, side }) => {
+      const o = outcome(result);
+      return {
+        result,
+        us: side === "h" ? o.home : o.away,
+        them: side === "h" ? o.away : o.home,
+        venue: result.game.neutral ? "neutral" : side === "h" ? "home" : "away",
+        stage: stage(result.game.note),
+        upset: upset(o),
+      };
+    });
+    byTeam.set(abbr, cached);
+  }
+  return [...cached];
 }
 
 /** How many games make a team's recent form. */
