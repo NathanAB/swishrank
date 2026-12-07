@@ -9,18 +9,22 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { renderCardToFile, REPO_ROOT } from "./social/kit.ts";
 import { buildGamesCard, loadGamesCardInput } from "./social/templates/games.ts";
+import { buildPlayerRankCard, loadPlayerRankCardInput } from "./social/templates/player-rank.ts";
 import { buildRankingsCard, loadRankingsCardInput, type RankingsRightColumn } from "./social/templates/rankings.ts";
+import { buildTeamRotationCard, loadTeamRotationCardInput } from "./social/templates/team-rotation.ts";
 
 const HELP = `Usage: npm run card -- <template> [options]
 
 Templates:
-  games       Mobile-first game slate cards with SwishRank split bars & injury impacts
-  rankings    Full 1–30 NBA power rankings with rank moves & diverging rating bars
+  games          Mobile-first game slate cards with SwishRank split bars & injury impacts
+  rankings       Full 1–30 NBA power rankings with rank moves & diverging rating bars
+  player-rank    Single-season NBA player rank climb/drop curve (inverted rank axis)
+  team-rotation  Team rotation win % added per game diverging bar chart
 
 Common options:
-  --title <text>         Header title (default: auto from date)
-  --base-url <url>       API origin (default: https://swishrank.com)
-  --out <path>           Output PNG path (default: .cache/cards/<template>-<day>.png)
+  --title <text>         Header title (default: auto)
+  --base-url <url>       API/site origin (default: https://swishrank.com)
+  --out <path>           Output PNG path (default: .cache/cards/<template>-<id>.png)
   -h, --help             Show this help
 
 Options (games):
@@ -31,6 +35,16 @@ Options (games):
 
 Options (rankings):
   --right <col>          Far-right column: delta (7D, default) | spark | playoffs
+
+Options (player-rank):
+  --player <name|id>     Player name (exact or substring) or ESPN athlete ID
+  --season <id>          Season ID (default: current season, e.g. 2026-27)
+
+Options (team-rotation):
+  --team <abbr|name>     Team abbreviation or name, e.g. MEM, OKC, Lakers
+  --min-mpg <n>          Minimum minutes/game to show (default: 10)
+  --max-players <n>      Max rotation players to show (default: 12)
+  --highlight <target>   Highlight "top" (default), "none", or a player substring
 `;
 
 function expandHome(p: string): string {
@@ -47,6 +61,12 @@ async function main() {
       "max-injuries": { type: "string" },
       limit: { type: "string" },
       right: { type: "string" },
+      player: { type: "string" },
+      season: { type: "string" },
+      team: { type: "string" },
+      "min-mpg": { type: "string" },
+      "max-players": { type: "string" },
+      highlight: { type: "string" },
       "base-url": { type: "string" },
       out: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
@@ -105,7 +125,53 @@ async function main() {
     return;
   }
 
-  console.error(`Unknown template "${template}". Available: games, rankings`);
+  if (template === "player-rank") {
+    if (!values.player) {
+      console.error("player-rank requires --player <name|id>");
+      process.exit(1);
+    }
+    const { input, slug } = loadPlayerRankCardInput({
+      player: values.player,
+      season: values.season,
+      title: values.title,
+    });
+    const { tree, width, height } = buildPlayerRankCard(input);
+    const outPath = values.out
+      ? expandHome(values.out)
+      : join(REPO_ROOT, ".cache", "cards", `player-rank-${slug}.png`);
+
+    const bytes = await renderCardToFile(tree, width, height, outPath);
+    console.log(`Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`);
+    return;
+  }
+
+  if (template === "team-rotation") {
+    if (!values.team) {
+      console.error("team-rotation requires --team <abbr|name>");
+      process.exit(1);
+    }
+    const minMpg = values["min-mpg"] !== undefined ? Number(values["min-mpg"]) : undefined;
+    const maxPlayers = values["max-players"] !== undefined ? Number(values["max-players"]) : undefined;
+    const { input, slug } = await loadTeamRotationCardInput({
+      team: values.team,
+      season: values.season,
+      minMpg,
+      maxPlayers,
+      highlight: values.highlight,
+      title: values.title,
+      baseUrl: values["base-url"],
+    });
+    const { tree, width, height } = buildTeamRotationCard(input);
+    const outPath = values.out
+      ? expandHome(values.out)
+      : join(REPO_ROOT, ".cache", "cards", `team-rotation-${slug}.png`);
+
+    const bytes = await renderCardToFile(tree, width, height, outPath);
+    console.log(`Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`);
+    return;
+  }
+
+  console.error(`Unknown template "${template}". Available: games, rankings, player-rank, team-rotation`);
   process.exit(1);
 }
 

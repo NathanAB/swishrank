@@ -221,16 +221,17 @@ function breakTieSlice(
     if (division[arr[k]] !== d0) { sameDivision = false; break; }
   }
   // Try tiebreaker criteria in order; whenever one separates a subset, partition in-place and recurse.
-  for (let step = 0; step < 4; step++) {
-    if (step === 0 && sameDivision) continue;
-    if (step === 2 && !sameDivision) continue;
+  for (let step = 0; step < 5; step++) {
+    if (step === 0 && (sameDivision || len <= 2)) continue;
+    if (step === 2 && (sameDivision || len !== 2)) continue;
+    if (step === 3 && !sameDivision) continue;
     let best = -Infinity;
     let topCount = 0;
     const vals = new Float64Array(len);
     for (let p = 0; p < len; p++) {
       const i = arr[start + p];
       let v: number;
-      if (step === 0) {
+      if (step === 0 || step === 2) {
         v = leaders[i];
       } else if (step === 1) {
         let w = 0, g = 0;
@@ -243,7 +244,7 @@ function breakTieSlice(
           g += wij + t.h2h[j * n + i];
         }
         v = g ? w / g : 0.5;
-      } else if (step === 2) {
+      } else if (step === 3) {
         v = t.divG[i] ? t.divW[i] / t.divG[i] : 0.5;
       } else {
         v = t.confG[i] ? t.confW[i] / t.confG[i] : 0.5;

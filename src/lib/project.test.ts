@@ -80,3 +80,57 @@ test("drift widens a team's spread of final wins without moving its middle", () 
   assert.ok(spread(moving.teams.NY.wins) > spread(still.teams.NY.wins));
   assert.ok(Math.abs(meanWins(moving.teams.NY.wins) - meanWins(still.teams.NY.wins)) < 1);
 });
+
+test("cross-division tiebreakers put head-to-head first in two-team ties and division leader first in three-team ties", () => {
+  // Divisions in East: Atlantic (BOS, BKN, NY, PHI, TOR), Central (CHI, CLE, DET, IND, MIL), Southeast (ATL, CHA, MIA, ORL, WSH).
+  // Give BOS (Atlantic) and CLE (Central) top records so TOR is NOT Atlantic leader, while ATL leads Southeast.
+  const win = (home: string, away: string, n = 1): Played[] =>
+    Array.from({ length: n }, () => ({ home, away, homeWon: true }));
+  // BOS (Atlantic) and CLE (Central) go undefeated (1.000) so TOR is NOT Atlantic leader, while ATL leads Southeast.
+  // Every other East team finishes <= 0.500, so TOR & ATL (4-2 = 0.667) tie strictly for seeds #3 and #4.
+  const twoTeamH2h: Played[] = [
+    ...win("BOS", "BKN", 4),
+    ...win("BOS", "TOR", 2),
+    ...win("CLE", "DET", 6),
+    ...win("TOR", "ATL", 2),
+    ...win("TOR", "CHI", 2),
+    ...win("ATL", "CHA", 4),
+  ];
+  const p2 = simulate(setup({ played: twoTeamH2h }), 50, 1);
+  assert.equal(p2.teams.TOR.seed[2], 50, "2-team cross-division tie: TOR (2-0 H2H) seeds 3rd over Southeast leader ATL");
+  assert.equal(p2.teams.ATL.seed[3], 50, "2-team cross-division tie: ATL seeds 4th");
+
+  // When 2-team H2H is split (1-1), division leader ATL seeds ahead of non-leader TOR.
+  const twoTeamSplit: Played[] = [
+    ...win("BOS", "BKN", 4),
+    ...win("BOS", "TOR", 1),
+    ...win("CLE", "DET", 5),
+    ...win("CLE", "ATL", 1),
+    ...win("TOR", "ATL", 1),
+    ...win("ATL", "TOR", 1),
+    ...win("TOR", "CHI", 3),
+    ...win("ATL", "CHA", 3),
+  ];
+  const pSplit = simulate(setup({ played: twoTeamSplit }), 50, 1);
+  assert.equal(pSplit.teams.ATL.seed[2], 50, "2-team split H2H: Southeast leader ATL seeds 3rd over TOR");
+  assert.equal(pSplit.teams.TOR.seed[3], 50, "2-team split H2H: TOR seeds 4th");
+
+  // 3-team cross-division tie (ATL leads Southeast; TOR & PHI are non-leaders in Atlantic, all 4-2 = 0.667).
+  // Even though ATL went 0-2 against TOR and PHI (0-1 vs each), NBA 3-team rules put division leader ATL #3 first.
+  const threeTeam: Played[] = [
+    ...win("BOS", "BKN", 4),
+    ...win("BOS", "TOR", 2),
+    ...win("CLE", "DET", 5),
+    ...win("CLE", "PHI", 1),
+    ...win("TOR", "ATL", 1),
+    ...win("PHI", "ATL", 1),
+    ...win("TOR", "PHI", 1),
+    ...win("TOR", "CHI", 2),
+    ...win("PHI", "CHI", 3),
+    ...win("ATL", "CHA", 4),
+  ];
+  const p3 = simulate(setup({ played: threeTeam }), 50, 1);
+  assert.equal(p3.teams.ATL.seed[2], 50, "3-team tie: Southeast leader ATL seeds 3rd despite 0-2 H2H");
+  assert.equal(p3.teams.TOR.seed[3], 50, "3-team tie remaining 2 teams: TOR (1-0 H2H vs PHI) seeds 4th");
+  assert.equal(p3.teams.PHI.seed[4], 50, "3-team tie remaining 2 teams: PHI seeds 5th");
+});

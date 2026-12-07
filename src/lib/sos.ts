@@ -39,7 +39,7 @@ export type TeamSos = {
    * (opponent Elo − our home/rest edge). Higher means a tougher path.
    */
   remainingDifficulty: number | null;
-  /** Expected win share (0 to 1) of an average 1000-rated team playing this remaining schedule. */
+  /** Expected win share (0 to 1) of a league-average team playing this remaining schedule. */
   avgTeamWinPct: number | null;
   /** Remaining games against teams currently ranked in the top 10 by Elo. */
   vsTop10: number;
@@ -96,6 +96,7 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
   }
 
   const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
+  const leagueMean = mean(abbrs.map((a) => model.r[a])) ?? START;
 
   const rawRows: TeamSos[] = abbrs.map((abbr) => {
     const pList = played.get(abbr) ?? [];
@@ -103,9 +104,9 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
     const playedOppElo = mean(pList);
     const remainingOppElo = mean(rList.map((x) => model.r[x.opp]));
     const remainingDifficulty = mean(rList.map((x) => model.r[x.opp] - x.edgeForTeam));
-    const avgTeamWinPct = mean(rList.map((x) => phi((START - (model.r[x.opp] - x.edgeForTeam)) / ELO_PER_SIGMA)));
+    const avgTeamWinPct = mean(rList.map((x) => phi((leagueMean - (model.r[x.opp] - x.edgeForTeam)) / ELO_PER_SIGMA)));
     const remainingHome = rList.filter((x) => x.home && !x.game.neutral).length;
-    const remainingAway = rList.length - remainingHome;
+    const remainingAway = rList.filter((x) => !x.home && !x.game.neutral).length;
     const remainingB2b = rList.filter((x) => x.b2b).length;
     const vsTop10 = rList.filter((x) => top10.has(x.opp)).length;
     const vsBottom10 = rList.filter((x) => bottom10.has(x.opp)).length;

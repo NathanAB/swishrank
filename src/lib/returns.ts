@@ -4,8 +4,8 @@
 // - Long absences with a return date before the regular season ends return on that date at full healthy minutes,
 //   while season-ending ones stay out across every step.
 // - Short and medium absences still on the injury report with a return date before season's end return on that date
-//   at the player's healthy minutes rate (his minutes over the non-injured games of the last 10, or his season average
-//   when he missed all 10 or arrived in a trade).
+//   at the player's healthy minutes rate (his USUAL_DECAY-weighted minutes over non-injured games, matching
+//   usualRotations(), or his season average when he missed all 10 recent games or arrived in a trade).
 // - Players who already came back within the last 10 games (no longer on the report, and not sitting as healthy
 //   DNP-CDs after their injury, but still carrying zero-minute injury absences in the rolling window) step back to
 //   their healthy rate on the next day.
@@ -16,7 +16,7 @@
 import { addDays, dayKey, ELO_PER_SIGMA, finalDays, PARAMS, playerPart, START, type Abbr, type Fit, type FitDay, type Season, type SeasonData, type ShownLineups } from "./elo.ts";
 import type { Injury, InjuryArchive } from "./injuries.ts";
 import type { LongAbsences } from "./inputs.ts";
-import { scaled, USUAL, type Athlete, type Lineup, type SeasonBox } from "./players.ts";
+import { scaled, USUAL, USUAL_DECAY, type Athlete, type Lineup, type SeasonBox } from "./players.ts";
 import { shownOutlook, type Outlook } from "./project.ts";
 
 /**
@@ -236,31 +236,44 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
     const rotMin = new Map<Athlete, number>(baseRot.map((s) => [s.athlete, s.share * 48]));
     const longMap = gone?.get(abbr);
     const games = context ? context.seasonGames(abbr, asOf) : [];
-    const window = games.slice(Math.max(0, games.length - USUAL));
-    const windowInjured = window.map((g) => context!.injuredAnyOn(g.day));
+    const gamesInjured = games.map((g) => context!.injuredAnyOn(g.day));
+    const windowStart = Math.max(0, games.length - USUAL);
+    const windowLen = games.length - windowStart;
 
     const statsFor = (athlete: Athlete) => {
-      let played = 0, injured = 0, mins = 0, lastPlayedIdx = -1, lastInjuredIdx = -1;
-      for (let k = 0; k < window.length; k++) {
-        const m = window[k].minutes.get(athlete);
-        if (m !== undefined) { played++; mins += m; lastPlayedIdx = k; }
-        else if (windowInjured[k].has(athlete)) { injured++; lastInjuredIdx = k; }
+      let played = 0, injured = 0, lastPlayedIdx = -1, lastInjuredIdx = -1;
+      let wMins = 0, wHealthy = 0, wPlayed = 0;
+      for (let k = 0; k < games.length; k++) {
+        const w = USUAL_DECAY ** (games.length - 1 - k);
+        const m = games[k].minutes.get(athlete);
+        const inWindow = k >= windowStart;
+        const idx = k - windowStart;
+        if (m !== undefined) {
+          wMins += w * m;
+          wHealthy += w;
+          wPlayed += w;
+          if (inWindow) { played++; lastPlayedIdx = idx; }
+        } else if (gamesInjured[k].has(athlete)) {
+          if (inWindow) { injured++; lastInjuredIdx = idx; }
+        } else {
+          wHealthy += w;
+        }
       }
-      return { n: window.length, played, injured, healthy: window.length - injured, mins, lastPlayedIdx, lastInjuredIdx };
+      return { n: windowLen, played, injured, healthy: windowLen - injured, wMins, wHealthy, wPlayed, lastPlayedIdx, lastInjuredIdx };
     };
 
     const healthyTarget = (athlete: Athlete, isLong: boolean): number => {
       const cur = rotMin.get(athlete) ?? 0;
       const full = minutes(athlete, abbr, asOf);
       if (isLong || !context) return Math.max(cur, full);
-      const { n, played, healthy, mins } = statsFor(athlete);
+      const { n, played, healthy, wMins, wHealthy, wPlayed } = statsFor(athlete);
       if (n === 0) return Math.max(cur, full);
       const lastAny = context.lastPlayedAny(athlete, asOf);
       const tradedIn = played === 0 && lastAny !== undefined && lastAny.abbr !== abbr;
-      if (healthy === 0 || tradedIn) return Math.max(cur, full);
+      if (healthy === 0 || wHealthy <= 0 || tradedIn) return Math.max(cur, full);
       if (played === 0) return 0;
-      if (played === 1) return Math.max(mins / healthy, (played / healthy) * full);
-      return mins / healthy;
+      if (played === 1) return Math.max(wMins / wHealthy, (wPlayed / wHealthy) * full);
+      return wMins / wHealthy;
     };
 
     const permanentlyOut = new Set<Athlete>();
@@ -292,12 +305,12 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
 
     // 3. Recently returned players: back from injury within the last 10 games, still diluted by injury zeros in the window.
     // Skip players who cleared the injury report before the latest game and sat as healthy DNP-CDs without playing since.
-    if (context && window.length) {
+    if (context && windowLen) {
       for (const s of baseRot) {
         if (permanentlyOut.has(s.athlete) || restores.has(s.athlete)) continue;
         const st = statsFor(s.athlete);
         if (st.injured === 0) continue;
-        if (st.lastPlayedIdx < st.lastInjuredIdx && st.lastInjuredIdx < window.length - 1) continue;
+        if (st.lastPlayedIdx < st.lastInjuredIdx && st.lastInjuredIdx < windowLen - 1) continue;
         const cur = s.share * 48;
         const target = healthyTarget(s.athlete, false);
         if (target > cur + 0.5) {

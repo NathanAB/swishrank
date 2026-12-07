@@ -168,8 +168,11 @@ export function partsOf(
   const a = PARAMS.players.a;
   const rawBox = a * at(ratings.box) * SCALE;
   const rawOnCourt = a * (at(ratings.all) - at(ratings.box)) * SCALE;
-  const box = rawBox * boxShare * share;
-  const onCourt = (rawOnCourt + rawBox * (1 - boxShare)) * share;
+  // When a player has no on-court residual (zero stints), keep his full box rating in "Box score" instead of
+  // shifting part of it into "Plus-minus" via BOX_SHARE.
+  const effectiveBoxShare = rawOnCourt === 0 ? 1 : boxShare;
+  const box = rawBox * effectiveBoxShare * share;
+  const onCourt = (rawOnCourt + rawBox * (1 - effectiveBoxShare)) * share;
   return { base, box, onCourt, games: value - base - box - onCourt, value };
 }
 

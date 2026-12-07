@@ -10,14 +10,17 @@ import { modelInputs, siteInputs } from "../../src/lib/inputs.ts";
 import { fitSigma, fitWiden, logLoss, modelRows, price } from "../evaluate.ts";
 import { V4 } from "../../src/lib/v4.ts";
 import { V5 } from "../../src/lib/v5.ts";
+import { V6 } from "../../src/lib/v6.ts";
 import { V7 } from "../../src/lib/v7.ts";
 import { callsOf, changedByLaterResults, isCandidate, type Candidate, type Season } from "../past-seasons.ts";
 import { chooseFill, FILLS } from "../roster-candidates.ts";
 import version4 from "./v4.ts";
 import version4Roster from "./v4-roster.ts";
 import { describe, priced, version5, type Search } from "./v5.ts";
+import { priced as pricedBpm } from "./v5-bpm.ts";
 import { version5Daily } from "./v5-daily.ts";
 import { version5Roster } from "./v5-roster.ts";
+import { BOX as V6_BOX, ON_FILE as V6_ON_FILE } from "./v6.ts";
 import { ON_FILE, priced as pricedV7 } from "./v7.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -169,9 +172,16 @@ test("version 5's search starts again when it is handed other seasons than the o
   assert.notDeepEqual(again, first);
 });
 
-/** Version 5 with V5's settings and roster lineups at V5's fill. */
+/** Version 5, 6, and 7 with their on-file settings and roster lineups, given an earlier season so their learned-box/on-court paths actually run. */
 const fixedRoster: Candidate = { name: "Version 5 with V5's settings and roster lineups", choose: (earlier) => priced(earlier, V5, V5.roster) };
-for (const [f, candidate] of [["v4-roster.ts", version4Roster], ["v5.ts with V5's settings and roster lineups", fixedRoster]] as const) {
+const fixedV6: Candidate = { name: "Version 6 with V6's settings and roster lineups", choose: (earlier) => pricedBpm(earlier, V6_ON_FILE, V6.roster, V6_BOX) };
+const fixedV7: Candidate = { name: "Version 7 with V7's settings and roster lineups", choose: (earlier) => pricedV7(earlier, ON_FILE, V7.roster) };
+for (const [f, candidate] of [
+  ["v4-roster.ts", version4Roster],
+  ["v5.ts with V5's settings and roster lineups", fixedRoster],
+  ["v6.ts with V6's settings and roster lineups", fixedV6],
+  ["v7.ts with V7's settings and roster lineups", fixedV7],
+] as const) {
   for (const day of LOOKAHEAD_DAYS) {
     test(`scripts/candidates/${f}, rates learned from 2022-23: no call reads the results of ${day} or later`, () => {
       assert.deepEqual(changedByLaterResults({ candidate, earlier: [early], season: small, day }), []);

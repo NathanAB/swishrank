@@ -73,10 +73,32 @@ export function parseReportText(text: string, teams: ReadonlyMap<string, Abbr>):
   return { published, teams: [...listed.values()], entries };
 }
 
+/** Legal first names (normalized) mapped to ESPN nicknames when their first initials differ. */
+const FIRST_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  alfonso: ["trey"],
+  anthony: ["cat"],
+  carlton: ["bub"],
+  corey: ["jae"],
+  edrice: ["bam"],
+  elhadji: ["tacko"],
+  ezekiel: ["zeke"],
+  guillermo: ["willy"],
+  jesusemilore: ["semi"],
+  kenneth: ["trey"],
+  kevin: ["yogi"],
+  malik: ["shake"],
+  nahshon: ["bones"],
+  olumiye: ["miye"],
+  richard: ["trey"],
+  temetrius: ["ja"],
+  walter: ["edy"],
+};
+
 /**
  * A matcher for one team's players: "Last, First" to the one athlete whose name fits, trying the full name, then the
- * last name alone, then the last name with the first initial, then the first name with the last name's first word;
- * null when none or more than one fits.
+ * last name with the same first initial (or a known legal-name/nickname alias), then the first name with the last
+ * name's first word; null when none or more than one fits. Requiring first-initial or alias agreement prevents an
+ * injured player with zero games from hijacking a healthy teammate who shares his surname.
  */
 export function nameMatcher(players: Iterable<readonly [Athlete, string]>): (name: string) => Athlete | null {
   const byName = new Map<string, Athlete[]>();
@@ -92,8 +114,15 @@ export function nameMatcher(players: Iterable<readonly [Athlete, string]>): (nam
     const full = byName.get(normName(`${first} ${last}`));
     if (full?.length === 1) return full[0];
     const ln = normName(last), fn = normName(first);
+    if (!ln || !fn) return null;
     const byLast = [...byName].filter(([n]) => n === ln || n.endsWith(` ${ln}`));
-    return one(byLast) ?? one(byLast.filter(([n]) => n[0] === fn[0])) ?? one([...byName].filter(([n]) => n.startsWith(`${fn} `) && n.includes(ln.split(" ")[0])));
+    const firstWord = fn.split(" ")[0];
+    const aliases = FIRST_ALIASES[firstWord] ?? [];
+    return (
+      one(byLast.filter(([n]) => n[0] === fn[0])) ??
+      (aliases.length ? one(byLast.filter(([n]) => aliases.includes(n.split(" ")[0]))) : null) ??
+      one([...byName].filter(([n]) => n.startsWith(`${fn} `) && n.includes(ln.split(" ")[0])))
+    );
   };
 }
 
