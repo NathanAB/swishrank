@@ -18,7 +18,26 @@ export const SECONDS_PER_POSSESSION = 28.8;
 /** A season's games and its play-by-play record, undefined when none is on file. */
 export type OnCourtSeason = { data: SeasonData; stints?: SeasonStints };
 /** A walk through the seasons, oldest first. */
-export type OnCourtWalk = { next(season: OnCourtSeason, box: BoxRatings): BoxRatings };
+export type OnCourtWalk = {
+  next(season: OnCourtSeason, box: BoxRatings): BoxRatings;
+  /** Serializable state after the last season passed to next(), for resuming on later seasons. */
+  snapshot(): OnCourtState;
+};
+
+export type OnCourtState = {
+  size: number;
+  scale: number;
+  index: [Athlete, number][];
+  A: Float64Array;
+  b: Float64Array;
+  x: Float64Array;
+  prior: Float64Array;
+  was: Uint8Array;
+  lastT: number | null;
+  latest: Float64Array | null;
+  league: { attempted: number; made: number };
+  open: Open | null;
+};
 
 /** The home term's own ridge, small enough to leave it fitted by the stints alone. */
 const HOME_RIDGE = 1e-3;
@@ -62,20 +81,51 @@ type Open = { box: BoxRatings; day: string; refitted: boolean; pending: Pending[
  * prior is boxPrior times his box rating on the refit's day once he has a stint this season. Until then it stays
  * where his last refit of an earlier season left it, so whether he plays later in the season changes nothing.
  */
-export function onCourtWalk(rule: OnCourtRule): OnCourtWalk {
+export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtWalk {
   const every = rule.refitEvery;
   if (!Number.isInteger(every) || every < 1) throw new Error(`onCourtWalk: refitEvery is ${every}, not a whole number of game days`);
   const f = 0.5 ** (1 / rule.halfLife);
-  const index = new Map<Athlete, number>();
-  // Column 0 is the home term. The normal equations are a packed lower triangle, so a new player appends a row.
-  let size = 1, cap = 1;
-  let A = new Float64Array(64), b = new Float64Array(cap), x = new Float64Array(cap), prior = new Float64Array(cap);
-  let on = new Uint8Array(cap), was = new Uint8Array(cap);
-  let lastT: number | null = null;
-  let latest: Float64Array | null = null;
-  let open: Open | null = null;
-  const league = { attempted: 0, made: 0 };
   const floats = (n: number) => new Float64Array(n), flags = (n: number) => new Uint8Array(n);
+  const index = new Map<Athlete, number>(initial?.index);
+  // Column 0 is the home term. The normal equations are a packed lower triangle, so a new player appends a row.
+  let size = initial?.size ?? 1;
+  let cap = Math.max(1, 1 << Math.ceil(Math.log2(Math.max(1, size))));
+  let scale = initial?.scale ?? 1;
+  let A = initial ? grown(initial.A, floats, Math.max(64, tri(size))) : floats(64);
+  let b = initial ? grown(initial.b, floats, cap) : floats(cap);
+  let x = initial ? grown(initial.x, floats, cap) : floats(cap);
+  let prior = initial ? grown(initial.prior, floats, cap) : floats(cap);
+  let on = flags(cap);
+  let was = initial ? grown(initial.was, flags, cap) : flags(cap);
+  let lastT: number | null = initial?.lastT ?? null;
+  let latest: Float64Array | null = initial?.latest ? initial.latest.slice() : null;
+  let open: Open | null = initial?.open ? { ...initial.open, pending: [...initial.open.pending], seen: new Set(initial.open.seen), threes: [...initial.open.threes] } : null;
+  const league = initial ? { ...initial.league } : { attempted: 0, made: 0 };
+
+  // Reusable scratch buffers for add() and refit() so daily refits avoid per-day heap churn.
+  const stintCols = new Int32Array(11);
+  let activeCols = new Int32Array(cap);
+  let csrOff = new Int32Array(cap + 1);
+  let csrJ = new Int32Array(1024);
+  let csrV = new Float64Array(1024);
+  let diagc = floats(cap), invDiagc = floats(cap), xc = floats(cap), rhsc = floats(cap);
+  let resc = floats(cap), zc = floats(cap), qc = floats(cap), Aqc = floats(cap);
+
+  const ensureCompact = (m: number) => {
+    if (m > diagc.length) {
+      let nextCap = diagc.length;
+      while (nextCap < m) nextCap *= 2;
+      diagc = floats(nextCap);
+      invDiagc = floats(nextCap);
+      xc = floats(nextCap);
+      rhsc = floats(nextCap);
+      resc = floats(nextCap);
+      zc = floats(nextCap);
+      qc = floats(nextCap);
+      Aqc = floats(nextCap);
+      csrOff = new Int32Array(nextCap + 1);
+    }
+  };
 
   const columnOf = (a: Athlete) => {
     const known = index.get(a);
@@ -86,6 +136,7 @@ export function onCourtWalk(rule: OnCourtRule): OnCourtWalk {
     if (size > cap) {
       cap *= 2;
       [b, x, prior, on, was] = [grown(b, floats, cap), grown(x, floats, cap), grown(prior, floats, cap), grown(on, flags, cap), grown(was, flags, cap)];
+      activeCols = new Int32Array(cap);
     }
     return j;
   };
@@ -95,96 +146,174 @@ export function onCourtWalk(rule: OnCourtRule): OnCourtWalk {
     const luck = rate === null ? 0 : 3 * (homeMade - rate * homeAttempted - (awayMade - rate * awayAttempted));
     const w = seconds / SECONDS_PER_POSSESSION;
     const y = (100 * (homePoints - awayPoints - luck)) / w;
-    const weight = w * f ** (t - day);
-    const cols = [0, ...home.map(columnOf), ...away.map(columnOf)];
-    const sign = (p: number) => (p <= 5 ? 1 : -1);
-    for (let p = 0; p < cols.length; p++) {
-      b[cols[p]] += weight * sign(p) * y;
-      for (let q = 0; q < cols.length; q++) if (cols[p] >= cols[q]) A[tri(cols[p]) + cols[q]] += weight * sign(p) * sign(q);
+    const weight = (w * f ** (t - day)) / scale;
+    const wy = weight * y;
+    stintCols[0] = 0;
+    for (let k = 0; k < 5; k++) stintCols[1 + k] = columnOf(home[k]);
+    for (let k = 0; k < 5; k++) stintCols[6 + k] = columnOf(away[k]);
+    for (let p = 0; p < 11; p++) {
+      const cp = stintCols[p];
+      const sp = p <= 5 ? 1 : -1;
+      b[cp] += sp * wy;
+      const rowP = tri(cp);
+      const wsp = weight * sp;
+      for (let q = 0; q < 11; q++) {
+        const cq = stintCols[q];
+        if (cp >= cq) A[rowP + cq] += q <= 5 ? wsp : -wsp;
+      }
     }
   };
 
   const refit = (day: string, pending: readonly Pending[], seen: ReadonlySet<Athlete>, rate: number | null, box: BoxRatings) => {
     const t = epochDay(day);
     if (lastT !== null) {
-      const decay = f ** (t - lastT);
-      for (let k = 0, n = tri(size); k < n; k++) A[k] *= decay;
-      for (let k = 0; k < size; k++) b[k] *= decay;
+      scale *= f ** (t - lastT);
+      if (scale < 1e-100) {
+        for (let k = 0, n = tri(size); k < n; k++) A[k] *= scale;
+        for (let k = 0; k < size; k++) b[k] *= scale;
+        scale = 1;
+      }
     }
     lastT = t;
     for (const p of pending) add(p, t, rate);
 
     const today = box.after.get(day);
     if (!today) throw new Error(`onCourtWalk: the box ratings have no ${day}`);
-    box.athletes.forEach((a, j) => {
+    const athletes = box.athletes;
+    const boxPrior = rule.boxPrior;
+    for (let j = 0; j < athletes.length; j++) {
+      const a = athletes[j];
+      if (!seen.has(a)) continue;
       const c = index.get(a);
-      if (c !== undefined && seen.has(a)) prior[c] = rule.boxPrior * today[j];
-    });
-    const ridge = floats(size), rhs = floats(size);
-    let bb = 0;
-    for (let k = 0; k < size; k++) {
-      on[k] = Number(k === 0 || A[tri(k) + k] > ACTIVE);
-      ridge[k] = k === 0 ? HOME_RIDGE : rule.ridge;
-      rhs[k] = on[k] ? b[k] + ridge[k] * prior[k] : 0;
-      bb += rhs[k] * rhs[k];
-      if (!on[k]) x[k] = 0;
-      else if (k > 0 && !was[k]) x[k] = prior[k];
-      was[k] = on[k];
+      if (c !== undefined) prior[c] = boxPrior * today[j];
     }
 
-    // (A + ridge) v over the active columns. v is 0 on the rest, so their rows are skipped and their outputs unread.
-    const matvec = (v: Float64Array, out: Float64Array) => {
-      out.fill(0);
-      for (let i = 0; i < size; i++) {
-        if (!on[i]) continue;
-        const row = tri(i), vi = v[i];
-        let s = 0;
-        for (let j = 0; j < i; j++) {
-          const a = A[row + j];
-          s += a * v[j];
-          out[j] += a * vi;
+    const invScale = 1 / scale;
+    const homeRidgeEff = HOME_RIDGE * invScale;
+    const playerRidgeEff = rule.ridge * invScale;
+    let m = 0;
+    for (let k = 0; k < size; k++) {
+      const active = k === 0 || scale * A[tri(k) + k] > ACTIVE ? 1 : 0;
+      on[k] = active;
+      if (!active) {
+        x[k] = 0;
+      } else {
+        if (k > 0 && !was[k]) x[k] = prior[k];
+        activeCols[m++] = k;
+      }
+      was[k] = active;
+    }
+
+    ensureCompact(m);
+    let bb = 0;
+    let nnz = 0;
+    const maxNeed = (m * (m - 1)) >> 1;
+    if (maxNeed > csrJ.length) {
+      let nextCap = csrJ.length;
+      while (nextCap < maxNeed) nextCap *= 2;
+      csrJ = new Int32Array(nextCap);
+      csrV = new Float64Array(nextCap);
+    }
+    for (let ai = 0; ai < m; ai++) {
+      const i = activeCols[ai];
+      const row = tri(i);
+      const rEff = i === 0 ? homeRidgeEff : playerRidgeEff;
+      const d = A[row + i] + rEff;
+      diagc[ai] = d;
+      invDiagc[ai] = 1 / d;
+      xc[ai] = x[i];
+      const rhsVal = b[i] + rEff * prior[i];
+      rhsc[ai] = rhsVal;
+      bb += rhsVal * rhsVal;
+      csrOff[ai] = nnz;
+      for (let aj = 0; aj < ai; aj++) {
+        const a = A[row + activeCols[aj]];
+        if (a !== 0) {
+          csrJ[nnz] = aj;
+          csrV[nnz] = a;
+          nnz++;
         }
-        out[i] += s + (A[row + i] + ridge[i]) * vi;
+      }
+    }
+    csrOff[m] = nnz;
+
+    const matvec = (v: Float64Array, out: Float64Array) => {
+      for (let ai = 0; ai < m; ai++) out[ai] = diagc[ai] * v[ai];
+      for (let ai = 0; ai < m; ai++) {
+        const vi = v[ai];
+        let s = 0;
+        const start = csrOff[ai];
+        const end = csrOff[ai + 1];
+        for (let p = start; p < end; p++) {
+          const aj = csrJ[p];
+          const a = csrV[p];
+          s += a * v[aj];
+          out[aj] += a * vi;
+        }
+        out[ai] += s;
       }
     };
-    const res = floats(size), z = floats(size), q = floats(size), Aq = floats(size);
-    const precondition = (k: number) => (on[k] ? res[k] / (A[tri(k) + k] + ridge[k]) : 0);
-    matvec(x, Aq);
+
+    matvec(xc, Aqc);
     let rz = 0;
-    for (let k = 0; k < size; k++) {
-      res[k] = on[k] ? rhs[k] - Aq[k] : 0;
-      z[k] = precondition(k);
-      q[k] = z[k];
-      rz += res[k] * z[k];
+    for (let ai = 0; ai < m; ai++) {
+      const rv = rhsc[ai] - Aqc[ai];
+      resc[ai] = rv;
+      const zv = rv * invDiagc[ai];
+      zc[ai] = zv;
+      qc[ai] = zv;
+      rz += rv * zv;
     }
+    const tolSqBb = TOLERANCE ** 2 * bb;
     for (let it = 0; ; it++) {
       let rr = 0;
-      for (let k = 0; k < size; k++) rr += res[k] * res[k];
-      if (rr <= TOLERANCE ** 2 * bb) break;
+      for (let ai = 0; ai < m; ai++) rr += resc[ai] * resc[ai];
+      if (rr <= tolSqBb) break;
       if (it === MAX_ITERATIONS) throw new Error(`onCourtWalk: the refit after ${day} did not converge`);
-      matvec(q, Aq);
+      matvec(qc, Aqc);
       let qa = 0;
-      for (let k = 0; k < size; k++) if (on[k]) qa += q[k] * Aq[k];
+      for (let ai = 0; ai < m; ai++) qa += qc[ai] * Aqc[ai];
       const alpha = rz / qa;
       let rz2 = 0;
-      for (let k = 0; k < size; k++) {
-        if (!on[k]) continue;
-        x[k] += alpha * q[k];
-        res[k] -= alpha * Aq[k];
-        z[k] = precondition(k);
-        rz2 += res[k] * z[k];
+      for (let ai = 0; ai < m; ai++) {
+        xc[ai] += alpha * qc[ai];
+        const rv = resc[ai] - alpha * Aqc[ai];
+        resc[ai] = rv;
+        const zv = rv * invDiagc[ai];
+        zc[ai] = zv;
+        rz2 += rv * zv;
       }
       const beta = rz2 / rz;
       rz = rz2;
-      for (let k = 0; k < size; k++) q[k] = z[k] + beta * q[k];
+      for (let ai = 0; ai < m; ai++) qc[ai] = zc[ai] + beta * qc[ai];
     }
 
     const residual = floats(size);
-    for (let k = 1; k < size; k++) if (on[k]) residual[k] = x[k] - prior[k];
+    for (let ai = 0; ai < m; ai++) {
+      const i = activeCols[ai];
+      x[i] = xc[ai];
+      if (i > 0) residual[i] = xc[ai] - prior[i];
+    }
     latest = residual;
   };
 
   return {
+    snapshot(): OnCourtState {
+      return {
+        size,
+        scale,
+        index: [...index.entries()],
+        A: A.slice(0, tri(size)),
+        b: b.slice(0, size),
+        x: x.slice(0, size),
+        prior: prior.slice(0, size),
+        was: was.slice(0, size),
+        lastT,
+        latest: latest ? latest.slice() : null,
+        league: { ...league },
+        open: open ? { ...open, pending: [...open.pending], seen: new Set(open.seen), threes: [...open.threes] } : null,
+      };
+    },
     next({ data, stints }, box) {
       if (open) {
         if (!open.refitted) refit(open.day, open.pending, open.seen, open.rate, open.box);

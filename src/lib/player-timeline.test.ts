@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Game, SeasonData } from "./elo.ts";
 import { modelInputs } from "./inputs.ts";
-import { keepEver, walkTimeline, type PlayerTimeline } from "./player-timeline.ts";
+import { keepEver, walkTimeline, walkTimelineContinue, walkTimelinePrefix, type PlayerTimeline } from "./player-timeline.ts";
 import type { BoxLine } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
@@ -106,4 +106,12 @@ test("a player is kept when he was in the top `top` at any sample, and dropped w
   };
   // Sample 0 ranks X, Y, W, Z; sample 1 ranks Y, Z, X, W. W is never in the top two.
   assert.deepEqual(keepEver(t, 2).map((x) => x.name), ["X", "Y", "Z"]);
+});
+
+test("resuming a timeline walk from a finished-seasons prefix matches walking every season at once", () => {
+  const finished = [{ id: "2024-25", label: "2024–25", current: false, data: before, inputs: inputs.get("2024-25")! }];
+  const current = [{ id: "2025-26", label: "2025–26", current: true, data: now, inputs: inputs.get("2025-26")! }];
+  const prefix = walkTimelinePrefix(finished);
+  const resumed = walkTimelineContinue(prefix, current, (a) => `Player ${a}`);
+  assert.deepEqual(resumed, timeline);
 });

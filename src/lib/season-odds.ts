@@ -6,7 +6,7 @@ import { cached } from "./dev-cache.ts";
 import { addDays, dayKey, fitModel, shownLineups, type SeasonData } from "./elo.ts";
 import { parseArchive } from "./injuries.ts";
 import { longAbsences } from "./inputs.ts";
-import { conferenceCuts, daySeed, gameStakes, historyDay, matchupOdds, oddsDay, parseHistory, RUNS, teamOdds, type OddsDay, type SeasonOdds } from "./odds.ts";
+import { conferenceCuts, daySeed, gameStakes, HISTORY_RUNS, historyDay, matchupOdds, oddsDay, parseHistory, RUNS, teamOdds, type OddsDay, type SeasonOdds } from "./odds.ts";
 import { buildLotteryBoard, type LotteryBoard } from "./lottery.ts";
 import { playerName } from "./names.ts";
 import { parseBox, usualRotations, type Athlete, type SeasonBox } from "./players.ts";
@@ -37,9 +37,12 @@ const lastRegularDay = (season: SeasonView, more: readonly { day: string }[]) =>
 let current: SeasonOdds | null | undefined;
 
 /** The season in progress's odds after its latest day, and each day's title race before it. */
-export function currentOdds(): SeasonOdds | null {
-  if (current !== undefined) return current;
-  return (current = cached("current-odds", () => {
+export function currentOdds(opts?: { runs?: number; historyRuns?: number }): SeasonOdds | null {
+  const runs = opts?.runs ?? RUNS;
+  const historyRuns = opts?.historyRuns ?? HISTORY_RUNS;
+  const isDefault = runs === RUNS && historyRuns === HISTORY_RUNS;
+  if (isDefault && current !== undefined) return current;
+  const compute = () => {
     const season = currentSeason();
     const m = season.model;
     const inputs = seasonInputs(season.id);
@@ -78,7 +81,7 @@ export function currentOdds(): SeasonOdds | null {
     const watch = upcomingStandings.map((g) => g.id);
 
     const todaySetup = setup(today);
-    const now = simulate(todaySetup, RUNS, daySeed(today), watch);
+    const now = simulate(todaySetup, runs, daySeed(today), watch);
     // Matchup series chances use each team's projected end-of-season rating, matching what simulate() plays the playoffs with.
     const lastDay = todaySetup.fixtures.reduce((d, f) => (f.day > d ? f.day : d), todaySetup.today);
     const playoffRatings = Object.fromEntries(m.abbrs.map((a) => {
@@ -87,7 +90,7 @@ export function currentOdds(): SeasonOdds | null {
       for (const s of steps ?? []) if (s.day <= lastDay) r = s.rating;
       return [a, r];
     }));
-    const history: OddsDay[] = [...days.slice(0, -1).map((day) => historyDay(season.id, setup(day), daySeed(day))), oddsDay(today, now)];
+    const history: OddsDay[] = [...days.slice(0, -1).map((day) => historyDay(season.id, setup(day), daySeed(day), historyRuns)), oddsDay(today, now)];
     return {
       day: today,
       teams: teamOdds(now),
@@ -96,7 +99,9 @@ export function currentOdds(): SeasonOdds | null {
       cuts: conferenceCuts(now),
       stakes: gameStakes(now, m.abbrs, upcomingStandings),
     };
-  }, TODAY));
+  };
+  if (!isDefault) return compute();
+  return (current = cached("current-odds", compute, TODAY));
 }
 
 /** A season's title race, day by day: the season in progress's worked out, a finished one's from its file, if it has one. */

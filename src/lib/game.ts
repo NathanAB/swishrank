@@ -1,7 +1,7 @@
 // One game as its page shows it: the two teams side by side, away first, each with the figures its block shows
 // and its last five games before this one. A played game shows the rating, place and record it left each team
 // with and the chances it was played at; a game to come shows them as they stand, with today's chances.
-import { dayKey, ranksOf, type Abbr, type Game, type Season } from "./elo.ts";
+import { dayKey, ranksOf, type Abbr, type Game, type Result, type Season, type Snapshot } from "./elo.ts";
 import { outcome, upset, type Line } from "./facts.ts";
 import { fixture } from "./fixtures.ts";
 import { placeLabel } from "./format.ts";
@@ -53,12 +53,39 @@ function seriesScore(model: Season, game: Game, short: (a: Abbr) => string): str
   return `${short(lead)} ${won[lead] === 4 ? "win" : "lead"} ${won[lead]}–${won[trail]}`;
 }
 
+type SeasonIndex = {
+  resultsById: Map<string, Result>;
+  seriesByDay: Map<string, Snapshot>;
+  ranksByDay: Map<string, Record<Abbr, number>>;
+};
+const indexCache = new WeakMap<Season, SeasonIndex>();
+function indexOf(model: Season): SeasonIndex {
+  let idx = indexCache.get(model);
+  if (!idx) {
+    idx = {
+      resultsById: new Map(model.results.map((r) => [r.game.id, r])),
+      seriesByDay: new Map(model.series.map((s) => [s.day, s])),
+      ranksByDay: new Map(),
+    };
+    indexCache.set(model, idx);
+  }
+  return idx;
+}
+
 export function gameView(model: Season, game: Game): GameView {
   const day = dayKey(game.t);
-  const result = model.results.find((r) => r.game.id === game.id) ?? null;
+  const idx = indexOf(model);
+  const result = idx.resultsById.get(game.id) ?? null;
   const o = result && outcome(result);
-  const after = o && model.series.find((s) => s.day === day);
-  const ranks = after ? ranksOf(after.r) : model.rank;
+  let ranks = model.rank;
+  if (o) {
+    const after = idx.seriesByDay.get(day);
+    if (after) {
+      let r = idx.ranksByDay.get(day);
+      if (!r) { r = ranksOf(after.r); idx.ranksByDay.set(day, r); }
+      ranks = r;
+    }
+  }
   const pHome = result ? result.p : fixture(game, model).lines[1].chance;
   const postseason = stage(game.note).phase !== "regular";
 

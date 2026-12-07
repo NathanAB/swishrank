@@ -360,7 +360,81 @@ export function fitSeasonSteps(data: SeasonData, rule: FitRule, inputs: SeasonIn
 }
 
 /** A day's fit: with `free`, everyone outside it keeps the day before's value. */
-type Solver = { start: Fit; add: (p: Pregame) => void; fit: (day: string, strength: number, rating?: Float64Array, free?: Free) => Fit };
+type Solver = {
+  start: Fit;
+  add: (p: Pregame) => void;
+  fit: (day: string, strength: number, rating?: Float64Array, free?: Free) => Fit;
+  /** Saves solver state before a day's games so fitSeasonStepsAll can evaluate each game on its own, then restore. */
+  checkpoint: () => () => void;
+};
+
+/**
+ * fitSeasonSteps() for every team of `data` in a single pass: solves each day's shared `priors`, `others`, `unrefit`
+ * and `after` once instead of 30 times, and each game's `own` once for both sides.
+ */
+export function fitSeasonStepsAll(data: SeasonData, rule: FitRule, inputs: SeasonInputs): Map<Abbr, FitSteps[]> {
+  const abbrs = Object.keys(data.teams);
+  const players = rule.players && inputs.players ? { rule: rule.players, ...inputs.players } : null;
+  const second = secondNights(data);
+  const days = finalDays(data);
+  const start = days.length ? Date.parse(days[0].day) : 0;
+  const strength = (day: string) => (rule.seed ? rule.n0 * Math.exp(-Math.round((Date.parse(day) - start) / 86_400_000) / rule.seed.fade) : rule.n0);
+  const pregame = pregameOf(rule, second, inputs);
+  const solver = players ? playerSolver(abbrs, rule, inputs.centres, players) : teamSolver(abbrs, rule, inputs.centres);
+  const ratings = players?.ratings;
+  const boxes = players?.boxRatings;
+  const index = new Map(ratings?.athletes.map((a, j) => [a, j]) ?? []);
+  const columns = (p: Pregame) => Object.values(players?.box.games[p.game.id] ?? {}).flatMap((lines) => (lines ?? []).flatMap((l) => index.get(l[0]) ?? []));
+  const held = ratings && boxes && ratings.start.map((x, j) => x - boxes.start[j]);
+  let previous = boxes ? boxes.start : ratings?.start;
+  let fit = solver.start;
+  const out = new Map<Abbr, FitSteps[]>(abbrs.map((a) => [a, []]));
+
+  for (const { day, games } of days) {
+    const pre = games.map(pregame);
+    const s = strength(day);
+    const box = boxes?.after.get(day);
+    const withHeld = (b: Float64Array) => (held ? b.map((x, j) => x + held[j]) : b);
+    const today = box ? withHeld(box) : ratings?.after.get(day);
+    const mix = previous && Float64Array.from(withHeld(previous));
+    const bringUp = (p: Pregame) => {
+      if (mix && today) for (const j of columns(p)) mix[j] = today[j];
+    };
+    const before = fit;
+    const free = rule.idle === "freeze" ? dayFree(games, players?.box) : undefined;
+    const priors = solver.fit(day, s, mix, free);
+
+    const restore = solver.checkpoint();
+    const ownByTeam = new Map<Abbr, NonNullable<FitSteps["own"]>>();
+    for (const mine of pre) {
+      restore();
+      solver.add(mine);
+      const result = solver.fit(day, s, mix, free);
+      const cols = mix && today ? columns(mine) : [];
+      const savedMix = cols.length && mix ? cols.map((j) => mix[j]) : null;
+      if (mix && today) for (const j of cols) mix[j] = today[j];
+      const ownFit = solver.fit(day, s, mix, free);
+      if (mix && savedMix) for (let i = 0; i < cols.length; i++) mix[cols[i]] = savedMix[i];
+      const pair = { result, fit: ownFit };
+      ownByTeam.set(mine.game.home, pair);
+      ownByTeam.set(mine.game.away, pair);
+    }
+
+    restore();
+    for (const p of pre) { solver.add(p); bringUp(p); }
+    const others = solver.fit(day, s, mix, free);
+    const unrefit = box ? solver.fit(day, s, today, free) : undefined;
+    fit = solver.fit(day, s, undefined, free);
+
+    const unref = unrefit ?? fit;
+    for (const abbr of abbrs) {
+      out.get(abbr)!.push({ day, games: pre, before, after: fit, priors, own: ownByTeam.get(abbr), others, unrefit: unref });
+    }
+    if (held && box && ratings) { const rating = ratings.after.get(day)!; for (const p of pre) for (const j of columns(p)) held[j] = rating[j] - box[j]; }
+    previous = box ?? today;
+  }
+  return out;
+}
 
 /** Teams only: the normal equations are 30 or 31 wide, so they are solved exactly each day. */
 function teamSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number> | undefined): Solver {
@@ -374,6 +448,20 @@ function teamSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number> 
   let opened = "", dayStart = last;
   return {
     start: startFit(abbrs, rule, centres),
+    checkpoint() {
+      const savedXx = xx.map((r) => r.slice());
+      const savedXy = xy.slice();
+      const savedLast = last.slice();
+      const savedOpened = opened;
+      const savedDayStart = dayStart.slice();
+      return () => {
+        for (let i = 0; i < xx.length; i++) for (let j = 0; j < xx[i].length; j++) xx[i][j] = savedXx[i][j];
+        for (let i = 0; i < xy.length; i++) xy[i] = savedXy[i];
+        last = savedLast.slice();
+        opened = savedOpened;
+        dayStart = savedDayStart.slice();
+      };
+    },
     add({ game: g, b2b }) {
       const push = (idx: [number, number][], y: number) => {
         for (const [i, xi] of idx) {
@@ -460,6 +548,29 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
   let opened = "", dayStart = x.slice();
   return {
     start: snapshot(),
+    checkpoint() {
+      const savedOffsLen = offs.length;
+      const savedIdxLen = idx.length;
+      const savedDiag = diag.slice();
+      const savedXty = xty.slice();
+      const savedX = x.slice();
+      const savedTeamMin = teamMin.slice();
+      const savedTeamRookieMin = teamRookieMin.slice();
+      const savedOpened = opened;
+      const savedDayStart = dayStart.slice();
+      return () => {
+        offs.length = savedOffsLen;
+        idx.length = savedIdxLen;
+        val.length = savedIdxLen;
+        diag.set(savedDiag);
+        xty.set(savedXty);
+        x.set(savedX);
+        teamMin.set(savedTeamMin);
+        teamRookieMin.set(savedTeamRookieMin);
+        opened = savedOpened;
+        dayStart = savedDayStart.slice();
+      };
+    },
     add({ game: g, b2b }) {
       const sides = players.box.games[g.id] ?? {};
       const [homeRow, awayRow] = ([[g.home, 1], [g.away, -1]] as const).map(([abbr, sign]) => {
@@ -606,8 +717,22 @@ export const seasonRule = ({ home, rookie }: Pick<ModelInputs, "home" | "rookie"
   return home === undefined ? { ...PARAMS, players } : { ...PARAMS, home: { kind: "fixed", value: home }, players };
 };
 
-/** The site's model fitted to a season. */
-export const fitModel = (data: SeasonData, inputs: ModelInputs): FitDay[] => fitSeason(data, seasonRule(inputs), inputs);
+const fitModelCache = new WeakMap<SeasonData, WeakMap<ModelInputs, FitDay[]>>();
+
+/** The site's model fitted to a season (memoized by (data, inputs) object identity). */
+export function fitModel(data: SeasonData, inputs: ModelInputs): FitDay[] {
+  let byInputs = fitModelCache.get(data);
+  if (!byInputs) {
+    byInputs = new WeakMap();
+    fitModelCache.set(data, byInputs);
+  }
+  let hit = byInputs.get(inputs);
+  if (!hit) {
+    hit = fitSeason(data, seasonRule(inputs), inputs);
+    byInputs.set(inputs, hit);
+  }
+  return hit;
+}
 
 /** Standard competition ranks on displayed (rounded) ratings: equal ratings share a rank, the next rank skips. */
 export function ranksOf(ratings: Record<Abbr, number>) {

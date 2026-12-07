@@ -13,12 +13,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addDays, dayKey, finalDays, fitModel, PARAMS, seedCentres, type Abbr, type ModelInputs, type RookieRule, type SeasonData } from "./elo.ts";
-import { learnedBoxRatings, v7BoxRatings, type V7BoxSpec } from "./box-weights.ts";
+import { learnedBoxRatings, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type V7BoxPrefix, type V7BoxSpec } from "./box-weights.ts";
 import type { DraftFile } from "./draft.ts";
 import { trailingHomeEdges } from "./home.ts";
 import { parseArchive, type InjuryArchive, type Report } from "./injuries.ts";
 import { parseNbaArchive } from "./nba-report.ts";
-import { onCourtRatings, type OnCourtRule } from "./on-court.ts";
+import { onCourtRatings, onCourtWalk, type OnCourtRule, type OnCourtState } from "./on-court.ts";
 import { boxRatings, lineups, parseBox, usualRotations, type Athlete, type BoxRatings, type Lineup, type Lineups, type SeasonBox, type SeasonRotations, type Sides } from "./players.ts";
 import { parsePreseason } from "./preseason.ts";
 import { OUT_STATUSES, reportLineups, reportNext } from "./report-lineup.ts";
@@ -173,6 +173,15 @@ function withLongAbsences(data: SeasonData, rotation: SeasonRotations, away: Lon
   return out;
 }
 
+/** Optional site-build hook for caching the finished-seasons prefix of v7BoxRatings + onCourtRatings outside the pure model. */
+export type PrefixCache = { finishedThrough: string; load: <T>(compute: () => T) => T };
+
+type FinishedRatingsPrefix = {
+  boxPrefix: V7BoxPrefix;
+  residuals: Map<string, BoxRatings>;
+  onCourtState: OnCourtState;
+};
+
 /**
  * compute()'s inputs for each of `seasons`, by season id; `draft` names the top-three picks. A player's box rating is
  * Game Score's, or with `box`, version 6's setting, learnedBoxRatings()'s, counted at box.a in his centre. With
@@ -180,15 +189,41 @@ function withLongAbsences(data: SeasonData, rotation: SeasonRotations, away: Lon
  * residual, fitted around the box rating as it comes, and the box ratings alone so counted come beside it for the
  * history ledger; with neither, his rating is his Game Score box rating. With `roster`, each game's lineups and extra
  * term are roster-based; without it, version 4's.
+ * When `prefixCache` is given (site builds with SWISHRANK_CACHE / dev cache), the finished-seasons prefix of
+ * v7BoxRatings + onCourtRatings is cached by finished-season content hash so daily/report builds compute only the
+ * season in progress.
  */
-export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox, rookie?: RookieRule): Map<string, ModelInputs> {
+export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox, rookie?: RookieRule, prefixCache?: PrefixCache): Map<string, ModelInputs> {
   const walked = [...seasons]
     .sort((x, y) => x.data.season.localeCompare(y.data.season))
     .map((s) => ({ ...s, box: s.box === undefined ? { season: s.data.season, games: {} } : parseBox(s.box, s.data.season) }));
   const rookies = newcomers(walked);
   const parsed = onCourt || box ? walked.map((s) => ({ data: s.data, box: s.box, stints: s.stints === undefined ? undefined : parseStints(s.stints, s.data.season) })) : [];
-  const boxBy = box ? (box.v7 ? v7BoxRatings(parsed, draft, box.v7) : learnedBoxRatings(parsed, draft)) : boxRatings(walked, PARAMS.players.halfLife, topThreeStart(walked, rookies, draft));
-  const residuals = onCourt ? onCourtRatings(parsed, boxBy, onCourt) : undefined;
+
+  let boxBy: Map<string, BoxRatings>;
+  let residuals: Map<string, BoxRatings> | undefined;
+  const splitIdx = prefixCache && box?.v7 && onCourt ? parsed.findIndex((s) => s.data.season > prefixCache.finishedThrough) : -1;
+  if (splitIdx > 0 && splitIdx === parsed.length - 1 && box?.v7 && onCourt && prefixCache) {
+    const finParsed = parsed.slice(0, splitIdx);
+    const curParsed = parsed[splitIdx];
+    const prefix = prefixCache.load<FinishedRatingsPrefix>(() => {
+        const boxPrefix = v7BoxRatingsPrefix(finParsed, draft, box.v7);
+        const walk = onCourtWalk(onCourt);
+        const res = new Map<string, BoxRatings>();
+        for (const s of finParsed) res.set(s.data.season, walk.next(s, boxPrefix.ratings.get(s.data.season)!));
+        return { boxPrefix, residuals: res, onCourtState: walk.snapshot() };
+      },
+    );
+    const curBox = v7BoxRatingsContinue(prefix.boxPrefix, curParsed, rookies.get(curParsed.data.season), draft, box.v7);
+    boxBy = new Map(prefix.boxPrefix.ratings);
+    boxBy.set(curParsed.data.season, curBox);
+    const curRes = onCourtWalk(onCourt, prefix.onCourtState).next(curParsed, curBox);
+    residuals = new Map(prefix.residuals);
+    residuals.set(curParsed.data.season, curRes);
+  } else {
+    boxBy = box ? (box.v7 ? v7BoxRatings(parsed, draft, box.v7) : learnedBoxRatings(parsed, draft)) : boxRatings(walked, PARAMS.players.halfLife, topThreeStart(walked, rookies, draft));
+    residuals = onCourt ? onCourtRatings(parsed, boxBy, onCourt) : undefined;
+  }
   const ratingsOf = (season: string) => {
     const own = boxBy.get(season)!;
     return onCourt || box ? mixed(own, residuals?.get(season), box?.a ?? PARAMS.players.a, onCourt?.weight ?? 0) : { ratings: own };
@@ -247,7 +282,7 @@ const stintsOnFile = (id: string): unknown => {
  * scripts/stints/, or none when it has none on file, so a caller cannot price at the site's SIGMA with another
  * version's ratings by leaving the play-by-play record out. It throws when the working directory has no scripts/stints/.
  */
-export function siteInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile>): Map<string, ModelInputs> {
+export function siteInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile>, prefixCache?: PrefixCache): Map<string, ModelInputs> {
   const files = readsStints(SITE) ? seasons.map((s) => ({ ...s, stints: s.stints ?? stintsOnFile(s.data.season) })) : seasons;
-  return modelInputs(files, draft, SITE.onCourt, SITE.roster, SITE.box, SITE.rookie);
+  return modelInputs(files, draft, SITE.onCourt, SITE.roster, SITE.box, SITE.rookie, prefixCache);
 }

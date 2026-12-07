@@ -1,23 +1,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import { compute, type Game, type SeasonData } from "./elo.ts";
+import { siteInputs } from "./inputs.ts";
 
-test("the suite the deploy runs before the fetch passes on a season with no box scores or preseason totals yet", () => {
-  const dir = mkdtempSync(join(tmpdir(), "new-season-"));
-  try {
-    for (const name of ["lib", "data"]) cpSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), join(dir, name), { recursive: true });
-    const seasons = JSON.parse(readFileSync(join(dir, "data", "seasons.json"), "utf8")) as { id: string; end?: string }[];
-    const current = seasons.find((s) => !s.end)!.id;
-    for (const kind of ["box", "preseason"]) rmSync(join(dir, "data", kind, `${current}.json`));
-    // Without NODE_TEST_CONTEXT, which node --test sets, the child runs as a suite of its own and exits with its result.
-    const { NODE_TEST_CONTEXT: _, ...env } = process.env;
-    const run = spawnSync(process.execPath, ["--test", join(dir, "lib", "every-game.test.ts")], { encoding: "utf8", env });
-    assert.equal(run.status, 0, run.stdout + run.stderr);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+
+test("siteInputs and compute handle a brand-new season with no box scores, preseason totals, injuries, or stints yet", () => {
+  // Real finished prior season + a brand-new next season that has only games (no box/preseason/injuries/stints yet).
+  const priorData = read("../data/games/2025-26.json") as SeasonData;
+  const priorBox = read("../data/box/2025-26.json");
+  const priorPre = read("../data/preseason/2025-26.json");
+  const draft = read("../data/draft.json");
+  const abbrs = Object.keys(priorData.teams);
+  const newGames: Game[] = [
+    { id: "new-1", t: "2027-10-20T23:00Z", home: abbrs[0], away: abbrs[1], hs: 108, as: 101, final: true, neutral: false, note: null },
+    { id: "new-2", t: "2027-10-22T23:00Z", home: abbrs[2], away: abbrs[0], hs: null, as: null, final: false, neutral: false, note: null },
+  ];
+  const current: SeasonData = { season: "2027-28", teams: priorData.teams, games: newGames };
+  const inputs = siteInputs(
+    [
+      { data: priorData, box: priorBox, preseason: priorPre },
+      { data: current, box: undefined, preseason: undefined, stints: undefined },
+    ],
+    draft,
+  );
+  const model = compute(current, inputs.get("2027-28"));
+  assert.equal(model.results.length, 1);
+  assert.equal(model.upcoming.length, 1);
+  for (const a of model.abbrs) {
+    assert.ok(Number.isFinite(model.r[a]), `${a} rating is finite`);
+    assert.deepEqual(model.players[a], [], `${a} counts no players without box scores`);
   }
+  assert.ok(Number.isFinite(model.gaps["new-2"]), "upcoming game gap is finite");
 });
