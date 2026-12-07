@@ -27,6 +27,31 @@ const sides = [view.away, view.home];
   <div class="ds-blocks-pair">
     {sides.map((s) => {
       const share = visualShare(s);
+      const ratingDelta = s.line?.change ?? 0;
+      const ratingBeforeLabel = s.ratingBefore !== null ? rating(s.ratingBefore) : null;
+      const rankDelta = s.rankChange ?? 0;
+      const rankChanged = s.placeBefore !== null && s.placeBefore !== s.place;
+      const rankTitle =
+        s.placeBefore === null
+          ? undefined
+          : rankDelta > 0
+            ? `Up ${rankDelta} ${rankDelta === 1 ? "spot" : "spots"} (${s.placeBefore} → ${s.place})`
+            : rankDelta < 0
+              ? `Down ${-rankDelta} ${-rankDelta === 1 ? "spot" : "spots"} (${s.placeBefore} → ${s.place})`
+              : rankChanged
+                ? `${s.placeBefore} → ${s.place}`
+                : `Stayed ${s.place}`;
+      const recAfter = record(...s.record);
+      const recBefore = s.recordBefore ? record(...s.recordBefore) : null;
+      const recChanged = recBefore !== null && recBefore !== recAfter;
+      const recTitle =
+        recBefore === null
+          ? undefined
+          : recChanged
+            ? `${recBefore} → ${recAfter}`
+            : !view.stage.standings && view.stage.phase === "regular"
+              ? "NBA Cup final does not count in the standings"
+              : `Stayed ${recAfter}`;
       return (
         <a
           class="ds-team-block"
@@ -43,8 +68,8 @@ const sides = [view.away, view.home];
             <span class="ds-team-block-big ds-num">{s.line ? s.line.score : pct(s.chance)}</span>
             <dl class="ds-team-block-stats">
               {view.played && (
-                <div>
-                  <dt>Pre-game chance</dt>
+                <div class="ds-team-block-odds">
+                  <dt title="Pre-game win chance">Odds</dt>
                   <dd class="ds-num">
                     {pct(s.chance)}
                     {s.upset && (
@@ -56,24 +81,44 @@ const sides = [view.away, view.home];
                 </div>
               )}
               <div>
-                <dt>{view.played ? "Rating after" : "Rating"}</dt>
+                <dt>Rating</dt>
                 <dd
                   class="ds-num"
-                  title={s.line ? `${Math.round(s.rating) - s.line.change} → ${rating(s.rating)} (${signed(s.line.change)})` : "1000 is an average NBA team"}
+                  title={ratingBeforeLabel !== null ? `${ratingBeforeLabel} → ${rating(s.rating)} (${signed(ratingDelta)})` : "1000 is an average NBA team"}
                 >
                   {rating(s.rating)}
                   {s.line && (
-                    <span class="ds-val" data-tone={s.upset ? "accent" : "muted"}>{signed(s.line.change)}</span>
+                    <span class="ds-team-block-delta ds-val" data-tone={ratingDelta > 0 ? "positive" : "muted"}>
+                      {ratingDelta !== 0 ? signed(ratingDelta) : "—"}
+                    </span>
                   )}
                 </dd>
               </div>
               <div>
                 <dt>Rank</dt>
-                <dd class="ds-num">{s.place}</dd>
+                <dd class="ds-num" title={rankTitle}>
+                  {s.place}
+                  {view.played && (
+                    <span class="ds-team-block-delta ds-val" data-tone={rankDelta > 0 ? "positive" : "muted"}>
+                      {rankDelta > 0 ? `▲${rankDelta}` : rankDelta < 0 ? `▼${-rankDelta}` : "—"}
+                    </span>
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>{view.stage.phase === "regular" ? "Record" : "Postseason"}</dt>
-                <dd class="ds-num">{record(...s.record)}</dd>
+                <dd class="ds-num" title={recTitle}>
+                  {recAfter}
+                  {s.line && (
+                    recChanged ? (
+                      <span class="ds-team-block-wl ds-val" data-tone={s.line.won ? "positive" : "muted"}>
+                        {s.line.won ? "W" : "L"}
+                      </span>
+                    ) : (
+                      <span class="ds-team-block-delta ds-val" data-tone="muted">—</span>
+                    )
+                  )}
+                </dd>
               </div>
             </dl>
           </span>

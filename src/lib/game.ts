@@ -1,7 +1,7 @@
 // One game as its page shows it: the two teams side by side, away first, each with the figures its block shows
 // and its last five games before this one. A played game shows the rating, place and record it left each team
 // with and the chances it was played at; a game to come shows them as they stand, with today's chances.
-import { dayKey, ranksOf, type Abbr, type Game, type Result, type Season, type Snapshot } from "./elo.ts";
+import { addDays, dayKey, ranksOf, type Abbr, type Game, type Result, type Season, type Snapshot } from "./elo.ts";
 import { outcome, upset, type Line } from "./facts.ts";
 import { fixture } from "./fixtures.ts";
 import { placeLabel } from "./format.ts";
@@ -19,10 +19,18 @@ export type GameSide = {
   upset: boolean;
   /** Rating after the game's day, or now. */
   rating: number;
+  /** Rating before the game's day; null until the game is played. */
+  ratingBefore: number | null;
   /** League place after the game's day, or now: "9th" or "tied 9th". */
   place: string;
+  /** League place before the game's day: "9th" or "tied 9th"; null until the game is played. */
+  placeBefore: string | null;
+  /** League spots gained on the game's day (positive = climbed, negative = dropped, 0 = held); null until played. */
+  rankChange: number | null;
   /** Wins and losses after the game, or now: in the standings for a regular-season game, in the postseason for one after it. */
   record: [number, number];
+  /** Wins and losses entering the game, in the same scope as `record`; null until the game is played. */
+  recordBefore: [number, number] | null;
   /** Up to RECENT games before this one, oldest first. */
   previous: TeamGame[];
 };
@@ -77,21 +85,22 @@ export function gameView(model: Season, game: Game): GameView {
   const idx = indexOf(model);
   const result = idx.resultsById.get(game.id) ?? null;
   const o = result && outcome(result);
-  let ranks = model.rank;
-  if (o) {
-    const after = idx.seriesByDay.get(day);
-    if (after) {
-      let r = idx.ranksByDay.get(day);
-      if (!r) { r = ranksOf(after.r); idx.ranksByDay.set(day, r); }
-      ranks = r;
-    }
-  }
+  const ranksOn = (d: string): Record<Abbr, number> | null => {
+    const snap = idx.seriesByDay.get(d);
+    if (!snap) return null;
+    let r = idx.ranksByDay.get(d);
+    if (!r) { r = ranksOf(snap.r); idx.ranksByDay.set(d, r); }
+    return r;
+  };
+  const ranks = (o && ranksOn(day)) || model.rank;
+  const ranksBefore = o ? ranksOn(addDays(day, -1)) : null;
   const pHome = result ? result.p : fixture(game, model).lines[1].chance;
   const postseason = stage(game.note).phase !== "regular";
 
   const side = (abbr: Abbr, s: GameSide["side"]): GameSide => {
     const games = teamGames(model, abbr);
     const line = o ? (s === "home" ? o.home : o.away) : null;
+    const inScope = (g: TeamGame) => (postseason ? g.stage.phase !== "regular" : g.stage.standings);
     return {
       abbr,
       side: s,
@@ -99,8 +108,12 @@ export function gameView(model: Season, game: Game): GameView {
       line,
       upset: o !== null && line?.won === true && upset(o),
       rating: line ? line.rating : model.r[abbr],
+      ratingBefore: result && line ? result.pre[line.side] : null,
       place: placeLabel(ranks[abbr], tied(ranks, abbr)),
-      record: recordOf(games.filter((g) => g.result.day <= day && (postseason ? g.stage.phase !== "regular" : g.stage.standings))),
+      placeBefore: ranksBefore ? placeLabel(ranksBefore[abbr], tied(ranksBefore, abbr)) : null,
+      rankChange: ranksBefore ? ranksBefore[abbr] - ranks[abbr] : null,
+      record: recordOf(games.filter((g) => g.result.day <= day && inScope(g))),
+      recordBefore: o ? recordOf(games.filter((g) => g.result.day < day && inScope(g))) : null,
       previous: games.filter((g) => g.result.day < day).slice(-RECENT),
     };
   };
