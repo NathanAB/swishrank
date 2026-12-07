@@ -675,7 +675,7 @@
 
   .ds-lt td.lad { position: relative; border-bottom: 0; }
   .ds-lt .lad-in { position: absolute; inset: -0.5px 0 0; }
-  .ds-lt .lad svg { position: absolute; top: 0; height: calc(var(--rows) * var(--row)); overflow: visible; }
+  .ds-lt .lad svg { position: absolute; top: 0; height: 100%; overflow: visible; }
   .ds-lt .rail { left: calc(100% - var(--cv)); width: var(--cv); }
   .ds-lt .history { left: var(--tl); width: calc(100% - var(--tl) - var(--cv)); }
   .ds-lt .lad path,
