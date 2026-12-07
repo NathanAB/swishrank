@@ -187,10 +187,10 @@ let code: string | undefined;
 const codeHash = () => (code ??= createHash("sha256").update(readFileSync(join(process.cwd(), "src", "lib", "project.ts"))).digest("hex"));
 
 /** One day's title race, from the cache when its key still matches, else played out and kept there. */
-export function historyDay(season: string, setup: Setup, seed: number): OddsDay {
-  const run = () => oddsDay(setup.today, simulate(setup, HISTORY_RUNS, seed));
-  if (!CACHE) return run();
-  const key = createHash("sha256").update(codeHash()).update(JSON.stringify(setup)).update(`${HISTORY_RUNS} ${seed}`).digest("hex");
+export function historyDay(season: string, setup: Setup, seed: number, runs = HISTORY_RUNS): OddsDay {
+  const run = () => oddsDay(setup.today, simulate(setup, runs, seed));
+  if (!CACHE || runs !== HISTORY_RUNS) return run();
+  const key = createHash("sha256").update(codeHash()).update(JSON.stringify(setup)).update(`${runs} ${seed}`).digest("hex");
   const file = join(CACHE, season, `${setup.today}.json`);
   try {
     const kept = JSON.parse(readFileSync(file, "utf8")) as { key: string; day: OddsDay };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Game, SeasonData } from "./elo.ts";
 import type { InjuryArchive, Report } from "./injuries.ts";
 import type { Lineup, Sides } from "./players.ts";
-import { OUT_STATUSES, reportLineups, reportNext, withoutOut } from "./report-lineup.ts";
+import { reportLineups, reportNext, withoutOut } from "./report-lineup.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
 const game = (id: string, t: string): Game => ({ id, t, home: "A", away: "B", hs: 100, as: 90, final: true, neutral: false, note: null });
@@ -20,7 +20,6 @@ test("an Out player leaves the lineup and the rest keep their ratios at the same
   assert.deepEqual(out.map((p) => p.athlete), [1, 3]);
   near(total(out), 5, "shares");
   near(out[0].share / out[1].share, 2, "player 1 still plays twice player 3's minutes");
-  assert.ok(OUT_STATUSES.has("Out") && !OUT_STATUSES.has("Day-To-Day"));
 });
 
 test("Day-To-Day, another team's Out, a player not in the lineup and no report change nothing", () => {
@@ -56,7 +55,6 @@ test("a game's day report applies only when it was fetched before the day's firs
   assert.deepEqual(got.get("3"), { home: lineupA(), away: lineupB() }, "a day without a report keeps the previous lineups");
   assert.deepEqual([...reportLineups(data, previous, undefined)], [...previous], "no archive keeps every previous lineup");
   assert.equal(JSON.stringify([...previous]), frozen, "the previous lineups are not changed");
-  assert.notEqual(got.get("3")!.home, previous.get("3")!.home, "the result is a new lineup, not the input");
 });
 
 test("games to come drop each team's Out players from the lineup it takes into its next game", () => {

@@ -32,6 +32,13 @@ export function replacement(rates: readonly number[]): number {
 /** One box line as the ledger reads it: the side he played for, and his minutes. */
 export type Played = { abbr: Abbr; athlete: Athlete; minutes: number };
 
+export type LedgerState = {
+  minutes: Map<Athlete, number>;
+  teams: Map<Athlete, Abbr>;
+  recent: Map<Athlete, { day: string; minutes: number }[]>;
+  teamDays: Map<Abbr, string[]>;
+};
+
 export type Ledger = {
   /** One game on `day`, YYYY-MM-DD, fed in date order: each side with a line has played it, and each line's player for that side. */
   game(day: string, lines: readonly Played[]): void;
@@ -57,16 +64,22 @@ export type Ledger = {
   totals(rates: ReadonlyMap<Athlete, number>): Map<Athlete, number | null>;
   /** Provisional points a game over replacement for a player with >0 career minutes who is available, given `repl`. */
   provisional(athlete: Athlete, rate: number, repl: number): number | null;
+  /** Deep copy of the ledger's internal state, for resuming a multi-season walk from a finished season boundary. */
+  snapshot(): LedgerState;
 };
 
-/** An empty ledger. */
-export function ledger(): Ledger {
-  const minutes = new Map<Athlete, number>();
-  const teams = new Map<Athlete, Abbr>();
+/** An empty ledger, or one resumed from `initial`. */
+export function ledger(initial?: LedgerState): Ledger {
+  const minutes = initial ? new Map(initial.minutes) : new Map<Athlete, number>();
+  const teams = initial ? new Map(initial.teams) : new Map<Athlete, Abbr>();
   /** Each player's most recent LOAD_GAMES games, oldest first. */
-  const recent = new Map<Athlete, { day: string; minutes: number }[]>();
+  const recent = initial
+    ? new Map([...initial.recent].map(([k, v]) => [k, v.map((g) => ({ ...g }))]))
+    : new Map<Athlete, { day: string; minutes: number }[]>();
   /** Each team's most recent DROP game days this season, oldest first. */
-  const teamDays = new Map<Abbr, string[]>();
+  const teamDays = initial
+    ? new Map([...initial.teamDays].map(([k, v]) => [k, [...v]]))
+    : new Map<Abbr, string[]>();
   const keep = <T>(list: T[], item: T, n: number) => {
     list.push(item);
     if (list.length > n) list.shift();
@@ -120,6 +133,14 @@ export function ledger(): Ledger {
     },
     provisional(a, rate, repl) {
       return played(a) && available(a) ? ((rate - repl) * load(a)) / 48 : null;
+    },
+    snapshot(): LedgerState {
+      return {
+        minutes: new Map(minutes),
+        teams: new Map(teams),
+        recent: new Map([...recent].map(([k, v]) => [k, v.map((g) => ({ ...g }))])),
+        teamDays: new Map([...teamDays].map(([k, v]) => [k, [...v]])),
+      };
     },
   };
 }

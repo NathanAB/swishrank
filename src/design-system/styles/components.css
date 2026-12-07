@@ -911,8 +911,8 @@
   }
 
   .ds-badge svg {
-    width: 11px;
-    height: 11px;
+    width: 14px;
+    height: 14px;
     flex: none;
   }
 
@@ -1055,10 +1055,11 @@
   /* Compact schedule matchup chip */
   .ds-chip[data-size="compact"] {
     position: relative;
+    flex-shrink: 0;
     justify-content: center;
-    min-width: 54px;
+    min-width: 68px;
     height: 26px;
-    padding: 0 var(--space-2);
+    padding: 0 var(--space-1);
     border-radius: var(--radius-sm);
     border-color: var(--border-subtle);
     background: var(--bg-surface);
@@ -1392,8 +1393,8 @@
 
   @media (max-width: 1024px) {
     .ds-chip[data-size="compact"] {
-      min-width: 44px;
-      padding: 0 5px;
+      min-width: 62px;
+      padding: 0 var(--space-1);
     }
 
     .ds-table :is(th, td).ds-hide-md {
@@ -2302,12 +2303,24 @@
     grid-area: st;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-6);
+    gap: var(--space-2) var(--space-5);
   }
 
   .ds-team-block[data-side="home"] .ds-team-block-stats {
     flex-direction: row-reverse;
     justify-content: flex-start;
+  }
+
+  .ds-team-block-odds {
+    padding-right: var(--space-5);
+    border-right: 1px solid color-mix(in oklab, var(--text-primary) 12%, transparent);
+  }
+
+  .ds-team-block[data-side="home"] .ds-team-block-odds {
+    padding-right: 0;
+    border-right: 0;
+    padding-left: var(--space-5);
+    border-left: 1px solid color-mix(in oklab, var(--text-primary) 12%, transparent);
   }
 
   .ds-team-block-stats dt {
@@ -2330,10 +2343,29 @@
     justify-content: flex-end;
   }
 
+  .ds-team-block-delta {
+    font-size: var(--type-body);
+    line-height: var(--type-body-lh);
+    font-weight: 600;
+  }
+
+  .ds-team-block-wl {
+    font-size: var(--type-micro);
+    line-height: var(--type-micro-lh);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
   @container blocks (max-width: 560px) {
     .ds-team-block-stats:has(> :nth-child(4)) {
       display: grid;
       grid-template-columns: repeat(2, max-content);
+    }
+
+    .ds-team-block-odds,
+    .ds-team-block[data-side="home"] .ds-team-block-odds {
+      padding: 0;
+      border: 0;
     }
 
     .ds-team-block[data-side="home"] .ds-team-block-stats:has(> :nth-child(4)) {
@@ -2372,8 +2404,15 @@
     .ds-team-block[data-side="home"] .ds-team-block-stats {
       display: flex;
       flex-direction: column;
-      gap: var(--space-1);
+      gap: var(--space-2);
       direction: ltr;
+    }
+
+    .ds-team-block-odds,
+    .ds-team-block[data-side="home"] .ds-team-block-odds {
+      padding: 0 0 var(--space-2) 0;
+      border: 0;
+      border-bottom: 1px solid color-mix(in oklab, var(--text-primary) 12%, transparent);
     }
   }
 
@@ -2395,9 +2434,16 @@
     .ds-team-block[data-side="home"] .ds-team-block-stats:has(> :nth-child(4)) {
       display: flex;
       flex-direction: column;
-      gap: var(--space-2);
+      gap: var(--space-3);
       margin-top: var(--space-2);
       direction: ltr;
+    }
+
+    .ds-team-block-odds,
+    .ds-team-block[data-side="home"] .ds-team-block-odds {
+      padding: 0 0 var(--space-3) 0;
+      border: 0;
+      border-bottom: 1px solid color-mix(in oklab, var(--text-primary) 12%, transparent);
     }
   }
 

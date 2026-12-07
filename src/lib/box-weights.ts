@@ -71,24 +71,36 @@ export function plusMinus(seasons: readonly WeightSeason[], ridge = TARGET_RIDGE
       y.push((100 * (s[3] - s[4])) / poss);
     }
   }
-  const n = index.size + 1, m = w.length;
+  const m = w.length;
+  const colsArr = Int32Array.from(cols);
+  const wArr = Float64Array.from(w);
+  const n = index.size + 1;
   const diag = new Float64Array(n), rhs = new Float64Array(n), possessions = new Float64Array(n);
   for (let i = 0; i < m; i++) {
-    const wy = w[i] * y[i];
-    diag[0] += w[i]; rhs[0] += wy;
-    for (let p = 0; p < 10; p++) { const c = cols[10 * i + p]; diag[c] += w[i]; possessions[c] += w[i]; rhs[c] += p < 5 ? wy : -wy; }
+    const wi = wArr[i], wy = wi * y[i], o = 10 * i;
+    diag[0] += wi; rhs[0] += wy;
+    for (let p = 0; p < 5; p++) {
+      const c = colsArr[o + p];
+      diag[c] += wi; possessions[c] += wi; rhs[c] += wy;
+    }
+    for (let p = 5; p < 10; p++) {
+      const c = colsArr[o + p];
+      diag[c] += wi; possessions[c] += wi; rhs[c] -= wy;
+    }
   }
   const lambda = (k: number) => (k === 0 ? 1e-3 : ridge);
   for (let k = 0; k < n; k++) diag[k] += lambda(k);
   const matvec = (v: Float64Array, out: Float64Array) => {
-    for (let k = 0; k < n; k++) out[k] = lambda(k) * v[k];
+    out[0] = 1e-3 * v[0];
+    for (let k = 1; k < n; k++) out[k] = ridge * v[k];
     for (let i = 0; i < m; i++) {
       const o = 10 * i;
-      let z = v[0];
-      for (let p = 0; p < 5; p++) z += v[cols[o + p]] - v[cols[o + 5 + p]];
-      z *= w[i];
+      const c0 = colsArr[o], c1 = colsArr[o + 1], c2 = colsArr[o + 2], c3 = colsArr[o + 3], c4 = colsArr[o + 4];
+      const c5 = colsArr[o + 5], c6 = colsArr[o + 6], c7 = colsArr[o + 7], c8 = colsArr[o + 8], c9 = colsArr[o + 9];
+      const z = (v[0] + v[c0] + v[c1] + v[c2] + v[c3] + v[c4] - v[c5] - v[c6] - v[c7] - v[c8] - v[c9]) * wArr[i];
       out[0] += z;
-      for (let p = 0; p < 5; p++) { out[cols[o + p]] += z; out[cols[o + 5 + p]] -= z; }
+      out[c0] += z; out[c1] += z; out[c2] += z; out[c3] += z; out[c4] += z;
+      out[c5] -= z; out[c6] -= z; out[c7] -= z; out[c8] -= z; out[c9] -= z;
     }
   };
   const x = conjugateGradients(matvec, rhs, diag);
@@ -422,6 +434,160 @@ export function fitV7BoxWeights(seasons: readonly WeightSeason[], spec: V7BoxSpe
 /** Weights fitted on a run of seasons under version 7's box spec, oldest first. */
 export type V7WeightsFrom = (seasons: readonly WeightSeason[], spec: V7BoxSpec, aggs?: readonly SeasonBoxAgg[]) => V7BoxWeights;
 
+/** Serializable prefix state of v7BoxRatings() right after the finished seasons, for resuming on the current season. */
+export type V7BoxPrefix = {
+  ratings: Map<string, BoxRatings>;
+  nextWeights: V7BoxWeights;
+  index: [Athlete, number][];
+  S: number[][];
+  C: number[][];
+  T: number[][];
+  P: number[];
+  M: number[];
+  last: number[];
+  startMode: ("top" | "reg")[];
+  prevLg: number[] | null;
+  seasonCount: number;
+};
+
+function runV7Season(
+  data: SeasonData,
+  box: SeasonBox,
+  si: number,
+  model: V7BoxWeights,
+  agg: SeasonBoxAgg,
+  lgForGame: number[],
+  seasonRookies: ReadonlySet<Athlete> | undefined,
+  draft: Readonly<DraftFile>,
+  spec: V7BoxSpec,
+  state: { index: Map<Athlete, number>; S: number[][]; C: number[][]; T: number[][]; P: number[]; M: number[]; last: number[]; startMode: ("top" | "reg")[] },
+): BoxRatings {
+  const { index, S, C, T, P, M, last, startMode } = state;
+  const halfLife = PARAMS.players.halfLife;
+  const beta = model.beta;
+  const days = finalDays(data);
+  const linesOf = (id: string): BoxLine[][] => Object.values(box.games[id] ?? {}).flatMap((ls) => (ls ? [ls] : []));
+  const playersOf = (id: string) => linesOf(id).flatMap((ls) => ls.map((l) => l[0]));
+  const athletes = [...new Set([...days.flatMap(({ games }) => games.flatMap((g) => playersOf(g.id))), ...Object.keys(box.games).flatMap(playersOf)])];
+  const gt = agg.gt;
+  const replLevel = model.meanS + model.replacementDelta;
+  const topLevel = model.meanS + V4.topThree * model.perGameScore;
+  const isTop = (a: Athlete) => si > 0 && seasonRookies?.has(a) && topPick(draft, a, data.season);
+  const useRole = spec.useRole;
+
+  const snapshot = (now: number) => {
+    const rel = new Float64Array(C.length);
+    let sw = 0, sr = 0;
+    for (let i = 0; i < C.length; i++) {
+      const f = 0.5 ** ((now - last[i]) / halfLife), m = f * M[i], p = f * P[i];
+      const L = startMode[i] === "top" ? topLevel : replLevel;
+      let val = L;
+      if (p > 0) {
+        const pos = posOfAgg(C[i], T[i]);
+        const role = useRole ? roleOfAgg(C[i], T[i]) : 0;
+        const siRow = S[i];
+        const invP = 100 / P[i];
+        let rawScore = pos * beta[24] + (useRole ? role * beta[37] : 0);
+        for (let k = 0; k < K; k++) {
+          const rk = siRow[k] * invP;
+          rawScore += rk * (beta[k] + pos * beta[12 + k] + (useRole ? role * beta[25 + k] : 0));
+        }
+        val = (m * rawScore + PSEUDO_MINUTES * L) / (m + PSEUDO_MINUTES);
+      }
+      rel[i] = val; sw += m; sr += m * val;
+    }
+    const mean = sw ? sr / sw : replLevel;
+    return Float64Array.from(athletes, (a) => {
+      const i = index.get(a);
+      return (i === undefined ? (isTop(a) ? topLevel : replLevel) : rel[i]) - mean;
+    });
+  };
+
+  const ratings: BoxRatings = { athletes, start: snapshot(days.length ? epochDay(days[0].day) : 0), after: new Map() };
+  for (const { day, games } of days) {
+    const now = epochDay(day);
+    for (const g of games) for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
+      if (!lines?.length) continue;
+      const tot = gt.get(`${g.id}|${abbr}`)!, fiveMin = tot.min / 5;
+      for (const l of lines) {
+        let i = index.get(l[0]);
+        if (i === undefined) {
+          i = C.length; index.set(l[0], i);
+          S.push(new Array<number>(K).fill(0)); C.push(new Array<number>(K).fill(0)); T.push(new Array<number>(K).fill(0));
+          P.push(0); M.push(0); last.push(now); startMode.push(isTop(l[0]) ? "top" : "reg");
+        }
+        const f = 0.5 ** ((now - last[i]) / halfLife), m = l[1], frac = m / fiveMin, pPoss = tot.poss * frac;
+        for (let k = 0; k < K; k++) {
+          S[i][k] = f * S[i][k] + (l[k + 2] - (lgForGame[k] * pPoss) / 100);
+          C[i][k] = f * C[i][k] + l[k + 2];
+          T[i][k] = f * T[i][k] + tot.counts[k] * frac;
+        }
+        P[i] = f * P[i] + pPoss; M[i] = f * M[i] + m; last[i] = now;
+      }
+    }
+    ratings.after.set(day, snapshot(now));
+  }
+  return ratings;
+}
+
+/** Runs v7BoxRatings() over finished seasons and snapshots the state + fitted weights for the next season. */
+export function v7BoxRatingsPrefix(
+  finished: readonly WeightSeason[],
+  draft: Readonly<DraftFile>,
+  spec: V7BoxSpec = V7_BOX,
+  weightsFrom: V7WeightsFrom = fitV7BoxWeights,
+): V7BoxPrefix {
+  const sorted = [...finished].sort((x, y) => x.data.season.localeCompare(y.data.season));
+  const rookies = newcomers(sorted);
+  const aggs = sorted.map((s) => seasonAggOf(s.box));
+  let first: V7BoxWeights | undefined;
+  const state = {
+    index: new Map<Athlete, number>(),
+    S: [] as number[][], C: [] as number[][], T: [] as number[][],
+    P: [] as number[], M: [] as number[], last: [] as number[], startMode: [] as ("top" | "reg")[],
+  };
+  const ratings = new Map<string, BoxRatings>();
+  let prevLg: number[] | null = null;
+  sorted.forEach(({ data, box }, si) => {
+    const model = si <= 1 ? (first ??= weightsFrom(sorted.slice(0, 1), spec, aggs.slice(0, 1))) : weightsFrom(sorted.slice(0, si), spec, aggs.slice(0, si));
+    ratings.set(data.season, runV7Season(data, box, si, model, aggs[si], prevLg ?? aggs[0].lgPer100, rookies.get(data.season), draft, spec, state));
+    prevLg = aggs[si].lgPer100;
+  });
+  const nextWeights = sorted.length <= 1
+    ? (first ?? weightsFrom(sorted.slice(0, 1), spec, aggs.slice(0, 1)))
+    : weightsFrom(sorted, spec, aggs);
+  return {
+    ratings,
+    nextWeights,
+    index: [...state.index.entries()],
+    S: state.S, C: state.C, T: state.T, P: state.P, M: state.M, last: state.last, startMode: state.startMode,
+    prevLg,
+    seasonCount: sorted.length,
+  };
+}
+
+/** Continues v7BoxRatings() for a single current season from a cached finished-seasons prefix (zero RAPM fits). */
+export function v7BoxRatingsContinue(
+  prefix: V7BoxPrefix,
+  current: WeightSeason,
+  currentRookies: ReadonlySet<Athlete> | undefined,
+  draft: Readonly<DraftFile>,
+  spec: V7BoxSpec = V7_BOX,
+): BoxRatings {
+  const state = {
+    index: new Map<Athlete, number>(prefix.index),
+    S: prefix.S.map((r) => r.slice()),
+    C: prefix.C.map((r) => r.slice()),
+    T: prefix.T.map((r) => r.slice()),
+    P: prefix.P.slice(),
+    M: prefix.M.slice(),
+    last: prefix.last.slice(),
+    startMode: prefix.startMode.slice(),
+  };
+  const agg = seasonAggOf(current.box);
+  return runV7Season(current.data, current.box, prefix.seasonCount, prefix.nextWeights, agg, prefix.prevLg ?? agg.lgPer100, currentRookies, draft, spec, state);
+}
+
 /**
  * Version 7's box ratings by season id: per-100 team possessions, per-game era centering against the previous finished
  * season's league average (zero look-ahead), season-relative 20th-percentile replacement level, and continuous
@@ -435,74 +601,19 @@ export function v7BoxRatings(
 ): Map<string, BoxRatings> {
   const sorted = [...seasons].sort((x, y) => x.data.season.localeCompare(y.data.season));
   const rookies = newcomers(sorted);
-  const halfLife = PARAMS.players.halfLife;
   const aggs = sorted.map((s) => seasonAggOf(s.box));
   let first: V7BoxWeights | undefined;
-  const index = new Map<Athlete, number>();
-  const S: number[][] = [], C: number[][] = [], T: number[][] = [], P: number[] = [], M: number[] = [], last: number[] = [], startMode: ("top" | "reg")[] = [];
+  const state = {
+    index: new Map<Athlete, number>(),
+    S: [] as number[][], C: [] as number[][], T: [] as number[][],
+    P: [] as number[], M: [] as number[], last: [] as number[], startMode: [] as ("top" | "reg")[],
+  };
   const out = new Map<string, BoxRatings>();
   let prevLg: number[] | null = null;
-
   sorted.forEach(({ data, box }, si) => {
     const model = si <= 1 ? (first ??= weightsFrom(sorted.slice(0, 1), spec, aggs.slice(0, 1))) : weightsFrom(sorted.slice(0, si), spec, aggs.slice(0, si));
-    const beta = model.beta;
-    const days = finalDays(data);
-    const linesOf = (id: string): BoxLine[][] => Object.values(box.games[id] ?? {}).flatMap((ls) => (ls ? [ls] : []));
-    const playersOf = (id: string) => linesOf(id).flatMap((ls) => ls.map((l) => l[0]));
-    const athletes = [...new Set([...days.flatMap(({ games }) => games.flatMap((g) => playersOf(g.id))), ...Object.keys(box.games).flatMap(playersOf)])];
-    const gt = aggs[si].gt;
-    const lgForGame = prevLg ?? aggs[0].lgPer100;
-    const replLevel = model.meanS + model.replacementDelta;
-    const topLevel = model.meanS + V4.topThree * model.perGameScore;
-    const isTop = (a: Athlete) => si > 0 && rookies.get(data.season)?.has(a) && topPick(draft, a, data.season);
-
-    const snapshot = (now: number) => {
-      const rel = new Float64Array(C.length);
-      let sw = 0, sr = 0;
-      for (let i = 0; i < C.length; i++) {
-        const f = 0.5 ** ((now - last[i]) / halfLife), m = f * M[i], p = f * P[i];
-        const L = startMode[i] === "top" ? topLevel : replLevel;
-        let val = L;
-        if (p > 0) {
-          const rate = S[i].map((s) => (100 * (f * s)) / p);
-          const rawScore = v7Feat(rate, posOfAgg(C[i], T[i]), roleOfAgg(C[i], T[i]), spec.useRole).reduce((s, x, k) => s + x * beta[k], 0);
-          val = (m * rawScore + PSEUDO_MINUTES * L) / (m + PSEUDO_MINUTES);
-        }
-        rel[i] = val; sw += m; sr += m * val;
-      }
-      const mean = sw ? sr / sw : replLevel;
-      return Float64Array.from(athletes, (a) => {
-        const i = index.get(a);
-        return (i === undefined ? (isTop(a) ? topLevel : replLevel) : rel[i]) - mean;
-      });
-    };
-
-    const ratings: BoxRatings = { athletes, start: snapshot(days.length ? epochDay(days[0].day) : 0), after: new Map() };
-    for (const { day, games } of days) {
-      const now = epochDay(day);
-      for (const g of games) for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
-        if (!lines?.length) continue;
-        const tot = gt.get(`${g.id}|${abbr}`)!, fiveMin = tot.min / 5;
-        for (const l of lines) {
-          let i = index.get(l[0]);
-          if (i === undefined) {
-            i = C.length; index.set(l[0], i);
-            S.push(new Array<number>(K).fill(0)); C.push(new Array<number>(K).fill(0)); T.push(new Array<number>(K).fill(0));
-            P.push(0); M.push(0); last.push(now); startMode.push(isTop(l[0]) ? "top" : "reg");
-          }
-          const f = 0.5 ** ((now - last[i]) / halfLife), m = l[1], frac = m / fiveMin, pPoss = tot.poss * frac;
-          for (let k = 0; k < K; k++) {
-            S[i][k] = f * S[i][k] + (l[k + 2] - (lgForGame[k] * pPoss) / 100);
-            C[i][k] = f * C[i][k] + l[k + 2];
-            T[i][k] = f * T[i][k] + tot.counts[k] * frac;
-          }
-          P[i] = f * P[i] + pPoss; M[i] = f * M[i] + m; last[i] = now;
-        }
-      }
-      ratings.after.set(day, snapshot(now));
-    }
+    out.set(data.season, runV7Season(data, box, si, model, aggs[si], prevLg ?? aggs[0].lgPer100, rookies.get(data.season), draft, spec, state));
     prevLg = aggs[si].lgPer100;
-    out.set(data.season, ratings);
   });
   return out;
 }

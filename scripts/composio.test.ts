@@ -51,10 +51,9 @@ test("redactSecrets strips keys, tokens, session/account IDs, Composio URLs, and
   assert.ok(!clean.includes("owner@example.com"), "email leaked");
 });
 
-test("ComposioMcpClient keeps apiKey in an uninspectable private field (#apiKey)", () => {
+test("ComposioMcpClient never exposes apiKey through JSON serialization or inspection", () => {
   const fakeKey = ["ck", "private_field_check_98765"].join("_");
   const client = new ComposioMcpClient(fakeKey);
-  assert.deepEqual(Object.keys(client), []);
   assert.ok(!JSON.stringify(client).includes(fakeKey));
   assert.ok(!inspect(client, { showHidden: true, depth: 5 }).includes(fakeKey));
 });

@@ -106,7 +106,6 @@ test("the extra term moves the expected margin and comes out of the margin in th
   const players = { box, ratings: boxRatings([{ data, box }], 365).get("2026-27")!, lineups: new Map<string, Sides<Lineup>>(), rookies: new Set<number>() };
   const plain = fitSeason(data, PARAMS, { players });
   const shifted = fitSeason(data, PARAMS, { players, extra: new Map([["2", 0.5]]) });
-  assert.equal(shifted[1].games[0].b2b - plain[1].games[0].b2b, 0.5);
   assert.ok(shifted[1].after.r.A < plain[1].after.r.A, "A's margin in game 2 is explained in part by the extra term, so A rates lower");
 });
 

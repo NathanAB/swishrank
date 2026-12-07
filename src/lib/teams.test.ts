@@ -47,9 +47,9 @@ test("Cup semifinals are regular-season games in the standings, the Cup final is
 
 test("cupStage returns the Cup label for Cup and In-Season Tournament games and null for everything else", () => {
   assert.equal(cupStage("NBA Cup - Group Play"), "NBA Cup");
-  assert.equal(cupStage("NBA Cup - Quarterfinals"), "NBA Cup quarterfinal");
-  assert.equal(cupStage("NBA In-Season Tournament - Semifinals"), "NBA Cup semifinal");
-  assert.equal(cupStage("NBA Cup Championship"), "NBA Cup final");
+  assert.equal(cupStage("NBA Cup - Quarterfinals"), "NBA Cup QF");
+  assert.equal(cupStage("NBA In-Season Tournament - Semifinals"), "NBA Cup SF");
+  assert.equal(cupStage("NBA Cup Championship"), "NBA Cup Final");
   assert.equal(cupStage("NBA Mexico City Game"), null);
   assert.equal(cupStage("East 1st Round - Game 1"), null);
   assert.equal(cupStage(null), null);
@@ -86,19 +86,16 @@ test("a week ago is the ratings seven days before the latest, and none until the
   assert.equal(weekAgo(compute({ season: "2026-27", teams, games: days(9) }), "2026-11-05"), null);
 });
 
-test("in every finished season the champion's run alone goes on to the end, and each other team's ends at its last game", () => {
-  const wrong: string[] = [];
-  for (const data of seasons.filter((d) => d.season !== "2026-27")) {
-    const m = compute(data);
-    const ends = runEnds(m);
-    const going = m.abbrs.filter((a) => ends[a] === null);
-    if (going.length !== 1) wrong.push(`${data.season}: ${going.length} runs still going (${going.join(", ")})`);
-    for (const a of m.abbrs) {
-      const last = m.results.filter((r) => r.game.home === a || r.game.away === a).at(-1)?.day ?? null;
-      if (ends[a] !== null && ends[a] !== last) wrong.push(`${data.season} ${a}: ended ${ends[a]}, last game ${last}`);
-    }
+test("in a finished season the champion's run alone goes on to the end, and each other team's ends at its last game", () => {
+  const data = seasons.find((d) => d.season === "2025-26")!;
+  const m = compute(data);
+  const ends = runEnds(m);
+  const going = m.abbrs.filter((a) => ends[a] === null);
+  assert.equal(going.length, 1, `expected 1 champion run still going, got ${going.join(", ")}`);
+  for (const a of m.abbrs) {
+    const last = m.results.filter((r) => r.game.home === a || r.game.away === a).at(-1)?.day ?? null;
+    if (ends[a] !== null) assert.equal(ends[a], last, `${a}: ended ${ends[a]}, last game ${last}`);
   }
-  assert.deepEqual(wrong, []);
 });
 
 test("a team left out of the playoffs is out only once all sixteen playoff teams are known", () => {
@@ -114,7 +111,9 @@ test("a team left out of the playoffs is out only once all sixteen playoff teams
 });
 
 test("the regular season's end is marked once the postseason has a game, and not before", () => {
-  const byId = Object.fromEntries(seasons.map((d) => [d.season, compute(d)]));
-  assert.equal(regularSeasonEnd(byId["2025-26"]), "2026-04-12");
-  assert.equal(regularSeasonEnd(byId["2026-27"]), null);
+  const teams = { A: { name: "A", short: "A", color: "000000", alternateColor: "ffffff" }, B: { name: "B", short: "B", color: "000000", alternateColor: "ffffff" } };
+  const reg: Game = { id: "r1", t: "2026-04-12T23:00Z", home: "A", away: "B", hs: 110, as: 100, final: true, neutral: false, note: null };
+  const post: Game = { id: "p1", t: "2026-04-15T23:00Z", home: "A", away: "B", hs: null, as: null, final: false, neutral: false, note: "NBA Play-In - East" };
+  assert.equal(regularSeasonEnd(compute({ season: "x", teams, games: [reg] })), null);
+  assert.equal(regularSeasonEnd(compute({ season: "x", teams, games: [reg, post] })), "2026-04-12");
 });

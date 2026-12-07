@@ -67,4 +67,48 @@ test("a playoff game names the series' leader and its score after the game, or a
   const at = (id: string) => gameView(m, series.find((g) => g.id === id)!).series;
   assert.deepEqual([at("p1"), at("p2"), at("p3"), at("upset")], ["OKC lead 1–0", "Series tied 1–1", "OKC lead 2–1", null]);
   assert.deepEqual(gameView(m, series.find((g) => g.id === "p3")!).home.record, [1, 2]);
+  assert.deepEqual(gameView(m, series.find((g) => g.id === "p3")!).home.recordBefore, [1, 1]);
+  assert.deepEqual(gameView(m, series.find((g) => g.id === "p3")!).away.recordBefore, [1, 1]);
+});
+
+test("a played game exposes pre-game rating, rank movement, and pre-game record, while an upcoming game leaves them null", () => {
+  const played = gameView(model, games.find((g) => g.id === "upset")!);
+  assert.equal(Math.round(played.away.ratingBefore!) + played.away.line!.change, Math.round(played.away.rating));
+  assert.equal(Math.round(played.home.ratingBefore!) + played.home.line!.change, Math.round(played.home.rating));
+  assert.equal(played.away.placeBefore, "3rd");
+  assert.equal(played.away.place, "3rd");
+  assert.equal(played.away.rankChange, 0);
+  assert.deepEqual(played.away.recordBefore, [0, 6]);
+  assert.deepEqual(played.away.record, [1, 6]);
+  assert.deepEqual(played.home.recordBefore, [6, 0]);
+  assert.deepEqual(played.home.record, [6, 1]);
+
+  // Day 14 pushes IND past BOS into 2nd (positive rankChange) and drops BOS to 3rd (negative rankChange).
+  const later = [...games.filter((g) => g.id !== "next"), ...[11, 12, 13, 14].map((d) => game(`r${d}`, d, "IND", "BOS", 130, 90))];
+  const m = compute({ season: "2025-26", teams, games: later });
+  const flip = later.find((g) => {
+    const v = gameView(m, g);
+    return v.home.rankChange !== null && v.home.rankChange > 0;
+  });
+  assert.ok(flip, "expected IND to overtake BOS on one of the rematch days");
+  const v = gameView(m, flip);
+  assert.equal(v.home.placeBefore, "3rd");
+  assert.equal(v.home.place, "2nd");
+  assert.equal(v.home.rankChange, 1);
+  assert.equal(v.away.placeBefore, "2nd");
+  assert.equal(v.away.place, "3rd");
+  assert.equal(v.away.rankChange, -1);
+
+  // NBA Cup championship does not count in standings, so recordBefore equals record.
+  const cupFinal: Game = { ...game("cup", 15, "OKC", "IND", 110, 100), note: "NBA Cup Championship" };
+  const cupModel = compute({ season: "2025-26", teams, games: [...games.filter((g) => g.final), cupFinal] }, { centres });
+  const cupView = gameView(cupModel, cupFinal);
+  assert.deepEqual(cupView.home.recordBefore, [6, 1]);
+  assert.deepEqual(cupView.home.record, [6, 1]);
+
+  const next = gameView(model, games.find((g) => g.id === "next")!);
+  assert.equal(next.away.ratingBefore, null);
+  assert.equal(next.away.placeBefore, null);
+  assert.equal(next.away.rankChange, null);
+  assert.equal(next.away.recordBefore, null);
 });

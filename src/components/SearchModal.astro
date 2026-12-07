@@ -2,9 +2,10 @@
 // Site-wide quick-jump dialog: searches every team, player and upcoming game via /search.json (scripts/search.ts).
 import Dialog from "../design-system/components/Dialog.astro";
 import { withBase } from "../lib/routes.ts";
-import { BUILT_AT } from "../lib/season.ts";
 
-const src = withBase(`/search.json?v=${BUILT_AT.getTime()}`);
+// Keep the URL free of per-build timestamps so unchanged finished-season HTML pages remain
+// byte-identical across deploys (public/_headers sets short Cache-Control on /search.json).
+const src = withBase("/search.json");
 ---
 
 <Dialog

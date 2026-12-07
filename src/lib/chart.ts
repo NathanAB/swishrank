@@ -70,11 +70,19 @@ export function clearOfMark<T extends { i: number }>(ticks: readonly T[], n: num
  * dotted trail as the daily refits move it without any. Each day's point is drawn once; the trail starts on
  * the run's last point so the two meet. No trail while the team still plays, or played on the latest day.
  */
+const endIdxCache = new WeakMap<Season, Map<Abbr, number>>();
+
 export function runAndTrail(model: Season): (a: Abbr, pts: string[]) => { run: string; trail: string | null } {
-  const ends = runEnds(model);
+  let byTeam = endIdxCache.get(model);
+  if (!byTeam) {
+    const ends = runEnds(model);
+    const dayIdx = new Map(model.series.map((d, i) => [d.day, i]));
+    byTeam = new Map(model.abbrs.map((a) => [a, ends[a] ? (dayIdx.get(ends[a]!) ?? -1) : -1]));
+    endIdxCache.set(model, byTeam);
+  }
   const last = model.series.length - 1;
   return (a, pts) => {
-    const end = model.series.findIndex((d) => d.day === ends[a]);
+    const end = byTeam!.get(a) ?? -1;
     return end > 0 && end < last ? { run: pts.slice(0, end + 1).join(" "), trail: pts.slice(end).join(" ") } : { run: pts.join(" "), trail: null };
   };
 }
@@ -103,6 +111,17 @@ export function contentVersion(content: string): string {
 
 /** A rating chart's plot: its viewBox width, its height in px (the same at every width) and its inner padding. */
 export const PLOT = { w: 1000, h: 300, pad: 8 };
+
+/**
+ * Vertical SVG transform mapping the shared league-lines file (drawn at PLOT.h) onto a plot of height `h`
+ * with the same PLOT.pad, so `<use href="/lines/<season>.svg#lines">` aligns with focused lines at any height.
+ */
+export function leagueLinesTransform(h: number): string | undefined {
+  if (h === PLOT.h) return undefined;
+  const scale = (h - 2 * PLOT.pad) / (PLOT.h - 2 * PLOT.pad);
+  const shift = PLOT.pad * (1 - scale);
+  return `translate(0 ${shift.toFixed(4)}) scale(1 ${scale.toFixed(6)})`;
+}
 
 /**
  * A season drawn on a plot `w` by `h`: the scale, where each day and rating falls, each team's line, each team's
@@ -145,7 +164,15 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
   // A flush scale before the first game is one rating, drawn halfway down.
   const y = (v: number) => (hi === lo ? h / 2 : pad + ((h - 2 * pad) * (hi - v)) / (hi - lo));
   const x = (i: number) => (n <= 1 ? 0 : (i / (n - 1)) * w);
-  const pts = (a: Abbr) => ser.map((d, i) => `${x(i).toFixed(1)},${y(Math.round(d.r[a])).toFixed(1)}`);
+  const ptsCache = new Map<Abbr, string[]>();
+  const pts = (a: Abbr) => {
+    let hit = ptsCache.get(a);
+    if (!hit) {
+      hit = ser.map((d, i) => `${x(i).toFixed(1)},${y(Math.round(d.r[a])).toFixed(1)}`);
+      ptsCache.set(a, hit);
+    }
+    return hit;
+  };
   const once = <T>(make: () => T) => {
     let v: T | undefined;
     return () => (v ??= make());
@@ -158,13 +185,22 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
       return Object.fromEntries(Object.entries(rank).map(([a, r]): [Abbr, Place] => [a, { rank: r, tied: (count.get(r) ?? 0) > 1 }]));
     }),
   );
+  const ranksCache = new Map<Abbr, string>();
+  const ranks = (a: Abbr) => {
+    let hit = ranksCache.get(a);
+    if (hit === undefined) {
+      hit = ranksAttr(dayRanks().map((r) => r[a]));
+      ranksCache.set(a, hit);
+    }
+    return hit;
+  };
   // Each line keeps its width however far the page stretches the plot, as the page's own lines do.
   const leagueLines = once(() => {
     const lines = model.abbrs.map((a) => `<polyline vector-effect="non-scaling-stroke" points="${pts(a).join(" ")}"/>`).join("");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><g id="lines" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">${lines}</g></svg>`;
   });
   const version = once(() => contentVersion(leagueLines()));
-  const plot: SeasonPlot = { n, lo, hi, ticks, x, y, pts, ranks: (a) => ranksAttr(dayRanks().map((r) => r[a])), leagueLines, version };
+  const plot: SeasonPlot = { n, lo, hi, ticks, x, y, pts, ranks, leagueLines, version };
   bySize.set(key, plot);
   return plot;
 }
