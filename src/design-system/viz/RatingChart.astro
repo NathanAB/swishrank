@@ -2,7 +2,7 @@
 // Daily Elo rating chart across a season (whole league or focused team(s) over grey league lines).
 import EmptyState from "../components/EmptyState.astro";
 import Tooltip from "../components/Tooltip.astro";
-import { dateTicks, PLOT, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
+import { dateTicks, leagueLinesTransform, PLOT, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
 import type { Abbr } from "../../lib/elo.ts";
 import { shortDay } from "../../lib/format.ts";
 import { scaleAttr } from "../../lib/readout.ts";
@@ -31,6 +31,8 @@ const focused = focus.length > 0;
 const teams = focused ? focus : (Astro.props.teams ?? m.order);
 const H = height ?? PLOT.h;
 const plot = seasonPlot(m, { h: H });
+const leaguePlot = H === PLOT.h ? plot : seasonPlot(m);
+const leagueTransform = leagueLinesTransform(H);
 const { n, lo, hi, ticks, x, y } = plot;
 const ser = m.series;
 const X = PLOT.w;
@@ -105,7 +107,7 @@ const label = `Daily rating of ${whose}${n ? `, ${shortDay(ser[0].day)} to ${sho
     >
       {ticks.map((t) => <path class="grid" d={`M0,${y(t).toFixed(1)}H${X}`} />)}
       {marker && <path class="marker" d={`M${x(marker.i).toFixed(1)},0V${H}`} />}
-      {focused && <use class="league" href={withBase(`/lines/${season.id}.svg#lines`)} />}
+      {focused && <use class="league" href={withBase(`/lines/${season.id}.svg?v=${leaguePlot.version()}#lines`)} transform={leagueTransform} />}
       <path class="cross" data-cross d={`M0,0V${H}`} />
       <g>
         {drawOrder.map((a) => (

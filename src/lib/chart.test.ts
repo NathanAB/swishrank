@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearOfMark, dateTicks, ratingScale, ratingTicks, runAndTrail, seasonPlot } from "./chart.ts";
+import { clearOfMark, dateTicks, leagueLinesTransform, PLOT, ratingScale, ratingTicks, runAndTrail, seasonPlot } from "./chart.ts";
 import { compute, type Game, type SeasonData } from "./elo.ts";
 import { ratingRange } from "./facts.ts";
 import { runEnds } from "./teams.ts";
@@ -66,4 +66,19 @@ test("a team's line is solid through its last game and dotted after, the two mee
   assert.equal(run, pts.slice(0, end + 1).join(" "));
   assert.equal(trail, pts.slice(end).join(" "));
   assert.equal(split(model.abbrs.find((a) => ends[a] === null)!, pts).trail, null);
+});
+
+test("leagueLinesTransform maps the default league-lines height onto any custom RatingChart height", () => {
+  assert.equal(leagueLinesTransform(PLOT.h), undefined);
+  const model = compute(syntheticSeason());
+  const base = seasonPlot(model);
+  const tall = seasonPlot(model, { h: 328 });
+  const tf = leagueLinesTransform(328)!;
+  const match = /^translate\(0 ([-0-9.]+)\) scale\(1 ([-0-9.]+)\)$/.exec(tf);
+  assert.ok(match, `unexpected transform: ${tf}`);
+  const shift = Number(match[1]);
+  const scale = Number(match[2]);
+  for (const v of [base.lo, (base.lo + base.hi) / 2, base.hi, ...base.ticks]) {
+    assert.ok(Math.abs(scale * base.y(v) + shift - tall.y(v)) < 1e-3, `mismatch at rating ${v}`);
+  }
 });

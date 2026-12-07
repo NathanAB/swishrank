@@ -113,6 +113,17 @@ export function contentVersion(content: string): string {
 export const PLOT = { w: 1000, h: 300, pad: 8 };
 
 /**
+ * Vertical SVG transform mapping the shared league-lines file (drawn at PLOT.h) onto a plot of height `h`
+ * with the same PLOT.pad, so `<use href="/lines/<season>.svg#lines">` aligns with focused lines at any height.
+ */
+export function leagueLinesTransform(h: number): string | undefined {
+  if (h === PLOT.h) return undefined;
+  const scale = (h - 2 * PLOT.pad) / (PLOT.h - 2 * PLOT.pad);
+  const shift = PLOT.pad * (1 - scale);
+  return `translate(0 ${shift.toFixed(4)}) scale(1 ${scale.toFixed(6)})`;
+}
+
+/**
  * A season drawn on a plot `w` by `h`: the scale, where each day and rating falls, each team's line, each team's
  * league rank by day for the readout, and the league-lines file, every team's line once for the season's pages
  * that draw only some teams in front of the rest (src/pages/lines/[season].svg.ts), with a version that changes
