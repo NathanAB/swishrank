@@ -9,7 +9,13 @@
 // strictly from the seasons before each scored season (docs/adr/0002).
 import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
-import { fitV7BoxWeights, v7BoxRatings, V7_BOX, type V7BoxWeights, type WeightSeason } from "../../src/lib/box-weights.ts";
+import {
+  fitV7BoxWeights,
+  v7BoxRatings,
+  V7_BOX,
+  type V7BoxWeights,
+  type WeightSeason,
+} from "../../src/lib/box-weights.ts";
 import { EARLY, fitSeason, phi, seasonRule, type FitRule } from "../../src/lib/elo.ts";
 import { mixed, modelInputs, scaled } from "../../src/lib/inputs.ts";
 import { onCourtRatings, onCourtWalk, type OnCourtWalk } from "../../src/lib/on-court.ts";
@@ -36,7 +42,9 @@ const A0 = 0.16;
 const PROBE = 0.1;
 
 const parsedBox = new WeakMap<Season, SeasonBox>();
-const boxOf = (s: Season) => parsedBox.get(s) ?? parsedBox.set(s, s.box === undefined ? { season: s.data.season, games: {} } : parseBox(s.box, s.data.season)).get(s)!;
+const boxOf = (s: Season) =>
+  parsedBox.get(s) ??
+  parsedBox.set(s, s.box === undefined ? { season: s.data.season, games: {} } : parseBox(s.box, s.data.season)).get(s)!;
 const parsedStints = new WeakMap<Season, SeasonStints | null>();
 const stintsOf = (s: Season) => {
   if (!parsedStints.has(s)) parsedStints.set(s, s.stints === undefined ? null : parseStints(s.stints, s.data.season));
@@ -46,7 +54,9 @@ const stintsOf = (s: Season) => {
 const same = (x: WeightSeason, y: WeightSeason) => x.data === y.data && x.box === y.box && x.stints === y.stints;
 const fittedWeights: { seasons: readonly WeightSeason[]; weights: V7BoxWeights }[] = [];
 function weightsFrom(seasons: readonly WeightSeason[]): V7BoxWeights {
-  const hit = fittedWeights.find((f) => f.seasons.length === seasons.length && f.seasons.every((s, i) => same(s, seasons[i])));
+  const hit = fittedWeights.find(
+    (f) => f.seasons.length === seasons.length && f.seasons.every((s, i) => same(s, seasons[i])),
+  );
   if (hit) return hit.weights;
   const weights = fitV7BoxWeights(seasons, V7_BOX);
   fittedWeights.push({ seasons: [...seasons], weights });
@@ -54,7 +64,12 @@ function weightsFrom(seasons: readonly WeightSeason[]): V7BoxWeights {
 }
 
 const v7Boxes = (seasons: readonly Season[]): Map<string, BoxRatings> =>
-  v7BoxRatings(seasons.map((s) => ({ data: s.data, box: boxOf(s), stints: stintsOf(s) })), draft, V7_BOX, weightsFrom);
+  v7BoxRatings(
+    seasons.map((s) => ({ data: s.data, box: boxOf(s), stints: stintsOf(s) })),
+    draft,
+    V7_BOX,
+    weightsFrom,
+  );
 
 const v7Rule = (base: FitRule): FitRule => ({
   ...base,
@@ -64,7 +79,12 @@ const v7Rule = (base: FitRule): FitRule => ({
 type Searched = { seasons: Season[]; zero: Row[][]; base: Row[][]; rules: { walk: OnCourtWalk; probe: Row[][] }[] };
 
 function searcher(search: Search): (earlier: readonly Season[]) => Searched {
-  const fresh = (): Searched => ({ seasons: [], zero: [], base: [], rules: search.rules.map((rule) => ({ walk: onCourtWalk(rule), probe: [] })) });
+  const fresh = (): Searched => ({
+    seasons: [],
+    zero: [],
+    base: [],
+    rules: search.rules.map((rule) => ({ walk: onCourtWalk(rule), probe: [] })),
+  });
   let kept = fresh();
   return (earlier) => {
     if (!earlier.every((s, i) => i >= kept.seasons.length || s === kept.seasons[i])) kept = fresh();
@@ -81,7 +101,8 @@ function searcher(search: Search): (earlier: readonly Season[]) => Searched {
       const rows = (ratings: BoxRatings) => modelRows(data, rule, { ...own, players: { ...players, ratings } });
       kept.zero.push(rows(scaled(box, 0)));
       kept.base.push(rows(mixed(box, undefined, A0, 0).ratings));
-      for (const r of kept.rules) r.probe.push(rows(mixed(box, r.walk.next({ data, stints: stintsOf(season) }, box), A0, PROBE).ratings));
+      for (const r of kept.rules)
+        r.probe.push(rows(mixed(box, r.walk.next({ data, stints: stintsOf(season) }, box), A0, PROBE).ratings));
       kept.seasons.push(season);
     }
     return kept;
@@ -95,12 +116,27 @@ function scaleByLikelihood(e: Float64Array, y: Uint8Array, keep: Uint8Array | nu
     for (let i = 0; i < e.length; i++) if (!keep || keep[i]) t += loss(phi(e[i] / s), y[i] as 0 | 1);
     return t;
   };
-  let a = Math.log(0.01), b = Math.log(1000);
+  let a = Math.log(0.01),
+    b = Math.log(1000);
   const g = (Math.sqrt(5) - 1) / 2;
-  let c = b - g * (b - a), d = a + g * (b - a), fc = f(c), fd = f(d);
+  let c = b - g * (b - a),
+    d = a + g * (b - a),
+    fc = f(c),
+    fd = f(d);
   for (let i = 0; i < 80; i++) {
-    if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f(c); }
-    else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f(d); }
+    if (fc < fd) {
+      b = d;
+      d = c;
+      fd = fc;
+      c = b - g * (b - a);
+      fc = f(c);
+    } else {
+      a = c;
+      c = d;
+      fc = fd;
+      d = a + g * (b - a);
+      fd = f(d);
+    }
   }
   return Math.exp((a + b) / 2);
 }
@@ -108,20 +144,26 @@ function scaleByLikelihood(e: Float64Array, y: Uint8Array, keep: Uint8Array | nu
 const round = (x: number, places: number) => Number(x.toFixed(places));
 
 function chooseSettings(search: Search, searched: Searched, n: number): Settings {
-  const zero = searched.zero.slice(0, n).flat(), base = searched.base.slice(0, n).flat();
-  const y = Uint8Array.from(zero, (r) => r.y), early = Uint8Array.from(zero, (r) => Number(r.k < EARLY.games));
+  const zero = searched.zero.slice(0, n).flat(),
+    base = searched.base.slice(0, n).flat();
+  const y = Uint8Array.from(zero, (r) => r.y),
+    early = Uint8Array.from(zero, (r) => Number(r.k < EARLY.games));
   let best: { settings: Settings; loss: number } | null = null;
   for (let at = 0; at < searched.rules.length; at++) {
     const probed = searched.rules[at].probe.slice(0, n).flat();
-    for (const a of search.as) for (const weight of search.weights) {
-      const e = Float64Array.from(zero, (r, i) => r.e + (a / A0) * (base[i].e - r.e) + (weight / PROBE) * (probed[i].e - base[i].e));
-      const sigma = round(scaleByLikelihood(e, y, null, 1), 3);
-      const widen = round(scaleByLikelihood(e, y, early, sigma), 2);
-      let t = 0;
-      for (let i = 0; i < e.length; i++) t += loss(phi(e[i] / (sigma * (early[i] ? widen : 1))), y[i] as 0 | 1);
-      const cand = { settings: { a, onCourt: { ...search.rules[at], weight }, sigma, widen }, loss: t / e.length };
-      if (!best || cand.loss < best.loss) best = cand;
-    }
+    for (const a of search.as)
+      for (const weight of search.weights) {
+        const e = Float64Array.from(
+          zero,
+          (r, i) => r.e + (a / A0) * (base[i].e - r.e) + (weight / PROBE) * (probed[i].e - base[i].e),
+        );
+        const sigma = round(scaleByLikelihood(e, y, null, 1), 3);
+        const widen = round(scaleByLikelihood(e, y, early, sigma), 2);
+        let t = 0;
+        for (let i = 0; i < e.length; i++) t += loss(phi(e[i] / (sigma * (early[i] ? widen : 1))), y[i] as 0 | 1);
+        const cand = { settings: { a, onCourt: { ...search.rules[at], weight }, sigma, widen }, loss: t / e.length };
+        if (!best || cand.loss < best.loss) best = cand;
+      }
   }
   return best!.settings;
 }
@@ -136,9 +178,20 @@ export const priced = (earlier: readonly Season[], settings: Settings, roster: R
     const id = season.data.season;
     const own = modelInputs(all, draft, undefined, roster).get(id)!;
     const boxes = v7Boxes(all);
-    const residual = settings.onCourt.weight ? onCourtRatings(all.map((s) => ({ data: s.data, stints: stintsOf(s) })), boxes, settings.onCourt).get(id) : undefined;
+    const residual = settings.onCourt.weight
+      ? onCourtRatings(
+          all.map((s) => ({ data: s.data, stints: stintsOf(s) })),
+          boxes,
+          settings.onCourt,
+        ).get(id)
+      : undefined;
     const players = { ...own.players!, ...mixed(boxes.get(id)!, residual, settings.a, settings.onCourt.weight) };
-    return callsOf(season.data, fitSeason(season.data, v7Rule(seasonRule(own)), { ...own, players }), settings.sigma, settings.widen);
+    return callsOf(
+      season.data,
+      fitSeason(season.data, v7Rule(seasonRule(own)), { ...own, players }),
+      settings.sigma,
+      settings.widen,
+    );
   },
 });
 
@@ -165,7 +218,12 @@ const version7: Candidate = {
   name: "Version 7",
   choose: (earlier) => {
     const roster: RosterRule = { fill: chooseFillV7(earlier), regularMissedMax: V7_MISSED_MAX };
-    if (!earlier.length) return pricedV5(earlier, { onCourt: { ...SEARCH6.rules[0], refitEvery: 1, weight: 0 }, sigma: V4.sigma, widen: V4.widen }, roster);
+    if (!earlier.length)
+      return pricedV5(
+        earlier,
+        { onCourt: { ...SEARCH6.rules[0], refitEvery: 1, weight: 0 }, sigma: V4.sigma, widen: V4.widen },
+        roster,
+      );
     const s = settingsOf(earlier);
     return priced(earlier, { ...s, onCourt: { ...s.onCourt, refitEvery: 1 } }, roster);
   },

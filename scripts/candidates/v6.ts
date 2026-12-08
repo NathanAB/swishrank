@@ -8,7 +8,11 @@ import { withRoster } from "../roster-candidates.ts";
 import { describe, LEARNED, SEARCH, versionBpm, type BoxRule, type Search, type Settings } from "./v5-bpm.ts";
 
 export const SEARCH6: Search = {
-  rules: [1500, 3000, 6000, 12000].flatMap((ridge) => [365, 730, 1460].flatMap((halfLife) => [1, 1.5, 2, 3].map((boxPrior) => ({ ridge, halfLife, boxPrior, refitEvery: 7 })))),
+  rules: [1500, 3000, 6000, 12000].flatMap((ridge) =>
+    [365, 730, 1460].flatMap((halfLife) =>
+      [1, 1.5, 2, 3].map((boxPrior) => ({ ridge, halfLife, boxPrior, refitEvery: 7 })),
+    ),
+  ),
   as: Array.from({ length: 9 }, (_, i) => Number((0.08 + 0.04 * i).toFixed(2))),
   weights: SEARCH.weights,
 };

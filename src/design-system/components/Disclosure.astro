@@ -14,5 +14,7 @@ const { summary, variant = "subtle", ...rest } = Astro.props;
 
 <details class="ds-disclosure" data-variant={variant} {...rest}>
   <summary class="ds-disclosure-summary">{summary}</summary>
-  <div class="ds-disclosure-body"><slot /></div>
+  <div class="ds-disclosure-body">
+    <slot />
+  </div>
 </details>

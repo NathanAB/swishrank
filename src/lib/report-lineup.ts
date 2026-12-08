@@ -13,7 +13,8 @@ export const OUT_STATUSES: ReadonlySet<string> = new Set(["Out"]);
 /** The athletes `report` lists as out for `team`. */
 function outFor(team: Abbr, report: Report | undefined): Set<number> {
   const out = new Set<number>();
-  for (const entry of report?.injuries ?? []) if (entry.team === team && OUT_STATUSES.has(entry.status)) out.add(entry.athlete);
+  for (const entry of report?.injuries ?? [])
+    if (entry.team === team && OUT_STATUSES.has(entry.status)) out.add(entry.athlete);
   return out;
 }
 
@@ -34,16 +35,23 @@ export function withoutOut(lineup: Lineup, team: Abbr, report: Report | undefine
  * Version 3's lineups: every game in `previous` with its US Eastern day's report applied, from the reports fetched
  * before that day's first tip-off. A game whose day has no such report keeps its previous lineups.
  */
-export function reportLineups(data: SeasonData, previous: ReadonlyMap<string, Sides<Lineup>>, archive: InjuryArchive | undefined): Map<string, Sides<Lineup>> {
+export function reportLineups(
+  data: SeasonData,
+  previous: ReadonlyMap<string, Sides<Lineup>>,
+  archive: InjuryArchive | undefined,
+): Map<string, Sides<Lineup>> {
   const days = archive ? beforeTip(archive, data.games).days : {};
   const byId = new Map(data.games.map((g) => [g.id, g]));
   const out = new Map<string, Sides<Lineup>>();
   for (const [id, sides] of previous) {
     const game = byId.get(id);
     const report = game ? days[dayKey(game.t)] : undefined;
-    out.set(id, game
-      ? { home: withoutOut(sides.home, game.home, report), away: withoutOut(sides.away, game.away, report) }
-      : { home: sides.home.map((p) => ({ ...p })), away: sides.away.map((p) => ({ ...p })) });
+    out.set(
+      id,
+      game
+        ? { home: withoutOut(sides.home, game.home, report), away: withoutOut(sides.away, game.away, report) }
+        : { home: sides.home.map((p) => ({ ...p })), away: sides.away.map((p) => ({ ...p })) },
+    );
   }
   return out;
 }

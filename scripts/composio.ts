@@ -88,7 +88,10 @@ export function unwrapToolResult(result: unknown): { text: string; parsed: unkno
   if (rec.structuredContent !== undefined) {
     return { text: JSON.stringify(rec.structuredContent), parsed: rec.structuredContent };
   }
-  const text = (rec.content ?? []).map((c) => c.text ?? "").filter(Boolean).join("\n");
+  const text = (rec.content ?? [])
+    .map((c) => c.text ?? "")
+    .filter(Boolean)
+    .join("\n");
   try {
     return { text, parsed: JSON.parse(text) };
   } catch {
@@ -107,7 +110,8 @@ export function filterSwishRankSites(parsed: unknown): { siteUrl: string; permis
       return;
     }
     const rec = node as Record<string, unknown>;
-    const siteUrl = typeof rec.siteUrl === "string" ? rec.siteUrl : typeof rec.site_url === "string" ? rec.site_url : null;
+    const siteUrl =
+      typeof rec.siteUrl === "string" ? rec.siteUrl : typeof rec.site_url === "string" ? rec.site_url : null;
     if (siteUrl && /(?:^sc-domain:|https?:\/\/(?:www\.)?)swishrank\.com/i.test(siteUrl) && !seen.has(siteUrl)) {
       seen.add(siteUrl);
       out.push({
@@ -224,7 +228,10 @@ export function extractHogQlTable(parsed: unknown): { columns: string[]; results
 }
 
 /** Extracts ONLY public aggregate metrics for a Reddit post (never user emails or private tokens). */
-export function extractRedditPostMetrics(parsed: unknown, expectedId?: string): {
+export function extractRedditPostMetrics(
+  parsed: unknown,
+  expectedId?: string,
+): {
   id: string;
   subreddit: string;
   title: string;
@@ -336,7 +343,10 @@ export function extractToolSchemas(
     for (const [key, val] of Object.entries(rec)) {
       if (SAFE_TOOL_SLUG.test(key) && val && typeof val === "object") {
         const inner = val as Record<string, unknown>;
-        recordSchema(key, inner.input_schema ?? inner.input_parameters ?? inner.inputSchema ?? inner.parameters ?? inner);
+        recordSchema(
+          key,
+          inner.input_schema ?? inner.input_parameters ?? inner.inputSchema ?? inner.parameters ?? inner,
+        );
       }
       visit(val, depth + 1);
     }
@@ -448,7 +458,9 @@ export class ComposioMcpClient {
   }
 
   /** Uses Composio Tool Router's search meta-tool to discover tools and active connection statuses. */
-  async searchTools(queries: { use_case: string; known_fields?: string }[]): Promise<{ text: string; parsed: unknown }> {
+  async searchTools(
+    queries: { use_case: string; known_fields?: string }[],
+  ): Promise<{ text: string; parsed: unknown }> {
     const tools = await this.listTools();
     const search = tools.find((t) => /SEARCH_TOOLS/i.test(t.name));
     if (!search) return { text: "", parsed: { availableMetaTools: tools.map((t) => t.name) } };
@@ -478,18 +490,12 @@ export class ComposioMcpClient {
     if (direct) return this.callTool(direct.name, args);
 
     const multi = tools.find((t) => /MULTI_EXECUTE_TOOL/i.test(t.name));
-    if (!multi) throw new Error(`Composio tool ${toolSlug} not found; meta-tools: ${tools.map((t) => t.name).join(", ")}`);
-    const topProps = ((multi.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const toolItemProps = (
-      (
-        topProps.tools as
-          | { items?: { properties?: Record<string, unknown> } }
-          | undefined
-      )?.items?.properties ?? {}
-    ) as Record<string, unknown>;
+    if (!multi)
+      throw new Error(`Composio tool ${toolSlug} not found; meta-tools: ${tools.map((t) => t.name).join(", ")}`);
+    const topProps = ((multi.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties ??
+      {}) as Record<string, unknown>;
+    const toolItemProps = ((topProps.tools as { items?: { properties?: Record<string, unknown> } } | undefined)?.items
+      ?.properties ?? {}) as Record<string, unknown>;
     const toolCall: Record<string, unknown> = { tool_slug: toolSlug, arguments: args };
     const payload: Record<string, unknown> = { tools: [toolCall] };
     if (account) {
@@ -502,12 +508,17 @@ export class ComposioMcpClient {
 }
 
 /** Summarizes a tool execution result safely for public CI logs (no raw bodies, tokens, or PII). */
-export function summarizeExecution(res: { text: string; parsed: unknown }, apiKey?: string): { ok: boolean; summary: string } {
+export function summarizeExecution(
+  res: { text: string; parsed: unknown },
+  apiKey?: string,
+): { ok: boolean; summary: string } {
   const failed =
     /(?:unauthorized|not connected|invalid|failed|error_code|"error"\s*:\s*"[^"]+|isError":\s*true)/i.test(res.text) &&
     !/"successful"\s*:\s*true/i.test(res.text);
   const idMatch = /"(?:id|post_id|tweet_id|draft_id|name)"\s*:\s*"([A-Za-z0-9_-]{3,40})"/.exec(res.text);
-  const urlMatch = /"url"\s*:\s*"(https:\/\/(?:www\.)?(?:reddit\.com|x\.com|swishrank\.com)[^"]{1,160})"/.exec(res.text);
+  const urlMatch = /"url"\s*:\s*"(https:\/\/(?:www\.)?(?:reddit\.com|x\.com|swishrank\.com)[^"]{1,160})"/.exec(
+    res.text,
+  );
   const errMatch = /"(?:error|message|detail)"\s*:\s*"([^"]{1,180})"/.exec(res.text);
   const parts = [`ok=${!failed}`];
   if (idMatch) parts.push(`id=${idMatch[1]}`);
@@ -542,7 +553,14 @@ export async function buildLiveTodayPost(baseUrl = "https://swishrank.com"): Pro
       lineupsEloEdge: number;
       maxStakeSwingPct: number;
     }[];
-    injuries: { name: string; team: string; status: string; winSwingPct: number; teamWinProbIfIn: number; teamWinProbIfOut: number }[];
+    injuries: {
+      name: string;
+      team: string;
+      status: string;
+      winSwingPct: number;
+      teamWinProbIfIn: number;
+      teamWinProbIfOut: number;
+    }[];
   };
 
   if (!data.day || data.games.length === 0) return [];
@@ -555,8 +573,14 @@ export async function buildLiveTodayPost(baseUrl = "https://swishrank.com"): Pro
   const lines1 = [
     `NBA win probabilities (${data.day}, ${data.games.length} games, lineup-adjusted Elo):`,
     ...topGames.map((g) => {
-      const fav = g.home.winProb >= g.away.winProb ? `${g.home.abbr} ${pct(g.home.winProb)}` : `${g.away.abbr} ${pct(g.away.winProb)}`;
-      const shift = Math.abs(Math.round(g.lineupsEloEdge)) >= 12 ? ` (${g.lineupsEloEdge > 0 ? g.home.abbr : g.away.abbr} +${Math.abs(Math.round(g.lineupsEloEdge))} lineups)` : "";
+      const fav =
+        g.home.winProb >= g.away.winProb
+          ? `${g.home.abbr} ${pct(g.home.winProb)}`
+          : `${g.away.abbr} ${pct(g.away.winProb)}`;
+      const shift =
+        Math.abs(Math.round(g.lineupsEloEdge)) >= 12
+          ? ` (${g.lineupsEloEdge > 0 ? g.home.abbr : g.away.abbr} +${Math.abs(Math.round(g.lineupsEloEdge))} lineups)`
+          : "";
       return `• ${g.away.abbr}@${g.home.abbr}: ${fav}${shift}`;
     }),
     `Full slate: ${baseUrl}/today/`,
@@ -582,7 +606,10 @@ async function resolveSwishRankGscSite(client: ComposioMcpClient, sessionId?: st
   const sitesRes = await client.execute("GOOGLE_SEARCH_CONSOLE_LIST_SITES", {}, sessionId);
   const swishSites = filterSwishRankSites(sitesRes.parsed);
   if (swishSites.length) {
-    console.log("SwishRank GSC properties:", swishSites.map((s) => `${s.siteUrl} (${s.permissionLevel ?? "ok"})`).join(", "));
+    console.log(
+      "SwishRank GSC properties:",
+      swishSites.map((s) => `${s.siteUrl} (${s.permissionLevel ?? "ok"})`).join(", "),
+    );
     // Prefer sc-domain property if present, else https://swishrank.com/
     const domainProp = swishSites.find((s) => s.siteUrl.startsWith("sc-domain:"));
     return (domainProp ?? swishSites[0]).siteUrl;
@@ -601,7 +628,10 @@ function isoHoursAgo(hours: number): string {
 }
 
 function cleanPath(raw: unknown): string {
-  const s = String(raw ?? "/").split("?")[0].split("#")[0].trim();
+  const s = String(raw ?? "/")
+    .split("?")[0]
+    .split("#")[0]
+    .trim();
   return s || "/";
 }
 
@@ -625,7 +655,11 @@ function extractCandidateProjects(parsed: unknown): { id: string; orgId?: string
           ? rec.organization
           : undefined;
     // Heuristic: only collect objects that look like PostHog project/team entries.
-    if (id && !seen.has(id) && ("name" in rec || "api_token" in rec || "organization_id" in rec || "product_description" in rec)) {
+    if (
+      id &&
+      !seen.has(id) &&
+      ("name" in rec || "api_token" in rec || "organization_id" in rec || "product_description" in rec)
+    ) {
       seen.add(id);
       out.push({ id, orgId });
     }
@@ -784,7 +818,8 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
               project_id: cand.id,
               query: {
                 kind: "HogQLQuery",
-                query: "SELECT count() FROM events WHERE properties.$host LIKE '%swishrank.com%' AND timestamp >= now() - INTERVAL 30 DAY",
+                query:
+                  "SELECT count() FROM events WHERE properties.$host LIKE '%swishrank.com%' AND timestamp >= now() - INTERVAL 30 DAY",
               },
             },
             sessionId,
@@ -809,7 +844,9 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
     );
     return;
   }
-  console.log(`PostHog: SwishRank project resolved (matched=${matched.matchedBy}, multiAccount=${Boolean(matched.account)})`);
+  console.log(
+    `PostHog: SwishRank project resolved (matched=${matched.matchedBy}, multiAccount=${Boolean(matched.account)})`,
+  );
 
   const schemaRes = await client
     .getToolSchemas(["POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID", "POSTHOG_LIST_AND_FILTER_PROJECT_EVENTS"], sessionId)
@@ -870,7 +907,10 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
         console.log(`\n${q.label} (${table.results.length} rows):`);
         for (const row of table.results) {
           const k = q.cleanFirstCol ? cleanPath(row[0]) : String(row[0] ?? "?");
-          const restCols = row.slice(1).map((v) => String(v ?? 0)).join("  ");
+          const restCols = row
+            .slice(1)
+            .map((v) => String(v ?? 0))
+            .join("  ");
           console.log(`  ${redactSecrets(k.padEnd(36), apiKey)} ${restCols}`);
         }
       } else if (!hogWorked) {
@@ -880,7 +920,9 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
         break;
       }
     } catch (err) {
-      console.log(`PostHog HogQL error (${q.label}): ${redactSecrets(err instanceof Error ? err.message : String(err), apiKey)}`);
+      console.log(
+        `PostHog HogQL error (${q.label}): ${redactSecrets(err instanceof Error ? err.message : String(err), apiKey)}`,
+      );
       break;
     }
   }
@@ -920,9 +962,29 @@ async function runPostHogReport(client: ComposioMcpClient, apiKey: string): Prom
       }
     }
     console.log(`\nPostHog Recent Events Fallback (sample=${events.length}, uniqVisitors=${visitors.size}):`);
-    console.log("  Events:", [...byEvent.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(", "));
-    console.log("  Top paths:", [...byPath.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k}=${v}`).join(", "));
-    console.log("  Top referrers:", [...byRef.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k}=${v}`).join(", "));
+    console.log(
+      "  Events:",
+      [...byEvent.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", "),
+    );
+    console.log(
+      "  Top paths:",
+      [...byPath.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", "),
+    );
+    console.log(
+      "  Top referrers:",
+      [...byRef.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", "),
+    );
   }
 }
 
@@ -969,7 +1031,11 @@ async function runRedditCheck(
     // Try REDDIT_RETRIEVE_POST_COMMENTS first because Reddit's comments endpoint returns BOTH live post metrics AND comments.
     for (const withPrefix of [false, true]) {
       try {
-        const cRes = await client.execute("REDDIT_RETRIEVE_POST_COMMENTS", buildArgs("REDDIT_RETRIEVE_POST_COMMENTS", post, withPrefix), sessionId);
+        const cRes = await client.execute(
+          "REDDIT_RETRIEVE_POST_COMMENTS",
+          buildArgs("REDDIT_RETRIEVE_POST_COMMENTS", post, withPrefix),
+          sessionId,
+        );
         const m = extractRedditPostMetrics(cRes.parsed, post.id);
         const c = extractRedditTopComments(cRes.parsed, 25);
         if (m) metrics = m;
@@ -983,18 +1049,26 @@ async function runRedditCheck(
     if (!metrics) {
       for (const withPrefix of [false, true]) {
         try {
-          const pRes = await client.execute("REDDIT_RETRIEVE_REDDIT_POST", buildArgs("REDDIT_RETRIEVE_REDDIT_POST", post, withPrefix), sessionId);
+          const pRes = await client.execute(
+            "REDDIT_RETRIEVE_REDDIT_POST",
+            buildArgs("REDDIT_RETRIEVE_REDDIT_POST", post, withPrefix),
+            sessionId,
+          );
           const m = extractRedditPostMetrics(pRes.parsed, post.id);
           if (m) {
             metrics = m;
             break;
           }
           if (withPrefix) {
-            console.log(`  r/${post.subreddit} (${post.id}): unavailable (${summarizeExecution(pRes, apiKey).summary})`);
+            console.log(
+              `  r/${post.subreddit} (${post.id}): unavailable (${summarizeExecution(pRes, apiKey).summary})`,
+            );
           }
         } catch (err) {
           if (withPrefix) {
-            console.log(`  r/${post.subreddit} (${post.id}): error (${redactSecrets(err instanceof Error ? err.message : String(err), apiKey)})`);
+            console.log(
+              `  r/${post.subreddit} (${post.id}): error (${redactSecrets(err instanceof Error ? err.message : String(err), apiKey)})`,
+            );
           }
         }
       }
@@ -1024,7 +1098,12 @@ async function main() {
   const [argCmd, ...rest] = process.argv.slice(2);
   const cmd = argCmd || process.env.COMPOSIO_ACTION || "status";
   const dryRun = rest.includes("--dry-run") || process.env.COMPOSIO_DRY_RUN === "true";
-  const flag = (name: string) => rest.find((a) => a.startsWith(`--${name}=`))?.split("=").slice(1).join("=");
+  const flag = (name: string) =>
+    rest
+      .find((a) => a.startsWith(`--${name}=`))
+      ?.split("=")
+      .slice(1)
+      .join("=");
 
   // Read secret strictly from env and immediately clear it from process.env so child processes/dumps can't see it.
   const apiKey = process.env.COMPOSIO_API_KEY ?? "";
@@ -1054,17 +1133,26 @@ async function main() {
         { use_case: "manage Cloudflare DNS or pages or newsletter on Substack or Beehiiv" },
       ]);
       const statuses = extractToolkitStatuses(res.parsed);
-      const slugs = [...new Set([...res.text.matchAll(/"(?:tool_slug|slug|name)"\s*:\s*"([A-Z][A-Z0-9_]{3,60})"/g)].map((m) => m[1]))].slice(0, 50);
+      const slugs = [
+        ...new Set(
+          [...res.text.matchAll(/"(?:tool_slug|slug|name)"\s*:\s*"([A-Z][A-Z0-9_]{3,60})"/g)].map((m) => m[1]),
+        ),
+      ].slice(0, 50);
       console.log(
         "Toolkit connection statuses:",
-        statuses.length ? statuses.map((s) => `${s.toolkit}:${s.connected ? "connected" : "not_connected"}`).join(", ") : "(none returned)",
+        statuses.length
+          ? statuses.map((s) => `${s.toolkit}:${s.connected ? "connected" : "not_connected"}`).join(", ")
+          : "(none returned)",
       );
       console.log("Discovered tool slugs:", slugs.join(", ") || "(none)");
       return;
     }
 
     if (cmd === "schemas") {
-      const rawSlugs = (flag("tool") ?? process.env.COMPOSIO_TOOL_SLUG ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+      const rawSlugs = (flag("tool") ?? process.env.COMPOSIO_TOOL_SLUG ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (!rawSlugs.length || rawSlugs.some((s) => !SAFE_TOOL_SLUG.test(s))) {
         throw new Error("Provide comma-separated uppercase tool slugs via --tool / COMPOSIO_TOOL_SLUG");
       }
@@ -1150,7 +1238,7 @@ async function main() {
       for (const row of qRows.slice(0, 25)) {
         const r = row as { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number };
         console.log(
-          `  ${(r.keys?.[0] ?? "").padEnd(42)} clicks=${r.clicks ?? 0} impr=${r.impressions ?? 0} ctr=${(((r.ctr ?? 0) * 100)).toFixed(1)}% pos=${(r.position ?? 0).toFixed(1)}`,
+          `  ${(r.keys?.[0] ?? "").padEnd(42)} clicks=${r.clicks ?? 0} impr=${r.impressions ?? 0} ctr=${((r.ctr ?? 0) * 100).toFixed(1)}% pos=${(r.position ?? 0).toFixed(1)}`,
         );
       }
 
@@ -1166,7 +1254,7 @@ async function main() {
         const r = row as { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number };
         const p = (r.keys?.[0] ?? "").replace(/^https:\/\/swishrank\.com/i, "") || "/";
         console.log(
-          `  ${p.padEnd(42)} clicks=${r.clicks ?? 0} impr=${r.impressions ?? 0} ctr=${(((r.ctr ?? 0) * 100)).toFixed(1)}% pos=${(r.position ?? 0).toFixed(1)}`,
+          `  ${p.padEnd(42)} clicks=${r.clicks ?? 0} impr=${r.impressions ?? 0} ctr=${((r.ctr ?? 0) * 100).toFixed(1)}% pos=${(r.position ?? 0).toFixed(1)}`,
         );
       }
 
@@ -1185,7 +1273,9 @@ async function main() {
     }
 
     if (cmd === "gsc-sitemap") {
-      const discovered = await client.searchTools([{ use_case: "Google Search Console submit sitemap and list sites" }]);
+      const discovered = await client.searchTools([
+        { use_case: "Google Search Console submit sitemap and list sites" },
+      ]);
       const sessionId = extractSessionId(discovered.text);
       const siteUrl = flag("site") ?? (await resolveSwishRankGscSite(client, sessionId));
       const feedpath = "https://swishrank.com/sitemap-index.xml";
@@ -1202,7 +1292,10 @@ async function main() {
       const discovered = await client.searchTools([{ use_case: "Reddit get subreddit rules and list post flairs" }]);
       const sessionId = extractSessionId(discovered.text);
       const args = JSON.parse(flag("args") ?? process.env.COMPOSIO_ARGS_JSON ?? "{}") as { subreddits?: string[] };
-      const subs = Array.isArray(args.subreddits) && args.subreddits.length ? args.subreddits : ["nba", "fantasybball", "nbadiscussion"];
+      const subs =
+        Array.isArray(args.subreddits) && args.subreddits.length
+          ? args.subreddits
+          : ["nba", "fantasybball", "nbadiscussion"];
       for (const subreddit of subs.slice(0, 5)) {
         const rulesRes = await client.execute("REDDIT_GET_SUBREDDIT_RULES", { subreddit }, sessionId);
         const rules = findNestedArray(rulesRes.parsed, ["rules"]);
@@ -1234,7 +1327,13 @@ async function main() {
       const sessionId = extractSessionId(discovered.text);
       const args = JSON.parse(flag("args") ?? process.env.COMPOSIO_ARGS_JSON ?? "{}") as Record<string, unknown>;
       if (dryRun) {
-        console.log("DRY RUN — reddit-post:", redactSecrets(JSON.stringify({ subreddit: args.subreddit, title: args.title, flair_id: args.flair_id, kind: args.kind }), apiKey));
+        console.log(
+          "DRY RUN — reddit-post:",
+          redactSecrets(
+            JSON.stringify({ subreddit: args.subreddit, title: args.title, flair_id: args.flair_id, kind: args.kind }),
+            apiKey,
+          ),
+        );
         return;
       }
       const res = await client.execute("REDDIT_CREATE_REDDIT_POST", args, sessionId);

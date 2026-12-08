@@ -7,7 +7,17 @@
 import { finalDays, type Abbr, type Game, type SeasonData } from "./elo.ts";
 import { topPick, type DraftFile } from "./draft.ts";
 import type { NbaArchive, NbaStatus, SideReport } from "./nba-report.ts";
-import { gameScore, ROTATION, scaled, UNKNOWN, type Athlete, type BoxLine, type Lineup, type SeasonBox, type Sides } from "./players.ts";
+import {
+  gameScore,
+  ROTATION,
+  scaled,
+  UNKNOWN,
+  type Athlete,
+  type BoxLine,
+  type Lineup,
+  type SeasonBox,
+  type Sides,
+} from "./players.ts";
 import type { PricedProspect } from "./roster-lineups.ts";
 
 export const V4 = {
@@ -69,7 +79,10 @@ export function availability(
 ): Map<string, Availability> {
   const minutes = new Map<Athlete, number[]>();
   const teamOf = new Map<Athlete, Abbr>();
-  const expected = (a: Athlete) => { const r = minutes.get(a); return r ? mean(r) : UNKNOWN; };
+  const expected = (a: Athlete) => {
+    const r = minutes.get(a);
+    return r ? mean(r) : UNKNOWN;
+  };
   const out = new Map<string, Availability>();
   for (const { data, box } of seasons) {
     const archive = archives.get(data.season);
@@ -79,21 +92,34 @@ export function availability(
     const fromReport = (abbr: Abbr, report: SideReport): { lineup: Lineup; missing: number } => {
       const status = (a: Athlete) => report[a] as NbaStatus | undefined;
       const weight = (a: Athlete) => (status(a) === "Questionable" ? rule.questionable : 1);
-      const isOut = (a: Athlete) => { const s = status(a); return s !== undefined && rule.out.includes(s); };
+      const isOut = (a: Athlete) => {
+        const s = status(a);
+        return s !== undefined && rule.out.includes(s);
+      };
       const games = recent.get(abbr) ?? [];
       const previous = games.at(-1) ?? [];
       const ids = new Set(previous.map((l) => l[0]));
       const list = previous.map((l) => l[0]).filter((a) => !isOut(a));
       const beforeThat = new Map(games.at(-2)?.map((l) => [l[0], l[1]]));
-      const regular = (a: Athlete) => rule.unlisted !== undefined && (beforeThat.get(a) ?? 0) >= rule.unlisted && expected(a) >= rule.unlisted;
-      const returning = (a: Athlete) => { const s = status(a); return s === undefined ? regular(a) : rule.back.includes(s); };
-      for (const lines of games) for (const l of lines) {
-        const a = l[0];
-        if (ids.has(a) || teamOf.get(a) !== abbr || !returning(a)) continue;
-        ids.add(a);
-        list.push(a);
-      }
-      const lineup = scaled(list.map((a) => ({ athlete: a, min: expected(a) })).filter((p) => p.min >= ROTATION).map((p) => ({ athlete: p.athlete, min: p.min * weight(p.athlete) })));
+      const regular = (a: Athlete) =>
+        rule.unlisted !== undefined && (beforeThat.get(a) ?? 0) >= rule.unlisted && expected(a) >= rule.unlisted;
+      const returning = (a: Athlete) => {
+        const s = status(a);
+        return s === undefined ? regular(a) : rule.back.includes(s);
+      };
+      for (const lines of games)
+        for (const l of lines) {
+          const a = l[0];
+          if (ids.has(a) || teamOf.get(a) !== abbr || !returning(a)) continue;
+          ids.add(a);
+          list.push(a);
+        }
+      const lineup = scaled(
+        list
+          .map((a) => ({ athlete: a, min: expected(a) }))
+          .filter((p) => p.min >= ROTATION)
+          .map((p) => ({ athlete: p.athlete, min: p.min * weight(p.athlete) })),
+      );
       const rotation = previous.map((l) => ({ a: l[0], min: expected(l[0]) })).filter((p) => p.min >= ROTATION);
       const total = rotation.reduce((s, p) => s + p.min, 0);
       const gone = rotation.reduce((s, p) => s + (isOut(p.a) ? p.min : p.min * (1 - weight(p.a))), 0);
@@ -106,18 +132,23 @@ export function availability(
         const r = report?.[which];
         return r ? fromReport(abbr, r) : { lineup: kept[which].map((p) => ({ ...p })), missing: 0 };
       };
-      const home = side(g.home, "home"), away = side(g.away, "away");
+      const home = side(g.home, "home"),
+        away = side(g.away, "away");
       season.lineups.set(g.id, { home: home.lineup, away: away.lineup });
       season.missing.set(g.id, { home: home.missing, away: away.missing });
       if (home.missing !== away.missing) season.extra.set(g.id, rule.fill * (home.missing - away.missing));
     };
     for (const { games } of finalDays(data)) {
       for (const g of games) price(g);
-      for (const g of games) for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
-        if (!lines) continue;
-        recent.set(abbr, [...(recent.get(abbr) ?? []), lines].slice(-rule.window));
-        for (const l of lines) { minutes.set(l[0], [...(minutes.get(l[0]) ?? []), l[1]].slice(-rule.recent)); teamOf.set(l[0], abbr); }
-      }
+      for (const g of games)
+        for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
+          if (!lines) continue;
+          recent.set(abbr, [...(recent.get(abbr) ?? []), lines].slice(-rule.window));
+          for (const l of lines) {
+            minutes.set(l[0], [...(minutes.get(l[0]) ?? []), l[1]].slice(-rule.recent));
+            teamOf.set(l[0], abbr);
+          }
+        }
     }
     for (const g of data.games) if (!g.final) price(g);
     out.set(data.season, season);
@@ -127,8 +158,14 @@ export function availability(
 
 /** A season's minutes-weighted mean Game Score per 36 minutes over its box scores, or undefined without minutes. */
 export function seasonMean(box: SeasonBox): number | undefined {
-  let g = 0, m = 0;
-  for (const sides of Object.values(box.games)) for (const lines of Object.values(sides)) for (const l of lines ?? []) { g += gameScore(l); m += l[1]; }
+  let g = 0,
+    m = 0;
+  for (const sides of Object.values(box.games))
+    for (const lines of Object.values(sides))
+      for (const l of lines ?? []) {
+        g += gameScore(l);
+        m += l[1];
+      }
   return m ? (36 * g) / m : undefined;
 }
 
@@ -137,7 +174,11 @@ export function seasonMean(box: SeasonBox): number | undefined {
  * his season's draft year or up to three before it, starts from the season before's seasonMean plus V4.topThree.
  * Everyone else, and a season with none before it on file, starts from REPLACEMENT (undefined here).
  */
-export function topThreeStart(seasons: readonly { data: SeasonData; box: SeasonBox }[], rookies: ReadonlyMap<string, ReadonlySet<Athlete>>, draft: Readonly<DraftFile>) {
+export function topThreeStart(
+  seasons: readonly { data: SeasonData; box: SeasonBox }[],
+  rookies: ReadonlyMap<string, ReadonlySet<Athlete>>,
+  draft: Readonly<DraftFile>,
+) {
   const order = seasons.map((s) => s.data.season);
   const means = seasons.map((s) => seasonMean(s.box));
   return (athlete: Athlete, season: string): number | undefined => {

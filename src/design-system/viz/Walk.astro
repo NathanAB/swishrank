@@ -15,7 +15,10 @@ interface Props {
   mirror?: boolean;
 }
 
-const { walk: { from, to, parts, tipped }, mirror = false } = Astro.props;
+const {
+  walk: { from, to, parts, tipped },
+  mirror = false,
+} = Astro.props;
 
 const split = parts
   .map((part) => {
@@ -28,14 +31,24 @@ const split = parts
 const items = split.map((s) => s.x);
 const wholes: Record<string, number> = Object.fromEntries(split.map((s, i) => [String(i), s.w]));
 
-let at = from, lo = from, hi = from;
-for (const i of items.keys()) { at += wholes[String(i)]; lo = Math.min(lo, at); hi = Math.max(hi, at); }
-if (hi - lo < 2) { lo -= (2 - (hi - lo)) / 2; hi = lo + 2; }
+let at = from,
+  lo = from,
+  hi = from;
+for (const i of items.keys()) {
+  at += wholes[String(i)];
+  lo = Math.min(lo, at);
+  hi = Math.max(hi, at);
+}
+if (hi - lo < 2) {
+  lo -= (2 - (hi - lo)) / 2;
+  hi = lo + 2;
+}
 const place = (v: number) => ((v - lo) / (hi - lo)).toFixed(4);
 const share = (n: number) => (Math.abs(n) / (hi - lo)).toFixed(4);
 const edge = (v: number) => (v === lo ? "at-lo" : v === hi ? "at-hi" : null);
 const close = from !== to && Math.abs(from - to) / (hi - lo) < 0.25;
-const low = Math.min(from, to), high = Math.max(from, to);
+const low = Math.min(from, to),
+  high = Math.max(from, to);
 const bothEdge = low === lo && high !== hi ? "at-lo" : high === hi && low !== lo ? "at-hi" : null;
 const bothAt = bothEdge === "at-lo" ? low : bothEdge === "at-hi" ? high : (from + to) / 2;
 
@@ -60,12 +73,30 @@ const sign = (r: (typeof rows)[number]) => ((r.whole || r.item.points) < 0 ? "do
       <span class="s-label"></span>
       <span class="s-chart">
         {from === to ? (
-          <span class:list={["tick ds-num to-mid", edge(to)]} style={`--p:${place(to)}`}><span class="ds-muted">Stayed at</span> {to}</span>
+          <span class:list={["tick ds-num to-mid", edge(to)]} style={`--p:${place(to)}`}>
+            <span class="ds-muted">Stayed at</span> {to}
+          </span>
         ) : (
           <>
-            <span class:list={["tick ds-num", from < to ? "to-left" : "to-right"]} style={`--p:${place(from)}`}><span class="t-in"><span class="ds-muted">From</span> {from}</span></span>
-            <span class:list={["tick ds-num to", from < to ? "to-right" : "to-left"]} style={`--p:${place(to)}`}><span class="t-in"><span class="ds-muted">To</span> {to}</span></span>
-            {close && <span class:list={["tick ds-num to-mid both", bothEdge]} style={`--p:${place(bothAt)}`} aria-hidden="true"><span class="ds-muted">From</span> {from} <span class="ds-muted">to</span> {to}</span>}
+            <span class:list={["tick ds-num", from < to ? "to-left" : "to-right"]} style={`--p:${place(from)}`}>
+              <span class="t-in">
+                <span class="ds-muted">From</span> {from}
+              </span>
+            </span>
+            <span class:list={["tick ds-num to", from < to ? "to-right" : "to-left"]} style={`--p:${place(to)}`}>
+              <span class="t-in">
+                <span class="ds-muted">To</span> {to}
+              </span>
+            </span>
+            {close && (
+              <span
+                class:list={["tick ds-num to-mid both", bothEdge]}
+                style={`--p:${place(bothAt)}`}
+                aria-hidden="true"
+              >
+                <span class="ds-muted">From</span> {from} <span class="ds-muted">to</span> {to}
+              </span>
+            )}
           </>
         )}
       </span>
@@ -79,7 +110,10 @@ const sign = (r: (typeof rows)[number]) => ((r.whole || r.item.points) < 0 ? "do
             <span class="s-why">{r.item.phrase}</span>
           </span>
           <span class="s-chart">
-            <b class:list={["bar", sign(r), edge(r.x + r.whole)]} style={`--p:${place(Math.min(r.x, r.x + r.whole))};--w:${share(r.whole)};--i:${r.i}`}>
+            <b
+              class:list={["bar", sign(r), edge(r.x + r.whole)]}
+              style={`--p:${place(Math.min(r.x, r.x + r.whole))};--w:${share(r.whole)};--i:${r.i}`}
+            >
               <span class="fig ds-num">{figure(r)}</span>
             </b>
           </span>
@@ -89,7 +123,11 @@ const sign = (r: (typeof rows)[number]) => ((r.whole || r.item.points) < 0 ? "do
     {from !== to && (
       <div class="step axis end" aria-hidden="true">
         <span class="s-label"></span>
-        <span class="s-chart"><span class="tick ds-num" style={`--p:${place(to)}`}><span class="ds-muted">To</span> {to}</span></span>
+        <span class="s-chart">
+          <span class="tick ds-num" style={`--p:${place(to)}`}>
+            <span class="ds-muted">To</span> {to}
+          </span>
+        </span>
       </div>
     )}
   </div>

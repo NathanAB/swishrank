@@ -115,9 +115,7 @@ export function buildTodaySlate(
   injuryRecord: InjuryRecord | undefined,
   look: SlateLookups,
 ): TodaySlate {
-  const future = model.upcoming
-    .filter((g) => dayKey(g.t) >= today)
-    .sort((a, b) => a.t.localeCompare(b.t));
+  const future = model.upcoming.filter((g) => dayKey(g.t) >= today).sort((a, b) => a.t.localeCompare(b.t));
 
   if (future.length === 0) {
     return {
@@ -132,9 +130,7 @@ export function buildTodaySlate(
 
   const day = dayKey(future[0].t);
   const dayGames = future.filter((g) => dayKey(g.t) === day);
-  const histByAthlete = new Map<Athlete, Tally>(
-    (injuryRecord?.players ?? []).map((p) => [p.athlete, p.questionable]),
-  );
+  const histByAthlete = new Map<Athlete, Tally>((injuryRecord?.players ?? []).map((p) => [p.athlete, p.questionable]));
 
   const games: SlateGame[] = [];
   const allInjuries: SlateInjury[] = [];
@@ -195,7 +191,9 @@ export function buildTodaySlate(
           allInjuries.push(entry);
         }
       }
-      gameInjuries.sort((a, b) => b.winSwingPct - a.winSwingPct || b.eloSwing - a.eloSwing || a.name.localeCompare(b.name));
+      gameInjuries.sort(
+        (a, b) => b.winSwingPct - a.winSwingPct || b.eloSwing - a.eloSwing || a.name.localeCompare(b.name),
+      );
     }
 
     const stake = stakes?.[game.id];
@@ -228,25 +226,30 @@ export function buildTodaySlate(
     });
   }
 
-  allInjuries.sort((a, b) => b.winSwingPct - a.winSwingPct || b.eloSwing - a.eloSwing || b.value - a.value || a.name.localeCompare(b.name));
+  allInjuries.sort(
+    (a, b) =>
+      b.winSwingPct - a.winSwingPct || b.eloSwing - a.eloSwing || b.value - a.value || a.name.localeCompare(b.name),
+  );
 
   const favChance = (g: SlateGame) => Math.max(g.fixture.lines[0].chance, g.fixture.lines[1].chance);
   const closeness = (g: SlateGame) => Math.abs(g.fixture.lines[0].chance - 0.5);
   // Game of the night: highest playoff/title stake if meaningful (>= 2%), else best combined-strength close matchup.
-  const gameOfNight = [...games].sort((a, b) => {
-    const aStake = a.maxSwing >= 2 ? a.maxSwing : 0;
-    const bStake = b.maxSwing >= 2 ? b.maxSwing : 0;
-    if (bStake !== aStake) return bStake - aStake;
-    const aQuality = (a.awayRating + a.homeRating) / 2 - Math.abs(a.gap) * 0.4;
-    const bQuality = (b.awayRating + b.homeRating) / 2 - Math.abs(b.gap) * 0.4;
-    return bQuality - aQuality;
-  })[0] ?? null;
+  const gameOfNight =
+    [...games].sort((a, b) => {
+      const aStake = a.maxSwing >= 2 ? a.maxSwing : 0;
+      const bStake = b.maxSwing >= 2 ? b.maxSwing : 0;
+      if (bStake !== aStake) return bStake - aStake;
+      const aQuality = (a.awayRating + a.homeRating) / 2 - Math.abs(a.gap) * 0.4;
+      const bQuality = (b.awayRating + b.homeRating) / 2 - Math.abs(b.gap) * 0.4;
+      return bQuality - aQuality;
+    })[0] ?? null;
 
   const closestGame = [...games].sort((a, b) => closeness(a) - closeness(b))[0] ?? null;
   const biggestFavorite = [...games].sort((a, b) => favChance(b) - favChance(a))[0] ?? null;
-  const biggestInjuryShift = [...games]
-    .filter((g) => Math.abs(Math.round(g.lineupsEdge)) > 0)
-    .sort((a, b) => Math.abs(b.lineupsEdge) - Math.abs(a.lineupsEdge))[0] ?? null;
+  const biggestInjuryShift =
+    [...games]
+      .filter((g) => Math.abs(Math.round(g.lineupsEdge)) > 0)
+      .sort((a, b) => Math.abs(b.lineupsEdge) - Math.abs(a.lineupsEdge))[0] ?? null;
 
   return {
     day,

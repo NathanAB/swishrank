@@ -27,7 +27,10 @@ export const GET: APIRoute = ({ site }) => {
 
   if (slate.day && slate.games.length > 0) {
     const summary = slate.games
-      .map((g) => `${g.awayShort} (${pct(g.fixture.lines[0].chance)}) at ${g.homeShort} (${pct(g.fixture.lines[1].chance)})`)
+      .map(
+        (g) =>
+          `${g.awayShort} (${pct(g.fixture.lines[0].chance)}) at ${g.homeShort} (${pct(g.fixture.lines[1].chance)})`,
+      )
       .join(" · ");
     const topInj = slate.injuries[0];
     const injLine = topInj
@@ -41,7 +44,10 @@ export const GET: APIRoute = ({ site }) => {
     });
   }
 
-  const top3Teams = m.order.slice(0, 3).map((a, i) => `#${i + 1} ${m.data.teams[a].short} (${rating(m.r[a])})`).join(", ");
+  const top3Teams = m.order
+    .slice(0, 3)
+    .map((a, i) => `#${i + 1} ${m.data.teams[a].short} (${rating(m.r[a])})`)
+    .join(", ");
   items.push({
     title: `${season.label} NBA power rankings · ${TODAY}`,
     link: `${base}/`,
@@ -64,7 +70,10 @@ export const GET: APIRoute = ({ site }) => {
   }
 
   if (dir.length >= 5) {
-    const topPlayers = dir.slice(0, 5).map((p) => `#${p.rank} ${p.name} (${p.teamShort}, ${Math.round(p.total)})`).join(", ");
+    const topPlayers = dir
+      .slice(0, 5)
+      .map((p) => `#${p.rank} ${p.name} (${p.teamShort}, ${Math.round(p.total)})`)
+      .join(", ");
     items.push({
       title: `NBA player ratings · ${TODAY}`,
       link: `${base}/players/`,

@@ -12,9 +12,7 @@ const SRC = join(fileURLToPath(new URL("..", import.meta.url)));
 const DS_STYLES = "design-system/styles/";
 
 function walk(dir: string, filter: (rel: string) => boolean): string[] {
-  return (readdirSync(dir, { recursive: true }) as string[])
-    .filter((f) => filter(f))
-    .sort();
+  return (readdirSync(dir, { recursive: true }) as string[]).filter((f) => filter(f)).sort();
 }
 
 const allAstro = walk(SRC, (f) => f.endsWith(".astro"));
@@ -52,24 +50,24 @@ test("generated design-system files (tokens.css, tokens.generated.ts, manifest.j
 // ---------------------------------------------------------------------------
 test("design-system stylesheets never reference --primitive-* tokens directly (use semantic tokens)", () => {
   const hits = dsNonGeneratedCss.flatMap((f) =>
-    [...read(f).matchAll(/--primitive-[\w-]+/g)].map((m) => `${f}: ${m[0]} -> replace with a semantic token from tokens.json`),
+    [...read(f).matchAll(/--primitive-[\w-]+/g)].map(
+      (m) => `src/${f}: ${m[0]} -> replace with a semantic token from tokens.json`,
+    ),
   );
   assert.deepEqual(hits, []);
 });
 
-
 test("design-system stylesheets contain zero raw color literals (#hex, rgb(), hsl(), oklch())", () => {
   const hits = dsNonGeneratedCss.flatMap((f) => {
     const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
-    const raw = [
-      ...clean.matchAll(/#[0-9a-fA-F]{3,8}\b/g),
-      ...clean.matchAll(/\b(?:rgba?|hsla?|oklch)\(/g),
-    ];
-    return raw.map((m) => `${f}: raw color "${m[0]}" -> define a token in src/design-system/tokens.json and reference var(--...)`);
+    const raw = [...clean.matchAll(/#[0-9a-fA-F]{3,8}\b/g), ...clean.matchAll(/\b(?:rgba?|hsla?|oklch)\(/g)];
+    return raw.map(
+      (m) =>
+        `src/${f}: raw color "${m[0]}" -> define a token in src/design-system/tokens.json and reference var(--...)`,
+    );
   });
   assert.deepEqual(hits, []);
 });
-
 
 test("design-system stylesheets use only canonical breakpoints (640px, 1024px) for viewport width media queries", () => {
   const allowed = new Set(["640px", "1024px", "1025px"]);
@@ -77,19 +75,21 @@ test("design-system stylesheets use only canonical breakpoints (640px, 1024px) f
     const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
     return [...clean.matchAll(/@media[^{]*\((?:max|min)-width:\s*([^)]+)\)/g)]
       .filter((m) => !allowed.has(m[1].trim()))
-      .map((m) => `${f}: non-canonical breakpoint "${m[0]}" -> use 640px (sm) or 1024px (md)`);
+      .map((m) => `src/${f}: non-canonical breakpoint "${m[0]}" -> use 640px (sm) or 1024px (md)`);
   });
   assert.deepEqual(hits, []);
 });
 
-
 test("design-system stylesheets use !important only inside reset.css ([hidden] & prefers-reduced-motion)", () => {
   const hits = dsNonGeneratedCss
     .filter((f) => f !== "design-system/styles/reset.css")
-    .flatMap((f) => [...read(f).matchAll(/!important/g)].map(() => `${f}: !important is forbidden outside reset.css (use @layer order)`));
+    .flatMap((f) =>
+      [...read(f).matchAll(/!important/g)].map(
+        () => `src/${f}: !important is forbidden outside reset.css (use @layer order)`,
+      ),
+    );
   assert.deepEqual(hits, []);
 });
-
 
 test("design-system stylesheets tokenize all font-size declarations via var(--type-*) or container calc", () => {
   const hits = dsNonGeneratedCss.flatMap((f) => {
@@ -97,23 +97,23 @@ test("design-system stylesheets tokenize all font-size declarations via var(--ty
     return [...clean.matchAll(/font-size:\s*([^;}\n]+)/g)]
       .map((m) => m[1].trim())
       .filter((v) => !/^(?:var\(--type-|inherit$|calc\()/.test(v))
-      .map((v) => `${f}: raw font-size "${v}" -> use var(--type-*) token`);
+      .map((v) => `src/${f}: raw font-size "${v}" -> use var(--type-*) token`);
   });
   assert.deepEqual(hits, []);
 });
-
 
 test("design-system stylesheets tokenize all border-radius declarations via var(--radius-*) or var(--ds-*)", () => {
   const hits = dsNonGeneratedCss.flatMap((f) => {
     const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
     return [...clean.matchAll(/border-radius:\s*([^;}\n]+)/g)]
       .map((m) => m[1].trim())
-      .filter((v) => !/^(?:0|inherit|var\(--(?:radius|ds-)[-\w]+\))(?:\s+(?:0|var\(--(?:radius|ds-)[-\w]+\)))*$/.test(v))
-      .map((v) => `${f}: raw border-radius "${v}" -> use var(--radius-*) or var(--ds-control-radius)`);
+      .filter(
+        (v) => !/^(?:0|inherit|var\(--(?:radius|ds-)[-\w]+\))(?:\s+(?:0|var\(--(?:radius|ds-)[-\w]+\)))*$/.test(v),
+      )
+      .map((v) => `src/${f}: raw border-radius "${v}" -> use var(--radius-*) or var(--ds-control-radius)`);
   });
   assert.deepEqual(hits, []);
 });
-
 
 // ---------------------------------------------------------------------------
 // 3. Owner Text-Wrapping Rules (AGENTS.md)
@@ -127,11 +127,10 @@ test("no text is capped with max-width in ch, balanced/prettified, or broken wit
       ...txt.matchAll(/text-wrap:\s*(?:balance|pretty)/g),
       ...txt.matchAll(/<br\s*\/?>/g),
     ];
-    return bad.map((m) => `${f}: forbidden text wrapping "${m[0]}" (AGENTS.md Text rule)`);
+    return bad.map((m) => `src/${f}: forbidden text wrapping "${m[0]}" (AGENTS.md Text rule)`);
   });
   assert.deepEqual(hits, []);
 });
-
 
 // ---------------------------------------------------------------------------
 // 4. Site-Wide Zero-Custom-UI Enforcement Gates (Zero Exemptions)
@@ -139,7 +138,7 @@ test("no text is capped with max-width in ch, balanced/prettified, or broken wit
 test("zero CSS files exist outside src/design-system/styles/", () => {
   const rogue = allCss.filter((f) => !f.startsWith(DS_STYLES));
   assert.deepEqual(
-    rogue.map((f) => `${f}: CSS files are forbidden outside src/design-system/styles/`),
+    rogue.map((f) => `src/${f}: CSS files are forbidden outside src/design-system/styles/`),
     [],
   );
 });
@@ -148,12 +147,12 @@ test("zero <style> blocks exist in any .astro file (all styling lives in src/des
   const hits = allAstro.flatMap((f) => {
     const blocks = [...read(f).matchAll(/<style[\s>]/g)];
     return blocks.map(
-      () => `${f}: <style> blocks are forbidden in .astro files -> compose primitives from src/design-system/ (see manifest.json)`,
+      () =>
+        `src/${f}: <style> blocks are forbidden in .astro files -> compose primitives from src/design-system/ (see manifest.json)`,
     );
   });
   assert.deepEqual(hits, []);
 });
-
 
 const RAW_UI_TAGS: Record<string, string> = {
   button: "src/design-system/components/Button.astro (or Segmented/Tabs/SortHeader)",
@@ -171,14 +170,12 @@ test("zero raw HTML UI primitives (<button>, <input>, <select>, <table>, <dialog
     .filter((f) => !f.startsWith("design-system/"))
     .flatMap((f) => {
       const txt = read(f);
-      const template = txt
-        .replace(/^---\n[\s\S]*?\n---/, "")
-        .replace(/<script[\s\S]*?<\/script>/g, "");
+      const template = txt.replace(/^---\n[\s\S]*?\n---/, "").replace(/<script[\s\S]*?<\/script>/g, "");
       const found: string[] = [];
       for (const [tag, replacement] of Object.entries(RAW_UI_TAGS)) {
         const re = new RegExp(`<${tag}(?=[\\s/>])`, "g");
         for (const _ of template.matchAll(re)) {
-          found.push(`${f}: raw <${tag}> is forbidden outside src/design-system/ -> use ${replacement}`);
+          found.push(`src/${f}: raw <${tag}> is forbidden outside src/design-system/ -> use ${replacement}`);
         }
       }
       return found;
@@ -186,26 +183,19 @@ test("zero raw HTML UI primitives (<button>, <input>, <select>, <table>, <dialog
   assert.deepEqual(hits, []);
 });
 
-
 test("zero hardcoded hex/rgb/hsl/oklch colors in TypeScript or Astro files outside tokens.json and tint.ts", () => {
-  const colorAllowed = new Set([
-    "design-system/tokens.generated.ts",
-    "lib/tint.ts",
-  ]);
+  const colorAllowed = new Set(["design-system/tokens.generated.ts", "lib/tint.ts"]);
   const files = [...allTs, ...allAstro].filter((f) => !colorAllowed.has(f));
   const hits = files.flatMap((f) => {
     const txt = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
-    const found = [
-      ...txt.matchAll(/["'`]#[0-9a-fA-F]{3,8}["'`]/g),
-      ...txt.matchAll(/\brgba?\(\s*\d+/g),
-    ];
+    const found = [...txt.matchAll(/["'`]#[0-9a-fA-F]{3,8}["'`]/g), ...txt.matchAll(/\brgba?\(\s*\d+/g)];
     return found.map(
-      (m) => `${f}: hardcoded color ${m[0]} -> import DS_TOKENS from src/design-system/tokens.generated.ts or use a semantic CSS token`,
+      (m) =>
+        `src/${f}: hardcoded color ${m[0]} -> import DS_TOKENS from src/design-system/tokens.generated.ts or use a semantic CSS token`,
     );
   });
   assert.deepEqual(hits, []);
 });
-
 
 test("zero ad-hoc inline style= attributes outside src/design-system/", () => {
   const hits = allAstro
@@ -216,12 +206,11 @@ test("zero ad-hoc inline style= attributes outside src/design-system/", () => {
         .replace(/<script[\s\S]*?<\/script>/g, "");
       const found = [...template.matchAll(/\bstyle=/g)];
       return found.map(
-        () => `${f}: inline style= is forbidden outside src/design-system/ -> pass typed props to a DS component`,
+        () => `src/${f}: inline style= is forbidden outside src/design-system/ -> pass typed props to a DS component`,
       );
     });
   assert.deepEqual(hits, []);
 });
-
 
 test("design-system components forbid arbitrary class/style escape-hatch props", () => {
   const dsAstro = allAstro.filter((f) => f.startsWith("design-system/"));
@@ -232,10 +221,14 @@ test("design-system components forbid arbitrary class/style escape-hatch props",
       .replace(/\/\/[^\n]*/g, "");
     const bad: string[] = [];
     if (/\bclass\??\s*:/.test(propsBlock)) {
-      bad.push(`${f}: DS component exposes arbitrary "class" prop -> use closed variant/layout union props instead`);
+      bad.push(
+        `src/${f}: DS component exposes arbitrary "class" prop -> use closed variant/layout union props instead`,
+      );
     }
     if (/\bstyle\??\s*:/.test(propsBlock)) {
-      bad.push(`${f}: DS component exposes arbitrary "style" prop -> use typed data props (e.g. paint, pct) instead`);
+      bad.push(
+        `src/${f}: DS component exposes arbitrary "style" prop -> use typed data props (e.g. paint, pct) instead`,
+      );
     }
     return bad;
   });

@@ -28,9 +28,13 @@ const barShare = (v: number) => {
 <div class="ds-pricing" role="region" aria-label="Rating edge breakdown">
   <div class="ds-pricing-head" aria-hidden="true">
     <span />
-    <span class="ds-pricing-side" data-side="away">{away.short}</span>
+    <span class="ds-pricing-side" data-side="away">
+      {away.short}
+    </span>
     <span />
-    <span class="ds-pricing-side" data-side="home">{home.short}</span>
+    <span class="ds-pricing-side" data-side="home">
+      {home.short}
+    </span>
   </div>
 
   <div class="ds-pricing-list">
@@ -46,13 +50,7 @@ const barShare = (v: number) => {
             {side === "away" ? `+${Math.abs(r)}` : ""}
           </span>
           <span class="ds-pricing-track" aria-hidden="true">
-            {side && paint && (
-              <i
-                class="ds-pricing-bar"
-                data-side={side}
-                style={`${paint}; --w: ${w.toFixed(4)}`}
-              />
-            )}
+            {side && paint && <i class="ds-pricing-bar" data-side={side} style={`${paint}; --w: ${w.toFixed(4)}`} />}
           </span>
           <span class="ds-pricing-num ds-num" data-side="home">
             {side === "home" ? `+${Math.abs(r)}` : side === null ? "0" : ""}

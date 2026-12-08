@@ -57,7 +57,9 @@ const race = oddsHistory(season);
             data-view={v.href}
             data-heading={homeHeading(season, v.conference)}
             data-doc-title={`${homeTitle(season, v.conference)} · ${SITE_NAME}`}
-            data-seasons={JSON.stringify(seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href))}
+            data-seasons={JSON.stringify(
+              seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href),
+            )}
           >
             <LeagueTable season={season} conference={v.conference} week={moved} />
           </div>
@@ -85,7 +87,8 @@ const race = oddsHistory(season);
     if (heading) heading.textContent = view.dataset.heading ?? "";
     document.title = view.dataset.docTitle ?? document.title;
     const seasons: unknown = JSON.parse(view.dataset.seasons ?? "[]");
-    if (menu && Array.isArray(seasons)) seasons.forEach((s, i) => menu.options[i] && (menu.options[i].value = String(s)));
+    if (menu && Array.isArray(seasons))
+      seasons.forEach((s, i) => menu.options[i] && (menu.options[i].value = String(s)));
     return true;
   }
 

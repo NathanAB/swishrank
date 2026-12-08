@@ -17,7 +17,10 @@ test("a readout with no room on the pointer's right goes to its left", () => {
 
 test("a tip stays inside its area, at the top beside a pointer near it and on the left in an area narrower than it", () => {
   assert.deepEqual(tipAt({ tip, area, x: 200, y: 20, finger: false, side: "beside" }), { left: 212, top: 0 });
-  assert.deepEqual(tipAt({ tip, area: { w: 80, h: 300 }, x: 40, y: 150, finger: false, side: "beside" }), { left: 0, top: 98 });
+  assert.deepEqual(tipAt({ tip, area: { w: 80, h: 300 }, x: 40, y: 150, finger: false, side: "beside" }), {
+    left: 0,
+    top: 98,
+  });
 });
 
 test("a centred tip sits over the pointer and inside its area's sides", () => {
@@ -33,7 +36,16 @@ test("with no room above the pointer, a centred tip holds to the top or goes bel
 });
 
 test("a rising tip may leave its area's top by its own height for a finger, and not for a mouse", () => {
-  assert.deepEqual(tipAt({ tip, area, x: 200, y: 30, finger: true, side: "beside", rise: true }), { left: 224, top: -34 });
-  assert.deepEqual(tipAt({ tip, area, x: 200, y: 5, finger: true, side: "beside", rise: true }), { left: 224, top: -40 });
-  assert.deepEqual(tipAt({ tip, area, x: 200, y: 30, finger: false, side: "beside", rise: true }), { left: 212, top: 0 });
+  assert.deepEqual(tipAt({ tip, area, x: 200, y: 30, finger: true, side: "beside", rise: true }), {
+    left: 224,
+    top: -34,
+  });
+  assert.deepEqual(tipAt({ tip, area, x: 200, y: 5, finger: true, side: "beside", rise: true }), {
+    left: 224,
+    top: -40,
+  });
+  assert.deepEqual(tipAt({ tip, area, x: 200, y: 30, finger: false, side: "beside", rise: true }), {
+    left: 212,
+    top: 0,
+  });
 });

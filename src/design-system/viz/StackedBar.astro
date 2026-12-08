@@ -19,14 +19,10 @@ interface Props {
 const { segments, ariaLabel, readout, seed } = Astro.props;
 ---
 
-<span
-  class="ds-sbar"
-  tabindex="0"
-  aria-label={ariaLabel}
-  data-readout={readout}
-  data-seed={seed}
->
-  {segments.filter((s) => s.share >= 0.5).map((s) => (
-    <span class="ds-sbar-seg" data-tone={s.tone} style={`flex: ${s.share} 0 0`} />
-  ))}
+<span class="ds-sbar" tabindex="0" aria-label={ariaLabel} data-readout={readout} data-seed={seed}>
+  {segments
+    .filter((s) => s.share >= 0.5)
+    .map((s) => (
+      <span class="ds-sbar-seg" data-tone={s.tone} style={`flex: ${s.share} 0 0`} />
+    ))}
 </span>

@@ -89,13 +89,20 @@ export function weekChange(model: Pick<Season, "abbrs" | "series">, today: strin
  * with every team tied for a biggest move named. `conference` names where the teams play, for its own first place.
  * Null when none of them moved.
  */
-export function weekFinding(model: Pick<Season, "data">, week: Week, teams: readonly Abbr[], conference?: string): string | null {
+export function weekFinding(
+  model: Pick<Season, "data">,
+  week: Week,
+  teams: readonly Abbr[],
+  conference?: string,
+): string | null {
   const name = (a: Abbr) => `the ${model.data.teams[a].short}`;
-  const list = (xs: readonly Abbr[]) => (xs.length === 1 ? name(xs[0]) : `${xs.slice(0, -1).map(name).join(", ")} and ${name(xs[xs.length - 1])}`);
+  const list = (xs: readonly Abbr[]) =>
+    xs.length === 1 ? name(xs[0]) : `${xs.slice(0, -1).map(name).join(", ")} and ${name(xs[xs.length - 1])}`;
   const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const scope = conference ? `the ${conference}` : "the league";
   const first = conference ? `No. 1 in the ${conference} ratings` : "the No. 1 rating";
-  const ratingPts = (n: number) => `${n === 1 ? "1 rating point" : `${points(n).replace(" points", " rating points")}`}`;
+  const ratingPts = (n: number) =>
+    `${n === 1 ? "1 rating point" : `${points(n).replace(" points", " rating points")}`}`;
   const { change } = week;
   const best = Math.max(...teams.map((a) => change[a]));
   const worst = Math.min(...teams.map((a) => change[a]));
@@ -116,11 +123,15 @@ export function weekFinding(model: Pick<Season, "data">, week: Week, teams: read
   if (risers.length) {
     const takes = risers.length === 1 && risers[0] === taker;
     told = takes;
-    parts.push(`${sentence(list(risers))} rose ${ratingPts(best)} this week, ${risers.length > 1 ? "tied for the most" : "the most"} in ${scope}${takes ? `, and took ${first}` : ""}.`);
+    parts.push(
+      `${sentence(list(risers))} rose ${ratingPts(best)} this week, ${risers.length > 1 ? "tied for the most" : "the most"} in ${scope}${takes ? `, and took ${first}` : ""}.`,
+    );
   }
   if (fallers.length) {
     const loses = taker !== null && fallers.length === 1 && fallers[0] === loser;
-    parts.push(`${sentence(list(fallers))} fell ${risers.length ? -worst : ratingPts(-worst)}${loses ? (told ? ` and lost ${first}` : ` and lost ${first} to ${name(taker)}`) : ""}.`);
+    parts.push(
+      `${sentence(list(fallers))} fell ${risers.length ? -worst : ratingPts(-worst)}${loses ? (told ? ` and lost ${first}` : ` and lost ${first} to ${name(taker)}`) : ""}.`,
+    );
     told ||= loses;
   }
   if (taker && !told) parts.push(`${sentence(name(taker))} took ${first}${loser ? ` from ${name(loser)}` : ""}.`);

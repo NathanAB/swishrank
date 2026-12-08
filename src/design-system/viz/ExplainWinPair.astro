@@ -26,12 +26,19 @@ const rows = pair.map(({ kind, game: o, margin }) => ({
 
 {rows.length > 0 && (
   <div class="ds-explain-pair">
-    <Text as="p" scale="caption" tone="muted">Rating gain from two real games this season:</Text>
+    <Text as="p" scale="caption" tone="muted">
+      Rating gain from two real games this season:
+    </Text>
     <table data-win-pair>
       {rows.map((r, i) => (
         <tr class:list={{ hero: r.hero }} style={`--share: ${r.share}; --i: ${i}`}>
           <th scope="row">{r.label}</th>
-          <td><span class="bar"><span class="fill"></span><b>{r.gain} pts</b></span></td>
+          <td>
+            <span class="bar">
+              <span class="fill"></span>
+              <b>{r.gain} pts</b>
+            </span>
+          </td>
         </tr>
       ))}
     </table>
@@ -43,10 +50,13 @@ const rows = pair.map(({ kind, game: o, margin }) => ({
   for (const root of document.querySelectorAll<HTMLElement>("[data-win-pair]")) {
     if (still) continue;
     root.dataset.reveal = "ready";
-    new IntersectionObserver((entries, seen) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      seen.disconnect();
-      root.dataset.reveal = "run";
-    }, { threshold: 0.4 }).observe(root);
+    new IntersectionObserver(
+      (entries, seen) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        seen.disconnect();
+        root.dataset.reveal = "run";
+      },
+      { threshold: 0.4 },
+    ).observe(root);
   }
 </script>

@@ -1,7 +1,18 @@
 // Pre-game matchup breakdown and client-side "What if he plays?" lineup simulator for upcoming games.
 // Every figure comes from the exact same arithmetic as compute() (src/lib/elo.ts) and rosterAvailability()
 // (src/lib/roster-lineups.ts), so with no overrides the simulator reproduces model.gaps[game.id] and winProb().
-import { EARLY, ELO_PER_SIGMA, PARAMS, phi, played, START, type Abbr, type Game, type ModelInputs, type Season } from "./elo.ts";
+import {
+  EARLY,
+  ELO_PER_SIGMA,
+  PARAMS,
+  phi,
+  played,
+  START,
+  type Abbr,
+  type Game,
+  type ModelInputs,
+  type Season,
+} from "./elo.ts";
 import type { GameReport } from "./nba-report.ts";
 import type { Athlete } from "./players.ts";
 import { priceProspects, type PricedProspect, type Status } from "./roster-lineups.ts";
@@ -76,7 +87,8 @@ export type MatchupPreview = {
 };
 
 /** A player's effective play chance under an optional reader override. */
-export const effectivePlays = (p: Pick<SimPlayer, "plays">, override?: Override) => (override === "in" ? 1 : override === "out" ? 0 : p.plays);
+export const effectivePlays = (p: Pick<SimPlayer, "plays">, override?: Override) =>
+  override === "in" ? 1 : override === "out" ? 0 : p.plays;
 
 function evalSide(side: SimSide, overrides: Readonly<Record<number, Override>>, fillScale: number) {
   const priced = priceProspects(
@@ -129,7 +141,8 @@ export function recomputeMatchup(sim: MatchupSim, overrides: Readonly<Record<num
 export function reportClock(published: string): string {
   const m = /T(\d\d):(\d\d)/.exec(published);
   if (!m) return published;
-  const h = Number(m[1]), min = m[2];
+  const h = Number(m[1]),
+    min = m[2];
   return `${h % 12 || 12}:${min} ${h >= 12 ? "PM" : "AM"} ET`;
 }
 
@@ -139,7 +152,11 @@ export function matchupPreview(
   inputs: ModelInputs | undefined,
   report: GameReport | undefined,
   game: Game,
-  opts: { nameOf: (id: Athlete) => string; linkOf: (id: Athlete) => string | undefined; ratingOf?: (id: Athlete) => number | null },
+  opts: {
+    nameOf: (id: Athlete) => string;
+    linkOf: (id: Athlete) => string | undefined;
+    ratingOf?: (id: Athlete) => number | null;
+  },
 ): MatchupPreview | null {
   if (game.final) return null;
   const both = inputs?.players?.prospects?.get(game.id);

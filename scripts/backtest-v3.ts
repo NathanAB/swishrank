@@ -7,7 +7,14 @@
 // src/lib/elo.ts's PARAMS and EARLY as src/lib/v3.ts reads them, differ from what the plan fits.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { dayKey, ELO_PER_SIGMA, seedCentres, type FitRule, type SeasonData, type SeasonInputs } from "../src/lib/elo.ts";
+import {
+  dayKey,
+  ELO_PER_SIGMA,
+  seedCentres,
+  type FitRule,
+  type SeasonData,
+  type SeasonInputs,
+} from "../src/lib/elo.ts";
 import { trailingHomeEdges } from "../src/lib/home.ts";
 import { beforeTip, parseArchive, type InjuryArchive } from "../src/lib/injuries.ts";
 import { boxRatings, lineups, type Lineup, type Sides } from "../src/lib/players.ts";
@@ -15,8 +22,23 @@ import { reportLineups } from "../src/lib/report-lineup.ts";
 import { newcomers } from "../src/lib/rookies.ts";
 import { V3 } from "../src/lib/v3.ts";
 import {
-  accuracy, brier, compare, fitSigma, fitWiden, inSeasons, loadBox, loadPreseason, loadSeason, logLoss, modelRows, price,
-  TUNING, V2, windows, type Diff, type Scored,
+  accuracy,
+  brier,
+  compare,
+  fitSigma,
+  fitWiden,
+  inSeasons,
+  loadBox,
+  loadPreseason,
+  loadSeason,
+  logLoss,
+  modelRows,
+  price,
+  TUNING,
+  V2,
+  windows,
+  type Diff,
+  type Scored,
 } from "./evaluate.ts";
 import { loadVegas } from "./vegas.ts";
 
@@ -39,15 +61,24 @@ const read = (path: string): unknown => {
 
 const seasons = ALL.map((id) => {
   const data = loadSeason(id);
-  return { data, box: loadBox(id), centres: seedCentres(V2.params.seed, Object.keys(data.teams), { preseason: loadPreseason(data), last: {} }) };
+  return {
+    data,
+    box: loadBox(id),
+    centres: seedCentres(V2.params.seed, Object.keys(data.teams), { preseason: loadPreseason(data), last: {} }),
+  };
 });
 const vegas: Record<string, number> = Object.assign({}, ...ALL.map((id) => loadVegas(id).chances));
 const lineupsBy = lineups(seasons);
 const ratings = boxRatings(seasons, V2.params.players.halfLife);
 const rookies = newcomers(seasons);
-const homes = trailingHomeEdges(seasons.map((s) => s.data), V2.params, V3.home);
+const homes = trailingHomeEdges(
+  seasons.map((s) => s.data),
+  V2.params,
+  V3.home,
+);
 const rawArchive = read(`injuries/${CONFIRMATION}.json`);
-const archive: InjuryArchive | undefined = rawArchive === undefined ? undefined : parseArchive(rawArchive, CONFIRMATION);
+const archive: InjuryArchive | undefined =
+  rawArchive === undefined ? undefined : parseArchive(rawArchive, CONFIRMATION);
 const confirmationData = seasons.find((s) => s.data.season === CONFIRMATION)!.data;
 const previous = lineupsBy.get(CONFIRMATION)!.previous;
 const withReport = reportLineups(confirmationData, previous, archive);
@@ -61,10 +92,19 @@ const trailingHome = (season: string) => homes.get(season)!.value;
 /** Every season's rows under version 2's settings with each season's home edge, lineups and, if given, rookie hold. */
 function rows(home: (season: string) => number, lineupsOf: Lineups, rookieNp?: number) {
   return seasons.flatMap(({ data, box, centres }) => {
-    const rule: FitRule = { ...V2.params, home: { kind: "fixed", value: home(data.season) }, players: { ...V2.params.players, rookieNp } };
+    const rule: FitRule = {
+      ...V2.params,
+      home: { kind: "fixed", value: home(data.season) },
+      players: { ...V2.params.players, rookieNp },
+    };
     const inputs: SeasonInputs = {
       centres,
-      players: { box, ratings: ratings.get(data.season)!, lineups: lineupsOf(data.season) as Map<string, Sides<Lineup>>, rookies: rookies.get(data.season) },
+      players: {
+        box,
+        ratings: ratings.get(data.season)!,
+        lineups: lineupsOf(data.season) as Map<string, Sides<Lineup>>,
+        rookies: rookies.get(data.season),
+      },
     };
     return modelRows(data, rule, inputs);
   });
@@ -72,7 +112,8 @@ function rows(home: (season: string) => number, lineupsOf: Lineups, rookieNp?: n
 /** Rows priced with SIGMA and the early widening fitted on their tuning seasons. */
 function fitted(r: ReturnType<typeof rows>) {
   const tun = r.filter((x) => TUNING.includes(x.season));
-  const sigma = fitSigma(tun), widen = fitWiden(tun, sigma);
+  const sigma = fitSigma(tun),
+    widen = fitWiden(tun, sigma);
   return { sigma, widen, scored: price(r, sigma, widen) };
 }
 
@@ -99,7 +140,11 @@ const ci = (d: Diff) => `${s4(d.d)} [${s4(d.lo)}, ${s4(d.hi)}]`;
 const verdict = (d: Diff) => (d.hi < 0 ? "better" : d.lo > 0 ? "worse" : "tie");
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 function table(head: string[], body: (string | number)[][]) {
-  return [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...body.map((r) => `| ${r.join(" | ")} |`)].join("\n");
+  return [
+    `| ${head.join(" | ")} |`,
+    `| ${head.map(() => "---").join(" | ")} |`,
+    ...body.map((r) => `| ${r.join(" | ")} |`),
+  ].join("\n");
 }
 const out: string[] = [];
 const section = (title: string, intro: string, body: string) => out.push(`### ${title}\n\n${intro}\n\n${body}`);
@@ -111,7 +156,13 @@ section(
     ["Season", "Home edge", "Elo points", "Games", "From"],
     ALL.map((id) => {
       const h = homes.get(id)!;
-      return [id, f3(h.value), (h.value * (ELO_PER_SIGMA / sigma)).toFixed(1), h.games, h.from.length ? h.from.join(", ") : "none, 0.622"];
+      return [
+        id,
+        f3(h.value),
+        (h.value * (ELO_PER_SIGMA / sigma)).toFixed(1),
+        h.games,
+        h.from.length ? h.from.join(", ") : "none, 0.622",
+      ];
     }),
   ),
 );
@@ -121,12 +172,44 @@ section(
   "Table 2. Version 3 on the tuning and exploration seasons",
   "Before 2026-27 no season has an injury report, so on these seasons version 3 differs from version 2 in its home edge and its rookie hold. SIGMA and the early widening are version 3's own, fitted by maximum likelihood on the tuning seasons. Each change alone has its own. The exploration seasons informed the plan and confirm nothing.",
   table(
-    ["Model", "Seasons", "Games", "Version 2 log loss", "Log loss", "Minus version 2 [95%]", "Verdict", "Brier", "Accuracy"],
-    ([["Version 3", v3], ["Home edge alone", homeOnly], ["Rookie hold alone", rookieOnly]] as const).flatMap(([model, s]) =>
-      ([["Tuning, 2015-16 to 2022-23", tuning], ["Exploration, 2023-24 to 2025-26", exploration]] as const).map(([name, keep]) => {
+    [
+      "Model",
+      "Seasons",
+      "Games",
+      "Version 2 log loss",
+      "Log loss",
+      "Minus version 2 [95%]",
+      "Verdict",
+      "Brier",
+      "Accuracy",
+    ],
+    (
+      [
+        ["Version 3", v3],
+        ["Home edge alone", homeOnly],
+        ["Rookie hold alone", rookieOnly],
+      ] as const
+    ).flatMap(([model, s]) =>
+      (
+        [
+          ["Tuning, 2015-16 to 2022-23", tuning],
+          ["Exploration, 2023-24 to 2025-26", exploration],
+        ] as const
+      ).map(([name, keep]) => {
         const d = compare(s, v2, keep);
-        return [model, name, d.n, f4(d.b), f4(d.a), ci(d), verdict(d), f4(brier(only(s, keep))), pct(accuracy(only(s, keep)))];
-      })),
+        return [
+          model,
+          name,
+          d.n,
+          f4(d.b),
+          f4(d.a),
+          ci(d),
+          verdict(d),
+          f4(brier(only(s, keep))),
+          pct(accuracy(only(s, keep))),
+        ];
+      }),
+    ),
   ),
 );
 
@@ -134,7 +217,16 @@ section(
   "Table 3. Two-week windows, tuning seasons pooled",
   "Window w holds days 14w to 14w + 13 of each season. Reported, never used to judge: each window's own 95% interval would call some window worse by chance alone, as the pre-registration says.",
   table(
-    ["Window", "Days", "Games", "Blocks", "Version 2 log loss", "Version 3 log loss", "Version 3 - version 2 [95%]", "Verdict"],
+    [
+      "Window",
+      "Days",
+      "Games",
+      "Blocks",
+      "Version 2 log loss",
+      "Version 3 log loss",
+      "Version 3 - version 2 [95%]",
+      "Verdict",
+    ],
     judged.map((d) => [d.w, `${14 * d.w}-${14 * d.w + 13}`, d.n, d.blocks, f4(d.b), f4(d.a), ci(d), verdict(d)]),
   ),
 );
@@ -143,24 +235,41 @@ const vegasRow = (name: string, keep: (x: Scored) => boolean) => {
   const k = withLine(keep);
   const n = only(v3, k).length;
   if (!n) return [name, 0, "", "", "", "", ""];
-  const base = compare(v3, v2, k), veg = compare(v3, asVegas(v3), k);
+  const base = compare(v3, v2, k),
+    veg = compare(v3, asVegas(v3), k);
   return [name, n, f4(veg.b), f4(base.b), f4(base.a), ci(base), ci(veg)];
 };
 section(
   "Table 4. Version 3, version 2 and Vegas on the same games",
   "Every game with a Vegas line, as in version 2. Vegas is reported, never used to judge.",
   table(
-    ["Seasons", "Games", "Vegas log loss", "Version 2 log loss", "Version 3 log loss", "Version 3 - version 2 [95%]", "Version 3 - Vegas [95%]"],
-    [vegasRow("Tuning, 2015-16 to 2022-23", tuning), vegasRow("Exploration, 2023-24 to 2025-26", exploration), vegasRow(`Confirmation, ${FIRST_DAY} on`, confirmation)],
+    [
+      "Seasons",
+      "Games",
+      "Vegas log loss",
+      "Version 2 log loss",
+      "Version 3 log loss",
+      "Version 3 - version 2 [95%]",
+      "Version 3 - Vegas [95%]",
+    ],
+    [
+      vegasRow("Tuning, 2015-16 to 2022-23", tuning),
+      vegasRow("Exploration, 2023-24 to 2025-26", exploration),
+      vegasRow(`Confirmation, ${FIRST_DAY} on`, confirmation),
+    ],
   ),
 );
 
 const confirmationGames = only(v3, confirmation);
 const reportDays = archive ? new Set(Object.keys(archive.days)) : new Set<string>();
 const usable = archive ? new Set(Object.keys(beforeTip(archive, confirmationData.games).days)) : new Set<string>();
-let reported = 0, changedGames = 0, changedSides = 0, dropped = 0;
+let reported = 0,
+  changedGames = 0,
+  changedSides = 0,
+  dropped = 0;
 for (const x of confirmationGames) {
-  const before = previous.get(x.id)!, after = withReport.get(x.id)!;
+  const before = previous.get(x.id)!,
+    after = withReport.get(x.id)!;
   if (usable.has(dayKey(gameOf.get(x.id)!.t))) reported++;
   const n = { home: before.home.length - after.home.length, away: before.away.length - after.away.length };
   changedSides += Number(n.home > 0) + Number(n.away > 0);
@@ -171,18 +280,36 @@ section(
   "Table 5. The injury report on the confirmation games",
   `Days with a saved report: ${reportDays.size}, ${usable.size} of them fetched before the day's first tip-off. A game uses its day's report only then.`,
   table(
-    ["Confirmation games so far", "With a report fetched before tip-off", "Games with a lineup changed", "Team lineups changed", "Players dropped"],
+    [
+      "Confirmation games so far",
+      "With a report fetched before tip-off",
+      "Games with a lineup changed",
+      "Team lineups changed",
+      "Players dropped",
+    ],
     [[confirmationGames.length, reported, changedGames, changedSides, dropped]],
   ),
 );
 
-const pieces: [string, Scored[]][] = [["Version 3", v3], ["Home edge alone", homeOnly], ["Report lineups alone", reportOnly], ["Rookie hold alone", rookieOnly]];
+const pieces: [string, Scored[]][] = [
+  ["Version 3", v3],
+  ["Home edge alone", homeOnly],
+  ["Report lineups alone", reportOnly],
+  ["Rookie hold alone", rookieOnly],
+];
 section(
   `Table 6. Confirmation, 2026-27 from ${FIRST_DAY}`,
   "Logged only, as a running record. Since 2026-11-13 no result on these games keeps or switches the site's model (`docs/adr/0002-versions-are-judged-on-past-seasons.md`). Each piece alone is logged beside version 3.",
   confirmationGames.length
     ? table(
-        ["Model", "Games", "Version 2 log loss", "Log loss", "Minus version 2 [95%]", "Two-week windows worse, reported"],
+        [
+          "Model",
+          "Games",
+          "Version 2 log loss",
+          "Log loss",
+          "Minus version 2 [95%]",
+          "Two-week windows worse, reported",
+        ],
         pieces.map(([name, s]) => {
           const d = compare(s, v2, confirmation);
           return [name, d.n, f4(d.b), f4(d.a), ci(d), windows(s, v2, confirmation).filter((w) => w.lo > 0).length];
@@ -196,22 +323,29 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 const want = { home: V3.home, out: V3.out, rookieNp: V3.rookieNp, sigma: r3(sigma), widen: r2(widen) };
 const have = { home: V3.home, out: V3.out, rookieNp: V3.rookieNp, sigma: r3(V3.sigma), widen: r2(V3.widen) };
 const match = JSON.stringify(want) === JSON.stringify(have);
-out.push(`### Check\n\nsrc/lib/v3.ts V3 ${match ? "matches" : "DOES NOT match"} the plan's fit, \`${JSON.stringify(want)}\`.`);
+out.push(
+  `### Check\n\nsrc/lib/v3.ts V3 ${match ? "matches" : "DOES NOT match"} the plan's fit, \`${JSON.stringify(want)}\`.`,
+);
 if (!match) process.exitCode = 1;
 
 const doc = readFileSync(DOC, "utf8");
 const lines = doc.split("\n");
 const from = lines.indexOf("## Pre-registration");
 const to = lines.findIndex((l, i) => i > from && l.startsWith("## "));
-const hash = createHash("sha256").update(lines.slice(from + 1, to).join("\n")).digest("hex");
-out.unshift(`Pre-registration SHA-256 now: \`${hash}\`, ${hash === PREREGISTERED ? "unchanged since its last amendment on 2026-10-31" : "CHANGED since its last amendment on 2026-10-31"}. Bootstrap: 2000 resamples of whole weeks, seed 20261025. Version 3's SIGMA ${f3(sigma)}, early widening ${widen.toFixed(2)}.`);
+const hash = createHash("sha256")
+  .update(lines.slice(from + 1, to).join("\n"))
+  .digest("hex");
+out.unshift(
+  `Pre-registration SHA-256 now: \`${hash}\`, ${hash === PREREGISTERED ? "unchanged since its last amendment on 2026-10-31" : "CHANGED since its last amendment on 2026-10-31"}. Bootstrap: 2000 resamples of whole weeks, seed 20261025. Version 3's SIGMA ${f3(sigma)}, early widening ${widen.toFixed(2)}.`,
+);
 if (hash !== PREREGISTERED) process.exitCode = 1;
 
 const body = out.join("\n\n");
 console.log(body);
 const START_MARK = "<!-- results:start -->";
 const END_MARK = "<!-- results:end -->";
-const a = doc.indexOf(START_MARK), b = doc.indexOf(END_MARK);
+const a = doc.indexOf(START_MARK),
+  b = doc.indexOf(END_MARK);
 if (a < 0 || b < a) throw new Error("docs/model-v3.md has lost its results markers");
 writeFileSync(DOC, `${doc.slice(0, a + START_MARK.length)}\n${body}\n${doc.slice(b)}`);
 console.error(`backtest:v3: ${((performance.now() - started) / 1000).toFixed(1)} s`);

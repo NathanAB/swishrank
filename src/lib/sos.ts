@@ -2,7 +2,18 @@
 // file plus the rest of the regular season in src/data/schedule/<season>.json. Every figure uses the model's
 // current Elo ratings, fitted home-court edge, and back-to-back schedule penalty so road-heavy stretches and
 // second nights count toward difficulty.
-import { b2bTerm, dayKey, ELO_PER_SIGMA, PARAMS, phi, secondNights, START, type Abbr, type Game, type Season } from "./elo.ts";
+import {
+  b2bTerm,
+  dayKey,
+  ELO_PER_SIGMA,
+  PARAMS,
+  phi,
+  secondNights,
+  START,
+  type Abbr,
+  type Game,
+  type Season,
+} from "./elo.ts";
 import type { Schedule } from "./schedule.ts";
 import { conferenceOf, stage, type Conference } from "./teams.ts";
 
@@ -71,7 +82,10 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
   const bottom10 = new Set(model.order.slice(Math.max(0, abbrs.length - 10)));
 
   const played = new Map<Abbr, number[]>();
-  const remaining = new Map<Abbr, { game: Game; inGamesFile: boolean; opp: Abbr; home: boolean; edgeForTeam: number; b2b: boolean }[]>();
+  const remaining = new Map<
+    Abbr,
+    { game: Game; inGamesFile: boolean; opp: Abbr; home: boolean; edgeForTeam: number; b2b: boolean }[]
+  >();
   for (const a of abbrs) {
     played.set(a, []);
     remaining.set(a, []);
@@ -91,8 +105,12 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
   for (const { game, inGamesFile } of upcomingStandings) {
     const b2b = second.get(game.id) ?? { home: false, away: false };
     const homeEdge = (game.neutral ? 0 : model.home) + b2bTerm(PARAMS, b2b) * scale;
-    remaining.get(game.home)?.push({ game, inGamesFile, opp: game.away, home: true, edgeForTeam: homeEdge, b2b: b2b.home });
-    remaining.get(game.away)?.push({ game, inGamesFile, opp: game.home, home: false, edgeForTeam: -homeEdge, b2b: b2b.away });
+    remaining
+      .get(game.home)
+      ?.push({ game, inGamesFile, opp: game.away, home: true, edgeForTeam: homeEdge, b2b: b2b.home });
+    remaining
+      .get(game.away)
+      ?.push({ game, inGamesFile, opp: game.home, home: false, edgeForTeam: -homeEdge, b2b: b2b.away });
   }
 
   const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
@@ -151,7 +169,9 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
     row.rank = i + 1;
   });
 
-  const withPlayed = rows.filter((r) => r.playedOppElo !== null).sort((a, b) => b.playedOppElo! - a.playedOppElo! || a.abbr.localeCompare(b.abbr));
+  const withPlayed = rows
+    .filter((r) => r.playedOppElo !== null)
+    .sort((a, b) => b.playedOppElo! - a.playedOppElo! || a.abbr.localeCompare(b.abbr));
   withPlayed.forEach((row, i) => {
     row.playedRank = i + 1;
   });

@@ -26,7 +26,9 @@ export function months(model: Season): Month[] {
 
 /** The game days in the `count` calendar days that end on the newest one, newest first: the latest results. */
 export function recentDays(model: Season, count: number): Day[] {
-  const days = months(model).reverse().flatMap((m) => m.days);
+  const days = months(model)
+    .reverse()
+    .flatMap((m) => m.days);
   const from = days[0] ? addDays(days[0].day, 1 - count) : "";
   return days.filter((d) => d.day >= from);
 }

@@ -45,10 +45,14 @@ const { label, items, layout = "inline", align = "start" } = Astro.props;
         data-tone={item.tone && item.tone !== "default" ? item.tone : undefined}
         data-figure={item.valueHook ? "" : undefined}
       >
-        {item.value}{item.inline && <span class="ds-stat-inline">{item.inline}</span>}
+        {item.value}
+        {item.inline && <span class="ds-stat-inline">{item.inline}</span>}
       </dd>
       {item.sub && (
-        <dd class="ds-stat-sub ds-num" data-tone={item.subTone && item.subTone !== "default" ? item.subTone : undefined}>
+        <dd
+          class="ds-stat-sub ds-num"
+          data-tone={item.subTone && item.subTone !== "default" ? item.subTone : undefined}
+        >
           {item.sub}
         </dd>
       )}

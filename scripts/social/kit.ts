@@ -108,7 +108,16 @@ function okLabToHex(L: number, a: number, b: number): string {
   const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
   const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
   const bl = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
-  return "#" + [r, g, bl].map((v) => Math.round(toSrgb(v) * 255).toString(16).padStart(2, "0")).join("");
+  return (
+    "#" +
+    [r, g, bl]
+      .map((v) =>
+        Math.round(toSrgb(v) * 255)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
 }
 
 export interface TeamBarPaint {
@@ -206,7 +215,12 @@ export async function renderCardBuffer(tree: SatoriNode, width: number, height: 
   return sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
 }
 
-export async function renderCardToFile(tree: SatoriNode, width: number, height: number, outPath: string): Promise<number> {
+export async function renderCardToFile(
+  tree: SatoriNode,
+  width: number,
+  height: number,
+  outPath: string,
+): Promise<number> {
   const png = await renderCardBuffer(tree, width, height);
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, png);

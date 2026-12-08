@@ -10,4 +10,6 @@ interface Props extends Omit<HTMLAttributes<"span">, "class" | "style"> {
 const { as: Tag = "span", ...rest } = Astro.props;
 ---
 
-<Tag class="ds-sr" {...rest}><slot /></Tag>
+<Tag class="ds-sr" {...rest}>
+  <slot />
+</Tag>

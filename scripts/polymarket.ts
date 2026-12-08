@@ -22,7 +22,10 @@ export function parseSlug(slug: string): { away: string; home: string; date: str
 }
 
 /** Polymarket's team abbreviation to ESPN's, by Polymarket's team name against ESPN's short name; All-Star sides drop out. */
-export function abbrMap(poly: readonly { abbreviation: string; name: string }[], espn: Record<Abbr, Team>): Record<string, Abbr> {
+export function abbrMap(
+  poly: readonly { abbreviation: string; name: string }[],
+  espn: Record<Abbr, Team>,
+): Record<string, Abbr> {
   const byShort = new Map(Object.entries(espn).map(([abbr, t]) => [t.short, abbr]));
   return Object.fromEntries(poly.flatMap((t) => (byShort.has(t.name) ? [[t.abbreviation, byShort.get(t.name)!]] : [])));
 }
@@ -33,7 +36,11 @@ export const lastAtOrBefore = (history: readonly Point[], cutoff: number): Point
 const DAY = 86400e3;
 
 // Outcomes mostly carry the team's short name, but a few 2024-25 playoff markets wrote "Twolves" or "T-Wolves".
-const norm = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^twolves$/, "timberwolves");
+const norm = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/^twolves$/, "timberwolves");
 export const sameTeam = (outcome: string, short: string) => norm(outcome) === norm(short);
 
 /**
@@ -42,8 +49,12 @@ export const sameTeam = (outcome: string, short: string) => norm(outcome) === no
  * keeps its original date). Each pass runs over every game before the next, so a looser pass never takes an
  * event that a closer one would give another game.
  */
-export function pairEvents<E extends { date: string; pair: string }>(games: readonly { id: string; date: string; pair: string }[], events: readonly E[]): Map<string, E> {
-  const out = new Map<string, E>(), used = new Set<E>();
+export function pairEvents<E extends { date: string; pair: string }>(
+  games: readonly { id: string; date: string; pair: string }[],
+  events: readonly E[],
+): Map<string, E> {
+  const out = new Map<string, E>(),
+    used = new Set<E>();
   for (const fits of [(d: number) => d === 0, (d: number) => Math.abs(d) === 1, (d: number) => d > 1]) {
     for (const g of games) {
       if (out.has(g.id)) continue;
@@ -84,12 +95,15 @@ const savePolymarket = (pm: Polymarket) => {
   writeFileSync(file(pm.season), JSON.stringify(pm) + "\n");
 };
 
-const GAMMA = "https://gamma-api.polymarket.com", CLOB = "https://clob.polymarket.com", DATA = "https://data-api.polymarket.com";
+const GAMMA = "https://gamma-api.polymarket.com",
+  CLOB = "https://clob.polymarket.com",
+  DATA = "https://data-api.polymarket.com";
 // Series 2 is "nba" (through 2024-25), 10345 "nba-2026" (2025-26 on).
 const seriesOf = (season: string) => (season <= "2024-25" ? 2 : 10345);
 const etDate = (iso: string | number) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 // Gamma writes times as "2025-01-21 03:41:07+00".
-const secs = (s: string | null | undefined) => (s ? Date.parse(s.replace(" ", "T").replace(/\+00$/, "Z")) / 1000 : null);
+const secs = (s: string | null | undefined) =>
+  s ? Date.parse(s.replace(" ", "T").replace(/\+00$/, "Z")) / 1000 : null;
 
 let active = 0;
 const queue: (() => void)[] = [];
@@ -99,9 +113,12 @@ async function get<T>(url: string): Promise<T> {
   active++;
   try {
     for (let i = 0; ; i++) {
-      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (generic research client)" } }).catch(() => null);
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (generic research client)" } }).catch(
+        () => null,
+      );
       if (res?.ok) return (await res.json()) as T;
-      if (i >= 5 || (res && res.status !== 429 && res.status < 500)) throw new Error(`${url}: ${res ? `HTTP ${res.status}` : "network error"}`);
+      if (i >= 5 || (res && res.status !== 429 && res.status < 500))
+        throw new Error(`${url}: ${res ? `HTTP ${res.status}` : "network error"}`);
       await new Promise((s) => setTimeout(s, 1000 * 2 ** i));
     }
   } finally {
@@ -110,17 +127,27 @@ async function get<T>(url: string): Promise<T> {
   }
 }
 
-type Market = { slug: string; sportsMarketType?: string; outcomes: string; clobTokenIds: string; closedTime?: string; volumeNum?: number; conditionId: string };
+type Market = {
+  slug: string;
+  sportsMarketType?: string;
+  outcomes: string;
+  clobTokenIds: string;
+  closedTime?: string;
+  volumeNum?: number;
+  conditionId: string;
+};
 type Event = { id: string; slug: string; markets?: Market[] };
 
 async function events(series: number, from: string, to: string): Promise<Event[]> {
   // A game event's endDate is usually tip time, but some sit days later (2024-25 playoffs, a week), so the window runs wide.
-  const min = new Date(Date.parse(from) - 2 * DAY).toISOString(), max = new Date(Date.parse(to) + 14 * DAY).toISOString();
+  const min = new Date(Date.parse(from) - 2 * DAY).toISOString(),
+    max = new Date(Date.parse(to) + 14 * DAY).toISOString();
   const out: Event[] = [];
   let cursor: string | undefined;
   do {
     const page = await get<{ events: Event[]; next_cursor?: string }>(
-      `${GAMMA}/events/keyset?series_id=${series}&closed=any&limit=100&end_date_min=${min}&end_date_max=${max}` + (cursor ? `&after_cursor=${encodeURIComponent(cursor)}` : ""),
+      `${GAMMA}/events/keyset?series_id=${series}&closed=any&limit=100&end_date_min=${min}&end_date_max=${max}` +
+        (cursor ? `&after_cursor=${encodeURIComponent(cursor)}` : ""),
     );
     out.push(...page.events);
     cursor = page.next_cursor;
@@ -130,43 +157,60 @@ async function events(series: number, from: string, to: string): Promise<Event[]
 
 // The game's market has the event's slug, though some 2024-25 ones carry ESPN-style abbreviations instead;
 // sportsMarketType is sometimes mislabeled, so it is only the fallback.
-const moneyline = (e: Event) => e.markets?.find((m) => m.slug === e.slug) ?? e.markets?.find((m) => m.sportsMarketType === "moneyline");
+const moneyline = (e: Event) =>
+  e.markets?.find((m) => m.slug === e.slug) ?? e.markets?.find((m) => m.sportsMarketType === "moneyline");
 
 // Gamma leaves volume off some markets; the data API's taker volume fills them.
 async function volumeOf(e: Event, m: Market): Promise<number | null> {
   if (typeof m.volumeNum === "number") return m.volumeNum;
-  const lv = await get<{ data?: { conditions?: { condition_id: string; taker_volume?: number }[] } }>(`${DATA}/v2/live-volume?event_id=${e.id}`).catch(() => null);
+  const lv = await get<{ data?: { conditions?: { condition_id: string; taker_volume?: number }[] } }>(
+    `${DATA}/v2/live-volume?event_id=${e.id}`,
+  ).catch(() => null);
   return lv?.data?.conditions?.find((c) => c.condition_id === m.conditionId)?.taker_volume ?? null;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const polyTeams = await get<{ abbreviation: string; name: string; league: string }[]>(`${GAMMA}/teams?league=nba&limit=100`);
+  const polyTeams = await get<{ abbreviation: string; name: string; league: string }[]>(
+    `${GAMMA}/teams?league=nba&limit=100`,
+  );
   for (const season of process.argv.slice(2)) {
-    const data = loadSeason(season), pm = loadPolymarket(season);
+    const data = loadSeason(season),
+      pm = loadPolymarket(season);
     const toEspn = abbrMap(polyTeams, data.teams);
     const missing = data.games.filter((g) => g.final && !(g.id in pm.chances));
     const counts: Record<string, number> = {};
     const miss = (why: string) => (counts[why] = (counts[why] ?? 0) + 1);
     if (missing.length) {
       // Every final game takes part in pairing, so an event a played game owns never goes to a missing one.
-      const games = data.games.filter((g) => g.final).map((g) => ({ ...g, date: etDate(g.t), pair: [g.away, g.home].sort().join(" ") }));
+      const games = data.games
+        .filter((g) => g.final)
+        .map((g) => ({ ...g, date: etDate(g.t), pair: [g.away, g.home].sort().join(" ") }));
       const dates = games.map((g) => g.date).sort();
       const usable = (await events(seriesOf(season), dates[0], dates.at(-1)!)).flatMap((e) => {
-        const s = parseSlug(e.slug), away = s && toEspn[s.away], home = s && toEspn[s.home], m = moneyline(e);
+        const s = parseSlug(e.slug),
+          away = s && toEspn[s.away],
+          home = s && toEspn[s.home],
+          m = moneyline(e);
         return s && away && home && m ? [{ e, m, date: s.date, pair: [away, home].sort().join(" ") }] : [];
       });
       const paired = pairEvents(games, usable);
       await Promise.all(missing.map((g) => price(g).catch((err) => (console.error(err.message), miss("fetch error")))));
       async function price(g: Game) {
-        const found = paired.get(g.id), at = `${g.id} ${etDate(g.t)} ${g.away}@${g.home}`;
+        const found = paired.get(g.id),
+          at = `${g.id} ${etDate(g.t)} ${g.away}@${g.home}`;
         if (!found) return (console.error(`no event: ${at}`), miss("no event"));
         const { e, m } = found;
-        const outcomes: string[] = JSON.parse(m.outcomes), tokens: string[] = JSON.parse(m.clobTokenIds);
+        const outcomes: string[] = JSON.parse(m.outcomes),
+          tokens: string[] = JSON.parse(m.clobTokenIds);
         const hi = outcomes.findIndex((o) => sameTeam(o, data.teams[g.home].short));
-        if (hi < 0 || !sameTeam(outcomes[1 - hi], data.teams[g.away].short)) return (console.error(`outcome mismatch: ${at} ${m.outcomes}`), miss("outcome mismatch"));
+        if (hi < 0 || !sameTeam(outcomes[1 - hi], data.teams[g.away].short))
+          return (console.error(`outcome mismatch: ${at} ${m.outcomes}`), miss("outcome mismatch"));
         const cutoff = Date.parse(g.t) / 1000;
-        const { history } = await get<{ history: Point[] }>(`${CLOB}/prices-history?market=${tokens[hi]}&startTs=${cutoff - 6 * HOUR}&endTs=${cutoff}&fidelity=1`);
-        const last = lastAtOrBefore(history, cutoff), why = reject(cutoff, secs(m.closedTime), last);
+        const { history } = await get<{ history: Point[] }>(
+          `${CLOB}/prices-history?market=${tokens[hi]}&startTs=${cutoff - 6 * HOUR}&endTs=${cutoff}&fidelity=1`,
+        );
+        const last = lastAtOrBefore(history, cutoff),
+          why = reject(cutoff, secs(m.closedTime), last);
         if (why) return (console.error(`${why}: ${at} ${e.slug}`), miss(why));
         pm.chances[g.id] = last!.p;
         const vol = await volumeOf(e, m);
@@ -174,7 +218,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
     }
     savePolymarket(pm);
-    const finals = data.games.filter((g) => g.final).length, priced = Object.keys(pm.chances).length;
-    console.log(`${season}: ${priced} of ${finals} final games priced (${((100 * priced) / finals).toFixed(1)}%), ${missing.length} looked up`, counts);
+    const finals = data.games.filter((g) => g.final).length,
+      priced = Object.keys(pm.chances).length;
+    console.log(
+      `${season}: ${priced} of ${finals} final games priced (${((100 * priced) / finals).toFixed(1)}%), ${missing.length} looked up`,
+      counts,
+    );
   }
 }

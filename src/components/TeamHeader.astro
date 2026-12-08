@@ -31,17 +31,21 @@ const figures: StatItem[] = [
   { label: "Record", value: record(...standingsRecord(m, abbr)) },
   ...(postseason.length ? [{ label: "Postseason", value: record(...recordOf(postseason)) }] : []),
   ...(weekDelta !== null
-    ? [{
-        label: "7-day rating",
-        value: signed(weekDelta),
-        tone: (weekDelta > 0 ? "positive" : weekDelta < 0 ? "negative" : "default") as StatItem["tone"],
-      }]
+    ? [
+        {
+          label: "7-day rating",
+          value: signed(weekDelta),
+          tone: (weekDelta > 0 ? "positive" : weekDelta < 0 ? "negative" : "default") as StatItem["tone"],
+        },
+      ]
     : []),
 ];
 ---
 
 <PageHeader paint={paint}>
-  <Heading as="h1" scale="hero">{me.name}</Heading>
+  <Heading as="h1" scale="hero">
+    {me.name}
+  </Heading>
   <SeasonMenu route={route} />
   <StatStrip slot="stats" label={`The ${me.short} in numbers`} items={figures} align="end" />
 </PageHeader>

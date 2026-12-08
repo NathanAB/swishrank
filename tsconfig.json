@@ -1,5 +1,13 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist"]
+  "exclude": [
+    "dist",
+    ".worktrees",
+    ".agents",
+    ".claude",
+    ".metastack",
+    "planted-release-age",
+    "planted-install-scripts"
+  ]
 }

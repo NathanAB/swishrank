@@ -94,14 +94,13 @@ const chart: ChartIn | null = view.series.length
     }
   : null;
 const rated = games.some((g) => g.after !== null);
-const docTitle = R.kind === "ranked"
-  ? `${view.name} NBA player rating (#${R.rank})`
-  : `${view.name} NBA player rating`;
-const description = R.kind === "ranked"
-  ? `${view.name}${team ? ` of the ${team.name}` : ""} has a rating of ${num(R.total)}, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
-  : view.peak
-    ? `${view.name}'s NBA rating over his career, a high of ${num(view.peak.value)} on ${dayWithYear(view.peak.day)}.`
-    : `${view.name}${team ? ` of the ${team.name}` : ""}: his games this season and what he is worth to his team.`;
+const docTitle = R.kind === "ranked" ? `${view.name} NBA player rating (#${R.rank})` : `${view.name} NBA player rating`;
+const description =
+  R.kind === "ranked"
+    ? `${view.name}${team ? ` of the ${team.name}` : ""} has a rating of ${num(R.total)}, ${placeLabel(R.rank, false)} of ${R.of} NBA players.`
+    : view.peak
+      ? `${view.name}'s NBA rating over his career, a high of ${num(view.peak.value)} on ${dayWithYear(view.peak.day)}.`
+      : `${view.name}${team ? ` of the ${team.name}` : ""}: his games this season and what he is worth to his team.`;
 const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerSlug(view.id, view.name))}`;
 ---
 
@@ -117,13 +116,29 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
   <Stack gap="section">
     <PageHeader paint={`--tint: ${team?.tint ?? "var(--viz-line-muted)"}`}>
       <Fragment slot="kicker">
-        {W && team ? <Link href={href({ kind: "team", season, abbr: W.team })}>{team.name}</Link> : <span>Former player</span>}
-        {W?.out && <Badge variant="outline" tone="danger">Out</Badge>}
-        <Link href={compareHref} variant="muted">Compare player →</Link>
+        {W && team ? (
+          <Link href={href({ kind: "team", season, abbr: W.team })}>{team.name}</Link>
+        ) : (
+          <span>Former player</span>
+        )}
+        {W?.out && (
+          <Badge variant="outline" tone="danger">
+            Out
+          </Badge>
+        )}
+        <Link href={compareHref} variant="muted">
+          Compare player →
+        </Link>
       </Fragment>
       <Stack gap="1">
-        <Heading as="h1" scale="display">{view.name}</Heading>
-        {R.kind === "unranked" && <Text scale="caption" tone="muted">Not ranked: {WHY[R.why]}</Text>}
+        <Heading as="h1" scale="display">
+          {view.name}
+        </Heading>
+        {R.kind === "unranked" && (
+          <Text scale="caption" tone="muted">
+            Not ranked: {WHY[R.why]}
+          </Text>
+        )}
       </Stack>
       <StatStrip slot="stats" label={`${view.name} in numbers`} align="end" items={figures} />
     </PageHeader>
@@ -190,18 +205,39 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
           <thead>
             <tr>
               <th scope="col">Date</th>
-              {traded && <th class="ds-hide-sm" scope="col">Team</th>}
-              <th scope="col"><span class="ds-hide-sm">Opponent</span><span class="ds-only-sm">Opp</span></th>
+              {traded && (
+                <th class="ds-hide-sm" scope="col">
+                  Team
+                </th>
+              )}
+              <th scope="col">
+                <span class="ds-hide-sm">Opponent</span>
+                <span class="ds-only-sm">Opp</span>
+              </th>
               <th scope="col">Result</th>
-              <th class={rated ? "ds-cell-r ds-hide-sm" : "ds-cell-r"} scope="col">MIN</th>
-              <th class={rated ? "ds-cell-r ds-hide-sm" : "ds-cell-r"} scope="col">PTS</th>
-              <th class="ds-cell-r ds-hide-md" scope="col">FG</th>
-              <th class="ds-cell-r ds-hide-sm" scope="col">REB</th>
-              <th class="ds-cell-r ds-hide-sm" scope="col">AST</th>
+              <th class={rated ? "ds-cell-r ds-hide-sm" : "ds-cell-r"} scope="col">
+                MIN
+              </th>
+              <th class={rated ? "ds-cell-r ds-hide-sm" : "ds-cell-r"} scope="col">
+                PTS
+              </th>
+              <th class="ds-cell-r ds-hide-md" scope="col">
+                FG
+              </th>
+              <th class="ds-cell-r ds-hide-sm" scope="col">
+                REB
+              </th>
+              <th class="ds-cell-r ds-hide-sm" scope="col">
+                AST
+              </th>
               <th class="ds-cell-r ds-hide-md" scope="col">
                 <abbr title="Hollinger's single-game box-score summary (~10 average, 30+ elite)">Game Score</abbr>
               </th>
-              {rated && <th class="ds-cell-r" scope="col">Rating</th>}
+              {rated && (
+                <th class="ds-cell-r" scope="col">
+                  Rating
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -212,9 +248,15 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
                 <td class="ds-strong">
                   <Cluster gap="2" align="center" nowrap>
                     <a class="ds-row-anchor" href={g.gameHref}>
-                      {g.where}<span class="ds-hide-sm">{g.oppShort}</span><span class="ds-only-sm">{g.opp}</span>
+                      {g.where}
+                      <span class="ds-hide-sm">{g.oppShort}</span>
+                      <span class="ds-only-sm">{g.opp}</span>
                     </a>
-                    {g.cup && <Badge tone="neutral" variant="outline" icon="trophy" compact title={g.cup}>{g.cup}</Badge>}
+                    {g.cup && (
+                      <Badge tone="neutral" variant="outline" icon="trophy" compact title={g.cup}>
+                        {g.cup}
+                      </Badge>
+                    )}
                   </Cluster>
                 </td>
                 <td class="ds-num">
@@ -222,7 +264,9 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
                 </td>
                 <td class={rated ? "ds-cell-r ds-num ds-hide-sm" : "ds-cell-r ds-num"}>{g.line[1]}</td>
                 <td class={rated ? "ds-cell-r ds-num ds-hide-sm" : "ds-cell-r ds-num"}>{g.line[2]}</td>
-                <td class="ds-cell-r ds-num ds-hide-md">{g.line[3]}/{g.line[4]}</td>
+                <td class="ds-cell-r ds-num ds-hide-md">
+                  {g.line[3]}/{g.line[4]}
+                </td>
                 <td class={rated ? "ds-cell-r ds-num ds-hide-sm" : "ds-cell-r ds-num"}>{g.line[7] + g.line[8]}</td>
                 <td class={rated ? "ds-cell-r ds-num ds-hide-sm" : "ds-cell-r ds-num"}>{g.line[9]}</td>
                 <td class="ds-cell-r ds-num ds-hide-md">
@@ -234,7 +278,9 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
                       <strong class="ds-strong">{g.after === null ? "–" : num(g.after)}</strong>
                       <span
                         class="ds-val ds-rating-num"
-                        data-tone={g.change === null ? "muted" : g.change > 0 ? "positive" : g.change < 0 ? "negative" : "muted"}
+                        data-tone={
+                          g.change === null ? "muted" : g.change > 0 ? "positive" : g.change < 0 ? "negative" : "muted"
+                        }
                       >
                         {g.change === null ? "–" : signed(g.change)}
                       </span>

@@ -10,4 +10,6 @@ interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
 const { size = "full", ...rest } = Astro.props;
 ---
 
-<div class="ds-container" data-size={size} {...rest}><slot /></div>
+<div class="ds-container" data-size={size} {...rest}>
+  <slot />
+</div>

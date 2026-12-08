@@ -10,19 +10,79 @@ test("scheduleStrengthOf ranks teams by venue- and rest-adjusted remaining oppon
   const teams = { OKC: team("Thunder"), BOS: team("Celtics"), WSH: team("Wizards"), CHA: team("Hornets") };
   // OKC dominates WSH & CHA so OKC > BOS > CHA > WSH.
   const games: Game[] = [
-    { id: "f1", t: "2026-10-25T23:00Z", home: "OKC", away: "WSH", hs: 130, as: 90, final: true, neutral: false, note: null },
-    { id: "f2", t: "2026-10-27T23:00Z", home: "BOS", away: "CHA", hs: 115, as: 100, final: true, neutral: false, note: null },
+    {
+      id: "f1",
+      t: "2026-10-25T23:00Z",
+      home: "OKC",
+      away: "WSH",
+      hs: 130,
+      as: 90,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "f2",
+      t: "2026-10-27T23:00Z",
+      home: "BOS",
+      away: "CHA",
+      hs: 115,
+      as: 100,
+      final: true,
+      neutral: false,
+      note: null,
+    },
     // Upcoming in games file: WSH plays at OKC on consecutive nights (B2B for WSH)
-    { id: "u1", t: "2026-11-01T23:00Z", home: "OKC", away: "WSH", hs: null, as: null, final: false, neutral: false, note: null },
-    { id: "u2", t: "2026-11-02T23:00Z", home: "BOS", away: "WSH", hs: null, as: null, final: false, neutral: false, note: null },
+    {
+      id: "u1",
+      t: "2026-11-01T23:00Z",
+      home: "OKC",
+      away: "WSH",
+      hs: null,
+      as: null,
+      final: false,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "u2",
+      t: "2026-11-02T23:00Z",
+      home: "BOS",
+      away: "WSH",
+      hs: null,
+      as: null,
+      final: false,
+      neutral: false,
+      note: null,
+    },
   ];
   const schedule: Schedule = {
     season: "2026-27",
     games: [
       // Duplicate of u1 must not be double-counted
-      { id: "u1", t: "2026-11-01T23:00Z", home: "OKC", away: "WSH", hs: null, as: null, final: false, neutral: false, note: null },
+      {
+        id: "u1",
+        t: "2026-11-01T23:00Z",
+        home: "OKC",
+        away: "WSH",
+        hs: null,
+        as: null,
+        final: false,
+        neutral: false,
+        note: null,
+      },
       // Extra schedule game: OKC hosts CHA
-      { id: "s1", t: "2026-11-10T23:00Z", home: "OKC", away: "CHA", hs: null, as: null, final: false, neutral: false, note: null },
+      {
+        id: "s1",
+        t: "2026-11-10T23:00Z",
+        home: "OKC",
+        away: "CHA",
+        hs: null,
+        as: null,
+        final: false,
+        neutral: false,
+        note: null,
+      },
     ],
   };
   const data: SeasonData = { season: "2026-27", teams, games };
@@ -52,7 +112,17 @@ test("scheduleStrengthOf ranks teams by venue- and rest-adjusted remaining oppon
 test("scheduleStrengthOf measures avgTeamWinPct against current league mean and keeps neutral games out of remainingAway", () => {
   const teams = { OKC: team("Thunder"), BOS: team("Celtics") };
   const games: Game[] = [
-    { id: "n1", t: "2027-01-14T19:00Z", home: "OKC", away: "BOS", hs: null, as: null, final: false, neutral: true, note: "NBA Paris Game" },
+    {
+      id: "n1",
+      t: "2027-01-14T19:00Z",
+      home: "OKC",
+      away: "BOS",
+      hs: null,
+      as: null,
+      final: false,
+      neutral: true,
+      note: "NBA Paris Game",
+    },
   ];
   const base = compute({ season: "2026-27", teams, games });
   // Uniformly deflate every team's rating by 40 points (e.g., late-season mean drift below 1000).
@@ -64,6 +134,12 @@ test("scheduleStrengthOf measures avgTeamWinPct against current league mean and 
   assert.equal(sosDeflated.byTeam.OKC.remainingHome, 0);
   assert.equal(sosDeflated.byTeam.OKC.remainingAway, 0, "neutral game is neither home nor away");
   assert.equal(sosDeflated.byTeam.BOS.remainingAway, 0, "neutral game is not counted as away for visitor either");
-  assert.ok(Math.abs(sosDeflated.byTeam.OKC.avgTeamWinPct! - 0.5) < 1e-9, `expected 0.5 against league mean, got ${sosDeflated.byTeam.OKC.avgTeamWinPct}`);
-  assert.ok(Math.abs(sosDeflated.byTeam.OKC.avgTeamWinPct! - sosBase.byTeam.OKC.avgTeamWinPct!) < 1e-9, "avgTeamWinPct is shift-invariant");
+  assert.ok(
+    Math.abs(sosDeflated.byTeam.OKC.avgTeamWinPct! - 0.5) < 1e-9,
+    `expected 0.5 against league mean, got ${sosDeflated.byTeam.OKC.avgTeamWinPct}`,
+  );
+  assert.ok(
+    Math.abs(sosDeflated.byTeam.OKC.avgTeamWinPct! - sosBase.byTeam.OKC.avgTeamWinPct!) < 1e-9,
+    "avgTeamWinPct is shift-invariant",
+  );
 });

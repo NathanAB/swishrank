@@ -19,7 +19,8 @@ const SPREAD_SCALE = 13.15;
 const implied = (ml: number) => (ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
 const sane = (ml: number | null): ml is number => ml !== null && Math.abs(ml) >= 100 && Math.abs(ml) < 20000;
 const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  const s = [...xs].sort((a, b) => a - b),
+    m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
@@ -30,7 +31,9 @@ const median = (xs: number[]) => {
 export function chance(books: readonly Book[]): number | null {
   const ps = books.flatMap((b) => {
     if (NOT_BOOKS.test(b.name) || !sane(b.hml) || !sane(b.aml)) return [];
-    const h = implied(b.hml), a = implied(b.aml), p = h / (h + a);
+    const h = implied(b.hml),
+      a = implied(b.aml),
+      p = h / (h + a);
     return b.spread !== null && Math.abs(p - phi(-b.spread / SPREAD_SCALE)) > 0.2 ? [] : [p];
   });
   return ps.length ? median(ps) : null;
@@ -49,8 +52,16 @@ export function loadVegas(season: string): Vegas {
 export const saveVegas = (v: Vegas) => writeFileSync(file(v.season), JSON.stringify(v) + "\n");
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-type CoreOdds = { items?: { provider?: { name?: string }; spread?: unknown; homeTeamOdds?: { moneyLine?: unknown }; awayTeamOdds?: { moneyLine?: unknown } }[] };
-const ODDS = (id: string) => `https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/${id}/competitions/${id}/odds`;
+type CoreOdds = {
+  items?: {
+    provider?: { name?: string };
+    spread?: unknown;
+    homeTeamOdds?: { moneyLine?: unknown };
+    awayTeamOdds?: { moneyLine?: unknown };
+  }[];
+};
+const ODDS = (id: string) =>
+  `https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/${id}/competitions/${id}/odds`;
 
 // A game ESPN has no odds for answers 404.
 async function booksOf(id: string): Promise<Book[]> {
@@ -58,18 +69,27 @@ async function booksOf(id: string): Promise<Book[]> {
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`ESPN odds for ${id}: HTTP ${res.status}`);
   const odds = (await res.json()) as CoreOdds;
-  return (odds.items ?? []).map((it) => ({ name: String(it.provider?.name ?? "?"), spread: num(it.spread), hml: num(it.homeTeamOdds?.moneyLine), aml: num(it.awayTeamOdds?.moneyLine) }));
+  return (odds.items ?? []).map((it) => ({
+    name: String(it.provider?.name ?? "?"),
+    spread: num(it.spread),
+    hml: num(it.homeTeamOdds?.moneyLine),
+    aml: num(it.awayTeamOdds?.moneyLine),
+  }));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const season of process.argv.slice(2)) {
     const v = loadVegas(season);
-    const missing = loadSeason(season).games.filter((g) => g.final && !(g.id in v.chances)).map((g) => g.id);
+    const missing = loadSeason(season)
+      .games.filter((g) => g.final && !(g.id in v.chances))
+      .map((g) => g.id);
     for (let i = 0; i < missing.length; i += 8) {
-      await Promise.all(missing.slice(i, i + 8).map(async (id) => {
-        const p = chance(await booksOf(id).catch(() => []));
-        if (p !== null) v.chances[id] = p;
-      }));
+      await Promise.all(
+        missing.slice(i, i + 8).map(async (id) => {
+          const p = chance(await booksOf(id).catch(() => []));
+          if (p !== null) v.chances[id] = p;
+        }),
+      );
     }
     saveVegas(v);
     console.log(`${season}: ${Object.keys(v.chances).length} games with a line, ${missing.length} looked up`);

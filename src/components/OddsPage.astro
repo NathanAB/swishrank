@@ -30,7 +30,9 @@ interface Props {
 const { season, odds, conference } = Astro.props;
 const route: Route = { kind: "odds", season, conference };
 const title = Object.fromEntries(Object.entries(odds.teams).map(([a, o]) => [a, o.title]));
-const heading = conference ? `${season.label} playoff & championship odds · ${conference}` : `${season.label} playoff & championship odds`;
+const heading = conference
+  ? `${season.label} playoff & championship odds · ${conference}`
+  : `${season.label} playoff & championship odds`;
 const conferences: readonly Conference[] = conference ? [conference] : ["West", "East"];
 
 const lotteryTeams = [...season.model.abbrs]
@@ -40,7 +42,13 @@ const lotteryTeams = [...season.model.abbrs]
   .slice(0, 8);
 ---
 
-<Base title={heading} docTitle={oddsTitle(season, conference)} description={oddsDescription(season, title, conference)} route={route} ownHeading>
+<Base
+  title={heading}
+  docTitle={oddsTitle(season, conference)}
+  description={oddsDescription(season, title, conference)}
+  route={route}
+  ownHeading
+>
   <Stack gap="section">
     <Panel level={1} variant="plain" title={heading}>
       <Cluster slot="aside" gap="6" align="center">
@@ -60,7 +68,13 @@ const lotteryTeams = [...season.model.abbrs]
             {conferences.map((conf) => (
               <Stack gap="2" data-conf-side={conf === "West" ? "left" : "right"}>
                 <SectionHeader as="h2" title={`${conf}ern Conference`} ruled={false} />
-                <OddsTable season={season} odds={odds} conference={conf} compact butterfly={conf === "West" ? "left" : "right"} />
+                <OddsTable
+                  season={season}
+                  odds={odds}
+                  conference={conf}
+                  compact
+                  butterfly={conf === "West" ? "left" : "right"}
+                />
               </Stack>
             ))}
           </Split>
@@ -77,24 +91,41 @@ const lotteryTeams = [...season.model.abbrs]
           <thead>
             <tr>
               <th scope="col">Matchup</th>
-              <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Odds of meeting</span><span class="ds-only-sm">Odds</span></th>
-              <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Series favorite</span><span class="ds-only-sm">Favorite</span></th>
+              <th scope="col" class="ds-cell-r">
+                <span class="ds-hide-sm">Odds of meeting</span>
+                <span class="ds-only-sm">Odds</span>
+              </th>
+              <th scope="col" class="ds-cell-r">
+                <span class="ds-hide-sm">Series favorite</span>
+                <span class="ds-only-sm">Favorite</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {odds.matchups.finals.map((m) => {
-              const fav = m.series >= 50 ? { abbr: m.hi, pct: m.series } : { abbr: m.lo, pct: Math.round((100 - m.series) * 10) / 10 };
+              const fav =
+                m.series >= 50
+                  ? { abbr: m.hi, pct: m.series }
+                  : { abbr: m.lo, pct: Math.round((100 - m.series) * 10) / 10 };
               return (
                 <tr>
                   <th scope="row">
                     <Cluster gap="2" align="center" nowrap>
-                      <Link href={href({ kind: "team", season, abbr: m.hi })} variant="subtle">{team(season, m.hi).short}</Link>
-                      <Text as="span" scale="caption" tone="muted">vs</Text>
-                      <Link href={href({ kind: "team", season, abbr: m.lo })} variant="subtle">{team(season, m.lo).short}</Link>
+                      <Link href={href({ kind: "team", season, abbr: m.hi })} variant="subtle">
+                        {team(season, m.hi).short}
+                      </Link>
+                      <Text as="span" scale="caption" tone="muted">
+                        vs
+                      </Text>
+                      <Link href={href({ kind: "team", season, abbr: m.lo })} variant="subtle">
+                        {team(season, m.lo).short}
+                      </Link>
                     </Cluster>
                   </th>
                   <td class="ds-cell-r ds-num ds-strong">{oddsPct(m.chance)}</td>
-                  <td class="ds-cell-r ds-num">{team(season, fav.abbr).short} {oddsPct(fav.pct)}</td>
+                  <td class="ds-cell-r ds-num">
+                    {team(season, fav.abbr).short} {oddsPct(fav.pct)}
+                  </td>
                 </tr>
               );
             })}
@@ -104,24 +135,34 @@ const lotteryTeams = [...season.model.abbrs]
 
       {lotteryTeams.length > 0 && (
         <Panel title="Draft lottery">
-          <Link slot="aside" href={href({ kind: "lottery" })} variant="accent">Simulate lottery →</Link>
+          <Link slot="aside" href={href({ kind: "lottery" })} variant="accent">
+            Simulate lottery →
+          </Link>
           <DataTable hover>
             <thead>
               <tr>
                 <th scope="col">Team</th>
-                <th scope="col" class="ds-cell-r">Top 4</th>
-                <th scope="col" class="ds-cell-r">No. 1</th>
+                <th scope="col" class="ds-cell-r">
+                  Top 4
+                </th>
+                <th scope="col" class="ds-cell-r">
+                  No. 1
+                </th>
               </tr>
             </thead>
             <tbody>
               {lotteryTeams.map(({ abbr, o }) => (
                 <tr>
                   <th scope="row">
-                    <Link href={href({ kind: "team", season, abbr })} variant="subtle">{team(season, abbr).short}</Link>
+                    <Link href={href({ kind: "team", season, abbr })} variant="subtle">
+                      {team(season, abbr).short}
+                    </Link>
                   </th>
                   <td class="ds-cell-r ds-num">
                     <Cluster gap="2" justify="end" align="center" nowrap>
-                      <span class="ds-hide-sm"><ProgressBar pct={o.top4Pick} tone="accent" /></span>
+                      <span class="ds-hide-sm">
+                        <ProgressBar pct={o.top4Pick} tone="accent" />
+                      </span>
                       <span>{oddsPct(o.top4Pick)}</span>
                     </Cluster>
                   </td>
@@ -158,9 +199,14 @@ const lotteryTeams = [...season.model.abbrs]
       b.addEventListener("click", () => {
         const key = b.dataset.sort ?? "wins";
         if (key === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
-        else { sortKey = key; sortDir = "descending"; }
+        else {
+          sortKey = key;
+          sortDir = "descending";
+        }
         const mult = sortDir === "descending" ? -1 : 1;
-        const sorted = [...rows].sort((x, y) => (value(x, key) - value(y, key)) * mult || value(y, "wins") - value(x, "wins"));
+        const sorted = [...rows].sort(
+          (x, y) => (value(x, key) - value(y, key)) * mult || value(y, "wins") - value(x, "wins"),
+        );
         table.append(...sorted);
         sorted.forEach((r, i) => {
           const rank = r.querySelector("[data-rank]");
@@ -196,16 +242,27 @@ const lotteryTeams = [...season.model.abbrs]
         nodes.push(createTipRow(pct, label, TONE_FILL[tone]));
       }
       const foot = createEl("span", DS_CLASS.tipFoot);
-      foot.append("Playoffs ", createEl("b", undefined, data.playoffs), " · Likeliest ", createEl("b", undefined, data.seed));
+      foot.append(
+        "Playoffs ",
+        createEl("b", undefined, data.playoffs),
+        " · Likeliest ",
+        createEl("b", undefined, data.seed),
+      );
       nodes.push(foot);
       tip.replaceChildren(...nodes);
     };
     const show = (bar: HTMLElement, p: Pointer) => {
-      if (bar !== active) { active = bar; render(bar); }
+      if (bar !== active) {
+        active = bar;
+        render(bar);
+      }
       tip.hidden = false;
       placeTip({ tip, area: wrap, at: p, side: "above-or-below" });
     };
-    const hide = () => { active = null; tip.hidden = true; };
+    const hide = () => {
+      active = null;
+      tip.hidden = true;
+    };
     for (const bar of wrap.querySelectorAll<HTMLElement>("[data-readout]")) {
       bar.addEventListener("pointerenter", (e) => show(bar, e));
       bar.addEventListener("pointermove", (e) => show(bar, e));

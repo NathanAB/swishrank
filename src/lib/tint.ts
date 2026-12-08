@@ -38,8 +38,25 @@ const toHsl = (hex: string) => {
 const fromHsl = (h: number, s: number, l: number) => {
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return [r, g, b].map((v) => Math.round((v + l - c / 2) * 255).toString(16).padStart(2, "0")).join("");
+  const [r, g, b] =
+    h < 60
+      ? [c, x, 0]
+      : h < 120
+        ? [x, c, 0]
+        : h < 180
+          ? [0, c, x]
+          : h < 240
+            ? [0, x, c]
+            : h < 300
+              ? [x, 0, c]
+              : [c, 0, x];
+  return [r, g, b]
+    .map((v) =>
+      Math.round((v + l - c / 2) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
 };
 
 /** The team's primary as six hex digits, lightened just enough to show on the surface if it can be. */
@@ -59,7 +76,8 @@ export function lineColor(team: Pick<Team, "color" | "alternateColor">) {
   if (hit !== undefined) return hit;
   const shade = primaryShade(team);
   const primary = contrast(shade, SURFACE);
-  const pick = primary >= MIN_CONTRAST || contrast(team.alternateColor, SURFACE) <= primary ? shade : team.alternateColor;
+  const pick =
+    primary >= MIN_CONTRAST || contrast(team.alternateColor, SURFACE) <= primary ? shade : team.alternateColor;
   const out = `#${pick.toLowerCase()}`;
   lineColorCache.set(key, out);
   return out;
@@ -71,7 +89,12 @@ export function lineColor(team: Pick<Team, "color" | "alternateColor">) {
  * 2023-24 and gold since.
  */
 export const coloursOf = (teams: Record<Abbr, Team>, now: Record<Abbr, Team>): Record<Abbr, Team> =>
-  Object.fromEntries(Object.entries(teams).map(([a, t]) => [a, now[a] ? { ...t, color: now[a].color, alternateColor: now[a].alternateColor } : t]));
+  Object.fromEntries(
+    Object.entries(teams).map(([a, t]) => [
+      a,
+      now[a] ? { ...t, color: now[a].color, alternateColor: now[a].alternateColor } : t,
+    ]),
+  );
 
 const style = (colour: string) => `--tint: ${colour}`;
 
@@ -89,7 +112,8 @@ export function tintStyles(teams: Record<Abbr, Team>): Record<Abbr, string> {
 
 /** Below this distance in RGB, 0 to 441, two colours side by side read as one. */
 const MIN_APART = 100;
-const apart = (a: string, b: string) => Math.hypot(...channels(a.slice(1)).map((c, i) => (c - channels(b.slice(1))[i]) * 255));
+const apart = (a: string, b: string) =>
+  Math.hypot(...channels(a.slice(1)).map((c, i) => (c - channels(b.slice(1))[i]) * 255));
 
 /** Below this contrast against the surface a colour all but vanishes, as black does. */
 const MIN_VISIBLE = 1.5;
@@ -101,7 +125,10 @@ const MIN_VISIBLE = 1.5;
  * faint on its own, since beside the other team's it still tells the two apart, but never one that vanishes, so
  * the Spurs never turn black.
  */
-export function pairStyles(away: Pick<Team, "color" | "alternateColor">, home: Pick<Team, "color" | "alternateColor">): [string, string] {
+export function pairStyles(
+  away: Pick<Team, "color" | "alternateColor">,
+  home: Pick<Team, "color" | "alternateColor">,
+): [string, string] {
   const line = [lineColor(away), lineColor(home)];
   const other = [away, home].map((t, i) => {
     const shade = `#${primaryShade(t)}`;
@@ -110,7 +137,8 @@ export function pairStyles(away: Pick<Team, "color" | "alternateColor">, home: P
   const visible = (c: string) => contrast(c.slice(1), SURFACE) >= MIN_VISIBLE;
   const pairs = [line, [other[0], line[1]], [line[0], other[1]], other].filter((p) => p.every(visible));
   const gap = (p: string[]) => apart(p[0], p[1]);
-  const [a, h] = pairs.find((p) => gap(p) >= MIN_APART) ?? pairs.reduce((best, p) => (gap(p) > gap(best) ? p : best), line);
+  const [a, h] =
+    pairs.find((p) => gap(p) >= MIN_APART) ?? pairs.reduce((best, p) => (gap(p) > gap(best) ? p : best), line);
   return [style(a), style(h)];
 }
 
@@ -130,16 +158,21 @@ export function distinctLines(teams: readonly Pick<Team, "color" | "alternateCol
     return [line, other].filter((c, i, all) => (i === 0 || visible(c)) && all.indexOf(c) === i);
   });
   /** Whether score `x` beats `y`: lower wins, the first place they differ deciding. */
-  const before = (x: number[], y: number[]) => { const k = x.findIndex((v, i) => v !== y[i]); return k >= 0 && x[k] < y[k]; };
+  const before = (x: number[], y: number[]) => {
+    const k = x.findIndex((v, i) => v !== y[i]);
+    return k >= 0 && x[k] < y[k];
+  };
   let best: { pick: string[]; score: number[] } | null = null;
   const choose = (i: number, pick: string[]) => {
     if (i === teams.length) {
-      let close = 0, nearest = Infinity;
-      for (let a = 0; a < pick.length; a++) for (let b = a + 1; b < pick.length; b++) {
-        const d = apart(pick[a], pick[b]);
-        if (d < MIN_APART) close++;
-        nearest = Math.min(nearest, d);
-      }
+      let close = 0,
+        nearest = Infinity;
+      for (let a = 0; a < pick.length; a++)
+        for (let b = a + 1; b < pick.length; b++) {
+          const d = apart(pick[a], pick[b]);
+          if (d < MIN_APART) close++;
+          nearest = Math.min(nearest, d);
+        }
       const moved = pick.filter((c, k) => c !== options[k][0]).length;
       const score = [close, moved, -nearest];
       if (!best || before(score, best.score)) best = { pick: [...pick], score };
@@ -189,8 +222,13 @@ const darkening = (hex: string) => Math.abs(okLab(hex)[0] - BLOCK.l);
  * when darkened to the block's lightness wins, so a gold or a silver gives way to a darker partner: the
  * Cavaliers are wine and the Pacers navy. With no pair apart, the furthest apart wins.
  */
-export function gameColours(away: Pick<Team, "color" | "alternateColor">, home: Pick<Team, "color" | "alternateColor">): [string, string] {
-  const pairs = [away.color, away.alternateColor].flatMap((a) => [home.color, home.alternateColor].map((h) => [a.toLowerCase(), h.toLowerCase()]));
+export function gameColours(
+  away: Pick<Team, "color" | "alternateColor">,
+  home: Pick<Team, "color" | "alternateColor">,
+): [string, string] {
+  const pairs = [away.color, away.alternateColor].flatMap((a) =>
+    [home.color, home.alternateColor].map((h) => [a.toLowerCase(), h.toLowerCase()]),
+  );
   const gap = ([a, h]: string[]) => Math.hypot(asBlock(a)[0] - asBlock(h)[0], asBlock(a)[1] - asBlock(h)[1]);
   const cost = (p: string[]) => p.reduce((t, hex) => t + darkening(hex), 0);
   const apart = pairs.filter((p) => gap(p) >= BLOCKS_APART).sort((p, q) => cost(p) - cost(q));
@@ -216,7 +254,9 @@ export const teamPaint = (team: Pick<Team, "color" | "alternateColor">) => {
   const key = `${team.color}|${team.alternateColor}`;
   let hit = teamPaintCache.get(key);
   if (hit === undefined) {
-    hit = gameStyle([team.color, team.alternateColor].map((hex) => hex.toLowerCase()).sort((a, b) => darkening(a) - darkening(b))[0]);
+    hit = gameStyle(
+      [team.color, team.alternateColor].map((hex) => hex.toLowerCase()).sort((a, b) => darkening(a) - darkening(b))[0],
+    );
     teamPaintCache.set(key, hit);
   }
   return hit;
@@ -224,7 +264,10 @@ export const teamPaint = (team: Pick<Team, "color" | "alternateColor">) => {
 
 const gamePaintCache = new Map<string, [string, string]>();
 /** Two teams' style attributes for a game page, away then home, in the colours gameColours picks. */
-export const gamePaint = (away: Pick<Team, "color" | "alternateColor">, home: Pick<Team, "color" | "alternateColor">) => {
+export const gamePaint = (
+  away: Pick<Team, "color" | "alternateColor">,
+  home: Pick<Team, "color" | "alternateColor">,
+) => {
   const key = `${away.color}|${away.alternateColor}|${home.color}|${home.alternateColor}`;
   let hit = gamePaintCache.get(key);
   if (!hit) {

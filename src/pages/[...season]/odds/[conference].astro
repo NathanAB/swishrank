@@ -9,7 +9,12 @@ import { CONFERENCE_ORDER, type Conference } from "../../../lib/teams.ts";
 
 export function getStaticPaths() {
   const odds = currentOdds();
-  return odds ? CONFERENCE_ORDER.map((conference) => ({ params: { season: undefined, conference: conferenceSlug(conference) }, props: { season: currentSeason(), odds, conference } })) : [];
+  return odds
+    ? CONFERENCE_ORDER.map((conference) => ({
+        params: { season: undefined, conference: conferenceSlug(conference) },
+        props: { season: currentSeason(), odds, conference },
+      }))
+    : [];
 }
 
 interface Props {

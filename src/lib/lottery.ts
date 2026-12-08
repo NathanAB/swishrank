@@ -188,8 +188,14 @@ export function buildLotteryBoard(
   }
 
   const pickBottom7 = (list: RawTeam[], by: (a: RawTeam, b: RawTeam) => number): RawTeam[] => {
-    const east = list.filter((t) => t.conference === "East").sort(by).slice(0, 7);
-    const west = list.filter((t) => t.conference === "West").sort(by).slice(0, 7);
+    const east = list
+      .filter((t) => t.conference === "East")
+      .sort(by)
+      .slice(0, 7);
+    const west = list
+      .filter((t) => t.conference === "West")
+      .sort(by)
+      .slice(0, 7);
     return [...east, ...west].sort(by);
   };
 
@@ -201,7 +207,7 @@ export function buildLotteryBoard(
 
   const byCurrent = (a: RawTeam, b: RawTeam) =>
     a.winPct - b.winPct ||
-    (a.wins - a.losses) - (b.wins - b.losses) ||
+    a.wins - a.losses - (b.wins - b.losses) ||
     a.rating - b.rating ||
     a.abbr.localeCompare(b.abbr);
 
@@ -227,8 +233,14 @@ export function buildLotteryBoard(
     });
 
   // For Projected, select the 7 teams per conference with the lowest playoff odds (tiebreak projected wins), then order by projected wins.
-  const projEast = all.filter((t) => t.conference === "East").sort((a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b)).slice(0, 7);
-  const projWest = all.filter((t) => t.conference === "West").sort((a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b)).slice(0, 7);
+  const projEast = all
+    .filter((t) => t.conference === "East")
+    .sort((a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b))
+    .slice(0, 7);
+  const projWest = all
+    .filter((t) => t.conference === "West")
+    .sort((a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b))
+    .slice(0, 7);
   const projected = toSeeds([...projEast, ...projWest].sort(byProjected));
   const current = toSeeds(pickBottom7(all, byCurrent));
 

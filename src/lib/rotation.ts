@@ -28,9 +28,10 @@ type TeamGame = { day: string; minutes: Map<Athlete, number> };
 function teamGames({ data, box }: SeasonPlayers): Map<Abbr, TeamGame[]> {
   const out = new Map<Abbr, TeamGame[]>();
   for (const { day, games } of finalDays(data)) {
-    for (const g of games) for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
-      if (lines) out.set(abbr, [...(out.get(abbr) ?? []), { day, minutes: new Map(lines.map((l) => [l[0], l[1]])) }]);
-    }
+    for (const g of games)
+      for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
+        if (lines) out.set(abbr, [...(out.get(abbr) ?? []), { day, minutes: new Map(lines.map((l) => [l[0], l[1]])) }]);
+      }
   }
   return out;
 }
@@ -38,7 +39,8 @@ function teamGames({ data, box }: SeasonPlayers): Map<Abbr, TeamGame[]> {
 /** Each player in a team's last GAMES games, with the games he has missed since his latest. */
 function missedInRow(window: readonly TeamGame[]): Map<Athlete, number> {
   const k = new Map<Athlete, number>();
-  for (let j = window.length - 1; j >= 0; j--) for (const athlete of window[j].minutes.keys()) if (!k.has(athlete)) k.set(athlete, window.length - 1 - j);
+  for (let j = window.length - 1; j >= 0; j--)
+    for (const athlete of window[j].minutes.keys()) if (!k.has(athlete)) k.set(athlete, window.length - 1 - j);
   return k;
 }
 
@@ -51,12 +53,16 @@ function missedInRow(window: readonly TeamGame[]): Map<Athlete, number> {
 export function missedCurves(seasons: readonly SeasonPlayers[]): Map<string, Curve> {
   const walked = seasons.map((s) => ({ id: s.data.season, teams: teamGames(s) }));
   const appearances = new Map<Athlete, { day: string; team: Abbr }[]>();
-  for (const { teams } of walked) for (const [team, games] of teams) for (const { day, minutes } of games) {
-    for (const athlete of minutes.keys()) appearances.set(athlete, [...(appearances.get(athlete) ?? []), { day, team }]);
-  }
+  for (const { teams } of walked)
+    for (const [team, games] of teams)
+      for (const { day, minutes } of games) {
+        for (const athlete of minutes.keys())
+          appearances.set(athlete, [...(appearances.get(athlete) ?? []), { day, team }]);
+      }
   for (const list of appearances.values()) list.sort((x, y) => x.day.localeCompare(y.day));
   const tallies = walked.map(({ id, teams }) => {
-    const played = new Array<number>(GAMES).fill(0), seen = new Array<number>(GAMES).fill(0);
+    const played = new Array<number>(GAMES).fill(0),
+      seen = new Array<number>(GAMES).fill(0);
     for (const [team, games] of teams) {
       for (let i = 0; i + GAMES < games.length; i++) {
         for (const [athlete, k] of missedInRow(games.slice(Math.max(0, i + 1 - GAMES), i + 1))) {
@@ -71,13 +77,18 @@ export function missedCurves(seasons: readonly SeasonPlayers[]): Map<string, Cur
     }
     return { id, played, seen };
   });
-  return new Map(tallies.map(({ id }) => {
-    const others = tallies.filter((t) => t.id !== id);
-    return [id, Array.from({ length: GAMES }, (_, k) => {
-      const seen = others.reduce((s, t) => s + t.seen[k], 0);
-      return seen ? others.reduce((s, t) => s + t.played[k], 0) / seen : 1;
-    })];
-  }));
+  return new Map(
+    tallies.map(({ id }) => {
+      const others = tallies.filter((t) => t.id !== id);
+      return [
+        id,
+        Array.from({ length: GAMES }, (_, k) => {
+          const seen = others.reduce((s, t) => s + t.seen[k], 0);
+          return seen ? others.reduce((s, t) => s + t.played[k], 0) / seen : 1;
+        }),
+      ];
+    }),
+  );
 }
 
 /** Each team's game days, played or to come, in order. */
@@ -107,7 +118,10 @@ function returns(archive: InjuryArchive | undefined, day: string): Map<Athlete, 
  * appearances plus PSEUDO. Availability is the curve at the games he has missed in a row, or, when the day's
  * report gives his return, the curve at 0 times the share of the team's next GAMES scheduled games on or after it.
  */
-export function rotations(seasons: readonly SeasonFiles[], curves: ReadonlyMap<string, Curve>): Map<string, SeasonRotations> {
+export function rotations(
+  seasons: readonly SeasonFiles[],
+  curves: ReadonlyMap<string, Curve>,
+): Map<string, SeasonRotations> {
   const out = new Map<string, SeasonRotations>();
   let lastSeason = new Map<Athlete, number>();
   for (const season of seasons) {
@@ -121,34 +135,58 @@ export function rotations(seasons: readonly SeasonFiles[], curves: ReadonlyMap<s
     const thisSeason = new Map<Athlete, { minutes: number; games: number }>();
     const byDay: SeasonRotations = new Map();
     for (const { day, games } of finalDays(season.data)) {
-      for (const g of games) for (const abbr of [g.home, g.away]) {
-        played.set(abbr, (played.get(abbr) ?? 0) + 1);
-        const lines = season.box.games[g.id]?.[abbr];
-        if (!lines) continue;
-        boxed.set(abbr, (boxed.get(abbr) ?? 0) + 1);
-        windows.set(abbr, [...(windows.get(abbr) ?? []), { day, minutes: new Map(lines.map((l) => [l[0], l[1]])) }].slice(-GAMES));
-        for (const l of lines) {
-          const so = thisSeason.get(l[0]) ?? { minutes: 0, games: 0 };
-          thisSeason.set(l[0], { minutes: so.minutes + l[1], games: so.games + 1 });
-          const left = teamOf.get(l[0]);
-          teamOf.set(l[0], abbr);
-          if (left === undefined || left === abbr || !windows.has(left)) continue;
-          windows.set(left, windows.get(left)!.map((w) => ({ day: w.day, minutes: new Map([...w.minutes].filter(([athlete]) => athlete !== l[0])) })));
+      for (const g of games)
+        for (const abbr of [g.home, g.away]) {
+          played.set(abbr, (played.get(abbr) ?? 0) + 1);
+          const lines = season.box.games[g.id]?.[abbr];
+          if (!lines) continue;
+          boxed.set(abbr, (boxed.get(abbr) ?? 0) + 1);
+          windows.set(
+            abbr,
+            [...(windows.get(abbr) ?? []), { day, minutes: new Map(lines.map((l) => [l[0], l[1]])) }].slice(-GAMES),
+          );
+          for (const l of lines) {
+            const so = thisSeason.get(l[0]) ?? { minutes: 0, games: 0 };
+            thisSeason.set(l[0], { minutes: so.minutes + l[1], games: so.games + 1 });
+            const left = teamOf.get(l[0]);
+            teamOf.set(l[0], abbr);
+            if (left === undefined || left === abbr || !windows.has(left)) continue;
+            windows.set(
+              left,
+              windows
+                .get(left)!
+                .map((w) => ({ day: w.day, minutes: new Map([...w.minutes].filter(([athlete]) => athlete !== l[0])) })),
+            );
+          }
         }
-      }
       const back = returns(reports, day);
-      byDay.set(day, Object.fromEntries([...played.keys()].map((abbr) => {
-        const window = windows.get(abbr) ?? [];
-        if (2 * (boxed.get(abbr) ?? 0) < played.get(abbr)!) return [abbr, []];
-        const ahead = (schedule.get(abbr) ?? []).filter((d) => d > day).slice(0, GAMES);
-        return [abbr, scaled([...missedInRow(window)].map(([athlete, k]) => {
-          const played = window.flatMap((g) => g.minutes.get(athlete) ?? []);
-          const usual = (played.reduce((s, m) => s + m, 0) + PSEUDO * (lastSeason.get(athlete) ?? 0)) / (played.length + PSEUDO);
-          const from = back.get(athlete);
-          const available = from !== undefined && ahead.length ? (curve[0] * ahead.filter((d) => d >= from).length) / ahead.length : curve[k];
-          return { athlete, min: usual * available };
-        }))];
-      })));
+      byDay.set(
+        day,
+        Object.fromEntries(
+          [...played.keys()].map((abbr) => {
+            const window = windows.get(abbr) ?? [];
+            if (2 * (boxed.get(abbr) ?? 0) < played.get(abbr)!) return [abbr, []];
+            const ahead = (schedule.get(abbr) ?? []).filter((d) => d > day).slice(0, GAMES);
+            return [
+              abbr,
+              scaled(
+                [...missedInRow(window)].map(([athlete, k]) => {
+                  const played = window.flatMap((g) => g.minutes.get(athlete) ?? []);
+                  const usual =
+                    (played.reduce((s, m) => s + m, 0) + PSEUDO * (lastSeason.get(athlete) ?? 0)) /
+                    (played.length + PSEUDO);
+                  const from = back.get(athlete);
+                  const available =
+                    from !== undefined && ahead.length
+                      ? (curve[0] * ahead.filter((d) => d >= from).length) / ahead.length
+                      : curve[k];
+                  return { athlete, min: usual * available };
+                }),
+              ),
+            ];
+          }),
+        ),
+      );
     }
     out.set(season.data.season, byDay);
     lastSeason = new Map([...thisSeason].map(([athlete, { minutes, games }]) => [athlete, minutes / games]));

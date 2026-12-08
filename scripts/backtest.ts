@@ -4,10 +4,40 @@
 // as V1 in scripts/evaluate.ts, differ from what the plan chose, or when the pre-registration's text has changed.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { counted, ELO_PER_SIGMA, fitSeason, phi, START, type FitRule, type HomeRule, type MarginRule, type SeasonData } from "../src/lib/elo.ts";
 import {
-  accuracy, brier, compare, eloScored, fitSigma, HELD_OUT, inSeasons, LOG_ONLY, loadSeason, logLoss, loss, mean, modelRows,
-  price, TUNING, V1, windows, worse, worseJudged, type Diff, type Row, type Scored,
+  counted,
+  ELO_PER_SIGMA,
+  fitSeason,
+  phi,
+  START,
+  type FitRule,
+  type HomeRule,
+  type MarginRule,
+  type SeasonData,
+} from "../src/lib/elo.ts";
+import {
+  accuracy,
+  brier,
+  compare,
+  eloScored,
+  fitSigma,
+  HELD_OUT,
+  inSeasons,
+  LOG_ONLY,
+  loadSeason,
+  logLoss,
+  loss,
+  mean,
+  modelRows,
+  price,
+  TUNING,
+  V1,
+  windows,
+  worse,
+  worseJudged,
+  type Diff,
+  type Row,
+  type Scored,
 } from "./evaluate.ts";
 
 const started = performance.now();
@@ -42,7 +72,17 @@ function h0Of(n0: number, mi: number) {
   return h0Cache.get(key)!;
 }
 
-type Candidate = { n0: number; mi: number; mode: Mode; weight: number; h0: number; rule: FitRule; sigma: number; rows: Row[]; scored: Scored[] };
+type Candidate = {
+  n0: number;
+  mi: number;
+  mode: Mode;
+  weight: number;
+  h0: number;
+  rule: FitRule;
+  sigma: number;
+  rows: Row[];
+  scored: Scored[];
+};
 
 function build(n0: number, mi: number, mode: Mode, weight = HOME_WEIGHT): Candidate {
   const h0 = h0Of(n0, mi);
@@ -53,10 +93,16 @@ function build(n0: number, mi: number, mode: Mode, weight = HOME_WEIGHT): Candid
   return { n0, mi, mode, weight, h0, rule, sigma, rows, scored: price(rows, sigma) };
 }
 
-const label = (c: Candidate) => `n0 ${c.n0}, ${MARGINS[c.mi].name}, ${c.mode} home${c.mode === "fitted" && c.weight !== HOME_WEIGHT ? ` (w_h ${c.weight})` : ""}`;
+const label = (c: Candidate) =>
+  `n0 ${c.n0}, ${MARGINS[c.mi].name}, ${c.mode} home${c.mode === "fitted" && c.weight !== HOME_WEIGHT ? ` (w_h ${c.weight})` : ""}`;
 
 const grid: Candidate[] = N0.flatMap((n0) => MARGINS.flatMap((_, mi) => MODES.map((mode) => build(n0, mi, mode))));
-const elo = ALL.flatMap((id) => eloScored(data[id], grid[0].rows.filter((r) => r.season === id)));
+const elo = ALL.flatMap((id) =>
+  eloScored(
+    data[id],
+    grid[0].rows.filter((r) => r.season === id),
+  ),
+);
 
 const tuning = inSeasons(TUNING);
 const held = inSeasons(HELD_OUT);
@@ -68,12 +114,24 @@ const ci = (d: Diff) => `${s4(d.d)} [${s4(d.lo)}, ${s4(d.hi)}]`;
 const verdict = (d: Diff) => (d.hi < 0 ? "better" : d.lo > 0 ? "worse" : "tie");
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 function table(head: string[], rows: (string | number)[][]) {
-  return [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.join(" | ")} |`)].join("\n");
+  return [
+    `| ${head.join(" | ")} |`,
+    `| ${head.map(() => "---").join(" | ")} |`,
+    ...rows.map((r) => `| ${r.join(" | ")} |`),
+  ].join("\n");
 }
 const out: string[] = [];
 const section = (title: string, intro: string, body: string) => out.push(`### ${title}\n\n${intro}\n\n${body}`);
 
-type Tuned = { c: Candidate; ll: number; vsElo: Diff; wins: number; worseWindows: number; oneBlock: number; eligible: boolean };
+type Tuned = {
+  c: Candidate;
+  ll: number;
+  vsElo: Diff;
+  wins: number;
+  worseWindows: number;
+  oneBlock: number;
+  eligible: boolean;
+};
 const seasonWins = (c: Candidate, ids: string[]) =>
   ids.filter((id) => logLoss(only(c.scored, inSeasons([id]))) < logLoss(only(elo, inSeasons([id])))).length;
 const tuned: Tuned[] = grid.map((c) => {
@@ -81,24 +139,54 @@ const tuned: Tuned[] = grid.map((c) => {
   const ws = windows(c.scored, elo, tuning);
   const worseWindows = ws.filter(worse).length;
   const oneBlock = worseWindows - ws.filter(worseJudged).length;
-  return { c, ll: vsElo.a, vsElo, wins: seasonWins(c, TUNING), worseWindows, oneBlock, eligible: worseWindows === 0 && ratio(c.rule.margin) <= RATIO_LIMIT };
+  return {
+    c,
+    ll: vsElo.a,
+    vsElo,
+    wins: seasonWins(c, TUNING),
+    worseWindows,
+    oneBlock,
+    eligible: worseWindows === 0 && ratio(c.rule.margin) <= RATIO_LIMIT,
+  };
 });
 const byLoss = (a: Tuned, b: Tuned) => a.ll - b.ll;
 const passing = tuned.filter((t) => t.worseWindows === 0).sort(byLoss);
 const site = passing.find((t) => t.eligible) ?? null;
 const best = passing[0] ?? null;
 const passingJudged = tuned.filter((t) => t.worseWindows - t.oneBlock === 0).sort(byLoss);
-const sameChoice = passingJudged.find((t) => ratio(t.c.rule.margin) <= RATIO_LIMIT) === site && passingJudged[0] === best;
+const sameChoice =
+  passingJudged.find((t) => ratio(t.c.rule.margin) <= RATIO_LIMIT) === site && passingJudged[0] === best;
 
 section(
   "Table 1. Every candidate on the tuning seasons",
   `Log loss pooled over the ${TUNING.length} tuning seasons (${only(elo, tuning).length} games), against the baseline Elo's ${f4(logLoss(only(elo, tuning)))}. Lower is better. "Power q" counts a margin m as (abs(m) + 3)^q. h0 and SIGMA are in the candidate's margin units. Windows worse counts the pooled two-week windows where the candidate is worse than Elo, with how many of them hold one (season, week) block. Sorted by log loss.`,
   table(
-    ["Candidate", "43 vs 1", "h0", "SIGMA", "Log loss", "vs Elo [95%]", "Seasons won", "Windows worse", "Brier", "Accuracy"],
-    [...tuned].sort(byLoss).map((t) => [
-      label(t.c), `${ratio(t.c.rule.margin).toFixed(1)}x`, t.c.h0.toFixed(3), t.c.sigma.toFixed(3), f4(t.ll), ci(t.vsElo),
-      `${t.wins} of ${TUNING.length}`, t.oneBlock ? `${t.worseWindows} (${t.oneBlock} one-block)` : t.worseWindows, f4(brier(only(t.c.scored, tuning))), pct(accuracy(only(t.c.scored, tuning))),
-    ]),
+    [
+      "Candidate",
+      "43 vs 1",
+      "h0",
+      "SIGMA",
+      "Log loss",
+      "vs Elo [95%]",
+      "Seasons won",
+      "Windows worse",
+      "Brier",
+      "Accuracy",
+    ],
+    [...tuned]
+      .sort(byLoss)
+      .map((t) => [
+        label(t.c),
+        `${ratio(t.c.rule.margin).toFixed(1)}x`,
+        t.c.h0.toFixed(3),
+        t.c.sigma.toFixed(3),
+        f4(t.ll),
+        ci(t.vsElo),
+        `${t.wins} of ${TUNING.length}`,
+        t.oneBlock ? `${t.worseWindows} (${t.oneBlock} one-block)` : t.worseWindows,
+        f4(brier(only(t.c.scored, tuning))),
+        pct(accuracy(only(t.c.scored, tuning))),
+      ]),
   ),
 );
 
@@ -116,17 +204,34 @@ if (!site || !best) {
         ["Site's model", label(site.c), `${ratio(site.c.rule.margin).toFixed(1)}x`, f4(site.ll)],
         ["Unconstrained best", label(best.c), `${ratio(best.c.rule.margin).toFixed(1)}x`, f4(best.ll)],
       ],
-    ) + "\n\n" + table(
-      ["Cost of the limit", "Log loss difference [95%]", "Verdict"],
-      [["Tuning seasons", ci(costTune), verdict(costTune)], ["Held-out seasons", ci(costHeld), verdict(costHeld)]],
-    ),
+    ) +
+      "\n\n" +
+      table(
+        ["Cost of the limit", "Log loss difference [95%]", "Verdict"],
+        [
+          ["Tuning seasons", ci(costTune), verdict(costTune)],
+          ["Held-out seasons", ci(costHeld), verdict(costHeld)],
+        ],
+      ),
   );
 
   const s = site.c.scored;
   const seasonRow = (name: string, keep: (x: Scored) => boolean) => {
     const d = compare(s, elo, keep);
-    const m = only(s, keep), e = only(elo, keep);
-    return [name, d.n, f4(d.b), f4(d.a), ci(d), verdict(d), f4(brier(e)), f4(brier(m)), pct(accuracy(e)), pct(accuracy(m))];
+    const m = only(s, keep),
+      e = only(elo, keep);
+    return [
+      name,
+      d.n,
+      f4(d.b),
+      f4(d.a),
+      ci(d),
+      verdict(d),
+      f4(brier(e)),
+      f4(brier(m)),
+      pct(accuracy(e)),
+      pct(accuracy(m)),
+    ];
   };
   const heldWindows = windows(s, elo, held);
   const heldVsElo = compare(s, elo, held);
@@ -137,27 +242,47 @@ if (!site || !best) {
     "Table 3. Held-out confirmation",
     `The site's model against the baseline Elo on the held-out seasons, scored once after the choice. It wins ${seasonWins(site.c, HELD_OUT)} of ${HELD_OUT.length} seasons on the point estimate and is worse in ${heldWindows.filter(worse).length} of ${heldWindows.length} pooled two-week windows (table 5)${oneBlockWorse.length ? `, ${oneBlockWorse.length} of them one-block (window ${oneBlockWorse.join(", ")})` : ""}. By the plan's rule as written the site ${ships ? "switches to the model" : "keeps Elo"}. With the declared deviation, which judges no one-block window, it ${shipsJudged ? "switches to the model" : "keeps Elo"}.`,
     table(
-      ["Season", "Games", "Elo log loss", "Model log loss", "Model - Elo [95%]", "Verdict", "Elo Brier", "Model Brier", "Elo accuracy", "Model accuracy"],
+      [
+        "Season",
+        "Games",
+        "Elo log loss",
+        "Model log loss",
+        "Model - Elo [95%]",
+        "Verdict",
+        "Elo Brier",
+        "Model Brier",
+        "Elo accuracy",
+        "Model accuracy",
+      ],
       [...HELD_OUT.map((id) => seasonRow(id, inSeasons([id]))), seasonRow("Pooled", held)],
-    ) + "\n\n" + table(
-      ["Unconstrained best, season", "Best - Elo [95%]", "Site's model - best [95%]"],
-      [...HELD_OUT, "Pooled"].map((id) => {
-        const keep = id === "Pooled" ? held : inSeasons([id]);
-        return [id, ci(compare(best.c.scored, elo, keep)), ci(compare(s, best.c.scored, keep))];
-      }),
-    ),
+    ) +
+      "\n\n" +
+      table(
+        ["Unconstrained best, season", "Best - Elo [95%]", "Site's model - best [95%]"],
+        [...HELD_OUT, "Pooled"].map((id) => {
+          const keep = id === "Pooled" ? held : inSeasons([id]);
+          return [id, ci(compare(best.c.scored, elo, keep)), ci(compare(s, best.c.scored, keep))];
+        }),
+      ),
   );
 
   const parts: [string, (x: Scored) => boolean][] = [
-    ["Weeks 1-2", (x) => x.day < 14], ["Weeks 3-4", (x) => x.day >= 14 && x.day < 28],
-    ["Weeks 5-6", (x) => x.day >= 28 && x.day < 42], ["Rest of season", (x) => x.day >= 42],
+    ["Weeks 1-2", (x) => x.day < 14],
+    ["Weeks 3-4", (x) => x.day >= 14 && x.day < 28],
+    ["Weeks 5-6", (x) => x.day >= 28 && x.day < 42],
+    ["Rest of season", (x) => x.day >= 42],
   ];
   section(
     "Table 4. Early season and the rest",
     "The site's model against Elo by part of the season, days counted from each season's first game day.",
     table(
       ["Seasons", "Part", "Games", "Elo log loss", "Model log loss", "Model - Elo [95%]", "Verdict"],
-      ([["Tuning", tuning], ["Held-out", held]] as const).flatMap(([name, set]) =>
+      (
+        [
+          ["Tuning", tuning],
+          ["Held-out", held],
+        ] as const
+      ).flatMap(([name, set]) =>
         parts.map(([part, keep]) => {
           const d = compare(s, elo, (x) => set(x) && keep(x));
           return [name, part, d.n, f4(d.b), f4(d.a), ci(d), verdict(d)];
@@ -171,7 +296,16 @@ if (!site || !best) {
     `Window w holds days 14w to 14w + 13 of each season. The constraint fails on a window marked worse. A window of one (season, week) block has an interval of zero width. On the tuning seasons the site's model is worse in ${site.worseWindows} windows.`,
     table(
       ["Window", "Days", "Games", "Blocks", "Elo log loss", "Model log loss", "Model - Elo [95%]", "Verdict"],
-      heldWindows.map((d) => [d.w, `${14 * d.w}-${14 * d.w + 13}`, d.n, d.blocks, f4(d.b), f4(d.a), ci(d), verdict(d) + (d.blocks === 1 ? ", one block" : "")]),
+      heldWindows.map((d) => [
+        d.w,
+        `${14 * d.w}-${14 * d.w + 13}`,
+        d.n,
+        d.blocks,
+        f4(d.b),
+        f4(d.a),
+        ci(d),
+        verdict(d) + (d.blocks === 1 ? ", one block" : ""),
+      ]),
     ),
   );
 
@@ -180,16 +314,27 @@ if (!site || !best) {
     for (const x of set) {
       const fav = Math.max(x.p, 1 - x.p);
       const b = buckets[Math.min(9, Math.floor((fav - 0.5) / 0.05))];
-      b.n++; b.stated += fav; b.won += (x.p >= 0.5 ? x.y : 1 - x.y);
+      b.n++;
+      b.stated += fav;
+      b.won += x.p >= 0.5 ? x.y : 1 - x.y;
     }
     return buckets;
   };
-  const cm = calib(only(s, held)), ce = calib(only(elo, held));
+  const cm = calib(only(s, held)),
+    ce = calib(only(elo, held));
   section(
     "Table 6. Calibration, held-out seasons",
     "Games bucketed by the favourite's stated chance. A calibrated model's favourites win about as often as it says.",
     table(
-      ["Stated chance", "Model games", "Model says", "Model favourite won", "Elo games", "Elo says", "Elo favourite won"],
+      [
+        "Stated chance",
+        "Model games",
+        "Model says",
+        "Model favourite won",
+        "Elo games",
+        "Elo says",
+        "Elo favourite won",
+      ],
       cm.map((b, i) => {
         const e = ce[i];
         const cell = (x: typeof b) => (x.n ? [x.n, pct(x.stated / x.n), pct(x.won / x.n)] : [0, "", ""]);
@@ -267,7 +412,15 @@ if (!site || !best) {
   );
 
   const r3 = (x: number) => Math.round(x * 1000) / 1000;
-  const want = { n0: site.c.n0, margin: site.c.rule.margin, home: site.c.mode === "fixed" ? { kind: "fixed", value: r3(site.c.h0) } : { kind: "fitted", centre: r3(site.c.h0), weight: HOME_WEIGHT }, sigma: r3(site.c.sigma) };
+  const want = {
+    n0: site.c.n0,
+    margin: site.c.rule.margin,
+    home:
+      site.c.mode === "fixed"
+        ? { kind: "fixed", value: r3(site.c.h0) }
+        : { kind: "fitted", centre: r3(site.c.h0), weight: HOME_WEIGHT },
+    sigma: r3(site.c.sigma),
+  };
   const v1 = V1.params;
   const have = { ...v1, home: { kind: "fixed", value: r3(v1.home.value) }, sigma: r3(v1.sigma) };
   const paramsMatch = JSON.stringify(want) === JSON.stringify(have) && shipsJudged;
@@ -282,15 +435,20 @@ const doc = readFileSync(DOC, "utf8");
 const lines = doc.split("\n");
 const from = lines.indexOf("## Pre-registration");
 const to = lines.findIndex((l, i) => i > from && l.startsWith("## "));
-const hash = createHash("sha256").update(lines.slice(from + 1, to).join("\n")).digest("hex");
-out.unshift(`Pre-registration SHA-256 now: \`${hash}\`, ${hash === PREREGISTERED ? "unchanged since it was written" : "CHANGED since it was written"}. Bootstrap: 2000 resamples of whole weeks, seed 20261025.`);
+const hash = createHash("sha256")
+  .update(lines.slice(from + 1, to).join("\n"))
+  .digest("hex");
+out.unshift(
+  `Pre-registration SHA-256 now: \`${hash}\`, ${hash === PREREGISTERED ? "unchanged since it was written" : "CHANGED since it was written"}. Bootstrap: 2000 resamples of whole weeks, seed 20261025.`,
+);
 if (hash !== PREREGISTERED) process.exitCode = 1;
 
 const body = out.join("\n\n");
 console.log(body);
 const START_MARK = "<!-- results:start -->";
 const END_MARK = "<!-- results:end -->";
-const a = doc.indexOf(START_MARK), b = doc.indexOf(END_MARK);
+const a = doc.indexOf(START_MARK),
+  b = doc.indexOf(END_MARK);
 if (a < 0 || b < a) throw new Error("docs/model.md has lost its results markers");
 writeFileSync(DOC, `${doc.slice(0, a + START_MARK.length)}\n${body}\n${doc.slice(b)}`);
 console.error(`backtest: ${grid.length} candidates, ${((performance.now() - started) / 1000).toFixed(1)} s`);

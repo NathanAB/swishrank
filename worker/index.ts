@@ -31,11 +31,7 @@ export function buildUpstreamHeaders(incoming: Headers, targetHost: string): Hea
   return headers;
 }
 
-export async function handleFetch(
-  request: Request,
-  env: WorkerEnv,
-  fetcher: typeof fetch = fetch,
-): Promise<Response> {
+export async function handleFetch(request: Request, env: WorkerEnv, fetcher: typeof fetch = fetch): Promise<Response> {
   const target = resolvePostHogTarget(new URL(request.url));
   if (!target) return env.ASSETS.fetch(request);
 

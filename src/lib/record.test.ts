@@ -99,7 +99,11 @@ test("the comparison scores the model and Vegas on the games Vegas priced and no
 test("calibrationScale starts at 50% normally, lowers across both series when needed, and switches to 20-point steps on wide spans", () => {
   const b = (lo: number, won: number, games: number) => ({ lo, won, games, stated: (lo + 2.5) / 100 });
   assert.deepEqual(calibrationScale([]), { lo: 50, step: 10, ticks: [50, 60, 70, 80, 90, 100] });
-  assert.deepEqual(calibrationScale([b(55, 6, 10)], [b(60, 4, 9)]), { lo: 40, step: 10, ticks: [40, 50, 60, 70, 80, 90, 100] });
+  assert.deepEqual(calibrationScale([b(55, 6, 10)], [b(60, 4, 9)]), {
+    lo: 40,
+    step: 10,
+    ticks: [40, 50, 60, 70, 80, 90, 100],
+  });
   assert.deepEqual(calibrationScale([b(70, 1, 3)]), { lo: 20, step: 20, ticks: [20, 40, 60, 80, 100] });
   assert.deepEqual(calibrationScale([b(80, 0, 1)]), { lo: 0, step: 20, ticks: [0, 20, 40, 60, 80, 100] });
 });
@@ -191,7 +195,10 @@ test("calibration bands align model and Vegas to the same priced games when Vega
   const noVegas = recordView([{ ...partial, vegas: {} }]);
   assert.deepEqual(
     noVegas.bands.map((b) => ({ lo: b.lo, games: b.games })),
-    [{ lo: 70, games: 1 }, { lo: 90, games: 1 }],
+    [
+      { lo: 70, games: 1 },
+      { lo: 90, games: 1 },
+    ],
   );
   assert.deepEqual(noVegas.vegasBands, []);
 });

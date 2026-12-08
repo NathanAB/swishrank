@@ -22,8 +22,15 @@ export type NbaReport = { published: string | null; teams: NbaTeam[]; entries: N
 
 /** A name for matching: no accents, case, dots, apostrophes, hyphens or suffixes such as "Jr." and "III". */
 export const normName = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[.'’]/g, "").replace(/-/g, " ")
-    .split(/\s+/).filter((w) => w && !["jr", "sr", "ii", "iii", "iv", "v"].includes(w)).join(" ");
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[.'’]/g, "")
+    .replace(/-/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !["jr", "sr", "ii", "iii", "iv", "v"].includes(w))
+    .join(" ");
 
 /** Every team's full name, and "LA Clippers"'s other spelling, to its abbreviation, as normName keys. */
 export function teamNames(data: SeasonData): Map<string, Abbr> {
@@ -50,13 +57,20 @@ export function parseReportText(text: string, teams: ReadonlyMap<string, Abbr>):
     : null;
   const listed = new Map<string, NbaTeam>();
   const entries: NbaEntry[] = [];
-  let date = "", team = "";
+  let date = "",
+    team = "";
   for (const line of text.split("\n")) {
-    const cells = line.trim().split(/\s{2,}/).filter(Boolean);
+    const cells = line
+      .trim()
+      .split(/\s{2,}/)
+      .filter(Boolean);
     for (const c of cells) {
       const d = DATE.exec(c);
       // A new game day names its team again, so a team never carries over from the day before.
-      if (d && `${d[3]}-${d[1]}-${d[2]}` !== date) { date = `${d[3]}-${d[1]}-${d[2]}`; team = ""; }
+      if (d && `${d[3]}-${d[1]}-${d[2]}` !== date) {
+        date = `${d[3]}-${d[1]}-${d[2]}`;
+        team = "";
+      }
       const t = teams.get(normName(c));
       if (t && date) {
         team = t;
@@ -64,10 +78,15 @@ export function parseReportText(text: string, teams: ReadonlyMap<string, Abbr>):
       }
     }
     if (!date || !team) continue;
-    if (/NOT YET SUBMITTED/.test(line)) { listed.get(`${date}|${team}`)!.submitted = false; continue; }
+    if (/NOT YET SUBMITTED/.test(line)) {
+      listed.get(`${date}|${team}`)!.submitted = false;
+      continue;
+    }
     const s = cells.findIndex((c) => STATUS.has(c));
     if (s < 0) continue;
-    const name = cells.slice(0, s).find((c) => /^[^,]+,\s*[^,]+$/.test(c) && !teams.has(normName(c)) && !NOT_A_NAME.test(c));
+    const name = cells
+      .slice(0, s)
+      .find((c) => /^[^,]+,\s*[^,]+$/.test(c) && !teams.has(normName(c)) && !NOT_A_NAME.test(c));
     if (name) entries.push({ date, team, name: name.replace(/\s+/g, " "), status: cells[s] as NbaStatus });
   }
   return { published, teams: [...listed.values()], entries };
@@ -108,12 +127,14 @@ export function nameMatcher(players: Iterable<readonly [Athlete, string]>): (nam
     if (!list.includes(a)) list.push(a);
     byName.set(key, list);
   }
-  const one = (found: [string, Athlete[]][]) => (found.length === 1 && found[0][1].length === 1 ? found[0][1][0] : null);
+  const one = (found: [string, Athlete[]][]) =>
+    found.length === 1 && found[0][1].length === 1 ? found[0][1][0] : null;
   return (name) => {
     const [last, first = ""] = name.split(/,\s*/);
     const full = byName.get(normName(`${first} ${last}`));
     if (full?.length === 1) return full[0];
-    const ln = normName(last), fn = normName(first);
+    const ln = normName(last),
+      fn = normName(first);
     if (!ln || !fn) return null;
     const byLast = [...byName].filter(([n]) => n === ln || n.endsWith(` ${ln}`));
     const firstWord = fn.split(" ")[0];
@@ -127,12 +148,17 @@ export function nameMatcher(players: Iterable<readonly [Athlete, string]>): (nam
 }
 
 /** Each team's players in a season: everyone with a box line for it, with his name from players.json. */
-export function rosters(box: { games: Record<string, Partial<Record<Abbr, readonly (readonly number[])[]>>> }, names: Readonly<Record<string, string>>): Map<Abbr, Map<Athlete, string>> {
+export function rosters(
+  box: { games: Record<string, Partial<Record<Abbr, readonly (readonly number[])[]>>> },
+  names: Readonly<Record<string, string>>,
+): Map<Abbr, Map<Athlete, string>> {
   const out = new Map<Abbr, Map<Athlete, string>>();
-  for (const sides of Object.values(box.games)) for (const [abbr, lines] of Object.entries(sides)) for (const l of lines ?? []) {
-    const name = names[l[0]];
-    if (name) (out.get(abbr) ?? out.set(abbr, new Map()).get(abbr)!).set(l[0], name);
-  }
+  for (const sides of Object.values(box.games))
+    for (const [abbr, lines] of Object.entries(sides))
+      for (const l of lines ?? []) {
+        const name = names[l[0]];
+        if (name) (out.get(abbr) ?? out.set(abbr, new Map()).get(abbr)!).set(l[0], name);
+      }
   return out;
 }
 
@@ -142,25 +168,39 @@ export type SideReport = Record<string, NbaStatus>;
  * A game's report: when the report was published (US Eastern), when the fetch saved it if it was saved live, each
  * side's statuses, null for a side the report did not cover or had not submitted, and the names it could not match.
  */
-export type GameReport = { published: string; fetched?: string; home: SideReport | null; away: SideReport | null; unmatched?: string[] };
+export type GameReport = {
+  published: string;
+  fetched?: string;
+  home: SideReport | null;
+  away: SideReport | null;
+  unmatched?: string[];
+};
 /** A season's archive: each game's report, by game id. */
 export type NbaArchive = { season: string; games: Record<string, GameReport> };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isSide = (v: unknown): v is SideReport | null => v === null || (isRecord(v) && Object.entries(v).every(([k, s]) => /^\d+$/.test(k) && typeof s === "string" && STATUS.has(s)));
+const isSide = (v: unknown): v is SideReport | null =>
+  v === null ||
+  (isRecord(v) && Object.entries(v).every(([k, s]) => /^\d+$/.test(k) && typeof s === "string" && STATUS.has(s)));
 
 /** `raw` as `id`'s archive, from src/data/nba-reports/<id>.json. The fetch wrote it, so anything malformed throws. */
 export function parseNbaArchive(raw: unknown, id: string): NbaArchive {
   const where = `src/data/nba-reports/${id}.json`;
-  if (!isRecord(raw) || raw.season !== id || !isRecord(raw.games)) throw new Error(`${where}: expected { season: "${id}", games }`);
+  if (!isRecord(raw) || raw.season !== id || !isRecord(raw.games))
+    throw new Error(`${where}: expected { season: "${id}", games }`);
   for (const [game, r] of Object.entries(raw.games)) {
-    if (!isRecord(r) || typeof r.published !== "string" || !isSide(r.home) || !isSide(r.away)) throw new Error(`${where}: game ${game} is malformed`);
+    if (!isRecord(r) || typeof r.published !== "string" || !isSide(r.home) || !isSide(r.away))
+      throw new Error(`${where}: game ${game} is malformed`);
   }
   return raw as NbaArchive;
 }
 
 /** A game's two sides from `report`: each side's matched statuses, null for a side the report does not list as submitted, or null for the game when neither is. */
-export function gameSides(game: Pick<Game, "t" | "home" | "away">, report: NbaReport, match: (team: Abbr, name: string) => Athlete | null): Omit<GameReport, "published" | "fetched"> | null {
+export function gameSides(
+  game: Pick<Game, "t" | "home" | "away">,
+  report: NbaReport,
+  match: (team: Abbr, name: string) => Athlete | null,
+): Omit<GameReport, "published" | "fetched"> | null {
   const date = dayKey(game.t);
   const listed = new Map(report.teams.filter((t) => t.date === date).map((t) => [t.team, t.submitted]));
   if (!listed.has(game.home) && !listed.has(game.away)) return null;
@@ -176,7 +216,8 @@ export function gameSides(game: Pick<Game, "t" | "home" | "away">, report: NbaRe
     }
     return out;
   };
-  const home = side(game.home), away = side(game.away);
+  const home = side(game.home),
+    away = side(game.away);
   if (!home && !away) return null;
   return unmatched.length ? { home, away, unmatched } : { home, away };
 }
@@ -186,7 +227,13 @@ export function gameSides(game: Pick<Game, "t" | "home" | "away">, report: NbaRe
  * replaces an earlier one until the game begins, and never after. A report that says the same about a game keeps the
  * earlier one's times, so a run with nothing new changes nothing. Returns the new archive and how many games changed.
  */
-export function withNbaReport(archive: NbaArchive, data: SeasonData, report: NbaReport, match: (team: Abbr, name: string) => Athlete | null, now: string): { archive: NbaArchive; changed: number } {
+export function withNbaReport(
+  archive: NbaArchive,
+  data: SeasonData,
+  report: NbaReport,
+  match: (team: Abbr, name: string) => Athlete | null,
+  now: string,
+): { archive: NbaArchive; changed: number } {
   if (!report.published) return { archive, changed: 0 };
   const games = { ...archive.games };
   let changed = 0;
@@ -201,11 +248,20 @@ export function withNbaReport(archive: NbaArchive, data: SeasonData, report: Nba
     games[g.id] = next;
     changed++;
   }
-  return { archive: { season: archive.season, games: Object.fromEntries(Object.entries(games).sort(([x], [y]) => x.localeCompare(y))) }, changed };
+  return {
+    archive: {
+      season: archive.season,
+      games: Object.fromEntries(Object.entries(games).sort(([x], [y]) => x.localeCompare(y))),
+    },
+    changed,
+  };
 }
 
 const clock = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const easternHour = (iso: string) => { const [h, m] = clock.format(new Date(iso)).split(":").map(Number); return h + m / 60; };
+const easternHour = (iso: string) => {
+  const [h, m] = clock.format(new Date(iso)).split(":").map(Number);
+  return h + m / 60;
+};
 
 /**
  * The archived report a past game is read with, as its Eastern day and hour: the league publishes on the hour, and
@@ -214,19 +270,31 @@ const easternHour = (iso: string) => { const [h, m] = clock.format(new Date(iso)
  * latest file named for an hour at least that long before the tip, or the night before's when that is before 11 AM; the
  * caller steps back while the report's printed time fails inTime().
  */
-const stamp = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const stamp = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 /**
  * Whether a report that prints `published` as its time, Eastern as "YYYY-MM-DDTHH:MM", came out at least `lead` minutes
  * before the tip `t`. The league's file named for an hour has printed half past it, so the name alone does not say.
  */
 export function inTime(published: string, t: string, lead: number): boolean {
-  const p = Object.fromEntries(stamp.formatToParts(new Date(Date.parse(t) - lead * 60_000)).map((x) => [x.type, x.value]));
+  const p = Object.fromEntries(
+    stamp.formatToParts(new Date(Date.parse(t) - lead * 60_000)).map((x) => [x.type, x.value]),
+  );
   return published <= `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
 export function historyReport(t: string, lead?: number): [day: string, hour: number] {
-  const day = dayKey(t), hour = easternHour(t);
-  if (lead === undefined) return hour < 12.5 ? [addDays(day, -1), 20] : [day, Math.max(11, Math.min(17, Math.floor(hour - 1.5)))];
+  const day = dayKey(t),
+    hour = easternHour(t);
+  if (lead === undefined)
+    return hour < 12.5 ? [addDays(day, -1), 20] : [day, Math.max(11, Math.min(17, Math.floor(hour - 1.5)))];
   const latest = Math.floor(hour - lead / 60);
   return latest < 11 ? [addDays(day, -1), 20] : [day, latest];
 }

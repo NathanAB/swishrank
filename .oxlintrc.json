@@ -1,0 +1,88 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    ".agents/**",
+    ".astro/**",
+    ".cache/**",
+    ".claude/**",
+    ".metastack/**",
+    ".worktrees/**",
+    "dist/**",
+    "node_modules/**",
+    "planted-release-age/**",
+    "planted-install-scripts/**",
+    "**/planted-types.*",
+    "**/planted-format.*",
+    "**/planted-dead.*",
+    "**/planted-color.*",
+    "**/planted-style.*",
+    "**/planted-component.*",
+    "**/planted-arbitrary.*",
+    "**/planted-secret.*",
+    "**/planted.test.*"
+  ],
+  "overrides": [
+    {
+      "files": ["scripts/polymarket.ts", "src/lib/stints.ts", "src/components/PostHog.astro"],
+      "rules": {
+        "eslint/no-unused-expressions": "off"
+      }
+    },
+    {
+      "files": ["src/components/PostHog.astro"],
+      "rules": {
+        "oxc/number-arg-out-of-range": "off"
+      }
+    },
+    {
+      "files": [
+        "scripts/backtest-v3.ts",
+        "scripts/glyph-widths.mjs",
+        "scripts/project.ts",
+        "src/lib/box-weights.test.ts",
+        "src/lib/explain/matchup.ts"
+      ],
+      "rules": {
+        "eslint/no-unused-vars": "off"
+      }
+    },
+    {
+      "files": ["scripts/backtest-projections.ts", "scripts/project.ts"],
+      "rules": {
+        "unicorn/prefer-string-starts-ends-with": "off"
+      }
+    },
+    {
+      "files": [
+        "scripts/backtest-projections.ts",
+        "scripts/rookie-start.ts",
+        "src/lib/box-weights.ts",
+        "src/lib/elo.ts",
+        "src/lib/expert-check.ts",
+        "src/lib/lottery.ts",
+        "src/lib/on-court.test.ts",
+        "src/lib/project.ts",
+        "src/lib/rotation.test.ts",
+        "src/lib/rotation.ts"
+      ],
+      "rules": {
+        "unicorn/no-new-array": "off"
+      }
+    },
+    {
+      "files": ["src/lib/players.ts", "src/pages/share/*.png.ts"],
+      "rules": {
+        "unicorn/no-useless-spread": "off"
+      }
+    },
+    {
+      "files": ["scripts/social/kit.ts"],
+      "rules": {
+        "unicorn/no-useless-fallback-in-spread": "off"
+      }
+    }
+  ]
+}

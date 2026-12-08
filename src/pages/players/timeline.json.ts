@@ -3,4 +3,5 @@
 import type { APIRoute } from "astro";
 import { playerChart } from "../../lib/season.ts";
 
-export const GET: APIRoute = () => new Response(JSON.stringify(playerChart()), { headers: { "Content-Type": "application/json" } });
+export const GET: APIRoute = () =>
+  new Response(JSON.stringify(playerChart()), { headers: { "Content-Type": "application/json" } });

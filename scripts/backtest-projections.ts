@@ -32,26 +32,62 @@ const read = (path: string): unknown => {
 };
 const list = read("seasons.json") as { id: string; end?: string }[];
 const ids = list.map((s) => s.id).sort();
-const files = ids.map((id) => ({ data: read(`games/${id}.json`) as SeasonData, box: read(`box/${id}.json`), preseason: read(`preseason/${id}.json`), injuries: read(`injuries/${id}.json`), nbaReports: read(`nba-reports/${id}.json`) }));
+const files = ids.map((id) => ({
+  data: read(`games/${id}.json`) as SeasonData,
+  box: read(`box/${id}.json`),
+  preseason: read(`preseason/${id}.json`),
+  injuries: read(`injuries/${id}.json`),
+  nbaReports: read(`nba-reports/${id}.json`),
+}));
 const inputs = siteInputs(files, read("draft.json") as DraftFile);
-const finished = list.filter((s) => s.end).map((s) => s.id).sort();
+const finished = list
+  .filter((s) => s.end)
+  .map((s) => s.id)
+  .sort();
 
-type Truth = { wins: Record<Abbr, number>; playoffs: Set<Abbr> | null; top6: Set<Abbr> | null; champion: Abbr | null; rounds: { round2: Set<Abbr>; confFinals: Set<Abbr>; finals: Set<Abbr> } | null };
+type Truth = {
+  wins: Record<Abbr, number>;
+  playoffs: Set<Abbr> | null;
+  top6: Set<Abbr> | null;
+  champion: Abbr | null;
+  rounds: { round2: Set<Abbr>; confFinals: Set<Abbr>; finals: Set<Abbr> } | null;
+};
 
 /** What happened: regular-season wins, the playoff field from the first round's games, the top 6 from the play-in's, and the Finals winner. */
 function truth(model: Season): Truth {
   const wins: Record<Abbr, number> = Object.fromEntries(model.abbrs.map((a) => [a, 0]));
-  const r1 = new Set<Abbr>(), playIn = new Set<Abbr>(), round2 = new Set<Abbr>(), confFinals = new Set<Abbr>(), finalists = new Set<Abbr>();
+  const r1 = new Set<Abbr>(),
+    playIn = new Set<Abbr>(),
+    round2 = new Set<Abbr>(),
+    confFinals = new Set<Abbr>(),
+    finalists = new Set<Abbr>();
   const finals = new Map<Abbr, number>();
   for (const r of model.results) {
-    const g = r.game, st = stage(g.note);
+    const g = r.game,
+      st = stage(g.note);
     const winner = g.hs! > g.as! ? g.home : g.away;
     if (st.standings) wins[winner]++;
-    if (st.phase === "play-in") { playIn.add(g.home); playIn.add(g.away); }
-    if (/1st Round/.test(g.note ?? "")) { r1.add(g.home); r1.add(g.away); }
-    if (/^(East|West) Semifinals/.test(g.note ?? "")) { round2.add(g.home); round2.add(g.away); }
-    if (/^(East|West) Finals/.test(g.note ?? "")) { confFinals.add(g.home); confFinals.add(g.away); }
-    if (/^NBA Finals/.test(g.note ?? "")) { finals.set(winner, (finals.get(winner) ?? 0) + 1); finalists.add(g.home); finalists.add(g.away); }
+    if (st.phase === "play-in") {
+      playIn.add(g.home);
+      playIn.add(g.away);
+    }
+    if (/1st Round/.test(g.note ?? "")) {
+      r1.add(g.home);
+      r1.add(g.away);
+    }
+    if (/^(East|West) Semifinals/.test(g.note ?? "")) {
+      round2.add(g.home);
+      round2.add(g.away);
+    }
+    if (/^(East|West) Finals/.test(g.note ?? "")) {
+      confFinals.add(g.home);
+      confFinals.add(g.away);
+    }
+    if (/^NBA Finals/.test(g.note ?? "")) {
+      finals.set(winner, (finals.get(winner) ?? 0) + 1);
+      finalists.add(g.home);
+      finalists.add(g.away);
+    }
   }
   const champion = [...finals].find(([, w]) => w === 4)?.[0] ?? null;
   const season = model.data.season;
@@ -68,7 +104,8 @@ function truth(model: Season): Truth {
 /** The ranked probability score of `actual` under a distribution of counts over whole wins: lower is better. */
 function rps(counts: readonly number[], actual: number): number {
   const total = counts.reduce((s, x) => s + x, 0);
-  let acc = 0, score = 0;
+  let acc = 0,
+    score = 0;
   for (let k = 0; k < Math.max(counts.length, actual + 1); k++) {
     acc += counts[k] ?? 0;
     const f = acc / total;
@@ -80,9 +117,39 @@ function rps(counts: readonly number[], actual: number): number {
 const clamp = (p: number) => Math.min(1 - 1e-3, Math.max(1e-3, p));
 const logLoss = (p: number, y: boolean) => -Math.log(y ? clamp(p) : 1 - clamp(p));
 
-type Score = { rps: number; sq: number; cover: number; teams: number; poLL: number; poBrier: number; poN: number; t6LL: number; t6N: number; titleLL: number; titleN: number; roundLL: number; roundN: number };
-const zero = (): Score => ({ rps: 0, sq: 0, cover: 0, teams: 0, poLL: 0, poBrier: 0, poN: 0, t6LL: 0, t6N: 0, titleLL: 0, titleN: 0, roundLL: 0, roundN: 0 });
-const add = (a: Score, b: Score) => { for (const k of Object.keys(a) as (keyof Score)[]) a[k] += b[k]; };
+type Score = {
+  rps: number;
+  sq: number;
+  cover: number;
+  teams: number;
+  poLL: number;
+  poBrier: number;
+  poN: number;
+  t6LL: number;
+  t6N: number;
+  titleLL: number;
+  titleN: number;
+  roundLL: number;
+  roundN: number;
+};
+const zero = (): Score => ({
+  rps: 0,
+  sq: 0,
+  cover: 0,
+  teams: 0,
+  poLL: 0,
+  poBrier: 0,
+  poN: 0,
+  t6LL: 0,
+  t6N: 0,
+  titleLL: 0,
+  titleN: 0,
+  roundLL: 0,
+  roundN: 0,
+});
+const add = (a: Score, b: Score) => {
+  for (const k of Object.keys(a) as (keyof Score)[]) a[k] += b[k];
+};
 
 /** Scores one projection against what happened. `dist` overrides the win distributions (pace). */
 function score(p: Projection | null, abbrs: Abbr[], t: Truth, dist?: Record<Abbr, number[]>): Score {
@@ -103,7 +170,11 @@ function score(p: Projection | null, abbrs: Abbr[], t: Truth, dist?: Record<Abbr
     }
     if (t.rounds) {
       const o = p.teams[a];
-      s.roundLL += logLoss(o.round2 / p.runs, t.rounds.round2.has(a)) + logLoss(o.confFinals / p.runs, t.rounds.confFinals.has(a)) + logLoss(o.finals / p.runs, t.rounds.finals.has(a)) + logLoss(o.title / p.runs, a === t.champion);
+      s.roundLL +=
+        logLoss(o.round2 / p.runs, t.rounds.round2.has(a)) +
+        logLoss(o.confFinals / p.runs, t.rounds.confFinals.has(a)) +
+        logLoss(o.finals / p.runs, t.rounds.finals.has(a)) +
+        logLoss(o.title / p.runs, a === t.champion);
       s.roundN++;
     }
     if (t.top6) {
@@ -122,26 +193,44 @@ function score(p: Projection | null, abbrs: Abbr[], t: Truth, dist?: Record<Abbr
 /** Pace: each team's win share so far, with one win and one loss added, carried over its games left, as a binomial. */
 function pace(model: Season, day: string): Record<Abbr, number[]> {
   const setup = setupAt(model, day, { tau: 0, walk: 0 });
-  const w: Record<Abbr, number> = {}, g: Record<Abbr, number> = {}, left: Record<Abbr, number> = {};
-  for (const a of model.abbrs) { w[a] = 0; g[a] = 0; left[a] = 0; }
-  for (const x of setup.played) { w[x.homeWon ? x.home : x.away]++; g[x.home]++; g[x.away]++; }
-  for (const f of setup.fixtures) { left[f.home]++; left[f.away]++; }
-  return Object.fromEntries(model.abbrs.map((a) => {
-    const q = (w[a] + 1) / (g[a] + 2), n = left[a];
-    const out = new Array(w[a] + n + 1).fill(0);
-    let c = 1;
-    for (let k = 0; k <= n; k++) {
-      if (k > 0) c = (c * (n - k + 1)) / k;
-      out[w[a] + k] = c * q ** k * (1 - q) ** (n - k) * 1e6;
-    }
-    return [a, out];
-  }));
+  const w: Record<Abbr, number> = {},
+    g: Record<Abbr, number> = {},
+    left: Record<Abbr, number> = {};
+  for (const a of model.abbrs) {
+    w[a] = 0;
+    g[a] = 0;
+    left[a] = 0;
+  }
+  for (const x of setup.played) {
+    w[x.homeWon ? x.home : x.away]++;
+    g[x.home]++;
+    g[x.away]++;
+  }
+  for (const f of setup.fixtures) {
+    left[f.home]++;
+    left[f.away]++;
+  }
+  return Object.fromEntries(
+    model.abbrs.map((a) => {
+      const q = (w[a] + 1) / (g[a] + 2),
+        n = left[a];
+      const out = new Array(w[a] + n + 1).fill(0);
+      let c = 1;
+      for (let k = 0; k <= n; k++) {
+        if (k > 0) c = (c * (n - k + 1)) / k;
+        out[w[a] + k] = c * q ** k * (1 - q) ** (n - k) * 1e6;
+      }
+      return [a, out];
+    }),
+  );
 }
 
-const models = new Map(finished.map((id) => {
-  const f = files.find((x) => x.data.season === id)!;
-  return [id, compute(f.data, inputs.get(id))] as const;
-}));
+const models = new Map(
+  finished.map((id) => {
+    const f = files.find((x) => x.data.season === id)!;
+    return [id, compute(f.data, inputs.get(id))] as const;
+  }),
+);
 const checkpointDay = (model: Season, offset: number) => {
   const first = model.results[0].day;
   return new Date(Date.parse(first + "T00:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10);
@@ -153,7 +242,8 @@ const sim = (drift: Drift, outlook?: (m: Season, day: string) => Outlook) => (mo
   return score(p, model.abbrs, truths.get(model.data.season)!);
 };
 const truths = new Map([...models].map(([id, m]) => [id, truth(m)]));
-const preseason = (m: Season, day: string): Outlook => Object.fromEntries(m.abbrs.map((a) => [a, [{ day, rating: m.series[0].r[a] }]]));
+const preseason = (m: Season, day: string): Outlook =>
+  Object.fromEntries(m.abbrs.map((a) => [a, [{ day, rating: m.series[0].r[a] }]]));
 
 function evaluate(method: Method, seasons: string[]) {
   const byCheckpoint = CHECKPOINTS.map(() => zero());
@@ -172,7 +262,8 @@ function evaluate(method: Method, seasons: string[]) {
 const fmt = (x: number, d = 3) => x.toFixed(d);
 const row = (name: string, s: Score) =>
   `| ${name} | ${fmt(s.rps / s.teams)} | ${fmt(Math.sqrt(s.sq / s.teams), 2)} | ${fmt((100 * s.cover) / s.teams, 0)}% | ${s.poN ? fmt(s.poLL / s.poN) : "–"} | ${s.poN ? fmt(s.poBrier / s.poN) : "–"} | ${s.t6N ? fmt(s.t6LL / s.t6N) : "–"} | ${s.roundN ? fmt(s.roundLL / s.roundN) : "–"} | ${s.titleN ? fmt(s.titleLL / s.titleN, 2) : "–"} |`;
-const HEAD = "| | Wins RPS | Wins RMSE | In 80% range | Playoffs log loss | Playoffs Brier | Top 6 log loss | Rounds log loss | Champion log loss |\n|---|---|---|---|---|---|---|---|---|";
+const HEAD =
+  "| | Wins RPS | Wins RMSE | In 80% range | Playoffs log loss | Playoffs Brier | Top 6 log loss | Rounds log loss | Champion log loss |\n|---|---|---|---|---|---|---|---|---|";
 
 const tuning = finished.filter((id) => TUNING.includes(id));
 const exploration = finished.filter((id) => !TUNING.includes(id));
@@ -181,14 +272,17 @@ console.log(`## Grid on the tuning seasons (${tuning[0]} to ${tuning.at(-1)}), $
 console.log(HEAD);
 let best: { drift: Drift; rps: number } | null = null;
 const t0 = Date.now();
-for (const tau of TAUS) for (const walk of WALKS) {
-  const { all } = evaluate({ name: "", run: sim({ tau, walk }) }, tuning);
-  console.log(row(`tau ${tau}, walk ${walk}`, all));
-  const r = all.rps / all.teams;
-  if (!best || r < best.rps) best = { drift: { tau, walk }, rps: r };
-}
+for (const tau of TAUS)
+  for (const walk of WALKS) {
+    const { all } = evaluate({ name: "", run: sim({ tau, walk }) }, tuning);
+    console.log(row(`tau ${tau}, walk ${walk}`, all));
+    const r = all.rps / all.teams;
+    if (!best || r < best.rps) best = { drift: { tau, walk }, rps: r };
+  }
 console.error(`grid: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-console.log(`\nChosen: tau ${best!.drift.tau}, walk ${best!.drift.walk}.\n\n## How much drift the playoffs carry, tuning seasons\n\n${HEAD}`);
+console.log(
+  `\nChosen: tau ${best!.drift.tau}, walk ${best!.drift.walk}.\n\n## How much drift the playoffs carry, tuning seasons\n\n${HEAD}`,
+);
 let bestCarry: { carry: number; ll: number } | null = null;
 for (const carry of CARRIES) {
   const { all } = evaluate({ name: "", run: sim({ ...best!.drift, playoff: carry }) }, tuning);
@@ -205,29 +299,54 @@ const methods: Method[] = [
   { name: "Preseason seeds, same drift", run: sim(chosen, preseason) },
   { name: "Pace", run: (m, day) => score(null, m.abbrs, truths.get(m.data.season)!, pace(m, day)) },
 ];
-for (const [label, seasons] of [["Tuning seasons", tuning], [`Exploration seasons (${exploration[0]} to ${exploration.at(-1)})`, exploration]] as const) {
+for (const [label, seasons] of [
+  ["Tuning seasons", tuning],
+  [`Exploration seasons (${exploration[0]} to ${exploration.at(-1)})`, exploration],
+] as const) {
   console.log(`## ${label}\n\n${HEAD}`);
   const results = methods.map((m) => ({ m, r: evaluate(m, seasons) }));
   for (const { m, r } of results) console.log(row(m.name, r.all));
-  console.log(`\nBy checkpoint, wins RPS / playoffs log loss:\n\n| Days in | ${results.map((x) => x.m.name).join(" | ")} |\n|---|${results.map(() => "---").join("|")}|`);
-  CHECKPOINTS.forEach((d, k) => console.log(`| ${d} | ${results.map(({ r }) => { const s = r.byCheckpoint[k]; return `${fmt(s.rps / s.teams, 2)} / ${s.poN ? fmt(s.poLL / s.poN) : "–"}`; }).join(" | ")} |`));
+  console.log(
+    `\nBy checkpoint, wins RPS / playoffs log loss:\n\n| Days in | ${results.map((x) => x.m.name).join(" | ")} |\n|---|${results.map(() => "---").join("|")}|`,
+  );
+  CHECKPOINTS.forEach((d, k) =>
+    console.log(
+      `| ${d} | ${results
+        .map(({ r }) => {
+          const s = r.byCheckpoint[k];
+          return `${fmt(s.rps / s.teams, 2)} / ${s.poN ? fmt(s.poLL / s.poN) : "–"}`;
+        })
+        .join(" | ")} |`,
+    ),
+  );
   console.log("");
 }
 
 // Calibration of playoff chances on every finished season but the bubble, from the chosen model, in tenths.
 const bins = Array.from({ length: 10 }, () => ({ n: 0, p: 0, y: 0 }));
 for (const id of finished) {
-  const m = models.get(id)!, t = truths.get(id)!;
+  const m = models.get(id)!,
+    t = truths.get(id)!;
   if (!t.playoffs) continue;
   for (const offset of CHECKPOINTS) {
     const p = simulate(setupAt(m, checkpointDay(m, offset), chosen), RUNS, 20261101);
     for (const a of m.abbrs) {
       const q = p.teams[a].playoffs / p.runs;
       const b = bins[Math.min(9, Math.floor(q * 10))];
-      b.n++; b.p += q; b.y += t.playoffs.has(a) ? 1 : 0;
+      b.n++;
+      b.p += q;
+      b.y += t.playoffs.has(a) ? 1 : 0;
     }
   }
 }
-console.log("## Playoff chances against what happened, every finished season but 2019-20\n\n| Chance | Teams | Mean chance | Made it |\n|---|---|---|---|");
-bins.forEach((b, i) => b.n && console.log(`| ${i * 10}–${i * 10 + 10}% | ${b.n} | ${fmt((100 * b.p) / b.n, 1)}% | ${fmt((100 * b.y) / b.n, 1)}% |`));
+console.log(
+  "## Playoff chances against what happened, every finished season but 2019-20\n\n| Chance | Teams | Mean chance | Made it |\n|---|---|---|---|",
+);
+bins.forEach(
+  (b, i) =>
+    b.n &&
+    console.log(
+      `| ${i * 10}–${i * 10 + 10}% | ${b.n} | ${fmt((100 * b.p) / b.n, 1)}% | ${fmt((100 * b.y) / b.n, 1)}% |`,
+    ),
+);
 console.log(`\nJSON ${JSON.stringify({ chosen, bins })}`);

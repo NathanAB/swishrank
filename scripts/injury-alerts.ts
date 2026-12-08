@@ -41,7 +41,10 @@ const names = (read("players.json") as Record<string, string>) ?? {};
 const relReport = `src/data/nba-reports/${cur.id}.json`;
 let prevRaw: unknown;
 try {
-  const prevText = execFileSync("git", ["show", `HEAD~1:${relReport}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const prevText = execFileSync("git", ["show", `HEAD~1:${relReport}`], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
   prevRaw = JSON.parse(prevText);
 } catch {
   console.log("No previous injury report commit to diff against.");
@@ -128,7 +131,8 @@ for (const g of curModel.upcoming) {
   const { day, matchup } = gameSlug(g);
   const url = `https://swishrank.com/games/${day}/${matchup}/`;
   const clock = rNow?.published ? ` (${reportClock(rNow.published)})` : "";
-  const dir = pNow > pPrev ? `${homeShort} ${pct(pPrev)} -> ${pct(pNow)}` : `${awayShort} ${pct(1 - pPrev)} -> ${pct(1 - pNow)}`;
+  const dir =
+    pNow > pPrev ? `${homeShort} ${pct(pPrev)} -> ${pct(pNow)}` : `${awayShort} ${pct(1 - pPrev)} -> ${pct(1 - pNow)}`;
   const detail = changes.slice(0, 3).join("; ");
   const text = `NBA injury swing${clock}: ${awayShort} at ${homeShort} moved ${swingPct.toFixed(1)}% (${dir}).${detail ? ` ${detail}.` : ""} ${url}`;
   alerts.push({ game: g, text, url, swingPct });
@@ -170,7 +174,10 @@ if (shouldPost) {
           start >= 0
             ? [
                 {
-                  index: { byteStart: Buffer.byteLength(text.slice(0, start)), byteEnd: Buffer.byteLength(text.slice(0, start + a.url.length)) },
+                  index: {
+                    byteStart: Buffer.byteLength(text.slice(0, start)),
+                    byteEnd: Buffer.byteLength(text.slice(0, start + a.url.length)),
+                  },
                   features: [{ $type: "app.bsky.richtext.facet#link", uri: a.url }],
                 },
               ]
@@ -181,7 +188,12 @@ if (shouldPost) {
           body: JSON.stringify({
             repo: sess.did,
             collection: "app.bsky.feed.post",
-            record: { $type: "app.bsky.feed.post", text, createdAt: new Date().toISOString(), ...(facets ? { facets } : {}) },
+            record: {
+              $type: "app.bsky.feed.post",
+              text,
+              createdAt: new Date().toISOString(),
+              ...(facets ? { facets } : {}),
+            },
           }),
         });
       }

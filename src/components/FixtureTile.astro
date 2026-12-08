@@ -26,14 +26,22 @@ const ariaLabel = `${matchup(awayShort, homeShort, f.game.neutral)}${cup ? `, ${
 
 <Tile href={href({ kind: "game", season, game: f.game })} ariaLabel={ariaLabel}>
   <div class="ds-tile-top ds-num">
-    <span><LocalTime at={f.game.t} /></span>
-    {cup && <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>}
+    <span>
+      <LocalTime at={f.game.t} />
+    </span>
+    {cup && (
+      <Badge tone="neutral" variant="outline" icon="trophy">
+        {cup}
+      </Badge>
+    )}
   </div>
   <div class="ds-tile-teams">
     {f.lines.map((l) => (
       <span class="ds-tile-team" data-fav={f.fav === l.side ? "true" : undefined}>
         {l.side === "h" && `${between(f.game.neutral)} `}
-        <Link href={href({ kind: "team", season, abbr: l.abbr })} variant="subtle">{team(season, l.abbr).short}</Link>
+        <Link href={href({ kind: "team", season, abbr: l.abbr })} variant="subtle">
+          {team(season, l.abbr).short}
+        </Link>
       </span>
     ))}
   </div>

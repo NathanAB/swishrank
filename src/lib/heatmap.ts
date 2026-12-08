@@ -19,12 +19,16 @@ export type Bin = -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
 export type Mode = "game" | "week";
 export const MODES: readonly Mode[] = ["game", "week"];
 /** Where each step starts, in rating points. */
-export const CUTS: Record<Mode, readonly [number, number, number, number]> = { game: [4, 8, 20, 40], week: [1, 2, 4, 8] };
+export const CUTS: Record<Mode, readonly [number, number, number, number]> = {
+  game: [4, 8, 20, 40],
+  week: [1, 2, 4, 8],
+};
 
 const UP: readonly Bin[] = [0, 1, 2, 3, 4];
 const DOWN: readonly Bin[] = [0, -1, -2, -3, -4];
 /** The step a value falls in: a value on a cut point takes the step that starts there. */
-export const binOf = (v: number, cuts: readonly number[]): Bin => (v < 0 ? DOWN : UP)[cuts.filter((c) => Math.abs(v) >= c).length] ?? 0;
+export const binOf = (v: number, cuts: readonly number[]): Bin =>
+  (v < 0 ? DOWN : UP)[cuts.filter((c) => Math.abs(v) >= c).length] ?? 0;
 
 /**
  * A layout's size in its own px, and how many times MIN_FONT its smallest label is. A heatmap 640px wide or narrower,
@@ -68,7 +72,13 @@ const TILE_GAP = 1;
  * The largest label that fits a `w` by `h` tile, up to a size that grows with the tile, trying each name in turn;
  * null when none fits at the smallest size.
  */
-function fitLabel(w: number, h: number, names: readonly string[], figures: readonly string[], scale: number): Label | null {
+function fitLabel(
+  w: number,
+  h: number,
+  names: readonly string[],
+  figures: readonly string[],
+  scale: number,
+): Label | null {
   const inner = w - 2 * PAD.x;
   const min = MIN_FONT * scale;
   const natural = scale * Math.min(MAX_FONT, Math.sqrt(w * h) / 5);
@@ -106,7 +116,10 @@ export function teamMap(players: readonly PlayerPart[], canvas: Canvas): Tile[] 
   const parts = [...players].sort((x, y) => y.minutes - x.minutes);
   const names = parts.map((p) => playerName(p.athlete) ?? `#${p.athlete}`);
   const shown = tileNames(names);
-  return squarify(parts.map((p) => p.minutes), { x: 0, y: 0, w: canvas.w, h: canvas.h }).map((r, i) => {
+  return squarify(
+    parts.map((p) => p.minutes),
+    { x: 0, y: 0, w: canvas.w, h: canvas.h },
+  ).map((r, i) => {
     const part = parts[i];
     const t = inset(r, TILE_GAP);
     const week = part.adds - part.weekAgo;

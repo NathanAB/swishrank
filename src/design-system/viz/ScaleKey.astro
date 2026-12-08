@@ -8,6 +8,9 @@ import { href } from "../../lib/routes.ts";
 ---
 
 <Text as="p" scale="caption" tone="muted">
-  {START} is an average NBA team; a 100-point edge wins about {pct(winProb(100))} of the time.<slot />{" "}
-  <Link href={href({ kind: "about" })} variant="default">How it works</Link>
+  {START} is an average NBA team; a 100-point edge wins about {pct(winProb(100))} of the time.
+  <slot />{" "}
+  <Link href={href({ kind: "about" })} variant="default">
+    How it works
+  </Link>
 </Text>

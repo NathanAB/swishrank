@@ -13,4 +13,6 @@ export const times = (n: number) => (worthOf(n) / worthOf(1)).toFixed(1);
 
 /** How an n-point win compares with a 1-point win, as a sentence in three parts: before the figure, the figure, after it. */
 export const worth = (n: number): [string, string, string] =>
-  n === 1 ? ["A 1-point win is the least a win counts.", "", ""] : [`${articleFor(n)} ${n}-point win counts `, `${times(n)} times`, " as much as a 1-point win."];
+  n === 1
+    ? ["A 1-point win is the least a win counts.", "", ""]
+    : [`${articleFor(n)} ${n}-point win counts `, `${times(n)} times`, " as much as a 1-point win."];

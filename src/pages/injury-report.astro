@@ -32,14 +32,34 @@ const slate = todaySlate();
 const since = seasonLabel(r.since);
 const name = (athlete: number) => playerName(athlete) ?? `Player ${athlete}`;
 const teamName = (abbr: string) => current.model.data.teams[abbr]?.name ?? abbr;
-const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const strip = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 const { Probable, Questionable, Doubtful, Out } = r.statuses;
 const league = share(Questionable);
 const played = (t: Tally) => pctTenth(share(t));
 const figs = [
-  { label: "Probable", value: played(Probable), sub: `${int(Probable.played)} of ${int(Probable.listed)}`, dotTone: "positive" as const },
-  { label: "Questionable", value: played(Questionable), sub: `${int(Questionable.played)} of ${int(Questionable.listed)}`, dotTone: "warning" as const },
-  { label: "Doubtful", value: played(Doubtful), sub: `${int(Doubtful.played)} of ${int(Doubtful.listed)}`, dotTone: "danger" as const },
+  {
+    label: "Probable",
+    value: played(Probable),
+    sub: `${int(Probable.played)} of ${int(Probable.listed)}`,
+    dotTone: "positive" as const,
+  },
+  {
+    label: "Questionable",
+    value: played(Questionable),
+    sub: `${int(Questionable.played)} of ${int(Questionable.listed)}`,
+    dotTone: "warning" as const,
+  },
+  {
+    label: "Doubtful",
+    value: played(Doubtful),
+    sub: `${int(Doubtful.played)} of ${int(Doubtful.listed)}`,
+    dotTone: "danger" as const,
+  },
   { label: "Out", value: played(Out), sub: `${int(Out.played)} of ${int(Out.listed)}`, dotTone: "danger" as const },
 ];
 const most = r.players[0];
@@ -67,7 +87,13 @@ const liveHeading = slate.day && !slate.isToday ? `${shortDay(slate.day)} injury
 const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : undefined;
 ---
 
-<Base title="Injury report" docTitle={INJURY_REPORT_TITLE} description={description} route={{ kind: "injury-report" }} ownHeading>
+<Base
+  title="Injury report"
+  docTitle={INJURY_REPORT_TITLE}
+  description={description}
+  route={{ kind: "injury-report" }}
+  ownHeading
+>
   <Stack gap="section" data-injuries>
     <Panel level={1} variant="plain" title={liveHeading} meta={liveMeta}>
       {slate.injuries.length > 0 && (
@@ -92,11 +118,14 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
             <thead>
               <tr>
                 <th scope="col">Player</th>
-                <th scope="col" class="ds-hide-sm">Game</th>
+                <th scope="col" class="ds-hide-sm">
+                  Game
+                </th>
                 <th scope="col">Status</th>
                 <th scope="col" class="ds-cell-r">
                   <abbr title="How much this player shifts his team's win chance (playing vs. sitting)">
-                    <span class="ds-hide-sm">Win swing</span><span class="ds-only-sm">Swing</span>
+                    <span class="ds-hide-sm">Win swing</span>
+                    <span class="ds-only-sm">Swing</span>
                   </abbr>
                 </th>
               </tr>
@@ -111,16 +140,30 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
                 >
                   <th scope="row">
                     <span class="ds-team-id">
-                      {inj.link ? <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link> : <span class="ds-team-id-name">{inj.name}</span>}
+                      {inj.link ? (
+                        <Link href={inj.link} variant="subtle">
+                          <span class="ds-team-id-name">{inj.name}</span>
+                        </Link>
+                      ) : (
+                        <span class="ds-team-id-name">{inj.name}</span>
+                      )}
                       <span class="ds-team-id-meta">{inj.teamShort}</span>
                     </span>
                     <span class="ds-team-id-sub ds-only-sm">
-                      <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
+                      <Link href={inj.gameHref} variant="muted">
+                        {inj.gameLabel}
+                      </Link>
                     </span>
                   </th>
-                  <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
+                  <td class="ds-hide-sm">
+                    <Link href={inj.gameHref} variant="subtle">
+                      {inj.gameLabel}
+                    </Link>
+                  </td>
                   <td>
-                    <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
+                    <Badge tone={statusTone(inj.status)} variant="subtle">
+                      {inj.status}
+                    </Badge>
                   </td>
                   <td
                     class="ds-cell-r ds-num ds-strong"
@@ -133,7 +176,9 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
             </tbody>
           </DataTable>
 
-          <Note data-live-none hidden>No listed players with that status.</Note>
+          <Note data-live-none hidden>
+            No listed players with that status.
+          </Note>
           {hiddenLiveCount > 0 && (
             <div>
               <Button data-live-more>Show all {slate.injuries.length}</Button>
@@ -147,7 +192,10 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
       <StatStrip label="Historical play rates by injury status" layout="grid" items={figs} />
     </Panel>
 
-    <Panel title="When listed Questionable" meta={`Min. ${MIN_QUESTIONABLE} listings · league avg ${played(Questionable)}`}>
+    <Panel
+      title="When listed Questionable"
+      meta={`Min. ${MIN_QUESTIONABLE} listings · league avg ${played(Questionable)}`}
+    >
       <div slot="aside" data-q-tabs>
         <Segmented
           label="Historical Questionable breakdown"
@@ -179,9 +227,15 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
             <thead>
               <tr>
                 <th scope="col">Player</th>
-                <th scope="col" class="ds-cell-r">Listed</th>
-                <th scope="col" class="ds-cell-r ds-hide-sm">Played</th>
-                <th scope="col" class="ds-cell-r">Play rate</th>
+                <th scope="col" class="ds-cell-r">
+                  Listed
+                </th>
+                <th scope="col" class="ds-cell-r ds-hide-sm">
+                  Played
+                </th>
+                <th scope="col" class="ds-cell-r">
+                  Play rate
+                </th>
               </tr>
             </thead>
             <tbody data-q-rows>
@@ -199,7 +253,13 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
                   >
                     <th scope="row">
                       <span class="ds-team-id">
-                        {hrefPlayer ? <Link href={hrefPlayer} variant="subtle"><span class="ds-team-id-name">{nm}</span></Link> : <span class="ds-team-id-name">{nm}</span>}
+                        {hrefPlayer ? (
+                          <Link href={hrefPlayer} variant="subtle">
+                            <span class="ds-team-id-name">{nm}</span>
+                          </Link>
+                        ) : (
+                          <span class="ds-team-id-name">{nm}</span>
+                        )}
                       </span>
                       <span class="ds-team-id-sub">{p.teams.join(", ")}</span>
                     </th>
@@ -219,7 +279,9 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
             </tbody>
           </DataTable>
 
-          <Note data-q-none hidden>No player listed Questionable {MIN_QUESTIONABLE} times or more matches that name.</Note>
+          <Note data-q-none hidden>
+            No player listed Questionable {MIN_QUESTIONABLE} times or more matches that name.
+          </Note>
           {hiddenQCount > 0 && (
             <div>
               <Button data-q-more>Show all {r.players.length}</Button>
@@ -233,9 +295,15 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
           <thead>
             <tr>
               <th scope="col">Team</th>
-              <th scope="col" class="ds-cell-r">Listed</th>
-              <th scope="col" class="ds-cell-r ds-hide-sm">Played</th>
-              <th scope="col" class="ds-cell-r">Play rate</th>
+              <th scope="col" class="ds-cell-r">
+                Listed
+              </th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">
+                Played
+              </th>
+              <th scope="col" class="ds-cell-r">
+                Play rate
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -244,7 +312,9 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
               return (
                 <tr>
                   <th scope="row">
-                    <Link href={href({ kind: "team", season: current, abbr: t.team })} variant="subtle">{teamName(t.team)}</Link>
+                    <Link href={href({ kind: "team", season: current, abbr: t.team })} variant="subtle">
+                      {teamName(t.team)}
+                    </Link>
                   </th>
                   <td class="ds-cell-r ds-num">{int(t.questionable.listed)}</td>
                   <td class="ds-cell-r ds-num ds-hide-sm">{int(t.questionable.played)}</td>
@@ -268,10 +338,18 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
           <thead>
             <tr>
               <th scope="col">Season</th>
-              <th scope="col" class="ds-cell-r">Listed Q</th>
-              <th scope="col" class="ds-cell-r">Questionable</th>
-              <th scope="col" class="ds-cell-r ds-hide-sm">Doubtful</th>
-              <th scope="col" class="ds-cell-r ds-hide-sm">Probable</th>
+              <th scope="col" class="ds-cell-r">
+                Listed Q
+              </th>
+              <th scope="col" class="ds-cell-r">
+                Questionable
+              </th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">
+                Doubtful
+              </th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">
+                Probable
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -279,9 +357,15 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
               <tr>
                 <th scope="row">{seasonLabel(s.id)}</th>
                 <td class="ds-cell-r ds-num">{int(s.statuses.Questionable.listed)}</td>
-                <td class="ds-cell-r ds-num ds-strong">{s.statuses.Questionable.listed ? played(s.statuses.Questionable) : "–"}</td>
-                <td class="ds-cell-r ds-num ds-hide-sm">{s.statuses.Doubtful.listed ? played(s.statuses.Doubtful) : "–"}</td>
-                <td class="ds-cell-r ds-num ds-hide-sm">{s.statuses.Probable.listed ? played(s.statuses.Probable) : "–"}</td>
+                <td class="ds-cell-r ds-num ds-strong">
+                  {s.statuses.Questionable.listed ? played(s.statuses.Questionable) : "–"}
+                </td>
+                <td class="ds-cell-r ds-num ds-hide-sm">
+                  {s.statuses.Doubtful.listed ? played(s.statuses.Doubtful) : "–"}
+                </td>
+                <td class="ds-cell-r ds-num ds-hide-sm">
+                  {s.statuses.Probable.listed ? played(s.statuses.Probable) : "–"}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -291,11 +375,30 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
 
     <Disclosure variant="card" summary="Methodology">
       <div class="ds-prose">
-        <p>The figures come from the NBA's official injury report and box scores: every game, regular season and playoffs, with a report on file since {since} ({int(r.games)} games).</p>
-        <p>Through {prevSeason ? seasonLabel(prevSeason.id) : "earlier seasons"}, each game uses the afternoon report published on the hour at least 90 minutes before tip-off (11 AM to 5 PM Eastern). Games tipping before 12:30 PM Eastern are excluded.</p>
-        {live && <p>For {current.label} (since {dayWithYear(dayKey(live.from))}), each game uses the latest pre-tipoff report checked every half hour.</p>}
-        <p>A player counted as having played if he logged any minutes. Because statuses can change after the afternoon report, a small share of players listed Out (~{played(Out)}) still end up playing.</p>
-        <p>Includes NBA rotation players averaging at least {MIN_ROTATION_MPG} minutes per game in that season (minimum {MIN_ROTATION_GAMES} games played once a season is under way), filtering out G-League two-way listings and end-of-bench DNP-CDs.</p>
+        <p>
+          The figures come from the NBA's official injury report and box scores: every game, regular season and
+          playoffs, with a report on file since {since} ({int(r.games)} games).
+        </p>
+        <p>
+          Through {prevSeason ? seasonLabel(prevSeason.id) : "earlier seasons"}, each game uses the afternoon report
+          published on the hour at least 90 minutes before tip-off (11 AM to 5 PM Eastern). Games tipping before 12:30
+          PM Eastern are excluded.
+        </p>
+        {live && (
+          <p>
+            For {current.label} (since {dayWithYear(dayKey(live.from))}), each game uses the latest pre-tipoff report
+            checked every half hour.
+          </p>
+        )}
+        <p>
+          A player counted as having played if he logged any minutes. Because statuses can change after the afternoon
+          report, a small share of players listed Out (~{played(Out)}) still end up playing.
+        </p>
+        <p>
+          Includes NBA rotation players averaging at least {MIN_ROTATION_MPG} minutes per game in that season (minimum{" "}
+          {MIN_ROTATION_GAMES} games played once a season is under way), filtering out G-League two-way listings and
+          end-of-bench DNP-CDs.
+        </p>
       </div>
     </Disclosure>
   </Stack>
@@ -304,7 +407,12 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
 <script>
   import { track } from "../scripts/analytics.ts";
 
-  const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const strip = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
   const root = document.querySelector<HTMLElement>("[data-injuries]");
 
   const liveFilterWrap = document.querySelector<HTMLElement>("[data-live-filter]");

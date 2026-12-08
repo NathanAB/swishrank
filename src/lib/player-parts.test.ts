@@ -1,18 +1,65 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, compute, ELO_PER_SIGMA, fitModel, PARAMS, playerPart, playerParts, shownLineups, START, type Game, type SeasonData } from "./elo.ts";
+import {
+  addDays,
+  compute,
+  ELO_PER_SIGMA,
+  fitModel,
+  PARAMS,
+  playerPart,
+  playerParts,
+  shownLineups,
+  START,
+  type Game,
+  type SeasonData,
+} from "./elo.ts";
 import { modelInputs } from "./inputs.ts";
 import type { BoxLine, SeasonBox } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
-const line = (athlete: number, min: number, pts: number): BoxLine => [athlete, min, pts, Math.floor(pts / 2), pts, 0, 0, 1, 3, 2, 1, 0, 1, 1];
+const line = (athlete: number, min: number, pts: number): BoxLine => [
+  athlete,
+  min,
+  pts,
+  Math.floor(pts / 2),
+  pts,
+  0,
+  0,
+  1,
+  3,
+  2,
+  1,
+  0,
+  1,
+  1,
+];
 
 // Synthetic 12-day season with a mid-week roster change and a player out for weeks (gap slot).
 const teams = { A: team("A"), B: team("B") };
 const days = ["2026-10-20", "2026-10-22", "2026-10-24", "2026-10-27", "2026-10-29", "2026-10-31"];
 const games: Game[] = [
-  ...days.map((d, i): Game => ({ id: `g${i}`, t: `${d}T23:00Z`, home: i % 2 ? "B" : "A", away: i % 2 ? "A" : "B", hs: 112 - i, as: 100 + i, final: true, neutral: false, note: null })),
-  { id: "next", t: "2026-11-02T23:00Z", home: "A", away: "B", hs: null, as: null, final: false, neutral: false, note: null },
+  ...days.map((d, i): Game => ({
+    id: `g${i}`,
+    t: `${d}T23:00Z`,
+    home: i % 2 ? "B" : "A",
+    away: i % 2 ? "A" : "B",
+    hs: 112 - i,
+    as: 100 + i,
+    final: true,
+    neutral: false,
+    note: null,
+  })),
+  {
+    id: "next",
+    t: "2026-11-02T23:00Z",
+    home: "A",
+    away: "B",
+    hs: null,
+    as: null,
+    final: false,
+    neutral: false,
+    note: null,
+  },
 ];
 const boxGames: SeasonBox["games"] = Object.fromEntries(
   days.map((d, i) => [
@@ -21,7 +68,10 @@ const boxGames: SeasonBox["games"] = Object.fromEntries(
       // Player 1 plays games 0..2 then goes out for weeks; player 6 joins in game 4.
       A: [
         ...(i < 3 ? [line(1, 36, 26)] : []),
-        line(2, 34, 18), line(3, 32, 14), line(4, 30, 10), line(5, 28, 8),
+        line(2, 34, 18),
+        line(3, 32, 14),
+        line(4, 30, 10),
+        line(5, 28, 8),
         ...(i >= 4 ? [line(6, 20, 12)] : []),
       ],
       B: [line(11, 36, 20), line(12, 34, 16), line(13, 32, 12), line(14, 30, 10), line(15, 28, 8)],
@@ -43,7 +93,9 @@ const injuries = {
 };
 
 const data: SeasonData = { season: "2026-27", teams, games };
-const inputs = modelInputs([{ data, box: { season: "2026-27", games: boxGames }, preseason: undefined, injuries }]).get("2026-27")!;
+const inputs = modelInputs([{ data, box: { season: "2026-27", games: boxGames }, preseason: undefined, injuries }]).get(
+  "2026-27",
+)!;
 const fitDays = fitModel(data, inputs);
 const model = compute(data, inputs);
 const shown = shownLineups(data, inputs.players?.rotation);
@@ -78,7 +130,14 @@ test("a team's rating without a player equals its team part plus his slot turned
   const fit = fitDays.at(-1)!.after;
   const lineup = shown.after.get(latestDay)!.A;
   for (const p of model.players.A) {
-    const without = START + (fit.r.A + playerPart(fit, lineup.map((s) => (Math.abs(s.athlete) === p.athlete ? { ...s, athlete: -p.athlete } : s)))) * scale;
+    const without =
+      START +
+      (fit.r.A +
+        playerPart(
+          fit,
+          lineup.map((s) => (Math.abs(s.athlete) === p.athlete ? { ...s, athlete: -p.athlete } : s)),
+        )) *
+        scale;
     assert.ok(Math.abs(model.r.A - p.worth - without) < 1e-9, `player ${p.athlete}`);
     if (p.out) assert.equal(p.worth, 0);
   }

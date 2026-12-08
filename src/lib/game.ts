@@ -53,7 +53,8 @@ function seriesScore(model: Season, game: Game, short: (a: Abbr) => string): str
   const won: Record<Abbr, number> = { [game.home]: 0, [game.away]: 0 };
   for (const g of model.data.games) {
     const pair = (g.home === game.home && g.away === game.away) || (g.home === game.away && g.away === game.home);
-    if (!pair || !g.final || g.hs === null || g.as === null || g.t > game.t || stage(g.note).phase !== "playoffs") continue;
+    if (!pair || !g.final || g.hs === null || g.as === null || g.t > game.t || stage(g.note).phase !== "playoffs")
+      continue;
     won[g.hs > g.as ? g.home : g.away]++;
   }
   const [lead, trail] = [game.away, game.home].sort((x, y) => won[y] - won[x]);
@@ -89,7 +90,10 @@ export function gameView(model: Season, game: Game): GameView {
     const snap = idx.seriesByDay.get(d);
     if (!snap) return null;
     let r = idx.ranksByDay.get(d);
-    if (!r) { r = ranksOf(snap.r); idx.ranksByDay.set(d, r); }
+    if (!r) {
+      r = ranksOf(snap.r);
+      idx.ranksByDay.set(d, r);
+    }
     return r;
   };
   const ranks = (o && ranksOn(day)) || model.rank;
@@ -100,7 +104,10 @@ export function gameView(model: Season, game: Game): GameView {
   const side = (abbr: Abbr, s: GameSide["side"]): GameSide => {
     const games = teamGames(model, abbr);
     const line = o ? (s === "home" ? o.home : o.away) : null;
-    let wAll = 0, lAll = 0, wBefore = 0, lBefore = 0;
+    let wAll = 0,
+      lAll = 0,
+      wBefore = 0,
+      lBefore = 0;
     const prev: TeamGame[] = [];
     for (let i = 0; i < games.length; i++) {
       const g = games[i];

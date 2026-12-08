@@ -22,7 +22,15 @@ import { matchupPreview } from "../../../../lib/matchup.ts";
 import { gameDescription, gameTitle } from "../../../../lib/meta.ts";
 import { playerName } from "../../../../lib/names.ts";
 import type { Route } from "../../../../lib/routes.ts";
-import { gamePaths, nbaReportFor, playerLink, playerRating, seasonInputs, team, type SeasonView } from "../../../../lib/season.ts";
+import {
+  gamePaths,
+  nbaReportFor,
+  playerLink,
+  playerRating,
+  seasonInputs,
+  team,
+  type SeasonView,
+} from "../../../../lib/season.ts";
 import { currentOdds } from "../../../../lib/season-odds.ts";
 import { cupStage } from "../../../../lib/teams.ts";
 import { gamePaint } from "../../../../lib/tint.ts";
@@ -77,12 +85,19 @@ const description = gameDescription(season, view);
     <section aria-labelledby="h-game">
       <Stack gap="4">
         <PageHeader align="center">
-          <Heading as="h1" id="h-game" scale="title">{title}</Heading>
+          <Heading as="h1" id="h-game" scale="title">
+            {title}
+          </Heading>
           <Fragment slot="kicker">
             <Text as="span" scale="body" tone="muted">
-              {longDay(view.day)} · <LocalTime at={game.t} />{meta && ` · ${meta}`}
+              {longDay(view.day)} · <LocalTime at={game.t} />
+              {meta && ` · ${meta}`}
             </Text>
-            {cup && <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>}
+            {cup && (
+              <Badge tone="neutral" variant="outline" icon="trophy">
+                {cup}
+              </Badge>
+            )}
           </Fragment>
         </PageHeader>
         <TeamBlocks season={season} view={view} paint={paint} />

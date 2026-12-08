@@ -6,9 +6,18 @@ import { CONFERENCES } from "./teams.ts";
 
 const abbrs = [...CONFERENCES.East, ...CONFERENCES.West];
 const ratings = Object.fromEntries(abbrs.map((a, i) => [a, 900 + 7 * i]));
-const fixtures = abbrs.flatMap((h, i) => abbrs.filter((_, j) => j !== i && (i + j) % 3 === 0).map((a, k) => ({ id: `${h}-${a}-${k}`, day: "2026-12-01", home: h, away: a, edge: 45 })));
+const fixtures = abbrs.flatMap((h, i) =>
+  abbrs
+    .filter((_, j) => j !== i && (i + j) % 3 === 0)
+    .map((a, k) => ({ id: `${h}-${a}-${k}`, day: "2026-12-01", home: h, away: a, edge: 45 })),
+);
 const setup: Setup = {
-  abbrs, played: [], home: 45, format: "play-in", today: "2026-11-01", drift: { tau: 60, walk: 20, playoff: 0.5 },
+  abbrs,
+  played: [],
+  home: 45,
+  format: "play-in",
+  today: "2026-11-01",
+  drift: { tau: 60, walk: 20, playoff: 0.5 },
   outlook: Object.fromEntries(abbrs.map((a) => [a, [{ day: "2026-11-01", rating: ratings[a] }]])),
   fixtures,
 };

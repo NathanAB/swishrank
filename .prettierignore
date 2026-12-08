@@ -1,0 +1,30 @@
+# Build, cache, and dependency folders
+dist/
+.astro/
+.cache/
+.wrangler/
+node_modules/
+
+# Metastack and agent files
+.githooks/pre-commit
+.metastack/
+.agents/
+.claude/
+.worktrees/
+skills-lock.json
+
+# Markdown, data, and generated files
+*.md
+*.mdx
+*.tsv
+src/data/
+scripts/stints/
+scripts/expert-lists/
+scripts/nba-reports-at-tip/
+scripts/polymarket/
+scripts/vegas/
+src/design-system/styles/tokens.css
+src/design-system/tokens.generated.ts
+src/design-system/manifest.json
+package-lock.json
+public/

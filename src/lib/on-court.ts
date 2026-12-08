@@ -59,7 +59,15 @@ function grown<T extends Float64Array | Uint8Array>(v: T, make: (length: number)
 
 type Pending = { t: number; stint: Stint };
 /** The season whose last game day may still need its refit, with the stints since its last refit. */
-type Open = { box: BoxRatings; day: string; refitted: boolean; pending: Pending[]; seen: ReadonlySet<Athlete>; rate: number | null; threes: [attempted: number, made: number] };
+type Open = {
+  box: BoxRatings;
+  day: string;
+  refitted: boolean;
+  pending: Pending[];
+  seen: ReadonlySet<Athlete>;
+  rate: number | null;
+  threes: [attempted: number, made: number];
+};
 
 /**
  * A fresh walk. Each `next()` takes the next season, oldest first, with its box ratings (src/lib/players.ts
@@ -83,9 +91,11 @@ type Open = { box: BoxRatings; day: string; refitted: boolean; pending: Pending[
  */
 export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtWalk {
   const every = rule.refitEvery;
-  if (!Number.isInteger(every) || every < 1) throw new Error(`onCourtWalk: refitEvery is ${every}, not a whole number of game days`);
+  if (!Number.isInteger(every) || every < 1)
+    throw new Error(`onCourtWalk: refitEvery is ${every}, not a whole number of game days`);
   const f = 0.5 ** (1 / rule.halfLife);
-  const floats = (n: number) => new Float64Array(n), flags = (n: number) => new Uint8Array(n);
+  const floats = (n: number) => new Float64Array(n),
+    flags = (n: number) => new Uint8Array(n);
   const index = new Map<Athlete, number>(initial?.index);
   // Column 0 is the home term. The normal equations are a packed lower triangle, so a new player appends a row.
   let size = initial?.size ?? 1;
@@ -99,7 +109,14 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
   let was = initial ? grown(initial.was, flags, cap) : flags(cap);
   let lastT: number | null = initial?.lastT ?? null;
   let latest: Float64Array | null = initial?.latest ? initial.latest.slice() : null;
-  let open: Open | null = initial?.open ? { ...initial.open, pending: [...initial.open.pending], seen: new Set(initial.open.seen), threes: [...initial.open.threes] } : null;
+  let open: Open | null = initial?.open
+    ? {
+        ...initial.open,
+        pending: [...initial.open.pending],
+        seen: new Set(initial.open.seen),
+        threes: [...initial.open.threes],
+      }
+    : null;
   const league = initial ? { ...initial.league } : { attempted: 0, made: 0 };
 
   // Reusable scratch buffers for add() and refit() so daily refits avoid per-day heap churn.
@@ -108,8 +125,14 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
   let csrOff = new Int32Array(cap + 1);
   let csrJ = new Int32Array(1024);
   let csrV = new Float64Array(1024);
-  let diagc = floats(cap), invDiagc = floats(cap), xc = floats(cap), rhsc = floats(cap);
-  let resc = floats(cap), zc = floats(cap), qc = floats(cap), Aqc = floats(cap);
+  let diagc = floats(cap),
+    invDiagc = floats(cap),
+    xc = floats(cap),
+    rhsc = floats(cap);
+  let resc = floats(cap),
+    zc = floats(cap),
+    qc = floats(cap),
+    Aqc = floats(cap);
 
   const ensureCompact = (m: number) => {
     if (m > diagc.length) {
@@ -135,7 +158,13 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
     if (tri(size) > A.length) A = grown(A, floats, Math.max(2 * A.length, tri(size)));
     if (size > cap) {
       cap *= 2;
-      [b, x, prior, on, was] = [grown(b, floats, cap), grown(x, floats, cap), grown(prior, floats, cap), grown(on, flags, cap), grown(was, flags, cap)];
+      [b, x, prior, on, was] = [
+        grown(b, floats, cap),
+        grown(x, floats, cap),
+        grown(prior, floats, cap),
+        grown(on, flags, cap),
+        grown(was, flags, cap),
+      ];
       activeCols = new Int32Array(cap);
     }
     return j;
@@ -164,7 +193,13 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
     }
   };
 
-  const refit = (day: string, pending: readonly Pending[], seen: ReadonlySet<Athlete>, rate: number | null, box: BoxRatings) => {
+  const refit = (
+    day: string,
+    pending: readonly Pending[],
+    seen: ReadonlySet<Athlete>,
+    rate: number | null,
+    box: BoxRatings,
+  ) => {
     const t = epochDay(day);
     if (lastT !== null) {
       scale *= f ** (t - lastT);
@@ -336,14 +371,15 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
       let current = start;
       days.forEach(({ day, games }, i) => {
         const t = epochDay(day);
-        for (const g of games) for (const stint of stints?.games[g.id] ?? []) {
-          if (!usable(stint)) continue;
-          pending.push({ t, stint });
-          for (const a of stint[0]) seen.add(a);
-          for (const a of stint[1]) seen.add(a);
-          threes[0] += stint[5] + stint[7];
-          threes[1] += stint[6] + stint[8];
-        }
+        for (const g of games)
+          for (const stint of stints?.games[g.id] ?? []) {
+            if (!usable(stint)) continue;
+            pending.push({ t, stint });
+            for (const a of stint[0]) seen.add(a);
+            for (const a of stint[1]) seen.add(a);
+            threes[0] += stint[5] + stint[7];
+            threes[1] += stint[6] + stint[8];
+          }
         if (i % every === every - 1) {
           refit(day, pending, seen, rate, box);
           pending = [];
@@ -359,11 +395,17 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
 }
 
 /** A fresh onCourtWalk() through `seasons`, oldest first, each season with its box ratings from `box`, by season id. */
-export function onCourtRatings(seasons: readonly OnCourtSeason[], box: ReadonlyMap<string, BoxRatings>, rule: OnCourtRule): Map<string, BoxRatings> {
+export function onCourtRatings(
+  seasons: readonly OnCourtSeason[],
+  box: ReadonlyMap<string, BoxRatings>,
+  rule: OnCourtRule,
+): Map<string, BoxRatings> {
   const walk = onCourtWalk(rule);
-  return new Map(seasons.map((s) => {
-    const ratings = box.get(s.data.season);
-    if (!ratings) throw new Error(`onCourtRatings: no box ratings for ${s.data.season}`);
-    return [s.data.season, walk.next(s, ratings)];
-  }));
+  return new Map(
+    seasons.map((s) => {
+      const ratings = box.get(s.data.season);
+      if (!ratings) throw new Error(`onCourtRatings: no box ratings for ${s.data.season}`);
+      return [s.data.season, walk.next(s, ratings)];
+    }),
+  );
 }

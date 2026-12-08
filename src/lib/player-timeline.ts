@@ -5,7 +5,16 @@
 // game day of the season under way. Everything the page shows, from the day's top ten to the runs at No. 1, is worked
 // out from this table by lib/player-chart.ts. The walk itself holds every player, which each player's own page reads
 // (lib/player-page.ts); keepEver cuts it to the table.
-import { addDays, ELO_PER_SIGMA, fitModel, PARAMS, type Abbr, type Fit, type ModelInputs, type SeasonData } from "./elo.ts";
+import {
+  addDays,
+  ELO_PER_SIGMA,
+  fitModel,
+  PARAMS,
+  type Abbr,
+  type Fit,
+  type ModelInputs,
+  type SeasonData,
+} from "./elo.ts";
 import { ranking } from "./player-chart.ts";
 import { ledger, replacement, type LedgerState } from "./player-total.ts";
 import type { Athlete } from "./players.ts";
@@ -111,10 +120,15 @@ function stepWalk(seasons: readonly SeasonIn[], initial?: TimelinePrefix): Timel
     const fitted = fitModel(s.data, s.inputs);
     if (!fitted.length) continue;
     const box = s.inputs.players?.box.games ?? {};
-    const linesOf = (gameId: string) => Object.entries(box[gameId] ?? {}).flatMap(([abbr, lines]) => (lines ?? []).map((l) => ({ abbr, athlete: l[0], minutes: l[1] })));
+    const linesOf = (gameId: string) =>
+      Object.entries(box[gameId] ?? {}).flatMap(([abbr, lines]) =>
+        (lines ?? []).map((l) => ({ abbr, athlete: l[0], minutes: l[1] })),
+      );
     // Before a season's first game a player is on the team he first plays for in it.
     const first = new Map<Athlete, Abbr>();
-    for (const { games } of fitted) for (const { game } of games) for (const l of linesOf(game.id)) if (!first.has(l.athlete)) first.set(l.athlete, l.abbr);
+    for (const { games } of fitted)
+      for (const { game } of games)
+        for (const l of linesOf(game.id)) if (!first.has(l.athlete)) first.set(l.athlete, l.abbr);
     book.season();
     for (const [a, t] of first) book.join(a, t);
     const from = days.length;

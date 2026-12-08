@@ -8,7 +8,10 @@ const y = (v: number) => 10 + (1100 - v);
 test("a height reads back as the rating drawn there, through the scale's attribute", () => {
   const s = parseScale(scaleAttr(scale));
   assert.ok(s);
-  assert.deepEqual([1100, 1023, 900].map((v) => ratingAt(y(v), s)), [1100, 1023, 900]);
+  assert.deepEqual(
+    [1100, 1023, 900].map((v) => ratingAt(y(v), s)),
+    [1100, 1023, 900],
+  );
   assert.equal(ratingAt(55, { hi: 1000, yHi: 55, lo: 1000, yLo: 55 }), 1000);
 });
 
@@ -25,6 +28,10 @@ test("the rank on a day counts the lines above, and equal ratings share it", () 
 });
 
 test("a line's league ranks read back as the chart wrote them, ties included", () => {
-  const days = [{ rank: 3, tied: false }, { rank: 3, tied: true }, { rank: 12, tied: false }];
+  const days = [
+    { rank: 3, tied: false },
+    { rank: 3, tied: true },
+    { rank: 12, tied: false },
+  ];
   assert.deepEqual(parseRanks(ranksAttr(days)), days);
 });

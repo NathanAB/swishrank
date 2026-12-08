@@ -5,8 +5,22 @@
 // holds the day, and leaving the plot returns to the held day, today until one is held. A strip block holds the
 // last day of its run. With the chart focused, the left and right arrows step a sample.
 import {
-  axisLabels, dayView, DEFAULT_RANGE, frame, greyLines, gridLines, nearest, parseChartData, RANGES, runsAtTop, strip, tickLabels,
-  type ChartData, type Frame, type Range, type Run,
+  axisLabels,
+  dayView,
+  DEFAULT_RANGE,
+  frame,
+  greyLines,
+  gridLines,
+  nearest,
+  parseChartData,
+  RANGES,
+  runsAtTop,
+  strip,
+  tickLabels,
+  type ChartData,
+  type Frame,
+  type Range,
+  type Run,
 } from "../lib/player-chart.ts";
 
 const root = document.querySelector<HTMLElement>("[data-players]");
@@ -30,11 +44,25 @@ function start(root: HTMLElement, d: ChartData) {
     if (!el) throw new Error(`players page: no ${sel}`);
     return el;
   };
-  const top = $("[data-top]"), date = $("[data-date]"), name = $("[data-name]"), team = $("[data-team-name]"), leadOut = $("[data-lead-out]"), back = $("[data-back]");
+  const top = $("[data-top]"),
+    date = $("[data-date]"),
+    name = $("[data-name]"),
+    team = $("[data-team-name]"),
+    leadOut = $("[data-lead-out]"),
+    back = $("[data-back]");
   const figures = [...root.querySelectorAll<HTMLElement>("[data-figure]")];
-  const area = $("[data-chart-area]"), plot = $("[data-plot-area]"), ticks = $("[data-ticks]"), grid = $<SVGGElement>("[data-grid]");
-  const bg = $<SVGGElement>("[data-bg]"), front = $<SVGGElement>("[data-front]"), day = $("[data-day]"), marks = $("[data-marks]");
-  const stripEl = $("[data-strip]"), axis = $("[data-axis]"), board = $("[data-board]"), boardDate = $("[data-board-card] .ds-panel-meta");
+  const area = $("[data-chart-area]"),
+    plot = $("[data-plot-area]"),
+    ticks = $("[data-ticks]"),
+    grid = $<SVGGElement>("[data-grid]");
+  const bg = $<SVGGElement>("[data-bg]"),
+    front = $<SVGGElement>("[data-front]"),
+    day = $("[data-day]"),
+    marks = $("[data-marks]");
+  const stripEl = $("[data-strip]"),
+    axis = $("[data-axis]"),
+    board = $("[data-board]"),
+    boardDate = $("[data-board-card] .ds-panel-meta");
   const switches = [...root.querySelectorAll<HTMLButtonElement>("[data-range] button")];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const last = d.days.length - 1;
@@ -65,7 +93,8 @@ function start(root: HTMLElement, d: ChartData) {
     if (v.lines !== lines) front.innerHTML = lines = v.lines;
     marks.innerHTML = v.marks;
     day.style.left = v.at;
-    for (const b of stripEl.querySelectorAll<HTMLElement>("[data-run]")) b.classList.toggle("on", Number(b.dataset.run) === v.run);
+    for (const b of stripEl.querySelectorAll<HTMLElement>("[data-run]"))
+      b.classList.toggle("on", Number(b.dataset.run) === v.run);
     boardDate.textContent = v.date;
 
     // The Top 10: each row moves from where it was to its new place, and a row new to the list fades in.
@@ -87,7 +116,11 @@ function start(root: HTMLElement, d: ChartData) {
       if (before === undefined) li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
       else {
         const dy = before - li.getBoundingClientRect().top;
-        if (dy) li.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.7,.2,1)" });
+        if (dy)
+          li.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], {
+            duration: 240,
+            easing: "cubic-bezier(.2,.7,.2,1)",
+          });
       }
     }
   }
@@ -147,8 +180,15 @@ if (dirRoot) {
 
   if (tools && query && teamSelect && hideOutBtn && tbody) {
     tools.hidden = false;
-    const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-    const haystacks = new Map(rows.map((r) => [r, norm(`${r.dataset.name ?? ""} ${r.dataset.teamShort ?? ""} ${r.dataset.team ?? ""}`)]));
+    const norm = (s: string) =>
+      s
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+    const haystacks = new Map(
+      rows.map((r) => [r, norm(`${r.dataset.name ?? ""} ${r.dataset.teamShort ?? ""} ${r.dataset.team ?? ""}`)]),
+    );
     let sortKey = "total";
     let sortDir: "descending" | "ascending" = "descending";
     let hideOut = false;
@@ -163,7 +203,8 @@ if (dirRoot) {
       const team = teamSelect!.value;
       const mult = sortDir === "descending" ? -1 : 1;
       const sorted = [...rows].sort((a, b) => {
-        const av = metric(a, sortKey), bv = metric(b, sortKey);
+        const av = metric(a, sortKey),
+          bv = metric(b, sortKey);
         if (av === null && bv === null) return (metric(b, "total") ?? 0) - (metric(a, "total") ?? 0);
         if (av === null) return 1;
         if (bv === null) return -1;
@@ -203,7 +244,10 @@ if (dirRoot) {
       btn.addEventListener("click", () => {
         const nextKey = btn.dataset.dsort ?? "total";
         if (nextKey === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
-        else { sortKey = nextKey; sortDir = "descending"; }
+        else {
+          sortKey = nextKey;
+          sortDir = "descending";
+        }
         for (const o of sortBtns) {
           if (o === btn) o.setAttribute("aria-sort", sortDir);
           else o.removeAttribute("aria-sort");

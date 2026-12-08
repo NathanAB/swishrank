@@ -100,9 +100,11 @@ if (show("social")) {
     );
     for (const g of slate.games) {
       const [away, home] = g.fixture.lines;
-      const fav = home.chance >= away.chance ? `${g.homeShort} ${pct(home.chance)}` : `${g.awayShort} ${pct(away.chance)}`;
+      const fav =
+        home.chance >= away.chance ? `${g.homeShort} ${pct(home.chance)}` : `${g.awayShort} ${pct(away.chance)}`;
       const shift = Math.round(g.lineupsEdge);
-      const shiftTxt = Math.abs(shift) >= 8 ? ` [lineups +${Math.abs(shift)} ${shift > 0 ? g.homeShort : g.awayShort}]` : "";
+      const shiftTxt =
+        Math.abs(shift) >= 8 ? ` [lineups +${Math.abs(shift)} ${shift > 0 ? g.homeShort : g.awayShort}]` : "";
       console.log(`• ${g.awayShort} at ${g.homeShort}: ${fav}${shiftTxt}`);
     }
     console.log(`\nFull slate (updated every half hour): https://swishrank.com/today/\n`);
@@ -112,7 +114,9 @@ if (show("social")) {
       console.log(`2/ Biggest injury swings for ${shortDay(slate.day)} (win chance if he plays vs sits):\n`);
       for (const inj of topInj) {
         const hist = inj.histQuestionable ? ` · plays ${pctTenth(share(inj.histQuestionable))} when Q` : "";
-        console.log(`• ${inj.name} (${inj.teamShort}, ${inj.status}): ${inj.winSwingPct.toFixed(1)}% (${pct(inj.winIfIn)} in / ${pct(inj.winIfOut)} out)${hist}`);
+        console.log(
+          `• ${inj.name} (${inj.teamShort}, ${inj.status}): ${inj.winSwingPct.toFixed(1)}% (${pct(inj.winIfIn)} in / ${pct(inj.winIfOut)} out)${hist}`,
+        );
       }
       console.log(`\nTonight's report and career Questionable rates: https://swishrank.com/injury-report/\n`);
     }
@@ -124,9 +128,13 @@ if (show("social")) {
 if (show("reddit-nba")) {
   console.log("=== REDDIT r/nba WEEKLY POWER RANKINGS & SOS POST ===\n");
   const label = seasonLabel(curFile.id);
-  console.log(`Title: [OC] ${label} NBA Elo ratings, title odds and remaining strength of schedule (${shortDay(lastDay)})\n`);
+  console.log(
+    `Title: [OC] ${label} NBA Elo ratings, title odds and remaining strength of schedule (${shortDay(lastDay)})\n`,
+  );
   if (finding) console.log(`${finding}\n`);
-  console.log(`Here are the top 15 teams in SwishRank's NBA Elo ratings (adjusted for who plays, updated every half hour on game days, track record vs Vegas at https://swishrank.com/record/):\n`);
+  console.log(
+    `Here are the top 15 teams in SwishRank's NBA Elo ratings (adjusted for who plays, updated every half hour on game days, track record vs Vegas at https://swishrank.com/record/):\n`,
+  );
   console.log(`| Rank | Team | Record | Elo | 7d Move | Title Odds | Rem. SOS |`);
   console.log(`|---:|---|---:|---:|---:|---:|---:|`);
   for (const abbr of model.order.slice(0, 15)) {
@@ -142,11 +150,26 @@ if (show("reddit-nba")) {
   const fallers = week ? [...model.abbrs].sort((a, b) => week.change[a] - week.change[b]).slice(0, 3) : [];
   console.log("");
   if (risers.length) {
-    console.log(`**Biggest 7-day risers:** ${risers.map((a) => `${model.data.teams[a].short} (${signed(week!.change[a])})`).join(", ")}`);
-    console.log(`**Biggest 7-day fallers:** ${fallers.map((a) => `${model.data.teams[a].short} (${signed(week!.change[a])})`).join(", ")}`);
+    console.log(
+      `**Biggest 7-day risers:** ${risers.map((a) => `${model.data.teams[a].short} (${signed(week!.change[a])})`).join(", ")}`,
+    );
+    console.log(
+      `**Biggest 7-day fallers:** ${fallers.map((a) => `${model.data.teams[a].short} (${signed(week!.change[a])})`).join(", ")}`,
+    );
   }
-  console.log(`**Hardest schedules left:** ${sos.rows.slice(0, 3).map((r) => `${model.data.teams[r.abbr].short} (#${r.rank})`).join(", ")}`);
-  console.log(`**Easiest schedules left:** ${sos.rows.slice(-3).reverse().map((r) => `${model.data.teams[r.abbr].short} (#${r.rank})`).join(", ")}`);
+  console.log(
+    `**Hardest schedules left:** ${sos.rows
+      .slice(0, 3)
+      .map((r) => `${model.data.teams[r.abbr].short} (#${r.rank})`)
+      .join(", ")}`,
+  );
+  console.log(
+    `**Easiest schedules left:** ${sos.rows
+      .slice(-3)
+      .reverse()
+      .map((r) => `${model.data.teams[r.abbr].short} (#${r.rank})`)
+      .join(", ")}`,
+  );
   console.log(`\nFull ratings, tonight's games, lottery simulator and player comparison: https://swishrank.com/\n`);
 }
 
@@ -156,11 +179,19 @@ if (show("reddit-injuries")) {
   const pRate = pctTenth(share(injRec.statuses.Probable));
   const dRate = pctTenth(share(injRec.statuses.Doubtful));
   const oRate = pctTenth(share(injRec.statuses.Out));
-  console.log(`Title: [OC] Across ${int(injRec.games)} NBA games since ${seasonLabel(injRec.since)}, "Questionable" players played ${qRate} of the time\n`);
+  console.log(
+    `Title: [OC] Across ${int(injRec.games)} NBA games since ${seasonLabel(injRec.since)}, "Questionable" players played ${qRate} of the time\n`,
+  );
   console.log(`Play rates across ${int(injRec.games)} official NBA games:\n`);
-  console.log(`- **Probable:** ${pRate} (${int(injRec.statuses.Probable.played)} of ${int(injRec.statuses.Probable.listed)})`);
-  console.log(`- **Questionable:** ${qRate} (${int(injRec.statuses.Questionable.played)} of ${int(injRec.statuses.Questionable.listed)})`);
-  console.log(`- **Doubtful:** ${dRate} (${int(injRec.statuses.Doubtful.played)} of ${int(injRec.statuses.Doubtful.listed)})`);
+  console.log(
+    `- **Probable:** ${pRate} (${int(injRec.statuses.Probable.played)} of ${int(injRec.statuses.Probable.listed)})`,
+  );
+  console.log(
+    `- **Questionable:** ${qRate} (${int(injRec.statuses.Questionable.played)} of ${int(injRec.statuses.Questionable.listed)})`,
+  );
+  console.log(
+    `- **Doubtful:** ${dRate} (${int(injRec.statuses.Doubtful.played)} of ${int(injRec.statuses.Doubtful.listed)})`,
+  );
   console.log(`- **Out:** ${oRate} (${int(injRec.statuses.Out.played)} of ${int(injRec.statuses.Out.listed)})\n`);
 
   const topQ = injRec.players.slice(0, 10);
@@ -168,12 +199,16 @@ if (show("reddit-injuries")) {
   console.log(`| Player | Listed Q | Played | Play Rate |`);
   console.log(`|---|---:|---:|---:|`);
   for (const p of topQ) {
-    console.log(`| ${names[p.athlete] ?? `Player ${p.athlete}`} | ${p.questionable.listed} | ${p.questionable.played} | ${pctTenth(share(p.questionable))} |`);
+    console.log(
+      `| ${names[p.athlete] ?? `Player ${p.athlete}`} | ${p.questionable.listed} | ${p.questionable.played} | ${pctTenth(share(p.questionable))} |`,
+    );
   }
   if (slate.day && slate.injuries.length) {
     console.log(`\nBiggest swings on the ${shortDay(slate.day)} injury report:`);
     for (const inj of slate.injuries.slice(0, 6)) {
-      console.log(`- **${inj.name}** (${inj.teamShort}, ${inj.status}) moves ${inj.gameLabel} by **${inj.winSwingPct.toFixed(1)}%** (${gameUrl(slate.games.find((g) => g.game.id === inj.gameId)!.game)})`);
+      console.log(
+        `- **${inj.name}** (${inj.teamShort}, ${inj.status}) moves ${inj.gameLabel} by **${inj.winSwingPct.toFixed(1)}%** (${gameUrl(slate.games.find((g) => g.game.id === inj.gameId)!.game)})`,
+      );
     }
   }
   console.log(`\nSearchable player and team table plus tonight's report: https://swishrank.com/injury-report/\n`);

@@ -8,13 +8,63 @@ const team = (short: string) => ({ name: short, short, color: "112233", alternat
 test("buildTodaySlate selects today's games when present, or the next upcoming day otherwise, and picks highlights", () => {
   const teams = { OKC: team("Thunder"), BOS: team("Celtics"), WSH: team("Wizards"), NY: team("Knicks") };
   const games: Game[] = [
-    { id: "f1", t: "2026-10-25T23:00Z", home: "OKC", away: "WSH", hs: 125, as: 95, final: true, neutral: false, note: null },
-    { id: "f2", t: "2026-10-26T23:00Z", home: "BOS", away: "NY", hs: 108, as: 105, final: true, neutral: false, note: null },
+    {
+      id: "f1",
+      t: "2026-10-25T23:00Z",
+      home: "OKC",
+      away: "WSH",
+      hs: 125,
+      as: 95,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "f2",
+      t: "2026-10-26T23:00Z",
+      home: "BOS",
+      away: "NY",
+      hs: 108,
+      as: 105,
+      final: true,
+      neutral: false,
+      note: null,
+    },
     // Upcoming on 2026-12-02 Eastern (2026-12-03T00:00Z)
-    { id: "u1", t: "2026-12-03T00:00Z", home: "OKC", away: "WSH", hs: null, as: null, final: false, neutral: false, note: null },
-    { id: "u2", t: "2026-12-03T01:00Z", home: "BOS", away: "NY", hs: null, as: null, final: false, neutral: false, note: null },
+    {
+      id: "u1",
+      t: "2026-12-03T00:00Z",
+      home: "OKC",
+      away: "WSH",
+      hs: null,
+      as: null,
+      final: false,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "u2",
+      t: "2026-12-03T01:00Z",
+      home: "BOS",
+      away: "NY",
+      hs: null,
+      as: null,
+      final: false,
+      neutral: false,
+      note: null,
+    },
     // Next day (2026-12-03 Eastern)
-    { id: "u3", t: "2026-12-04T00:00Z", home: "NY", away: "WSH", hs: null, as: null, final: false, neutral: false, note: null },
+    {
+      id: "u3",
+      t: "2026-12-04T00:00Z",
+      home: "NY",
+      away: "WSH",
+      hs: null,
+      as: null,
+      final: false,
+      neutral: false,
+      note: null,
+    },
   ];
   const data: SeasonData = { season: "2026-27", teams, games };
   const model = compute(data);
@@ -48,8 +98,28 @@ test("buildTodaySlate selects today's games when present, or the next upcoming d
 test("buildTodaySlate reports SlateInjury.usualMinutes in player minutes rather than scaled by 240", () => {
   const teams = { OKC: team("Thunder"), WSH: team("Wizards") };
   const games: Game[] = [
-    { id: "f1", t: "2026-10-25T23:00Z", home: "OKC", away: "WSH", hs: 120, as: 100, final: true, neutral: false, note: null },
-    { id: "u1", t: "2026-12-03T00:00Z", home: "OKC", away: "WSH", hs: null, as: null, final: false, neutral: false, note: null },
+    {
+      id: "f1",
+      t: "2026-10-25T23:00Z",
+      home: "OKC",
+      away: "WSH",
+      hs: 120,
+      as: 100,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "u1",
+      t: "2026-12-03T00:00Z",
+      home: "OKC",
+      away: "WSH",
+      hs: null,
+      as: null,
+      final: false,
+      neutral: false,
+      note: null,
+    },
   ];
   const model = compute({ season: "2026-27", teams, games });
   const prospects = new Map([
@@ -57,10 +127,21 @@ test("buildTodaySlate reports SlateInjury.usualMinutes in player minutes rather 
       "u1",
       {
         home: [
-          { athlete: 1, status: "Questionable" as const, missed: 0, usual: 34.4, plays: 0.6, minMult: 1, expected: 20.6, regular: true },
+          {
+            athlete: 1,
+            status: "Questionable" as const,
+            missed: 0,
+            usual: 34.4,
+            plays: 0.6,
+            minMult: 1,
+            expected: 20.6,
+            regular: true,
+          },
           { athlete: 2, status: null, missed: 0, usual: 32.0, plays: 1, minMult: 1, expected: 32.0, regular: true },
         ],
-        away: [{ athlete: 3, status: null, missed: 0, usual: 35.0, plays: 1, minMult: 1, expected: 35.0, regular: true }],
+        away: [
+          { athlete: 3, status: null, missed: 0, usual: 35.0, plays: 1, minMult: 1, expected: 35.0, regular: true },
+        ],
       },
     ],
   ]);

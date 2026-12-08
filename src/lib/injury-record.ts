@@ -6,10 +6,23 @@ import { NBA_STATUSES, type NbaArchive, type NbaStatus } from "./nba-report.ts";
 import type { Athlete, SeasonBox } from "./players.ts";
 
 /** One player on one game's report: his status, and whether he played for that team that night. */
-export type Listing = { season: string; game: string; t: string; team: Abbr; athlete: Athlete; status: NbaStatus; played: boolean };
+export type Listing = {
+  season: string;
+  game: string;
+  t: string;
+  team: Abbr;
+  athlete: Athlete;
+  status: NbaStatus;
+  played: boolean;
+};
 
 /** One season's files: its games, its archive of reports and its box scores. */
-export type SeasonListings = { id: string; games: readonly Pick<Game, "id" | "t" | "home" | "away" | "final">[]; archive: NbaArchive; box: SeasonBox };
+export type SeasonListings = {
+  id: string;
+  games: readonly Pick<Game, "id" | "t" | "home" | "away" | "final">[];
+  archive: NbaArchive;
+  box: SeasonBox;
+};
 
 /** Minimum season minutes per game to count as an NBA rotation player (filters out G-League two-ways and deep-bench DNP-CDs). */
 export const MIN_ROTATION_MPG = 15;
@@ -32,8 +45,10 @@ export function listingsOf({ id, games, archive, box }: SeasonListings): Listing
       for (const [athlete, min] of side ?? []) {
         if (min <= 0) continue;
         const cur = stats.get(athlete);
-        if (cur) { cur.min += min; cur.gp += 1; }
-        else stats.set(athlete, { min, gp: 1 });
+        if (cur) {
+          cur.min += min;
+          cur.gp += 1;
+        } else stats.set(athlete, { min, gp: 1 });
       }
     }
   }
@@ -45,9 +60,13 @@ export function listingsOf({ id, games, archive, box }: SeasonListings): Listing
 
   const out: Listing[] = [];
   for (const g of [...games].sort((x, y) => x.t.localeCompare(y.t))) {
-    const report = archive.games[g.id], lines = box.games[g.id];
+    const report = archive.games[g.id],
+      lines = box.games[g.id];
     if (!g.final || !report || !lines) continue;
-    for (const [team, side] of [[g.home, report.home], [g.away, report.away]] as const) {
+    for (const [team, side] of [
+      [g.home, report.home],
+      [g.away, report.away],
+    ] as const) {
       const played = new Set((lines[team] ?? []).map((l) => l[0]));
       for (const [athlete, status] of Object.entries(side ?? {})) {
         const aid = Number(athlete);
@@ -117,10 +136,20 @@ export function injuryRecordOf(listings: readonly Listing[]): InjuryRecord {
       const last = new Map<Abbr, number>();
       ls.forEach((l, i) => last.set(l.team, i));
       const s = byStatus(ls);
-      return { athlete, teams: [...last].sort(([, x], [, y]) => x - y).map(([t]) => t), questionable: s.Questionable, probable: s.Probable };
+      return {
+        athlete,
+        teams: [...last].sort(([, x], [, y]) => x - y).map(([t]) => t),
+        questionable: s.Questionable,
+        probable: s.Probable,
+      };
     })
     .filter((p) => p.questionable.listed >= MIN_QUESTIONABLE)
-    .sort((x, y) => y.questionable.listed - x.questionable.listed || share(y.questionable) - share(x.questionable) || x.athlete - y.athlete);
+    .sort(
+      (x, y) =>
+        y.questionable.listed - x.questionable.listed ||
+        share(y.questionable) - share(x.questionable) ||
+        x.athlete - y.athlete,
+    );
   return {
     since: seasons.at(-1)?.[0] ?? "",
     games: new Set(listings.map((l) => l.game)).size,

@@ -40,7 +40,9 @@ const {
     inert={concealed || undefined}
     href={href}
     {...(rest as Record<string, unknown>)}
-  ><slot /></a>
+  >
+    <slot />
+  </a>
 ) : (
   <button
     class={variant === "search-trigger" ? "ds-search-trigger" : "ds-btn"}
@@ -52,5 +54,7 @@ const {
     disabled={disabled}
     aria-pressed={pressed !== undefined ? String(pressed) : undefined}
     {...rest}
-  ><slot /></button>
+  >
+    <slot />
+  </button>
 )}

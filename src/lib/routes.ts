@@ -47,7 +47,10 @@ export type GameRef = Pick<Game, "t" | "home" | "away" | "neutral">;
 export const teamSlug = (abbr: string) => abbr.toLowerCase();
 
 /** A game's place under its season's games: its US Eastern day, then the two teams, 2026-01-23/ind-at-okc. */
-export const gameSlug = (g: GameRef) => ({ day: dayKey(g.t), matchup: `${teamSlug(g.away)}-${between(g.neutral)}-${teamSlug(g.home)}` });
+export const gameSlug = (g: GameRef) => ({
+  day: dayKey(g.t),
+  matchup: `${teamSlug(g.away)}-${between(g.neutral)}-${teamSlug(g.home)}`,
+});
 
 /** A game's compact share-image key: 2026-01-23-ind-at-okc. */
 export const gameShareKey = (g: GameRef) => {
@@ -56,7 +59,8 @@ export const gameShareKey = (g: GameRef) => {
 };
 
 /** A player's URL segment: his name without accents, then his ESPN id, which tells apart two players of one name. */
-export const playerSlug = (id: number, name: string) => `${slugify(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))}-${id}`;
+export const playerSlug = (id: number, name: string) =>
+  `${slugify(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))}-${id}`;
 
 /** A conference's URL segment: east or west. */
 export const conferenceSlug = (conference: Conference) => conference.toLowerCase();
@@ -164,7 +168,9 @@ export function shareImage(route: Route | undefined, current: SeasonRef, scope?:
     case "compare":
       return { kind: "compare" };
     case "player":
-      return scope?.topPlayers?.has(route.id) ? { kind: "player", id: route.id, name: route.name } : { kind: "players" };
+      return scope?.topPlayers?.has(route.id)
+        ? { kind: "player", id: route.id, name: route.name }
+        : { kind: "players" };
     case "record":
       return route.season ? { kind: "season", season: route.season } : { kind: "record" };
     case "injury-report":
@@ -257,7 +263,11 @@ export function switchTarget(route: Route, to: SeasonRef, hasTeam: (abbr: string
 }
 
 /** A name as a URL segment would spell it: "Trail Blazers" and "trail%20blazers" both become trail-blazers. */
-export const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const slugify = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 /** What guessPath knows of the site: the current season's id, each team name's slug, and each month's season. */
 export type Guesses = {
@@ -294,7 +304,10 @@ const SHORTCUTS: Record<string, string> = {
 export function guessPath(path: string, { current, aliases, months }: Guesses): string | null {
   let parts: string[];
   try {
-    parts = path.split("/").filter(Boolean).map((p) => decodeURIComponent(p).toLowerCase().replace(/[–—]/g, "-"));
+    parts = path
+      .split("/")
+      .filter(Boolean)
+      .map((p) => decodeURIComponent(p).toLowerCase().replace(/[–—]/g, "-"));
   } catch {
     return null;
   }

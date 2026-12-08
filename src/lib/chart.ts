@@ -19,7 +19,9 @@ export function dateTicks(days: readonly string[], tick: number): { i: number; t
   if (n > 60) {
     const firsts = days.flatMap((d, i) => (d.endsWith("-01") ? [i] : []));
     const k = Math.ceil(firsts.length / 4);
-    firsts.forEach((i, j) => { if (j % k === 0) out.push({ i, text: monthShort(days[i].slice(0, 7)) }); });
+    firsts.forEach((i, j) => {
+      if (j % k === 0) out.push({ i, text: monthShort(days[i].slice(0, 7)) });
+    });
   } else {
     const k = Math.max(1, Math.ceil((n - 1) / 4), Math.ceil(2 * tick * (n - 1)));
     for (let i = n - 1; i >= 1; i -= k) out.unshift({ i, text: shortDay(days[i]) });
@@ -82,7 +84,12 @@ export function seasonEndMark(model: Season): { i: number; label: string } | nul
  * ends just left of its marker. Places and widths are fractions of the plot's width; give the widths at the
  * narrowest plot that shows the labels, so they stay apart at every wider one.
  */
-export function clearOfMark<T extends { i: number }>(ticks: readonly T[], n: number, mark: { i: number } | null, widths: { mark: number; tick: number }): T[] {
+export function clearOfMark<T extends { i: number }>(
+  ticks: readonly T[],
+  n: number,
+  mark: { i: number } | null,
+  widths: { mark: number; tick: number },
+): T[] {
   if (!mark || n < 2) return [...ticks];
   const end = mark.i / (n - 1);
   const start = end - widths.mark;
@@ -118,7 +125,10 @@ export function runAndTrail(model: Season): (a: Abbr, pts: string[]) => { run: s
     const cached = byAbbr?.get(a);
     if (cached) return cached;
     const end = byTeam!.get(a) ?? -1;
-    const res = end > 0 && end < last ? { run: pts.slice(0, end + 1).join(" "), trail: pts.slice(end).join(" ") } : { run: pts.join(" "), trail: null };
+    const res =
+      end > 0 && end < last
+        ? { run: pts.slice(0, end + 1).join(" "), trail: pts.slice(end).join(" ") }
+        : { run: pts.join(" "), trail: null };
     if (!byAbbr) {
       byAbbr = new Map();
       byPts!.set(pts, byAbbr);
@@ -134,7 +144,11 @@ export function runAndTrail(model: Season): (a: Abbr, pts: string[]) => { run: s
  * the round ticks (ratingTicks) that fall inside it. Every drawing of a season's ratings uses it (seasonPlot);
  * the league table's leaves no margin, so its top and bottom ratings sit level with its first and last rows.
  */
-export function ratingScale(min: number, max: number, margin = Math.max(1, max - min) / 20): { lo: number; hi: number; ticks: number[] } {
+export function ratingScale(
+  min: number,
+  max: number,
+  margin = Math.max(1, max - min) / 20,
+): { lo: number; hi: number; ticks: number[] } {
   const lo = min - margin;
   const hi = max + margin;
   return { lo, hi, ticks: ratingTicks(min, max).ticks.filter((t) => t >= lo && t <= hi) };
@@ -191,7 +205,10 @@ type Size = { w?: number; h?: number; pad?: number; flush?: boolean };
 
 const plots = new WeakMap<Season, Map<string, SeasonPlot>>();
 
-export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.pad, flush = false }: Size = {}): SeasonPlot {
+export function seasonPlot(
+  model: Season,
+  { w = PLOT.w, h = PLOT.h, pad = PLOT.pad, flush = false }: Size = {},
+): SeasonPlot {
   const bySize = plots.get(model) ?? new Map<string, SeasonPlot>();
   plots.set(model, bySize);
   const key = `${w} ${h} ${pad} ${flush}`;
@@ -223,7 +240,9 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
       const rank = ranksOf(d.r);
       const count = new Map<number, number>();
       for (const r of Object.values(rank)) count.set(r, (count.get(r) ?? 0) + 1);
-      return Object.fromEntries(Object.entries(rank).map(([a, r]): [Abbr, Place] => [a, { rank: r, tied: (count.get(r) ?? 0) > 1 }]));
+      return Object.fromEntries(
+        Object.entries(rank).map(([a, r]): [Abbr, Place] => [a, { rank: r, tied: (count.get(r) ?? 0) > 1 }]),
+      );
     }),
   );
   const ranksCache = new Map<Abbr, string>();
@@ -237,7 +256,9 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
   };
   // Each line keeps its width however far the page stretches the plot, as the page's own lines do.
   const leagueLines = once(() => {
-    const lines = model.abbrs.map((a) => `<polyline vector-effect="non-scaling-stroke" points="${pts(a).join(" ")}"/>`).join("");
+    const lines = model.abbrs
+      .map((a) => `<polyline vector-effect="non-scaling-stroke" points="${pts(a).join(" ")}"/>`)
+      .join("");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><g id="lines" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">${lines}</g></svg>`;
   });
   const version = once(() => contentVersion(leagueLines()));

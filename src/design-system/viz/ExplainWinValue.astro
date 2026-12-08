@@ -21,18 +21,27 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
 
 <div class="ds-explain-win" data-win-value>
   <div style={`--n: ${MOST}`}>
-    <Text as="p" scale="caption" tone="muted" aria-hidden="true">How much a win counts by margin</Text>
+    <Text as="p" scale="caption" tone="muted" aria-hidden="true">
+      How much a win counts by margin
+    </Text>
     <div
       class="field"
       data-field
       role="img"
       aria-label={`One column for each winning margin from 1 to ${MOST} points, as tall as what that win counts. A ${MOST}-point win counts ${times(MOST)} times a 1-point win.`}
     >
-      {columns.map((v, i) => <span class:list={["col", { on: i < start }]} style={`--v: ${v}`}></span>)}
+      {columns.map((v, i) => (
+        <span class:list={["col", { on: i < start }]} style={`--v: ${v}`}></span>
+      ))}
     </div>
     <Slider label="Winning margin" min={1} max={MOST} step={1} value={start} />
-    <p class="ends" aria-hidden="true"><span>{points(1)}</span><span>{points(MOST)}</span></p>
-    <p class="readout" aria-live="polite" data-readout>{worth(start).map((part, i) => (i === 1 ? <b class="x">{part}</b> : <span>{part}</span>))}</p>
+    <p class="ends" aria-hidden="true">
+      <span>{points(1)}</span>
+      <span>{points(MOST)}</span>
+    </p>
+    <p class="readout" aria-live="polite" data-readout>
+      {worth(start).map((part, i) => (i === 1 ? <b class="x">{part}</b> : <span>{part}</span>))}
+    </p>
   </div>
 </div>
 
@@ -62,7 +71,10 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
       root.removeAttribute("aria-busy");
     };
 
-    input.addEventListener("input", () => { stop(); show(Number(input.value)); });
+    input.addEventListener("input", () => {
+      stop();
+      show(Number(input.value));
+    });
 
     const pick = (e: PointerEvent) => {
       const box = field.getBoundingClientRect();
@@ -85,7 +97,11 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
       sweep = run;
       const frame = () => {
         if (!sweep) return;
-        if (run.playState === "finished") { stop(); show(end); return; }
+        if (run.playState === "finished") {
+          stop();
+          show(end);
+          return;
+        }
         show(Math.round(1 + (run.effect?.getComputedTiming().progress ?? 0) * (end - 1)));
         requestAnimationFrame(frame);
       };
@@ -94,11 +110,14 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
 
     if (!still) {
       show(1);
-      new IntersectionObserver((entries, seen) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        seen.disconnect();
-        play();
-      }, { threshold: 0.4 }).observe(root);
+      new IntersectionObserver(
+        (entries, seen) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          seen.disconnect();
+          play();
+        },
+        { threshold: 0.4 },
+      ).observe(root);
     }
   }
 </script>

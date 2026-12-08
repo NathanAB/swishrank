@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  buildTeamRotationCard,
-  divergingBounds,
-  formatWinPctAdded,
-  parseTeamRosterJson,
-} from "./team-rotation.ts";
+import { buildTeamRotationCard, divergingBounds, formatWinPctAdded, parseTeamRosterJson } from "./team-rotation.ts";
 
 test("parseTeamRosterJson extracts minutes and signed win % added", () => {
   const parsed = parseTeamRosterJson([

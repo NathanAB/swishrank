@@ -3,7 +3,12 @@
 // stat breakdown table, and wires Copy Link + Save PNG exports.
 import { createColorDot, createEl, createTipRow, DS_CLASS, DS_TOKENS } from "../design-system/client.ts";
 import { monthShort } from "../lib/format.ts";
-import { resolveCompared, searchComparePlayers, type CompareDataset, type ComparePlayer } from "../lib/player-compare.ts";
+import {
+  resolveCompared,
+  searchComparePlayers,
+  type CompareDataset,
+  type ComparePlayer,
+} from "../lib/player-compare.ts";
 import { indexPositions, nearestIndex, plotLineRuns } from "../lib/player-plot.ts";
 import { track } from "./analytics.ts";
 import { sharePage } from "./share-card.ts";
@@ -75,7 +80,11 @@ if (root) {
       const dot = createColorDot(colorFor(idx));
       const link = createEl("a", undefined, p.name);
       link.href = p.link;
-      const meta = createEl("span", `${DS_CLASS.chipMeta} ${DS_CLASS.num}`, p.rank ? `#${p.rank}` : p.teamShort || "Former");
+      const meta = createEl(
+        "span",
+        `${DS_CLASS.chipMeta} ${DS_CLASS.num}`,
+        p.rank ? `#${p.rank}` : p.teamShort || "Former",
+      );
       const rm = createEl("button", DS_CLASS.chipRemove, "×");
       rm.type = "button";
       rm.setAttribute("aria-label", `Remove ${p.name}`);
@@ -91,7 +100,8 @@ if (root) {
     });
     chipsEl.replaceChildren(frag);
     input.disabled = selected.length >= MAX_PLAYERS;
-    input.placeholder = selected.length >= MAX_PLAYERS ? `Maximum ${MAX_PLAYERS} players selected` : "Add a player to compare…";
+    input.placeholder =
+      selected.length >= MAX_PLAYERS ? `Maximum ${MAX_PLAYERS} players selected` : "Add a player to compare…";
   }
 
   function renderChart() {
@@ -118,7 +128,9 @@ if (root) {
 
     const allVals = seriesList.flatMap((s) => s.pts.map((pt) => pt.val));
     if (!allVals.length) {
-      chartBox.replaceChildren(createEl("p", DS_CLASS.empty, "No rating data in this date range. Try switching to Career."));
+      chartBox.replaceChildren(
+        createEl("p", DS_CLASS.empty, "No rating data in this date range. Try switching to Career."),
+      );
       return;
     }
 
@@ -342,7 +354,10 @@ if (root) {
       tipEl.replaceChildren(...lines);
       tipEl.hidden = lines.length <= 1;
       const boxRect = chartBox.getBoundingClientRect();
-      const leftPx = Math.min(Math.max(8, e.clientX - boxRect.left + 14), Math.max(8, boxRect.width - tipEl.offsetWidth - 8));
+      const leftPx = Math.min(
+        Math.max(8, e.clientX - boxRect.left + 14),
+        Math.max(8, boxRect.width - tipEl.offsetWidth - 8),
+      );
       const topPx = Math.max(8, Math.min(boxRect.height - tipEl.offsetHeight - 8, e.clientY - boxRect.top - 12));
       tipEl.style.transform = `translate(${Math.round(leftPx)}px, ${Math.round(topPx)}px)`;
     };
@@ -366,15 +381,33 @@ if (root) {
       lowerBetter?: boolean;
     };
     const rows: RowDef[] = [
-      { label: "Rank", values: selected.map((p) => p.rank), format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
+      {
+        label: "Rank",
+        values: selected.map((p) => p.rank),
+        format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"),
+        lowerBetter: true,
+      },
       { label: "Rating", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
       { label: "Minutes baseline", values: selected.map((p) => p.base), format: (p) => fmtVal(p.base) },
       { label: "Box-score rating", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
       { label: "Plus-minus rating", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
       { label: "Team results", values: selected.map((p) => p.games), format: (p) => fmtSigned(p.games) },
-      { label: "Career high", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
-      { label: "Min / game", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },
-      { label: "Team impact", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—") },
+      {
+        label: "Career high",
+        values: selected.map((p) => p.peakTotal),
+        format: (p) =>
+          p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—",
+      },
+      {
+        label: "Min / game",
+        values: selected.map((p) => p.minutes),
+        format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—"),
+      },
+      {
+        label: "Team impact",
+        values: selected.map((p) => p.teamDrop),
+        format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—"),
+      },
     ];
 
     const wrap = createEl("div", "ds-table-wrap");

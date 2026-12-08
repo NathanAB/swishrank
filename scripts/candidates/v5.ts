@@ -28,7 +28,11 @@ export type Search = { rules: readonly OnCourtRule[]; weights: readonly number[]
  * every season; which point of it a season is scored with comes from the seasons before that one alone.
  */
 export const SEARCH: Search = {
-  rules: [1500, 3000, 6000].flatMap((ridge) => [365, 730, 1460].flatMap((halfLife) => [0, 0.5, 1].map((boxPrior) => ({ ridge, halfLife, boxPrior, refitEvery: 7 })))),
+  rules: [1500, 3000, 6000].flatMap((ridge) =>
+    [365, 730, 1460].flatMap((halfLife) =>
+      [0, 0.5, 1].map((boxPrior) => ({ ridge, halfLife, boxPrior, refitEvery: 7 })),
+    ),
+  ),
   weights: Array.from({ length: 16 }, (_, i) => i / 50),
 };
 
@@ -51,7 +55,11 @@ type Searched = { seasons: Season[]; base: Row[][]; rules: { walk: OnCourtWalk; 
  * longer list of the same seasons only adds the new ones. A list that departs from the kept one starts again.
  */
 function searcher(search: Search): (earlier: readonly Season[]) => Searched {
-  const fresh = (): Searched => ({ seasons: [], base: [], rules: search.rules.map((rule) => ({ walk: onCourtWalk(rule), probe: [] })) });
+  const fresh = (): Searched => ({
+    seasons: [],
+    base: [],
+    rules: search.rules.map((rule) => ({ walk: onCourtWalk(rule), probe: [] })),
+  });
   let kept = fresh();
   return (earlier) => {
     if (!earlier.every((s, i) => i >= kept.seasons.length || s === kept.seasons[i])) kept = fresh();
@@ -89,14 +97,23 @@ function scores(search: Search, searched: Searched, n: number): Score[] {
       const rows = base.map((r, i) => ({ ...r, e: r.e + (weight / PROBE) * (probed[i].e - r.e) }));
       const sigma = round(fitSigma(rows), 3);
       const widen = round(fitWiden(rows, sigma), 2);
-      return { settings: { onCourt: { ...search.rules[at], weight }, sigma, widen }, loss: logLoss(price(rows, sigma, widen)) };
+      return {
+        settings: { onCourt: { ...search.rules[at], weight }, sigma, widen },
+        loss: logLoss(price(rows, sigma, widen)),
+      };
     });
   });
 }
 
 /** Version 5 with `settings`, pricing the season after `earlier`, with roster-based lineups under `roster` when given. */
 export const priced = (earlier: readonly Season[], settings: Settings, roster?: RosterRule): Chosen =>
-  pricedWith(earlier, { settings: roster ? withRoster(describe(settings), roster) : describe(settings), onCourt: settings.onCourt.weight ? settings.onCourt : undefined, roster, sigma: settings.sigma, widen: settings.widen });
+  pricedWith(earlier, {
+    settings: roster ? withRoster(describe(settings), roster) : describe(settings),
+    onCourt: settings.onCourt.weight ? settings.onCourt : undefined,
+    roster,
+    sigma: settings.sigma,
+    widen: settings.widen,
+  });
 
 /**
  * Version 5 choosing its settings by `search`: of its combinations, the one with the lowest log loss on the earlier
@@ -105,7 +122,9 @@ export const priced = (earlier: readonly Season[], settings: Settings, roster?: 
  * earlier season there is nothing to choose from, and it is version 4: no on-court rating, and version 4's SIGMA and
  * widening.
  */
-export function version5(search: Search): Candidate & { scores(earlier: readonly Season[]): Score[]; settings(earlier: readonly Season[]): Settings } {
+export function version5(
+  search: Search,
+): Candidate & { scores(earlier: readonly Season[]): Score[]; settings(earlier: readonly Season[]): Settings } {
   const fitted = searcher(search);
   const scored = (earlier: readonly Season[]) => scores(search, fitted(earlier), earlier.length);
   const best = (list: readonly Score[]) => list.reduce((found, s) => (s.loss < found.loss ? s : found)).settings;
@@ -113,7 +132,9 @@ export function version5(search: Search): Candidate & { scores(earlier: readonly
   const settings = (earlier: readonly Season[]): Settings => {
     const hit = chosen.find((c) => c.earlier.length === earlier.length && c.earlier.every((s, i) => s === earlier[i]));
     if (hit) return hit.settings;
-    const found = earlier.length ? best(scored(earlier)) : { onCourt: { ...search.rules[0], weight: 0 }, sigma: V4.sigma, widen: V4.widen };
+    const found = earlier.length
+      ? best(scored(earlier))
+      : { onCourt: { ...search.rules[0], weight: 0 }, sigma: V4.sigma, widen: V4.widen };
     chosen.push({ earlier: [...earlier], settings: found });
     return found;
   };

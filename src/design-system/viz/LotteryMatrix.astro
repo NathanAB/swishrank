@@ -15,10 +15,16 @@ const { matrix, seeds } = Astro.props;
 <DataTable density="compact">
   <thead>
     <tr>
-      <th scope="col" class="ds-sticky-1">Slot</th>
-      <th scope="col" class="ds-sticky-2">Team</th>
+      <th scope="col" class="ds-sticky-1">
+        Slot
+      </th>
+      <th scope="col" class="ds-sticky-2">
+        Team
+      </th>
       {Array.from({ length: 14 }, (_, k) => (
-        <th scope="col" class="ds-cell-r ds-num">#{k + 1}</th>
+        <th scope="col" class="ds-cell-r ds-num">
+          #{k + 1}
+        </th>
       ))}
     </tr>
   </thead>
@@ -29,7 +35,11 @@ const { matrix, seeds } = Astro.props;
         <tr>
           <td class="ds-num ds-muted ds-sticky-1">{s + 1}</td>
           <th scope="row" class="ds-sticky-2" data-matrix-team={s}>
-            {team && <Link href={team.href} variant="subtle">{team.short}</Link>}
+            {team && (
+              <Link href={team.href} variant="subtle">
+                {team.short}
+              </Link>
+            )}
           </th>
           {row.map((p) => {
             const pctVal = p * 100;

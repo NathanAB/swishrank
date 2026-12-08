@@ -57,7 +57,12 @@ const CLASSIC_DUELS: readonly [string, string, string][] = [
   ["Wembanyama vs Edwards", "victor wembanyama", "anthony edwards"],
 ];
 
-export const normText = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+export const normText = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 /** Builds the compact /players/compare.json payload from PlayerWorld. */
 export function buildCompareDataset(
@@ -135,14 +140,20 @@ export function buildCompareDataset(
   const seenPairs = new Set<string>();
   const addFeatured = (label: string, list: ComparePlayer[]) => {
     if (list.length < 2) return;
-    const key = list.map((p) => p.id).sort((a, b) => a - b).join(",");
+    const key = list
+      .map((p) => p.id)
+      .sort((a, b) => a - b)
+      .join(",");
     if (seenPairs.has(key)) return;
     seenPairs.add(key);
     featured.push({ label, slugs: list.map((p) => p.slug) });
   };
 
   if (players.length >= 2) {
-    addFeatured(`${players[0].name.split(" ").at(-1)} vs ${players[1].name.split(" ").at(-1)}`, [players[0], players[1]]);
+    addFeatured(`${players[0].name.split(" ").at(-1)} vs ${players[1].name.split(" ").at(-1)}`, [
+      players[0],
+      players[1],
+    ]);
   }
   if (players.length >= 3) {
     addFeatured("Top 3", players.slice(0, 3));
@@ -166,7 +177,10 @@ export function resolveCompared(data: CompareDataset, raw: readonly string[], ma
   for (const token of raw) {
     const clean = token.trim().toLowerCase();
     if (!clean) continue;
-    const hit = bySlug.get(clean) ?? byId.get(clean) ?? data.players.find((p) => p.slug.startsWith(`${clean}-`) || normText(p.name) === clean);
+    const hit =
+      bySlug.get(clean) ??
+      byId.get(clean) ??
+      data.players.find((p) => p.slug.startsWith(`${clean}-`) || normText(p.name) === clean);
     if (hit && !seen.has(hit.id)) {
       seen.add(hit.id);
       picked.push(hit);
@@ -174,7 +188,8 @@ export function resolveCompared(data: CompareDataset, raw: readonly string[], ma
     }
   }
   if (picked.length > 0) return picked;
-  const fallback = data.featured[0]?.slugs.map((s) => bySlug.get(s)).filter((p): p is ComparePlayer => Boolean(p)) ?? [];
+  const fallback =
+    data.featured[0]?.slugs.map((s) => bySlug.get(s)).filter((p): p is ComparePlayer => Boolean(p)) ?? [];
   return fallback.length >= 2 ? fallback : data.players.slice(0, 2);
 }
 
@@ -206,7 +221,12 @@ export function searchComparePlayers(
       return { p, score };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || (a.p.rank ?? 9999) - (b.p.rank ?? 9999) || (b.p.peakTotal ?? -999) - (a.p.peakTotal ?? -999))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (a.p.rank ?? 9999) - (b.p.rank ?? 9999) ||
+        (b.p.peakTotal ?? -999) - (a.p.peakTotal ?? -999),
+    )
     .slice(0, limit)
     .map((x) => x.p);
 }

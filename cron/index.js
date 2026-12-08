@@ -3,25 +3,27 @@
 const DEPLOY_CRON = "17 8 * * *";
 
 async function dispatch(env, workflow) {
-  const response = await fetch(
-    `https://api.github.com/repos/${env.REPO}/actions/workflows/${workflow}/dispatches`,
-    {
-      method: "POST",
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        "User-Agent": "swishrank-cron",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      body: JSON.stringify({ ref: "main" }),
+  const response = await fetch(`https://api.github.com/repos/${env.REPO}/actions/workflows/${workflow}/dispatches`, {
+    method: "POST",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      "User-Agent": "swishrank-cron",
+      "X-GitHub-Api-Version": "2022-11-28",
     },
-  );
+    body: JSON.stringify({ ref: "main" }),
+  });
   if (!response.ok) {
     throw new Error(`GitHub refused to start ${workflow}: ${response.status} ${await response.text()}`);
   }
 }
 
-const easternDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+const easternDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 // The report only matters to games still to tip off, so a day with none left costs one ESPN request and no Action.
 // Reading the report's PDF here to start the Action only on a changed report would take more CPU than the Workers

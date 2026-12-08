@@ -14,8 +14,22 @@ const { align = "left", paint, ...rest } = Astro.props;
 ---
 
 <header class="ds-page-header" data-align={align} style={paint} {...rest}>
-  {Astro.slots.has("kicker") && <div class="ds-page-header-kicker"><slot name="kicker" /></div>}
-  <div class="ds-page-header-title"><slot /></div>
-  {Astro.slots.has("action") && <div class="ds-page-header-action"><slot name="action" /></div>}
-  {Astro.slots.has("stats") && <div class="ds-page-header-stats"><slot name="stats" /></div>}
+  {Astro.slots.has("kicker") && (
+    <div class="ds-page-header-kicker">
+      <slot name="kicker" />
+    </div>
+  )}
+  <div class="ds-page-header-title">
+    <slot />
+  </div>
+  {Astro.slots.has("action") && (
+    <div class="ds-page-header-action">
+      <slot name="action" />
+    </div>
+  )}
+  {Astro.slots.has("stats") && (
+    <div class="ds-page-header-stats">
+      <slot name="stats" />
+    </div>
+  )}
 </header>

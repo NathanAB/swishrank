@@ -16,4 +16,6 @@ interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
 const { cols, gap = "3", collapse = "sm", as: Tag = "div", ...rest } = Astro.props;
 ---
 
-<Tag class="ds-grid" data-cols={cols} data-gap={gap} data-collapse={collapse} {...rest}><slot /></Tag>
+<Tag class="ds-grid" data-cols={cols} data-gap={gap} data-collapse={collapse} {...rest}>
+  <slot />
+</Tag>

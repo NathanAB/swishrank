@@ -16,7 +16,10 @@ test("the whole plot is the target: a point far from every line still picks the 
     { team: "MID", ys: [150, 150] },
     { team: "LOW", ys: [240, 240] },
   ];
-  assert.deepEqual([nearestLine(lines, 0.3, 0), nearestLine(lines, 0.3, 110), nearestLine(lines, 0.3, 300)], ["TOP", "MID", "LOW"]);
+  assert.deepEqual(
+    [nearestLine(lines, 0.3, 0), nearestLine(lines, 0.3, 110), nearestLine(lines, 0.3, 300)],
+    ["TOP", "MID", "LOW"],
+  );
   assert.equal(nearestLine([], 0.3, 120), null);
 });
 
@@ -44,4 +47,3 @@ test("lines that coincide go to the earlier line", () => {
   ];
   assert.equal(nearestLine(lines, 0.5, 40), "A");
 });
-

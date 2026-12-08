@@ -25,7 +25,8 @@ export type FixtureDay = { day: string; fixtures: Fixture[] };
 export const WEEK = 7;
 
 /** A game priced on its gap in `model`, from the current ratings and its own lineups, and the games each side has played. */
-export const fixture = (game: Game, model: Pick<Season, "gaps" | "log">): Fixture => priced(game, winProb(model.gaps[game.id], played(model.log, game)));
+export const fixture = (game: Game, model: Pick<Season, "gaps" | "log">): Fixture =>
+  priced(game, winProb(model.gaps[game.id], played(model.log, game)));
 
 /** A game with `p`, the home side's chance. */
 export function priced(game: Game, p: number): Fixture {
@@ -42,12 +43,16 @@ export function priced(game: Game, p: number): Fixture {
 /** The game days among the `count` US Eastern days from `today`, each with its games in tip-off order. */
 export function nextDays(model: Season, today: string, count: number): FixtureDay[] {
   const end = addDays(today, count);
-  return fixtureDays(model, model.upcoming.filter((g) => dayKey(g.t) >= today && dayKey(g.t) < end));
+  return fixtureDays(
+    model,
+    model.upcoming.filter((g) => dayKey(g.t) >= today && dayKey(g.t) < end),
+  );
 }
 
 /** `games` priced on `model`'s current ratings and grouped by US Eastern day, in tip-off order. */
 export function fixtureDays(model: Season, games: readonly Game[]): FixtureDay[] {
   const days = new Map<string, Fixture[]>();
-  for (const g of [...games].sort((x, y) => x.t.localeCompare(y.t))) days.set(dayKey(g.t), [...(days.get(dayKey(g.t)) ?? []), fixture(g, model)]);
+  for (const g of [...games].sort((x, y) => x.t.localeCompare(y.t)))
+    days.set(dayKey(g.t), [...(days.get(dayKey(g.t)) ?? []), fixture(g, model)]);
   return [...days].map(([day, fixtures]) => ({ day, fixtures }));
 }

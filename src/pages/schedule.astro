@@ -38,7 +38,13 @@ const description = scheduleDescription(
 );
 ---
 
-<Base title={heading} docTitle={scheduleTitle(season)} description={description} route={{ kind: "schedule" }} ownHeading>
+<Base
+  title={heading}
+  docTitle={scheduleTitle(season)}
+  description={description}
+  route={{ kind: "schedule" }}
+  ownHeading
+>
   <Stack gap="section" data-sos>
     <Panel level={1} variant="plain" title={heading}>
       <div slot="aside" data-sos-conf>
@@ -64,28 +70,39 @@ const description = scheduleDescription(
         <DataTable hover data-sos-table>
           <thead>
             <tr>
-              <th scope="col" class="ds-cell-c ds-sticky-1">#</th>
-              <th scope="col" class="ds-sticky-2">Team</th>
+              <th scope="col" class="ds-cell-c ds-sticky-1">
+                #
+              </th>
+              <th scope="col" class="ds-sticky-2">
+                Team
+              </th>
               <th scope="col" class="ds-cell-r">
                 <SortHeader
                   data-sort="diff"
                   sort="descending"
                   title="Average remaining opponent rating adjusted for home/road and back-to-backs (higher = tougher)"
-                >Remaining</SortHeader>
+                >
+                  Remaining
+                </SortHeader>
               </th>
               <th scope="col" class="ds-cell-r">
-                <SortHeader
-                  data-sort="played"
-                  title="Average current rating of opponents already faced"
-                >Played</SortHeader>
+                <SortHeader data-sort="played" title="Average current rating of opponents already faced">
+                  Played
+                </SortHeader>
               </th>
               <th scope="col" class="ds-cell-r ds-hide-md">
-                <SortHeader data-sort="away" title="Remaining Home / Road games (sorts by most road games left)">Home / Road</SortHeader>
+                <SortHeader data-sort="away" title="Remaining Home / Road games (sorts by most road games left)">
+                  Home / Road
+                </SortHeader>
               </th>
               <th scope="col" class="ds-cell-r ds-hide-md">
-                <SortHeader data-sort="b2b" title="Remaining second nights of back-to-backs">B2Bs</SortHeader>
+                <SortHeader data-sort="b2b" title="Remaining second nights of back-to-backs">
+                  B2Bs
+                </SortHeader>
               </th>
-              <th scope="col" class="ds-cell-r ds-hide-sm">Next 5</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">
+                Next 5
+              </th>
             </tr>
           </thead>
           <tbody data-sos-body>
@@ -102,7 +119,9 @@ const description = scheduleDescription(
                   data-away={r.remainingAway}
                   data-b2b={r.remainingB2b}
                 >
-                  <td class="ds-cell-c ds-num ds-muted ds-sticky-1" data-rank>{r.rank}</td>
+                  <td class="ds-cell-c ds-num ds-muted ds-sticky-1" data-rank>
+                    {r.rank}
+                  </td>
                   <th scope="row" class="ds-sticky-2">
                     <span class="ds-team-id">
                       <Link href={href({ kind: "team", season, abbr: r.abbr })} variant="subtle">
@@ -114,13 +133,22 @@ const description = scheduleDescription(
                   <td class="ds-cell-r ds-num">
                     <span class="ds-rating-cell">
                       <span class="ds-hide-sm">
-                        <DivergingBar size="wide" share={share} dir={delta >= 0 ? "up" : "down"} tone={delta >= 0 ? "negative" : "positive"} />
+                        <DivergingBar
+                          size="wide"
+                          share={share}
+                          dir={delta >= 0 ? "up" : "down"}
+                          tone={delta >= 0 ? "negative" : "positive"}
+                        />
                       </span>
-                      <strong class="ds-strong ds-rating-num">{r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}</strong>
+                      <strong class="ds-strong ds-rating-num">
+                        {r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}
+                      </strong>
                     </span>
                   </td>
                   <td class="ds-cell-r ds-num ds-muted">{r.playedOppElo !== null ? rating(r.playedOppElo) : "—"}</td>
-                  <td class="ds-cell-r ds-num ds-muted ds-hide-md">{r.remainingHome} / {r.remainingAway}</td>
+                  <td class="ds-cell-r ds-num ds-muted ds-hide-md">
+                    {r.remainingHome} / {r.remainingAway}
+                  </td>
                   <td class="ds-cell-r ds-num ds-hide-md">{r.remainingB2b}</td>
                   <td class="ds-cell-r ds-num ds-hide-sm">
                     <Cluster justify="end" gap="1" nowrap>
@@ -128,7 +156,9 @@ const description = scheduleDescription(
                         const oppTeam = team(season, n.opp);
                         const prefix = n.neutral ? "" : n.home ? "" : "@";
                         const suffix = n.neutral ? " (N)" : "";
-                        const link = n.game ? href({ kind: "game", season, game: n.game }) : href({ kind: "team", season, abbr: n.opp });
+                        const link = n.game
+                          ? href({ kind: "game", season, game: n.game })
+                          : href({ kind: "team", season, abbr: n.opp });
                         const isHard = n.oppRank <= 10;
                         const isEasy = n.oppRank >= m.abbrs.length - 9;
                         const cup = n.game ? cupStage(n.game.note) : null;
@@ -140,7 +170,9 @@ const description = scheduleDescription(
                             b2b={n.b2b}
                             title={`${shortDay(n.day)} · ${n.neutral ? "Neutral vs " : n.home ? "Home vs " : "At "}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} rating)${cup ? ` · ${cup}` : ""}${n.b2b ? " · Back-to-back" : ""}`}
                           >
-                            {prefix}{n.opp}{suffix}
+                            {prefix}
+                            {n.opp}
+                            {suffix}
                           </Chip>
                         );
                       })}

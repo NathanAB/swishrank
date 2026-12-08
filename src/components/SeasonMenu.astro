@@ -12,7 +12,10 @@ interface Props {
 }
 
 const { route, all } = Astro.props;
-const seasons = all || routeSeason(route) ? seasonSwitch(route).map((o) => ({ label: o.season.label, href: o.href, active: o.active })) : [];
+const seasons =
+  all || routeSeason(route)
+    ? seasonSwitch(route).map((o) => ({ label: o.season.label, href: o.href, active: o.active }))
+    : [];
 const options = all ? [all, ...seasons] : seasons;
 ---
 

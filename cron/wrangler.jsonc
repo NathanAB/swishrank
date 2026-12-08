@@ -12,14 +12,14 @@
       // Every half hour, five minutes after one of the league's quarter-hour reports, from 10:05 AM to 10:35 PM
       // Eastern in winter and 11:05 AM to 11:35 PM in summer: before the earliest tip-off through the latest. Starts
       // nba-report.yml while a game is still to tip off.
-      "5,35 0-3,15-23 * * *"
-    ]
+      "5,35 0-3,15-23 * * *",
+    ],
   },
   "vars": {
-    "REPO": "NathanAB/swishrank"
+    "REPO": "NathanAB/swishrank",
   },
   // GITHUB_TOKEN is a secret: a fine-grained token for this repo with Actions read and write.
   "observability": {
-    "enabled": true
-  }
+    "enabled": true,
+  },
 }

@@ -19,13 +19,21 @@ const season = {
     season: "2025-26",
     games: {
       // BOS's side was not submitted, so player 3 is on no report though he played.
-      g1: { published: "2025-12-31T17:00", home: { "1": "Questionable" as const, "2": "Questionable" as const }, away: null, unmatched: ["LAL Nobody, Some"] },
+      g1: {
+        published: "2025-12-31T17:00",
+        home: { "1": "Questionable" as const, "2": "Questionable" as const },
+        away: null,
+        unmatched: ["LAL Nobody, Some"],
+      },
       g2: { published: "2026-01-01T17:00", home: { "1": "Out" as const }, away: null },
       g3: { published: "2026-01-02T17:00", home: { "2": "Probable" as const }, away: { "1": "Doubtful" as const } },
     },
   },
   // g2 is under way, with a box so far.
-  box: { season: "2025-26", games: { g1: { LAL: [line(1)], BOS: [line(3)] }, g2: { LAL: [line(1)] }, g3: { DAL: [line(2)], LAL: [] } } },
+  box: {
+    season: "2025-26",
+    games: { g1: { LAL: [line(1)], BOS: [line(3)] }, g2: { LAL: [line(1)] }, g3: { DAL: [line(2)], LAL: [] } },
+  },
 };
 
 test("each final game's report lists its players, in the order the games tipped off, and a player played when his team's box has his line", () => {
@@ -40,8 +48,15 @@ test("each final game's report lists its players, in the order the games tipped 
   );
 });
 
-const listing = (athlete: number, team: string, status: NbaStatus, played: boolean, season = "2025-26", i = 0, t = ""): Listing =>
-  ({ season, game: `${season}-${team}-${athlete}-${i}`, t, team, athlete, status, played });
+const listing = (
+  athlete: number,
+  team: string,
+  status: NbaStatus,
+  played: boolean,
+  season = "2025-26",
+  i = 0,
+  t = "",
+): Listing => ({ season, game: `${season}-${team}-${athlete}-${i}`, t, team, athlete, status, played });
 const times = (n: number, make: (i: number) => Listing) => Array.from({ length: n }, (_, i) => make(i));
 
 test("the record tallies how often each status played, overall and season by season, newest season first from its first listing, and counts the games", () => {
@@ -89,7 +104,10 @@ test("a player's teams run in the order he was last listed with each, so his new
     listing(1, "LAL", "Out", false, "2025-26", 50),
     ...times(5, (i) => listing(1, "WSH", "Questionable", false, "2025-26", 60 + i)),
   ]);
-  assert.deepEqual(r.players.map((p) => p.teams), [["DAL", "LAL", "WSH"]]);
+  assert.deepEqual(
+    r.players.map((p) => p.teams),
+    [["DAL", "LAL", "WSH"]],
+  );
 });
 
 test("each team's Questionable listings are tallied, ignoring other statuses, and the teams run from the highest share who played", () => {

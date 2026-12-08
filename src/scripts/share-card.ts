@@ -71,7 +71,14 @@ function drawSpacedText(ctx: CanvasRenderingContext2D, text: string, x: number, 
   return cursor;
 }
 
-function drawChrome(ctx: CanvasRenderingContext2D, w: number, h: number, title: string, subtitle: string, urlLabel: string) {
+function drawChrome(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  title: string,
+  subtitle: string,
+  urlLabel: string,
+) {
   ctx.fillStyle = BRAND_BG;
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = BRAND_BORDER;
@@ -107,7 +114,19 @@ function inlineSvgStyles(svg: SVGSVGElement): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   const srcEls = [svg, ...svg.querySelectorAll("*")];
   const dstEls = [clone, ...clone.querySelectorAll("*")];
-  const props = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "opacity", "font-family", "font-size", "font-weight"];
+  const props = [
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-dasharray",
+    "stroke-opacity",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "opacity",
+    "font-family",
+    "font-size",
+    "font-weight",
+  ];
   srcEls.forEach((el, i) => {
     const cs = getComputedStyle(el);
     const dst = dstEls[i] as SVGElement;
@@ -340,7 +359,12 @@ export function exportRowsCard(opts: {
 }
 
 /** Copies text to clipboard and flashes a button's label briefly. */
-export async function copyWithFlash(btn: HTMLButtonElement, text: string, doneLabel = "Copied", source?: string): Promise<void> {
+export async function copyWithFlash(
+  btn: HTMLButtonElement,
+  text: string,
+  doneLabel = "Copied",
+  source?: string,
+): Promise<void> {
   const prev = btn.textContent ?? "";
   try {
     await navigator.clipboard.writeText(text);

@@ -14,7 +14,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dayKey, TZ, type SeasonData } from "../src/lib/elo.ts";
-import { nameMatcher, parseNbaArchive, parseReportText, rosters, teamNames, withNbaReport, type NbaArchive } from "../src/lib/nba-report.ts";
+import {
+  nameMatcher,
+  parseNbaArchive,
+  parseReportText,
+  rosters,
+  teamNames,
+  withNbaReport,
+  type NbaArchive,
+} from "../src/lib/nba-report.ts";
 
 const DATA = new URL("../src/data/", import.meta.url);
 const OUT = new URL("nba-reports/", DATA);
@@ -28,7 +36,9 @@ function addresses(ms: number): string[] {
   const day = dayKey(new Date(ms).toISOString());
   const [h, m] = clock.format(new Date(ms)).split(":").map(Number);
   const quarter = m - (m % 15);
-  const ap = h >= 12 ? "PM" : "AM", hh = String(h % 12 || 12).padStart(2, "0"), mm = String(quarter).padStart(2, "0");
+  const ap = h >= 12 ? "PM" : "AM",
+    hh = String(h % 12 || 12).padStart(2, "0"),
+    mm = String(quarter).padStart(2, "0");
   const base = `https://ak-static.cms.nba.com/referee/injury/Injury-Report_${day}_`;
   return [`${base}${hh}_${mm}${ap}.pdf`, ...(quarter === 0 ? [`${base}${hh}${ap}.pdf`] : [])];
 }
@@ -43,7 +53,18 @@ function latestReport(now: number): string | null {
         if (seen.has(url)) continue;
         seen.add(url);
         try {
-          execFileSync("curl", ["-sf", "--max-time", "30", "--retry", "2", "-A", "Mozilla/5.0 (swishrank)", "-o", join(dir, "r.pdf"), url]);
+          execFileSync("curl", [
+            "-sf",
+            "--max-time",
+            "30",
+            "--retry",
+            "2",
+            "-A",
+            "Mozilla/5.0 (swishrank)",
+            "-o",
+            join(dir, "r.pdf"),
+            url,
+          ]);
         } catch {
           continue;
         }
@@ -66,23 +87,32 @@ try {
   console.warn(`no NBA injury report this time: ${(err as Error).message}`);
 }
 if (text === null) console.warn("no NBA injury report found in the last four hours");
-else for (const { id } of seasons) {
-  const data = readJson(new URL(`games/${id}.json`, DATA)) as SeasonData;
-  const box = readJson(new URL(`box/${id}.json`, DATA)) as { games: Record<string, Record<string, number[][]>> };
-  const file = new URL(`${id}.json`, OUT);
-  let archive: NbaArchive;
-  try {
-    archive = parseNbaArchive(readJson(file), id);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-    archive = { season: id, games: {} };
+else
+  for (const { id } of seasons) {
+    const data = readJson(new URL(`games/${id}.json`, DATA)) as SeasonData;
+    const box = readJson(new URL(`box/${id}.json`, DATA)) as { games: Record<string, Record<string, number[][]>> };
+    const file = new URL(`${id}.json`, OUT);
+    let archive: NbaArchive;
+    try {
+      archive = parseNbaArchive(readJson(file), id);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      archive = { season: id, games: {} };
+    }
+    const report = parseReportText(text, teamNames(data));
+    const matchers = new Map([...rosters(box, names)].map(([abbr, players]) => [abbr, nameMatcher(players)]));
+    const { archive: next, changed } = withNbaReport(
+      archive,
+      data,
+      report,
+      (abbr, name) => matchers.get(abbr)?.(name) ?? null,
+      now.toISOString(),
+    );
+    if (changed) {
+      mkdirSync(OUT, { recursive: true });
+      writeFileSync(file, JSON.stringify(next) + "\n");
+    }
+    console.log(
+      `${id}: report published ${report.published ?? "at an unreadable time"}, ${report.entries.length} entries, ${changed} games still to come changed`,
+    );
   }
-  const report = parseReportText(text, teamNames(data));
-  const matchers = new Map([...rosters(box, names)].map(([abbr, players]) => [abbr, nameMatcher(players)]));
-  const { archive: next, changed } = withNbaReport(archive, data, report, (abbr, name) => matchers.get(abbr)?.(name) ?? null, now.toISOString());
-  if (changed) {
-    mkdirSync(OUT, { recursive: true });
-    writeFileSync(file, JSON.stringify(next) + "\n");
-  }
-  console.log(`${id}: report published ${report.published ?? "at an unreadable time"}, ${report.entries.length} entries, ${changed} games still to come changed`);
-}

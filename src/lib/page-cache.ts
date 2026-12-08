@@ -13,14 +13,15 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { copyFile, link, mkdir } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
-import { cacheDir, fileContentHash, finishedModelFingerprint, isCacheReadOnly, playedModelFingerprint } from "./dev-cache.ts";
+import {
+  cacheDir,
+  fileContentHash,
+  finishedModelFingerprint,
+  isCacheReadOnly,
+  playedModelFingerprint,
+} from "./dev-cache.ts";
 
-export type PageBucket =
-  | "finished-games"
-  | "finished-teams"
-  | "finished-months"
-  | "current-played-games"
-  | "players";
+export type PageBucket = "finished-games" | "finished-teams" | "finished-months" | "current-played-games" | "players";
 
 type BucketTier = "pages" | "daily-pages";
 
@@ -33,12 +34,7 @@ const BUCKET_TIER: Record<PageBucket, BucketTier> = {
 };
 
 /** Buckets whose restored URLs should be passed to `@astrojs/sitemap` (finished-games are excluded by sitemap.ts). */
-const SITEMAP_BUCKETS = new Set<PageBucket>([
-  "finished-teams",
-  "finished-months",
-  "current-played-games",
-  "players",
-]);
+const SITEMAP_BUCKETS = new Set<PageBucket>(["finished-teams", "finished-months", "current-played-games", "players"]);
 
 type BucketPlan = {
   bucket: PageBucket;
@@ -105,11 +101,7 @@ export function traceTemplateDeps(root: string, entry: string, skip: ReadonlySet
 const BUCKET_TEMPLATE: Record<PageBucket, { entry: string; skip: ReadonlySet<string> }> = {
   "finished-games": {
     entry: "src/pages/[...season]/games/[day]/[matchup].astro",
-    skip: new Set([
-      "src/lib/season.ts",
-      "src/lib/season-odds.ts",
-      "src/components/MatchupPreview.astro",
-    ]),
+    skip: new Set(["src/lib/season.ts", "src/lib/season-odds.ts", "src/components/MatchupPreview.astro"]),
   },
   "finished-teams": {
     entry: "src/pages/[...season]/teams/[team].astro",
@@ -122,25 +114,15 @@ const BUCKET_TEMPLATE: Record<PageBucket, { entry: string; skip: ReadonlySet<str
   },
   "finished-months": {
     entry: "src/pages/[...season]/games/[month].astro",
-    skip: new Set([
-      "src/lib/season.ts",
-      "src/lib/season-odds.ts",
-    ]),
+    skip: new Set(["src/lib/season.ts", "src/lib/season-odds.ts"]),
   },
   "current-played-games": {
     entry: "src/pages/[...season]/games/[day]/[matchup].astro",
-    skip: new Set([
-      "src/lib/season.ts",
-      "src/lib/season-odds.ts",
-      "src/components/MatchupPreview.astro",
-    ]),
+    skip: new Set(["src/lib/season.ts", "src/lib/season-odds.ts", "src/components/MatchupPreview.astro"]),
   },
   players: {
     entry: "src/pages/players/[player].astro",
-    skip: new Set([
-      "src/lib/season.ts",
-      "src/lib/season-odds.ts",
-    ]),
+    skip: new Set(["src/lib/season.ts", "src/lib/season-odds.ts"]),
   },
 };
 
@@ -289,7 +271,12 @@ async function restoreBucket(keyDir: string, outDir: string): Promise<string[]> 
   return files;
 }
 
-async function saveBucket(outDir: string, bucketDir: string, keyDir: string, expectedFiles: readonly string[]): Promise<number> {
+async function saveBucket(
+  outDir: string,
+  bucketDir: string,
+  keyDir: string,
+  expectedFiles: readonly string[],
+): Promise<number> {
   if (isCacheReadOnly()) return 0;
   const present = expectedFiles.filter((rel) => existsSync(join(outDir, rel)));
   // Only persist complete buckets so partial scratch builds never poison the cache.

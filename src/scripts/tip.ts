@@ -35,7 +35,19 @@ export function tipAt({ tip, area, x, y, finger, side, rise = false }: Place) {
 }
 
 /** Moves a shown tip to its place in `area`, the box it is positioned in, for the pointer `at`. */
-export function placeTip({ tip, area, at, side = "beside", rise }: { tip: HTMLElement; area: Element; at: Pointer; side?: Side; rise?: boolean }) {
+export function placeTip({
+  tip,
+  area,
+  at,
+  side = "beside",
+  rise,
+}: {
+  tip: HTMLElement;
+  area: Element;
+  at: Pointer;
+  side?: Side;
+  rise?: boolean;
+}) {
   const box = area.getBoundingClientRect();
   const { left, top } = tipAt({
     tip: { w: tip.offsetWidth, h: tip.offsetHeight },

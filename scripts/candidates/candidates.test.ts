@@ -25,16 +25,27 @@ import { ON_FILE, priced as pricedV7 } from "./v7.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
-const files = readdirSync(here).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).sort();
-const candidates = await Promise.all(files.map(async (f) => {
-  const mod: unknown = await import(resolve(here, f));
-  const c = typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined;
-  if (!isCandidate(c)) throw new Error(`scripts/candidates/${f} has no default export shaped like a Candidate`);
-  return [f, c] as const;
-}));
+const files = readdirSync(here)
+  .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+  .sort();
+const candidates = await Promise.all(
+  files.map(async (f) => {
+    const mod: unknown = await import(resolve(here, f));
+    const c = typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined;
+    if (!isCandidate(c)) throw new Error(`scripts/candidates/${f} has no default export shaped like a Candidate`);
+    return [f, c] as const;
+  }),
+);
 
 /** Betting numbers: docs/adr/0001 keeps them out of every version. */
-const MARKET = [/^scripts\/vegas\.ts$/, /^scripts\/polymarket\.ts$/, /^src\/lib\/odds\.ts$/, /^scripts\/vegas\//, /^scripts\/polymarket\//, /^src\/data\/odds\//];
+const MARKET = [
+  /^scripts\/vegas\.ts$/,
+  /^scripts\/polymarket\.ts$/,
+  /^src\/lib\/odds\.ts$/,
+  /^scripts\/vegas\//,
+  /^scripts\/polymarket\//,
+  /^src\/data\/odds\//,
+];
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s(?:[^;"']*?\sfrom\s)?\s*["']([^"']+)["']/g;
 /** Every repo file `file` reaches through static relative imports, as paths from the repo root. */
 function reached(file: string): Set<string> {
@@ -43,7 +54,8 @@ function reached(file: string): Set<string> {
     const rel = relative(root, abs);
     if (seen.has(rel)) return;
     seen.add(rel);
-    for (const [, spec] of readFileSync(abs, "utf8").matchAll(IMPORT)) if (spec.startsWith(".")) walk(resolve(dirname(abs), spec));
+    for (const [, spec] of readFileSync(abs, "utf8").matchAll(IMPORT))
+      if (spec.startsWith(".")) walk(resolve(dirname(abs), spec));
   };
   walk(file);
   return seen;
@@ -52,13 +64,20 @@ function reached(file: string): Set<string> {
 /** A quoted path that names a betting file, however it is opened: a dynamic import or a read by path has no import line. */
 const MARKET_PATH = /["'`][^"'`\n]*(?:vegas|polymarket|odds)[^"'`\n]*["'`]/i;
 /** A quoted path into the seasons' own data: a candidate reads seasons only through choose() and price(). */
-const SEASON_PATH = /["'`][^"'`\n]*(?:data\/(?:games|box|preseason|injuries|nba-reports)|nba-reports-at-tip|stints\/|seasons\.json)[^"'`\n]*["'`]/;
+const SEASON_PATH =
+  /["'`][^"'`\n]*(?:data\/(?:games|box|preseason|injuries|nba-reports)|nba-reports-at-tip|stints\/|seasons\.json)[^"'`\n]*["'`]/;
 
 for (const f of files) {
   test(`scripts/candidates/${f} reaches no betting number`, () => {
     const all = [...reached(resolve(here, f))];
-    assert.deepEqual(all.filter((p) => MARKET.some((m) => m.test(p))), []);
-    assert.deepEqual(all.filter((p) => MARKET_PATH.test(readFileSync(resolve(root, p), "utf8"))), []);
+    assert.deepEqual(
+      all.filter((p) => MARKET.some((m) => m.test(p))),
+      [],
+    );
+    assert.deepEqual(
+      all.filter((p) => MARKET_PATH.test(readFileSync(resolve(root, p), "utf8"))),
+      [],
+    );
   });
   test(`scripts/candidates/${f} reads no season file itself`, () => {
     assert.doesNotMatch(readFileSync(resolve(here, f), "utf8"), SEASON_PATH);
@@ -78,12 +97,17 @@ function shortened(id: string, end: string): Season {
   const games = full.games.filter((g) => dayKey(g.t) < end);
   const ids = new Set(games.map((g) => g.id));
   /** A raw `{ season, games }` file cut to the games above. */
-  const cut = (raw: unknown) => typeof raw === "object" && raw !== null && "games" in raw && typeof raw.games === "object" && raw.games !== null
-    ? { season: id, games: Object.fromEntries(Object.entries(raw.games).filter(([g]) => ids.has(g))) }
-    : undefined;
+  const cut = (raw: unknown) =>
+    typeof raw === "object" && raw !== null && "games" in raw && typeof raw.games === "object" && raw.games !== null
+      ? { season: id, games: Object.fromEntries(Object.entries(raw.games).filter(([g]) => ids.has(g))) }
+      : undefined;
   return {
-    data: { ...full, games }, box: cut(read(`src/data/box/${id}.json`)), preseason: read(`src/data/preseason/${id}.json`), injuries: read(`src/data/injuries/${id}.json`),
-    nbaReports: read(`scripts/nba-reports-at-tip/${id}.json`), stints: cut(read(`scripts/stints/${id}.json`)),
+    data: { ...full, games },
+    box: cut(read(`src/data/box/${id}.json`)),
+    preseason: read(`src/data/preseason/${id}.json`),
+    injuries: read(`src/data/injuries/${id}.json`),
+    nbaReports: read(`scripts/nba-reports-at-tip/${id}.json`),
+    stints: cut(read(`scripts/stints/${id}.json`)),
   };
 }
 /** 2023-24 in October and November 2023. */
@@ -118,7 +142,10 @@ test("the site's chances match version 7 with its settings on file, game by game
   const site = compute(small.data, siteInputs([early, small], draft).get(ID));
   const want = pricedV7([early], ON_FILE, V7.roster).price(small);
   const before = (abbr: string, day: string) => site.log[abbr].filter((t) => t.result.day < day).length;
-  assert.ok(site.results.length > 100 && site.results.some((r) => Math.min(before(r.game.home, r.day), before(r.game.away, r.day)) < EARLY.games));
+  assert.ok(
+    site.results.length > 100 &&
+      site.results.some((r) => Math.min(before(r.game.home, r.day), before(r.game.away, r.day)) < EARLY.games),
+  );
   assert.equal(site.results.length, want.size);
   for (const r of site.results) assert.equal(r.p, want.get(r.game.id)?.p, r.game.id);
 });
@@ -128,7 +155,19 @@ test("siteInputs reads a season's play-by-play record from scripts/stints/ when 
   const season = { ...small, stints: undefined };
   const ratings = (inputs: Map<string, ModelInputs>) => inputs.get(ID)!.players!.ratings;
   const site = ratings(siteInputs([season], draft));
-  assert.deepEqual(site, ratings(modelInputs([{ ...season, stints: read(`scripts/stints/${ID}.json`) }], draft, V7.onCourt, V7.roster, V7.box, V7.rookie)));
+  assert.deepEqual(
+    site,
+    ratings(
+      modelInputs(
+        [{ ...season, stints: read(`scripts/stints/${ID}.json`) }],
+        draft,
+        V7.onCourt,
+        V7.roster,
+        V7.box,
+        V7.rookie,
+      ),
+    ),
+  );
   assert.notDeepEqual(site, ratings(modelInputs([season], draft, undefined, V7.roster)));
 });
 
@@ -144,7 +183,13 @@ test("siteInputs throws when the working directory has no scripts/stints/, in pl
 });
 
 /** Two rules far apart and three weights, the largest far past the search's, so the scores differ visibly. */
-const SMALL_SEARCH: Search = { rules: [{ ridge: 3000, halfLife: 730, boxPrior: 0.5, refitEvery: 7 }, { ridge: 50, halfLife: 30, boxPrior: 0, refitEvery: 7 }], weights: [0, 0.3, 0.6] };
+const SMALL_SEARCH: Search = {
+  rules: [
+    { ridge: 3000, halfLife: 730, boxPrior: 0.5, refitEvery: 7 },
+    { ridge: 50, halfLife: 30, boxPrior: 0, refitEvery: 7 },
+  ],
+  weights: [0, 0.3, 0.6],
+};
 
 test("version 5 scores each combination of its search as a real fit with those settings scores it, and chooses the lowest", () => {
   const draft = read("src/data/draft.json") as DraftFile;
@@ -154,7 +199,8 @@ test("version 5 scores each combination of its search as a real fit with those s
   for (const { settings, loss } of scores) {
     const inputs = modelInputs([small], draft, settings.onCourt.weight ? settings.onCourt : undefined).get(ID)!;
     const rows = modelRows(small.data, seasonRule(inputs), inputs);
-    const sigma = Number(fitSigma(rows).toFixed(3)), widen = Number(fitWiden(rows, sigma).toFixed(2));
+    const sigma = Number(fitSigma(rows).toFixed(3)),
+      widen = Number(fitWiden(rows, sigma).toFixed(2));
     assert.ok(Math.abs(loss - logLoss(price(rows, sigma, widen))) < 1e-6, describe(settings));
     assert.deepEqual([settings.sigma, settings.widen], [sigma, widen], describe(settings));
   }
@@ -173,9 +219,18 @@ test("version 5's search starts again when it is handed other seasons than the o
 });
 
 /** Version 5, 6, and 7 with their on-file settings and roster lineups, given an earlier season so their learned-box/on-court paths actually run. */
-const fixedRoster: Candidate = { name: "Version 5 with V5's settings and roster lineups", choose: (earlier) => priced(earlier, V5, V5.roster) };
-const fixedV6: Candidate = { name: "Version 6 with V6's settings and roster lineups", choose: (earlier) => pricedBpm(earlier, V6_ON_FILE, V6.roster, V6_BOX) };
-const fixedV7: Candidate = { name: "Version 7 with V7's settings and roster lineups", choose: (earlier) => pricedV7(earlier, ON_FILE, V7.roster) };
+const fixedRoster: Candidate = {
+  name: "Version 5 with V5's settings and roster lineups",
+  choose: (earlier) => priced(earlier, V5, V5.roster),
+};
+const fixedV6: Candidate = {
+  name: "Version 6 with V6's settings and roster lineups",
+  choose: (earlier) => pricedBpm(earlier, V6_ON_FILE, V6.roster, V6_BOX),
+};
+const fixedV7: Candidate = {
+  name: "Version 7 with V7's settings and roster lineups",
+  choose: (earlier) => pricedV7(earlier, ON_FILE, V7.roster),
+};
 for (const [f, candidate] of [
   ["v4-roster.ts", version4Roster],
   ["v5.ts with V5's settings and roster lineups", fixedRoster],
@@ -190,7 +245,8 @@ for (const [f, candidate] of [
 }
 
 test("the walk-forward check above prices 2023-24 from roster lineups, not version 4's", () => {
-  const roster = version4Roster.choose([early]).price(small), plain = version4.choose([early]).price(small);
+  const roster = version4Roster.choose([early]).price(small),
+    plain = version4.choose([early]).price(small);
   const differ = [...roster].filter(([id, c]) => JSON.stringify(c.lineup) !== JSON.stringify(plain.get(id)?.lineup));
   assert.ok(differ.length > 100, `${differ.length} games' lineups differ`);
 });
@@ -218,7 +274,9 @@ test("version 5 with roster lineups prices with version 5's own choice for the e
   const settings = v5.settings([early]);
   const chosen = version5Roster(v5).choose([early]);
   assert.equal(chosen.settings, `${describe(settings)}; roster lineups at fill -0.3`);
-  const inputs = modelInputs([early, small], draft, settings.onCourt.weight ? settings.onCourt : undefined, { fill: -0.3 }).get(ID)!;
+  const inputs = modelInputs([early, small], draft, settings.onCourt.weight ? settings.onCourt : undefined, {
+    fill: -0.3,
+  }).get(ID)!;
   const want = callsOf(small.data, fitModel(small.data, inputs), settings.sigma, settings.widen);
   const calls = chosen.price(small);
   assert.ok(want.size > 100);
@@ -236,10 +294,15 @@ test("version 5 refitted every game day prices with version 5's own choice for t
   const settings = v5.settings([early]);
   assert.equal(settings.onCourt.refitEvery, 7);
   const chosen = version5Daily(v5).choose([early]);
-  assert.equal(chosen.settings, "on-court rating with ridge 3000, half-life 730 days and box prior 0.5, refitted every game day, at weight 0.30; " + `SIGMA ${settings.sigma}, early widening ${settings.widen}; roster lineups at fill -0.3`);
+  assert.equal(
+    chosen.settings,
+    "on-court rating with ridge 3000, half-life 730 days and box prior 0.5, refitted every game day, at weight 0.30; " +
+      `SIGMA ${settings.sigma}, early widening ${settings.widen}; roster lineups at fill -0.3`,
+  );
   const inputs = modelInputs([early, small], draft, { ...settings.onCourt, refitEvery: 1 }, { fill: -0.3 }).get(ID)!;
   const want = callsOf(small.data, fitModel(small.data, inputs), settings.sigma, settings.widen);
-  const calls = chosen.price(small), weekly = version5Roster(v5).choose([early]).price(small);
+  const calls = chosen.price(small),
+    weekly = version5Roster(v5).choose([early]).price(small);
   assert.ok(want.size > 100);
   assert.equal(calls.size, want.size);
   for (const [id, c] of want) assert.equal(calls.get(id)?.p, c.p, id);
