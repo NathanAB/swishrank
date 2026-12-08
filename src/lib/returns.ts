@@ -13,17 +13,42 @@
 //   minutes is trimmed from teammates' excess minutes over their average when the returning players played, and the
 //   rest scales the existing rotation down proportionally.
 // - Veterans with no appearances this season fall back to their prior season's fitted player value rather than 0.
-import { addDays, dayKey, ELO_PER_SIGMA, finalDays, PARAMS, playerPart, START, type Abbr, type Fit, type FitDay, type Season, type SeasonData, type ShownLineups } from "./elo.ts";
+import {
+  addDays,
+  dayKey,
+  ELO_PER_SIGMA,
+  finalDays,
+  PARAMS,
+  playerPart,
+  START,
+  type Abbr,
+  type Fit,
+  type FitDay,
+  type Season,
+  type SeasonData,
+  type ShownLineups,
+} from "./elo.ts";
 import type { Injury, InjuryArchive } from "./injuries.ts";
 import type { LongAbsences } from "./inputs.ts";
-import { scaled, USUAL, USUAL_DECAY, type Athlete, type Lineup, type SeasonBox } from "./players.ts";
+import {
+  scaled,
+  USUAL,
+  USUAL_DECAY,
+  type Athlete,
+  type Lineup,
+  type SeasonBox,
+} from "./players.ts";
 import { shownOutlook, type Outlook } from "./project.ts";
 
 /**
  * A player's minutes a game when he plays: for `abbr` this season, else anywhere this season (for mid-season
  * trades), else last season's anywhere, else 0. When `data` and `day` are given, only games on or before `day` count.
  */
-export function minutesTable(box: SeasonBox, lastBox: SeasonBox | undefined, data?: SeasonData): (athlete: Athlete, abbr: Abbr, day?: string) => number {
+export function minutesTable(
+  box: SeasonBox,
+  lastBox: SeasonBox | undefined,
+  data?: SeasonData,
+): (athlete: Athlete, abbr: Abbr, day?: string) => number {
   const last = new Map<Athlete, [number, number]>();
   for (const sides of Object.values(lastBox?.games ?? {})) {
     for (const lines of Object.values(sides)) {
@@ -40,7 +65,10 @@ export function minutesTable(box: SeasonBox, lastBox: SeasonBox | undefined, dat
     return s ? s[0] / s[1] : undefined;
   };
   if (data) {
-    const byAthlete = new Map<Athlete, { day: string; abbr: Abbr; min: number }[]>();
+    const byAthlete = new Map<
+      Athlete,
+      { day: string; abbr: Abbr; min: number }[]
+    >();
     for (const { day, games } of finalDays(data)) {
       for (const g of games) {
         for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
@@ -55,12 +83,18 @@ export function minutesTable(box: SeasonBox, lastBox: SeasonBox | undefined, dat
     return (athlete, abbr, day) => {
       const list = byAthlete.get(athlete);
       if (list) {
-        let tm = 0, tg = 0, am = 0, ag = 0;
+        let tm = 0,
+          tg = 0,
+          am = 0,
+          ag = 0;
         for (const e of list) {
           if (day !== undefined && e.day > day) break;
           am += e.min;
           ag++;
-          if (e.abbr === abbr) { tm += e.min; tg++; }
+          if (e.abbr === abbr) {
+            tm += e.min;
+            tg++;
+          }
         }
         if (tg > 0) return tm / tg;
         if (ag > 0) return am / ag;
@@ -69,7 +103,12 @@ export function minutesTable(box: SeasonBox, lastBox: SeasonBox | undefined, dat
     };
   }
   const sum = new Map<string, [number, number]>();
-  const add = (key: string, min: number) => { const s = sum.get(key) ?? [0, 0]; s[0] += min; s[1]++; sum.set(key, s); };
+  const add = (key: string, min: number) => {
+    const s = sum.get(key) ?? [0, 0];
+    s[0] += min;
+    s[1]++;
+    sum.set(key, s);
+  };
   for (const sides of Object.values(box.games)) {
     for (const [abbr, lines] of Object.entries(sides)) {
       for (const l of lines ?? []) {
@@ -78,8 +117,15 @@ export function minutesTable(box: SeasonBox, lastBox: SeasonBox | undefined, dat
       }
     }
   }
-  const mean = (key: string) => { const s = sum.get(key); return s ? s[0] / s[1] : undefined; };
-  return (athlete, abbr) => mean(`${abbr} ${athlete}`) ?? mean(`cur ${athlete}`) ?? lastMean(athlete) ?? 0;
+  const mean = (key: string) => {
+    const s = sum.get(key);
+    return s ? s[0] / s[1] : undefined;
+  };
+  return (athlete, abbr) =>
+    mean(`${abbr} ${athlete}`) ??
+    mean(`cur ${athlete}`) ??
+    lastMean(athlete) ??
+    0;
 }
 
 /** Precomputed per-season box and injury-report lookup used by returnsOutlook() to separate injury misses from DNP-CDs. */
@@ -89,19 +135,36 @@ export type AbsenceContext = {
   /** Athletes listed on any team's injury report for `day`. */
   injuredAnyOn: (day: string) => ReadonlySet<Athlete>;
   /** All of a team's boxed games on or before `day`, each mapping athlete -> minutes played. */
-  seasonGames: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
+  seasonGames: (
+    abbr: Abbr,
+    day: string,
+  ) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
   /** A team's last `USUAL` boxed games on or before `day`, each mapping athlete -> minutes played. */
-  lastWindow: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
+  lastWindow: (
+    abbr: Abbr,
+    day: string,
+  ) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
   /** Whether `athlete` played for a different team on or before `day` (mid-season arrival via trade). */
   playedElsewhereBy: (abbr: Abbr, athlete: Athlete, day: string) => boolean;
   /** The latest day on or before `day` that `athlete` played for `abbr`, if any. */
-  lastPlayedTeam: (abbr: Abbr, athlete: Athlete, day: string) => string | undefined;
+  lastPlayedTeam: (
+    abbr: Abbr,
+    athlete: Athlete,
+    day: string,
+  ) => string | undefined;
   /** The latest game on or before `day` that `athlete` played for any team, if any. */
-  lastPlayedAny: (athlete: Athlete, day: string) => { day: string; abbr: Abbr } | undefined;
+  lastPlayedAny: (
+    athlete: Athlete,
+    day: string,
+  ) => { day: string; abbr: Abbr } | undefined;
 };
 
 /** Indexes a season's box scores and injury archive once so returnsOutlook() stays fast across every day of a season. */
-export function absenceContext(data: SeasonData, box: SeasonBox, archive: InjuryArchive): AbsenceContext {
+export function absenceContext(
+  data: SeasonData,
+  box: SeasonBox,
+  archive: InjuryArchive,
+): AbsenceContext {
   const reportDays = Object.keys(archive.days).sort();
   const reportFor = (day: string): readonly Injury[] => {
     const cutoff = addDays(day, 1);
@@ -121,14 +184,19 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     }
     return s;
   };
-  const teamGames = new Map<Abbr, { day: string; minutes: ReadonlyMap<Athlete, number> }[]>();
+  const teamGames = new Map<
+    Abbr,
+    { day: string; minutes: ReadonlyMap<Athlete, number> }[]
+  >();
   const byAthlete = new Map<Athlete, { day: string; abbr: Abbr }[]>();
   for (const { day, games } of finalDays(data)) {
     for (const g of games) {
       for (const abbr of [g.home, g.away]) {
         const lines = box.games[g.id]?.[abbr];
         if (!lines) continue;
-        const minutes = new Map<Athlete, number>(lines.map((l) => [l[0], l[1]]));
+        const minutes = new Map<Athlete, number>(
+          lines.map((l) => [l[0], l[1]]),
+        );
         const arr = teamGames.get(abbr) ?? [];
         arr.push({ day, minutes });
         teamGames.set(abbr, arr);
@@ -151,10 +219,15 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     const arr = seasonGames(abbr, day);
     return arr.slice(Math.max(0, arr.length - USUAL));
   };
-  const playedElsewhereBy = (abbr: Abbr, athlete: Athlete, day: string): boolean => {
+  const playedElsewhereBy = (
+    abbr: Abbr,
+    athlete: Athlete,
+    day: string,
+  ): boolean => {
     const hist = byAthlete.get(athlete);
     if (!hist) return false;
-    let playedHere = false, playedOther = false;
+    let playedHere = false,
+      playedOther = false;
     for (let i = 0; i < hist.length; i++) {
       if (hist[i].day > day) break;
       if (hist[i].abbr === abbr) playedHere = true;
@@ -162,7 +235,11 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     }
     return playedOther && !playedHere;
   };
-  const lastPlayedTeam = (abbr: Abbr, athlete: Athlete, day: string): string | undefined => {
+  const lastPlayedTeam = (
+    abbr: Abbr,
+    athlete: Athlete,
+    day: string,
+  ): string | undefined => {
     const hist = byAthlete.get(athlete);
     if (!hist) return undefined;
     for (let i = hist.length - 1; i >= 0; i--) {
@@ -170,7 +247,10 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     }
     return undefined;
   };
-  const lastPlayedAny = (athlete: Athlete, day: string): { day: string; abbr: Abbr } | undefined => {
+  const lastPlayedAny = (
+    athlete: Athlete,
+    day: string,
+  ): { day: string; abbr: Abbr } | undefined => {
     const hist = byAthlete.get(athlete);
     if (!hist) return undefined;
     for (let i = hist.length - 1; i >= 0; i--) {
@@ -178,7 +258,15 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     }
     return undefined;
   };
-  return { reportFor, injuredAnyOn, seasonGames, lastWindow, playedElsewhereBy, lastPlayedTeam, lastPlayedAny };
+  return {
+    reportFor,
+    injuredAnyOn,
+    seasonGames,
+    lastWindow,
+    playedElsewhereBy,
+    lastPlayedTeam,
+    lastPlayedAny,
+  };
 }
 
 export type ReturnsInputs = {
@@ -198,7 +286,12 @@ export type ReturnsInputs = {
   end: string;
 };
 
-type Restore = { athlete: Athlete; date: string; target: number; isLong: boolean };
+type Restore = {
+  athlete: Athlete;
+  date: string;
+  target: number;
+  isLong: boolean;
+};
 
 /** Share of minutes overflow trimmed first from fill-ins' excess over their co-played minutes with returning players. */
 const COPLAYED_EXCESS_SHARE = 0.5;
@@ -210,7 +303,19 @@ const TEAM_MINUTES = 240;
  * within the last 10 games). A long-absent player with no return date, or one after `end`, stays out. A day before
  * the first game day reads the absences of the first, as the shown rating's opening rotation does.
  */
-export function returnsOutlook({ model, fits, usual, away, context, minutes, fallbackValues, end }: ReturnsInputs, day: string): Outlook {
+export function returnsOutlook(
+  {
+    model,
+    fits,
+    usual,
+    away,
+    context,
+    minutes,
+    fallbackValues,
+    end,
+  }: ReturnsInputs,
+  day: string,
+): Outlook {
   const outlook = shownOutlook(model, day);
   const upTo = fits.filter((f) => f.day <= day).at(-1);
   const fit: Fit = upTo?.after ?? fits[0]?.before;
@@ -233,7 +338,9 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
     if (!(abbr in outlook)) continue;
     const baseRot = rotation[abbr] ?? [];
     if (!baseRot.length) continue;
-    const rotMin = new Map<Athlete, number>(baseRot.map((s) => [s.athlete, s.share * 48]));
+    const rotMin = new Map<Athlete, number>(
+      baseRot.map((s) => [s.athlete, s.share * 48]),
+    );
     const longMap = gone?.get(abbr);
     const games = context ? context.seasonGames(abbr, asOf) : [];
     const gamesInjured = games.map((g) => context!.injuredAnyOn(g.day));
@@ -241,8 +348,13 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
     const windowLen = games.length - windowStart;
 
     const statsFor = (athlete: Athlete) => {
-      let played = 0, injured = 0, lastPlayedIdx = -1, lastInjuredIdx = -1;
-      let wMins = 0, wHealthy = 0, wPlayed = 0;
+      let played = 0,
+        injured = 0,
+        lastPlayedIdx = -1,
+        lastInjuredIdx = -1;
+      let wMins = 0,
+        wHealthy = 0,
+        wPlayed = 0;
       for (let k = 0; k < games.length; k++) {
         const w = USUAL_DECAY ** (games.length - 1 - k);
         const m = games[k].minutes.get(athlete);
@@ -252,27 +364,47 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
           wMins += w * m;
           wHealthy += w;
           wPlayed += w;
-          if (inWindow) { played++; lastPlayedIdx = idx; }
+          if (inWindow) {
+            played++;
+            lastPlayedIdx = idx;
+          }
         } else if (gamesInjured[k].has(athlete)) {
-          if (inWindow) { injured++; lastInjuredIdx = idx; }
+          if (inWindow) {
+            injured++;
+            lastInjuredIdx = idx;
+          }
         } else {
           wHealthy += w;
         }
       }
-      return { n: windowLen, played, injured, healthy: windowLen - injured, wMins, wHealthy, wPlayed, lastPlayedIdx, lastInjuredIdx };
+      return {
+        n: windowLen,
+        played,
+        injured,
+        healthy: windowLen - injured,
+        wMins,
+        wHealthy,
+        wPlayed,
+        lastPlayedIdx,
+        lastInjuredIdx,
+      };
     };
 
     const healthyTarget = (athlete: Athlete, isLong: boolean): number => {
       const cur = rotMin.get(athlete) ?? 0;
       const full = minutes(athlete, abbr, asOf);
       if (isLong || !context) return Math.max(cur, full);
-      const { n, played, healthy, wMins, wHealthy, wPlayed } = statsFor(athlete);
+      const { n, played, healthy, wMins, wHealthy, wPlayed } =
+        statsFor(athlete);
       if (n === 0) return Math.max(cur, full);
       const lastAny = context.lastPlayedAny(athlete, asOf);
-      const tradedIn = played === 0 && lastAny !== undefined && lastAny.abbr !== abbr;
-      if (healthy === 0 || wHealthy <= 0 || tradedIn) return Math.max(cur, full);
+      const tradedIn =
+        played === 0 && lastAny !== undefined && lastAny.abbr !== abbr;
+      if (healthy === 0 || wHealthy <= 0 || tradedIn)
+        return Math.max(cur, full);
       if (played === 0) return 0;
-      if (played === 1) return Math.max(wMins / wHealthy, (wPlayed / wHealthy) * full);
+      if (played === 1)
+        return Math.max(wMins / wHealthy, (wPlayed / wHealthy) * full);
       return wMins / wHealthy;
     };
 
@@ -287,19 +419,34 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
       }
       const target = healthyTarget(athlete, true);
       if (target <= 0 && !rotMin.has(athlete)) continue;
-      restores.set(athlete, { athlete, date: date > day ? date : nextDay, target, isLong: true });
+      restores.set(athlete, {
+        athlete,
+        date: date > day ? date : nextDay,
+        target,
+        isLong: true,
+      });
     }
 
     // 2. Short/medium absences still listed on the injury report with a return date before season's end.
     for (const e of todayReport) {
-      if (e.team !== abbr || permanentlyOut.has(e.athlete) || restores.has(e.athlete)) continue;
+      if (
+        e.team !== abbr ||
+        permanentlyOut.has(e.athlete) ||
+        restores.has(e.athlete)
+      )
+        continue;
       const lastTeam = context!.lastPlayedTeam(abbr, e.athlete, asOf);
       if (lastTeam && lastTeam > dayKey(e.date)) continue;
       if (!e.returnDate || e.returnDate > end) continue;
       const cur = rotMin.get(e.athlete) ?? 0;
       const target = healthyTarget(e.athlete, false);
       if (target > cur + 0.5) {
-        restores.set(e.athlete, { athlete: e.athlete, date: e.returnDate > day ? e.returnDate : nextDay, target, isLong: false });
+        restores.set(e.athlete, {
+          athlete: e.athlete,
+          date: e.returnDate > day ? e.returnDate : nextDay,
+          target,
+          isLong: false,
+        });
       }
     }
 
@@ -310,11 +457,20 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
         if (permanentlyOut.has(s.athlete) || restores.has(s.athlete)) continue;
         const st = statsFor(s.athlete);
         if (st.injured === 0) continue;
-        if (st.lastPlayedIdx < st.lastInjuredIdx && st.lastInjuredIdx < windowLen - 1) continue;
+        if (
+          st.lastPlayedIdx < st.lastInjuredIdx &&
+          st.lastInjuredIdx < windowLen - 1
+        )
+          continue;
         const cur = s.share * 48;
         const target = healthyTarget(s.athlete, false);
         if (target > cur + 0.5) {
-          restores.set(s.athlete, { athlete: s.athlete, date: nextDay, target, isLong: false });
+          restores.set(s.athlete, {
+            athlete: s.athlete,
+            date: nextDay,
+            target,
+            isLong: false,
+          });
         }
       }
     }
@@ -344,32 +500,50 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
       if (games.length && deltas.size) {
         for (const g of games) {
           let w = 0;
-          for (const [athlete, del] of deltas) if (g.minutes.has(athlete)) w += del;
+          for (const [athlete, del] of deltas)
+            if (g.minutes.has(athlete)) w += del;
           if (w <= 0) continue;
           wTotal += w;
           if (g.day > lastCoDay) lastCoDay = g.day;
-          for (const [aid, m] of g.minutes) coSum.set(aid, (coSum.get(aid) ?? 0) + w * m);
+          for (const [aid, m] of g.minutes)
+            coSum.set(aid, (coSum.get(aid) ?? 0) + w * m);
         }
       }
 
       // Split each player's minutes into existing rotation (`baseMin`) and restored (`addedMin`) so restored minutes
       // displace existing fill-ins instead of proportionally shrinking returning players alongside the whole roster.
-      const entries: { athlete: Athlete; baseMin: number; addedMin: number; excess: number }[] = [];
+      const entries: {
+        athlete: Athlete;
+        baseMin: number;
+        addedMin: number;
+        excess: number;
+      }[] = [];
       const seen = new Set<Athlete>();
       for (const s of baseRot) {
         if (stillLongOut.has(s.athlete)) continue;
         const cur = s.share * 48;
         const boosted = backByD.get(s.athlete);
         const added = boosted !== undefined ? Math.max(0, boosted - cur) : 0;
-        const tradedInLater = lastCoDay !== "" && context!.playedElsewhereBy(abbr, s.athlete, lastCoDay);
-        const coAvg = wTotal > 0 && !tradedInLater ? (coSum.get(s.athlete) ?? 0) / wTotal : cur + added;
+        const tradedInLater =
+          lastCoDay !== "" &&
+          context!.playedElsewhereBy(abbr, s.athlete, lastCoDay);
+        const coAvg =
+          wTotal > 0 && !tradedInLater
+            ? (coSum.get(s.athlete) ?? 0) / wTotal
+            : cur + added;
         const isLongRet = restores.get(s.athlete)?.isLong ?? false;
         const excess = isLongRet ? 0 : Math.max(0, cur + added - coAvg);
-        entries.push({ athlete: s.athlete, baseMin: cur, addedMin: added, excess });
+        entries.push({
+          athlete: s.athlete,
+          baseMin: cur,
+          addedMin: added,
+          excess,
+        });
         seen.add(s.athlete);
       }
       for (const [athlete, target] of backByD) {
-        if (target > 0 && !seen.has(athlete)) entries.push({ athlete, baseMin: 0, addedMin: target, excess: 0 });
+        if (target > 0 && !seen.has(athlete))
+          entries.push({ athlete, baseMin: 0, addedMin: target, excess: 0 });
       }
 
       const rawTotal = entries.reduce((s, e) => s + e.baseMin + e.addedMin, 0);
@@ -390,19 +564,29 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
       const baseSum = entries.reduce((s, e) => s + e.baseMin, 0);
       let players: { athlete: Athlete; min: number }[];
       if (addedSum >= TEAM_MINUTES) {
-        players = entries.filter((e) => e.addedMin > 0).map((e) => ({ athlete: e.athlete, min: e.addedMin }));
+        players = entries
+          .filter((e) => e.addedMin > 0)
+          .map((e) => ({ athlete: e.athlete, min: e.addedMin }));
       } else {
         const targetBase = Math.max(0, TEAM_MINUTES - addedSum);
-        const k = baseSum > targetBase && baseSum > 0 ? targetBase / baseSum : 1;
+        const k =
+          baseSum > targetBase && baseSum > 0 ? targetBase / baseSum : 1;
         players = entries
           .map((e) => ({ athlete: e.athlete, min: e.addedMin + e.baseMin * k }))
           .filter((p) => p.min > 1e-6);
       }
 
       // Players still out long-term keep the gap on their minutes (elo.ts gapValue), as the shown rating counts them.
-      const gaps = baseRot.filter((s) => stillLongOut.has(s.athlete)).map((s) => ({ athlete: -s.athlete, share: s.share }));
-      const lineup: Lineup = players.length ? [...scaled(players), ...gaps] : [];
-      steps.push({ day: d, rating: START + (evalFit.r[abbr] + playerPart(evalFit, lineup)) * scale });
+      const gaps = baseRot
+        .filter((s) => stillLongOut.has(s.athlete))
+        .map((s) => ({ athlete: -s.athlete, share: s.share }));
+      const lineup: Lineup = players.length
+        ? [...scaled(players), ...gaps]
+        : [];
+      steps.push({
+        day: d,
+        rating: START + (evalFit.r[abbr] + playerPart(evalFit, lineup)) * scale,
+      });
     }
     outlook[abbr] = steps;
   }

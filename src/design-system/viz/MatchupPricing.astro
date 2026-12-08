@@ -28,16 +28,21 @@ const barShare = (v: number) => {
 <div class="ds-pricing" role="region" aria-label="Rating edge breakdown">
   <div class="ds-pricing-head" aria-hidden="true">
     <span />
-    <span class="ds-pricing-side" data-side="away">{away.short}</span>
+    <span class="ds-pricing-side" data-side="away">
+      {away.short}
+    </span>
     <span />
-    <span class="ds-pricing-side" data-side="home">{home.short}</span>
+    <span class="ds-pricing-side" data-side="home">
+      {home.short}
+    </span>
   </div>
 
   <div class="ds-pricing-list">
     {rows.map((row) => {
       const r = Math.round(row.value);
       const side = r < 0 ? "away" : r > 0 ? "home" : null;
-      const paint = side === "away" ? away.paint : side === "home" ? home.paint : undefined;
+      const paint =
+        side === "away" ? away.paint : side === "home" ? home.paint : undefined;
       const w = barShare(row.value);
       return (
         <div class="ds-pricing-row" data-total={row.total ? "true" : undefined}>

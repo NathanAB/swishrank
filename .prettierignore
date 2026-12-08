@@ -1,0 +1,33 @@
+# Metastack, skills, and generated files
+.metastack/
+docs/agents/WORKFLOW.md
+skills-lock.json
+eslint-suppressions.json
+.agents/
+.claude/
+.worktrees/
+dist/
+.astro/
+.cache/
+.wrangler/
+package-lock.json
+
+# Generated data and design-system outputs (checked by scripts/ds-build.ts)
+src/data/
+scripts/stints/
+scripts/expert-lists/
+scripts/nba-reports-at-tip/
+scripts/polymarket/
+scripts/vegas/
+src/design-system/styles/tokens.css
+src/design-system/tokens.generated.ts
+src/design-system/manifest.json
+docs/model.md
+docs/model-v2.md
+docs/model-v3.md
+docs/model-v4.md
+docs/model-v5.md
+docs/model-v6.md
+docs/model-v7.md
+docs/model-v2-exploration.tsv
+docs/projections.md

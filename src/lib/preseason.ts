@@ -3,19 +3,36 @@
 import type { Abbr } from "./elo.ts";
 
 /** Each team's over/under win total, set for a season of `games` games. */
-export type Preseason = { season: string; games: number; totals: Record<Abbr, number>; source: string };
+export type Preseason = {
+  season: string;
+  games: number;
+  totals: Record<Abbr, number>;
+  source: string;
+};
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** `raw` as `id`'s totals. They need not name every team: a team without one is seeded from the season before. */
 export function parsePreseason(raw: unknown, id: string): Preseason {
   const where = `src/data/preseason/${id}.json`;
-  if (!isRecord(raw) || raw.season !== id || typeof raw.games !== "number" || !isRecord(raw.totals) || typeof raw.source !== "string") {
-    throw new Error(`${where}: expected { season: "${id}", games, totals, source }`);
+  if (
+    !isRecord(raw) ||
+    raw.season !== id ||
+    typeof raw.games !== "number" ||
+    !isRecord(raw.totals) ||
+    typeof raw.source !== "string"
+  ) {
+    throw new Error(
+      `${where}: expected { season: "${id}", games, totals, source }`,
+    );
   }
   const totals: Record<Abbr, number> = {};
   for (const [abbr, w] of Object.entries(raw.totals)) {
-    if (typeof w !== "number" || w <= 0 || w >= raw.games) throw new Error(`${where}: ${abbr}'s total ${String(w)} is not a win count`);
+    if (typeof w !== "number" || w <= 0 || w >= raw.games)
+      throw new Error(
+        `${where}: ${abbr}'s total ${String(w)} is not a win count`,
+      );
     totals[abbr] = w;
   }
   return { season: id, games: raw.games, totals, source: raw.source };

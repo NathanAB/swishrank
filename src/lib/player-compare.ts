@@ -3,7 +3,13 @@
 // any 2–4 NBA players from 2015–16 to today with zero server round-trips.
 import type { Abbr } from "./elo.ts";
 import { isOut, teamAt, type TeamLook } from "./player-chart.ts";
-import { latestScale, partsOf, standings, worthOf, type PlayerWorld } from "./player-page.ts";
+import {
+  latestScale,
+  partsOf,
+  standings,
+  worthOf,
+  type PlayerWorld,
+} from "./player-page.ts";
 import type { Athlete } from "./players.ts";
 import { playerSlug } from "./routes.ts";
 
@@ -57,7 +63,12 @@ const CLASSIC_DUELS: readonly [string, string, string][] = [
   ["Wembanyama vs Edwards", "victor wembanyama", "anthony edwards"],
 ];
 
-export const normText = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+export const normText = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 /** Builds the compact /players/compare.json payload from PlayerWorld. */
 export function buildCompareDataset(
@@ -93,12 +104,20 @@ export function buildCompareDataset(
     const place = ranks.get(p.id);
     if (!place && pts.length < 4) continue;
 
-    const abbr = (at >= 0 ? teamAt(p, at) : p.stints.at(-1)?.[1]) ?? p.stints.at(-1)?.[1] ?? "";
+    const abbr =
+      (at >= 0 ? teamAt(p, at) : p.stints.at(-1)?.[1]) ??
+      p.stints.at(-1)?.[1] ??
+      "";
     const look = teams[abbr] ?? { short: abbr, tint: "var(--line-other)" };
     const curT = at >= 0 ? p.total[at] : null;
-    const parts = curT !== null && lastDay ? partsOf(w.ratings, p.id, curT, lastDay, latestScale(full, p.id)) : null;
+    const parts =
+      curT !== null && lastDay
+        ? partsOf(w.ratings, p.id, curT, lastDay, latestScale(full, p.id))
+        : null;
     const worth = worthOf(w.model, p.id, abbr || undefined);
-    const teamDrop = worth ? Math.round(worth.league[worth.team] - worth.without) : null;
+    const teamDrop = worth
+      ? Math.round(worth.league[worth.team] - worth.without)
+      : null;
 
     players.push({
       id: p.id,
@@ -125,24 +144,34 @@ export function buildCompareDataset(
   }
 
   players.sort((a, b) => {
-    if (a.rank !== null && b.rank !== null) return a.rank - b.rank || (b.total ?? -999) - (a.total ?? -999);
+    if (a.rank !== null && b.rank !== null)
+      return a.rank - b.rank || (b.total ?? -999) - (a.total ?? -999);
     if (a.rank !== null) return -1;
     if (b.rank !== null) return 1;
-    return (b.peakTotal ?? -999) - (a.peakTotal ?? -999) || a.name.localeCompare(b.name);
+    return (
+      (b.peakTotal ?? -999) - (a.peakTotal ?? -999) ||
+      a.name.localeCompare(b.name)
+    );
   });
 
   const featured: FeaturedMatchup[] = [];
   const seenPairs = new Set<string>();
   const addFeatured = (label: string, list: ComparePlayer[]) => {
     if (list.length < 2) return;
-    const key = list.map((p) => p.id).sort((a, b) => a - b).join(",");
+    const key = list
+      .map((p) => p.id)
+      .sort((a, b) => a - b)
+      .join(",");
     if (seenPairs.has(key)) return;
     seenPairs.add(key);
     featured.push({ label, slugs: list.map((p) => p.slug) });
   };
 
   if (players.length >= 2) {
-    addFeatured(`${players[0].name.split(" ").at(-1)} vs ${players[1].name.split(" ").at(-1)}`, [players[0], players[1]]);
+    addFeatured(
+      `${players[0].name.split(" ").at(-1)} vs ${players[1].name.split(" ").at(-1)}`,
+      [players[0], players[1]],
+    );
   }
   if (players.length >= 3) {
     addFeatured("Top 3", players.slice(0, 3));
@@ -154,11 +183,20 @@ export function buildCompareDataset(
     if (a && b) addFeatured(label, [a, b]);
   }
 
-  return { days: full.days, seasons: full.seasons, players, featured: featured.slice(0, 5) };
+  return {
+    days: full.days,
+    seasons: full.seasons,
+    players,
+    featured: featured.slice(0, 5),
+  };
 }
 
 /** Resolves a list of URL slugs (or numeric ESPN ids) to up to `max` unique ComparePlayers. */
-export function resolveCompared(data: CompareDataset, raw: readonly string[], max = 4): ComparePlayer[] {
+export function resolveCompared(
+  data: CompareDataset,
+  raw: readonly string[],
+  max = 4,
+): ComparePlayer[] {
   const bySlug = new Map(data.players.map((p) => [p.slug, p]));
   const byId = new Map(data.players.map((p) => [String(p.id), p]));
   const picked: ComparePlayer[] = [];
@@ -166,7 +204,12 @@ export function resolveCompared(data: CompareDataset, raw: readonly string[], ma
   for (const token of raw) {
     const clean = token.trim().toLowerCase();
     if (!clean) continue;
-    const hit = bySlug.get(clean) ?? byId.get(clean) ?? data.players.find((p) => p.slug.startsWith(`${clean}-`) || normText(p.name) === clean);
+    const hit =
+      bySlug.get(clean) ??
+      byId.get(clean) ??
+      data.players.find(
+        (p) => p.slug.startsWith(`${clean}-`) || normText(p.name) === clean,
+      );
     if (hit && !seen.has(hit.id)) {
       seen.add(hit.id);
       picked.push(hit);
@@ -174,7 +217,10 @@ export function resolveCompared(data: CompareDataset, raw: readonly string[], ma
     }
   }
   if (picked.length > 0) return picked;
-  const fallback = data.featured[0]?.slugs.map((s) => bySlug.get(s)).filter((p): p is ComparePlayer => Boolean(p)) ?? [];
+  const fallback =
+    data.featured[0]?.slugs
+      .map((s) => bySlug.get(s))
+      .filter((p): p is ComparePlayer => Boolean(p)) ?? [];
   return fallback.length >= 2 ? fallback : data.players.slice(0, 2);
 }
 
@@ -206,7 +252,12 @@ export function searchComparePlayers(
       return { p, score };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || (a.p.rank ?? 9999) - (b.p.rank ?? 9999) || (b.p.peakTotal ?? -999) - (a.p.peakTotal ?? -999))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (a.p.rank ?? 9999) - (b.p.rank ?? 9999) ||
+        (b.p.peakTotal ?? -999) - (a.p.peakTotal ?? -999),
+    )
     .slice(0, limit)
     .map((x) => x.p);
 }

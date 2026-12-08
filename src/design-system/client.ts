@@ -53,18 +53,30 @@ export function createColorDot(color?: string): HTMLElement {
   return dot;
 }
 
-export function createBadge(text: string, tone: "neutral" | "accent" | "positive" | "warning" | "danger" = "neutral"): HTMLElement {
+export function createBadge(
+  text: string,
+  tone: "neutral" | "accent" | "positive" | "warning" | "danger" = "neutral",
+): HTMLElement {
   const el = createEl("span", DS_CLASS.badge, text);
   el.dataset.tone = tone;
   el.dataset.variant = "outline";
   return el;
 }
 
-export function createTipRow(value: string, label: string, fill: string, ring?: string): HTMLElement {
+export function createTipRow(
+  value: string,
+  label: string,
+  fill: string,
+  ring?: string,
+): HTMLElement {
   const row = createEl("span", DS_CLASS.tipPart);
   const swatch = createEl("i");
   swatch.style.background = fill;
   if (ring) swatch.style.boxShadow = ring;
-  row.append(swatch, createEl("strong", undefined, value), createEl("b", undefined, label));
+  row.append(
+    swatch,
+    createEl("strong", undefined, value),
+    createEl("b", undefined, label),
+  );
   return row;
 }

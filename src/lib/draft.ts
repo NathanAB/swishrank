@@ -18,8 +18,20 @@ export function parseDraft(display: unknown): Drafted | 0 {
  * Whether `athlete` was drafted in the first round with one of the first `picks` picks, in the season's draft year
  * or up to `years` before it. A season's draft year is the year it starts: 2026 for 2026-27.
  */
-export function topPick(draft: Readonly<DraftFile>, athlete: Athlete, season: string, picks = 3, years = 3): boolean {
+export function topPick(
+  draft: Readonly<DraftFile>,
+  athlete: Athlete,
+  season: string,
+  picks = 3,
+  years = 3,
+): boolean {
   const d = draft[athlete];
   const year = Number(season.slice(0, 4));
-  return Array.isArray(d) && d[1] === 1 && d[2] <= picks && d[0] <= year && d[0] >= year - years;
+  return (
+    Array.isArray(d) &&
+    d[1] === 1 &&
+    d[2] <= picks &&
+    d[0] <= year &&
+    d[0] >= year - years
+  );
 }

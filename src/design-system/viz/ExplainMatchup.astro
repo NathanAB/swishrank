@@ -21,22 +21,35 @@ const { season } = Astro.props;
 const model = season.model;
 const name = (a: Abbr) => team(season, a).short;
 const rested = (g: Game) => model.b2b[g.id] === 0;
-const fixtures = nextDays(model, TODAY, WEEK).flatMap((d) => d.fixtures).filter((f) => rested(f.game)).slice(0, CHOICES);
+const fixtures = nextDays(model, TODAY, WEEK)
+  .flatMap((d) => d.fixtures)
+  .filter((f) => rested(f.game))
+  .slice(0, CHOICES);
 const last = model.results.findLast((r) => rested(r.game));
 const games = fixtures.map((f) => ahead(f, model));
 const pairings = games.length ? games : last ? [before(last, model)] : [];
 const first = fixtures[0] ?? (last && priced(last.game, last.p));
 const shown = pairings[0];
 
-const view = shown && first && (() => {
-  const w = worked(shown, model.home);
-  const names = { away: name(shown.away), home: name(shown.home) };
-  return { w, names, tint: pairStyles(team(season, shown.away), team(season, shown.home)), homeFav: shown.p >= 0.5 };
-})();
+const view =
+  shown &&
+  first &&
+  (() => {
+    const w = worked(shown, model.home);
+    const names = { away: name(shown.away), home: name(shown.home) };
+    return {
+      w,
+      names,
+      tint: pairStyles(team(season, shown.away), team(season, shown.home)),
+      homeFav: shown.p >= 0.5,
+    };
+  })();
 
 const data = {
   home: model.home,
-  teams: Object.fromEntries(pairings.flatMap((p) => [p.away, p.home]).map((a) => [a, team(season, a)])),
+  teams: Object.fromEntries(
+    pairings.flatMap((p) => [p.away, p.home]).map((a) => [a, team(season, a)]),
+  ),
   pairings,
 };
 ---
@@ -57,39 +70,65 @@ const data = {
 
     <div class="sum" role="img" aria-label={told(view.w, view.names)} data-sum>
       <span class="term" style={view.tint[1]} data-tint="home">
-        <span class="label"><span data-fill="home">{view.names.home}</span><i class="key"></i></span>
-        <span class="fig" data-fill="home-rating">{figure(view.w.home)}</span>
+        <span class="label">
+          <span data-fill="home">{view.names.home}</span>
+          <i class="key"></i>
+        </span>
+        <span class="fig" data-fill="home-rating">
+          {figure(view.w.home)}
+        </span>
       </span>
       <span class="op">{MINUS}</span>
       <span class="term" style={view.tint[0]} data-tint="away">
-        <span class="label"><span data-fill="away">{view.names.away}</span><i class="key"></i></span>
-        <span class="fig" data-fill="away-rating">{figure(view.w.away)}</span>
+        <span class="label">
+          <span data-fill="away">{view.names.away}</span>
+          <i class="key"></i>
+        </span>
+        <span class="fig" data-fill="away-rating">
+          {figure(view.w.away)}
+        </span>
       </span>
-      <span class="op" data-court hidden={!view.w.court}>+</span>
+      <span class="op" data-court hidden={!view.w.court}>
+        +
+      </span>
       <span class="term" data-court hidden={!view.w.court}>
         <span class="label">Home court</span>
-        <span class="fig" data-fill="court">{figure(view.w.court)}</span>
+        <span class="fig" data-fill="court">
+          {figure(view.w.court)}
+        </span>
       </span>
       <span class="rule" aria-hidden="true"></span>
       <span class="op">=</span>
       <span class="term gap">
         <span class="label">Gap</span>
-        <span class="fig" data-fill="gap">{figure(view.w.gap)}</span>
+        <span class="fig" data-fill="gap">
+          {figure(view.w.gap)}
+        </span>
       </span>
     </div>
 
     <Tile as="div" aria-hidden="true">
       <div class="ds-tile-teams">
-        <span class="ds-tile-team" data-fav={!view.homeFav ? "true" : undefined} data-fill="away">{view.names.away}</span>
+        <span
+          class="ds-tile-team"
+          data-fav={!view.homeFav ? "true" : undefined}
+          data-fill="away"
+        >
+          {view.names.away}
+        </span>
         <span class="ds-tile-team" data-fav={view.homeFav ? "true" : undefined}>
-          <span data-fill="between">{between(shown.neutral)}</span> <span data-fill="home">{view.names.home}</span>
+          <span data-fill="between">{between(shown.neutral)}</span>{" "}
+          <span data-fill="home">{view.names.home}</span>
         </span>
       </div>
       <ChanceBar fixture={first} teams={model.data.teams} />
     </Tile>
     <div aria-live="polite">
       <VisuallyHidden>
-        <span data-fill="away">{view.names.away}</span> <span data-fill="away-chance">{pct(1 - shown.p)}</span>, <span data-fill="home">{view.names.home}</span> <span data-fill="home-chance">{pct(shown.p)}</span>.
+        <span data-fill="away">{view.names.away}</span>{" "}
+        <span data-fill="away-chance">{pct(1 - shown.p)}</span>,{" "}
+        <span data-fill="home">{view.names.home}</span>{" "}
+        <span data-fill="home-chance">{pct(shown.p)}</span>.
       </VisuallyHidden>
     </div>
   </div>
@@ -97,7 +136,12 @@ const data = {
 
 <script>
   import type { Abbr, Team } from "../../lib/elo.ts";
-  import { SIDES, told, worked, type Pairing } from "../../lib/explain/matchup.ts";
+  import {
+    SIDES,
+    told,
+    worked,
+    type Pairing,
+  } from "../../lib/explain/matchup.ts";
   import { between, figure, pct } from "../../lib/format.ts";
   import { gamePaint, pairStyles } from "../../lib/tint.ts";
 
@@ -106,8 +150,11 @@ const data = {
 
   for (const root of document.querySelectorAll<HTMLElement>("[data-matchup]")) {
     const data: Data = JSON.parse(root.dataset.matchup!);
-    const all = <T extends HTMLElement = HTMLElement>(selector: string) => [...root.querySelectorAll<T>(selector)];
-    const one = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+    const all = <T extends HTMLElement = HTMLElement>(selector: string) => [
+      ...root.querySelectorAll<T>(selector),
+    ];
+    const one = <T extends HTMLElement = HTMLElement>(selector: string) =>
+      root.querySelector<T>(selector)!;
     const chips = all<HTMLButtonElement>("[data-pairing]");
     const sum = one("[data-sum]");
     const terms = all(".term");
@@ -115,22 +162,49 @@ const data = {
 
     function show(p: Pairing) {
       const w = worked(p, data.home);
-      const names = { away: data.teams[p.away].short, home: data.teams[p.home].short };
+      const names = {
+        away: data.teams[p.away].short,
+        home: data.teams[p.home].short,
+      };
       const tint = pairStyles(data.teams[p.away], data.teams[p.home]);
       const chance = { away: 1 - p.p, home: p.p };
       const homeFav = p.p >= 0.5;
       const text: Record<string, string> = {
-        away: names.away, home: names.home, "away-rating": figure(w.away), "home-rating": figure(w.home), court: figure(w.court),
-        gap: figure(w.gap), between: between(p.neutral), "away-chance": pct(chance.away), "home-chance": pct(chance.home),
+        away: names.away,
+        home: names.home,
+        "away-rating": figure(w.away),
+        "home-rating": figure(w.home),
+        court: figure(w.court),
+        gap: figure(w.gap),
+        between: between(p.neutral),
+        "away-chance": pct(chance.away),
+        "home-chance": pct(chance.home),
       };
       terms.forEach((t, i) => {
         const fills = [...t.querySelectorAll<HTMLElement>("[data-fill]")];
-        if (still || t.hidden || fills.every((el) => el.textContent === text[el.dataset.fill!])) return;
+        if (
+          still ||
+          t.hidden ||
+          fills.every((el) => el.textContent === text[el.dataset.fill!])
+        )
+          return;
         for (const el of t.children) {
-          el.animate([{ opacity: 0, transform: "translateY(0.25em)" }, { opacity: 1, transform: "none" }], { duration: 210, delay: i * 30, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "backwards" });
+          el.animate(
+            [
+              { opacity: 0, transform: "translateY(0.25em)" },
+              { opacity: 1, transform: "none" },
+            ],
+            {
+              duration: 210,
+              delay: i * 30,
+              easing: "cubic-bezier(0.2, 0, 0, 1)",
+              fill: "backwards",
+            },
+          );
         }
       });
-      for (const el of all("[data-fill]")) el.textContent = text[el.dataset.fill!];
+      for (const el of all("[data-fill]"))
+        el.textContent = text[el.dataset.fill!];
       for (const el of all("[data-court]")) el.hidden = !w.court;
       sum.setAttribute("aria-label", told(w, names));
       SIDES.forEach((side, i) => {
@@ -141,7 +215,11 @@ const data = {
       const teamEls = all(".ds-tile-team");
       if (teamEls[0]) teamEls[0].dataset.fav = !homeFav ? "true" : "false";
       if (teamEls[1]) teamEls[1].dataset.fav = homeFav ? "true" : "false";
-      for (const c of chips) c.setAttribute("aria-pressed", String(data.pairings[Number(c.dataset.pairing)] === p));
+      for (const c of chips)
+        c.setAttribute(
+          "aria-pressed",
+          String(data.pairings[Number(c.dataset.pairing)] === p),
+        );
 
       const paints = gamePaint(data.teams[p.away], data.teams[p.home]);
       bar.style.gridTemplateColumns = `minmax(max-content, ${(chance.away * 100).toFixed(2)}fr) minmax(max-content, ${(chance.home * 100).toFixed(2)}fr)`;
@@ -153,6 +231,9 @@ const data = {
       });
     }
 
-    for (const c of chips) c.addEventListener("click", () => show(data.pairings[Number(c.dataset.pairing)]));
+    for (const c of chips)
+      c.addEventListener("click", () =>
+        show(data.pairings[Number(c.dataset.pairing)]),
+      );
   }
 </script>

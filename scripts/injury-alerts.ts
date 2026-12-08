@@ -6,7 +6,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import type { DraftFile } from "../src/lib/draft.ts";
-import { compute, dayKey, played, winProb, type Game, type SeasonData } from "../src/lib/elo.ts";
+import {
+  compute,
+  dayKey,
+  played,
+  winProb,
+  type Game,
+  type SeasonData,
+} from "../src/lib/elo.ts";
 import { pct } from "../src/lib/format.ts";
 import { siteInputs } from "../src/lib/inputs.ts";
 import { reportClock } from "../src/lib/matchup.ts";
@@ -14,7 +21,9 @@ import { parseNbaArchive, type NbaArchive } from "../src/lib/nba-report.ts";
 import { gameSlug } from "../src/lib/routes.ts";
 import { postToXViaComposio, redactSecrets } from "./composio.ts";
 
-const minSwing = Number(process.argv.find((a) => a.startsWith("--min-swing="))?.split("=")[1] ?? "4");
+const minSwing = Number(
+  process.argv.find((a) => a.startsWith("--min-swing="))?.split("=")[1] ?? "4",
+);
 const shouldPost = process.argv.includes("--post");
 
 // Capture secrets once and scrub from process.env before spawning child processes (e.g. git).
@@ -41,7 +50,10 @@ const names = (read("players.json") as Record<string, string>) ?? {};
 const relReport = `src/data/nba-reports/${cur.id}.json`;
 let prevRaw: unknown;
 try {
-  const prevText = execFileSync("git", ["show", `HEAD~1:${relReport}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const prevText = execFileSync("git", ["show", `HEAD~1:${relReport}`], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
   prevRaw = JSON.parse(prevText);
 } catch {
   console.log("No previous injury report commit to diff against.");
@@ -62,13 +74,18 @@ const today = dayKey(new Date().toISOString());
 const changedIds = new Set<string>();
 for (const g of curGames) {
   if (g.final || dayKey(g.t) < today) continue;
-  if (JSON.stringify(prevArchive.games[g.id] ?? null) !== JSON.stringify(curArchive.games[g.id] ?? null)) {
+  if (
+    JSON.stringify(prevArchive.games[g.id] ?? null) !==
+    JSON.stringify(curArchive.games[g.id] ?? null)
+  ) {
     changedIds.add(g.id);
   }
 }
 
 if (changedIds.size === 0) {
-  console.log("No upcoming game's NBA injury report changed since the previous commit.");
+  console.log(
+    "No upcoming game's NBA injury report changed since the previous commit.",
+  );
   process.exit(0);
 }
 
@@ -81,11 +98,19 @@ const baseFiles = ids.map((id) => ({
   nbaReports: read(`nba-reports/${id}.json`),
 }));
 
-const prevFiles = baseFiles.map((f) => (f.id === cur.id ? { ...f, nbaReports: prevRaw } : f));
+const prevFiles = baseFiles.map((f) =>
+  f.id === cur.id ? { ...f, nbaReports: prevRaw } : f,
+);
 const draft = read("draft.json") as DraftFile;
 
-const curModel = compute(baseFiles.find((f) => f.id === cur.id)!.data, siteInputs(baseFiles, draft).get(cur.id));
-const prevModel = compute(prevFiles.find((f) => f.id === cur.id)!.data, siteInputs(prevFiles, draft).get(cur.id));
+const curModel = compute(
+  baseFiles.find((f) => f.id === cur.id)!.data,
+  siteInputs(baseFiles, draft).get(cur.id),
+);
+const prevModel = compute(
+  prevFiles.find((f) => f.id === cur.id)!.data,
+  siteInputs(prevFiles, draft).get(cur.id),
+);
 
 type SwingAlert = {
   game: Game;
@@ -118,7 +143,9 @@ for (const g of curModel.upcoming) {
     for (const id of allIds) {
       if (before[id] !== after[id]) {
         const nm = names[id] ?? `Player ${id}`;
-        changes.push(`${nm} (${abbr}): ${before[id] ?? "Unlisted"} -> ${after[id] ?? "Cleared"}`);
+        changes.push(
+          `${nm} (${abbr}): ${before[id] ?? "Unlisted"} -> ${after[id] ?? "Cleared"}`,
+        );
       }
     }
   }
@@ -128,7 +155,10 @@ for (const g of curModel.upcoming) {
   const { day, matchup } = gameSlug(g);
   const url = `https://swishrank.com/games/${day}/${matchup}/`;
   const clock = rNow?.published ? ` (${reportClock(rNow.published)})` : "";
-  const dir = pNow > pPrev ? `${homeShort} ${pct(pPrev)} -> ${pct(pNow)}` : `${awayShort} ${pct(1 - pPrev)} -> ${pct(1 - pNow)}`;
+  const dir =
+    pNow > pPrev
+      ? `${homeShort} ${pct(pPrev)} -> ${pct(pNow)}`
+      : `${awayShort} ${pct(1 - pPrev)} -> ${pct(1 - pNow)}`;
   const detail = changes.slice(0, 3).join("; ");
   const text = `NBA injury swing${clock}: ${awayShort} at ${homeShort} moved ${swingPct.toFixed(1)}% (${dir}).${detail ? ` ${detail}.` : ""} ${url}`;
   alerts.push({ game: g, text, url, swingPct });
@@ -156,11 +186,17 @@ if (shouldPost) {
   }
 
   if (blueskyHandle && blueskyPassword) {
-    const sessRes = await fetch("https://bsky.social/xrpc/com.atproto.server.createSession", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier: blueskyHandle, password: blueskyPassword }),
-    });
+    const sessRes = await fetch(
+      "https://bsky.social/xrpc/com.atproto.server.createSession",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: blueskyHandle,
+          password: blueskyPassword,
+        }),
+      },
+    );
     if (sessRes.ok) {
       const sess = (await sessRes.json()) as { accessJwt: string; did: string };
       for (const a of alerts.slice(0, 3)) {
@@ -170,22 +206,39 @@ if (shouldPost) {
           start >= 0
             ? [
                 {
-                  index: { byteStart: Buffer.byteLength(text.slice(0, start)), byteEnd: Buffer.byteLength(text.slice(0, start + a.url.length)) },
-                  features: [{ $type: "app.bsky.richtext.facet#link", uri: a.url }],
+                  index: {
+                    byteStart: Buffer.byteLength(text.slice(0, start)),
+                    byteEnd: Buffer.byteLength(
+                      text.slice(0, start + a.url.length),
+                    ),
+                  },
+                  features: [
+                    { $type: "app.bsky.richtext.facet#link", uri: a.url },
+                  ],
                 },
               ]
             : undefined;
         await fetch("https://bsky.social/xrpc/com.atproto.repo.createRecord", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess.accessJwt}` },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sess.accessJwt}`,
+          },
           body: JSON.stringify({
             repo: sess.did,
             collection: "app.bsky.feed.post",
-            record: { $type: "app.bsky.feed.post", text, createdAt: new Date().toISOString(), ...(facets ? { facets } : {}) },
+            record: {
+              $type: "app.bsky.feed.post",
+              text,
+              createdAt: new Date().toISOString(),
+              ...(facets ? { facets } : {}),
+            },
           }),
         });
       }
-      console.log(`Posted ${Math.min(3, alerts.length)} alert(s) to Bluesky (@${blueskyHandle}).`);
+      console.log(
+        `Posted ${Math.min(3, alerts.length)} alert(s) to Bluesky (@${blueskyHandle}).`,
+      );
     }
   }
 
@@ -198,7 +251,9 @@ if (shouldPost) {
         console.log(`X alert via Composio: ${res.summary}`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        console.error(`X alert via Composio failed: ${redactSecrets(msg, composioKey)}`);
+        console.error(
+          `X alert via Composio failed: ${redactSecrets(msg, composioKey)}`,
+        );
       }
     }
     if (posted > 0) console.log(`Posted ${posted} alert(s) to X via Composio.`);

@@ -1,11 +1,27 @@
 // One game as its page shows it: the two teams side by side, away first, each with the figures its block shows
 // and its last five games before this one. A played game shows the rating, place and record it left each team
 // with and the chances it was played at; a game to come shows them as they stand, with today's chances.
-import { addDays, dayKey, ranksOf, type Abbr, type Game, type Result, type Season, type Snapshot } from "./elo.ts";
+import {
+  addDays,
+  dayKey,
+  ranksOf,
+  type Abbr,
+  type Game,
+  type Result,
+  type Season,
+  type Snapshot,
+} from "./elo.ts";
 import { outcome, upset, type Line } from "./facts.ts";
 import { fixture } from "./fixtures.ts";
 import { placeLabel } from "./format.ts";
-import { RECENT, stage, teamGames, tied, type Stage, type TeamGame } from "./teams.ts";
+import {
+  RECENT,
+  stage,
+  teamGames,
+  tied,
+  type Stage,
+  type TeamGame,
+} from "./teams.ts";
 
 export type GameSide = {
   abbr: Abbr;
@@ -48,12 +64,26 @@ export type GameView = {
 };
 
 /** The playoff series' score once `game` is played, or before it for one to come, named by the leader. */
-function seriesScore(model: Season, game: Game, short: (a: Abbr) => string): string | null {
+function seriesScore(
+  model: Season,
+  game: Game,
+  short: (a: Abbr) => string,
+): string | null {
   if (stage(game.note).phase !== "playoffs") return null;
   const won: Record<Abbr, number> = { [game.home]: 0, [game.away]: 0 };
   for (const g of model.data.games) {
-    const pair = (g.home === game.home && g.away === game.away) || (g.home === game.away && g.away === game.home);
-    if (!pair || !g.final || g.hs === null || g.as === null || g.t > game.t || stage(g.note).phase !== "playoffs") continue;
+    const pair =
+      (g.home === game.home && g.away === game.away) ||
+      (g.home === game.away && g.away === game.home);
+    if (
+      !pair ||
+      !g.final ||
+      g.hs === null ||
+      g.as === null ||
+      g.t > game.t ||
+      stage(g.note).phase !== "playoffs"
+    )
+      continue;
     won[g.hs > g.as ? g.home : g.away]++;
   }
   const [lead, trail] = [game.away, game.home].sort((x, y) => won[y] - won[x]);
@@ -89,7 +119,10 @@ export function gameView(model: Season, game: Game): GameView {
     const snap = idx.seriesByDay.get(d);
     if (!snap) return null;
     let r = idx.ranksByDay.get(d);
-    if (!r) { r = ranksOf(snap.r); idx.ranksByDay.set(d, r); }
+    if (!r) {
+      r = ranksOf(snap.r);
+      idx.ranksByDay.set(d, r);
+    }
     return r;
   };
   const ranks = (o && ranksOn(day)) || model.rank;
@@ -100,13 +133,18 @@ export function gameView(model: Season, game: Game): GameView {
   const side = (abbr: Abbr, s: GameSide["side"]): GameSide => {
     const games = teamGames(model, abbr);
     const line = o ? (s === "home" ? o.home : o.away) : null;
-    let wAll = 0, lAll = 0, wBefore = 0, lBefore = 0;
+    let wAll = 0,
+      lAll = 0,
+      wBefore = 0,
+      lBefore = 0;
     const prev: TeamGame[] = [];
     for (let i = 0; i < games.length; i++) {
       const g = games[i];
       const gd = g.result.day;
       if (gd > day) continue;
-      const inScope = postseason ? g.stage.phase !== "regular" : g.stage.standings;
+      const inScope = postseason
+        ? g.stage.phase !== "regular"
+        : g.stage.standings;
       if (inScope) {
         if (g.us.won) wAll++;
         else lAll++;
@@ -128,7 +166,9 @@ export function gameView(model: Season, game: Game): GameView {
       rating: line ? line.rating : model.r[abbr],
       ratingBefore: result && line ? result.pre[line.side] : null,
       place: placeLabel(ranks[abbr], tied(ranks, abbr)),
-      placeBefore: ranksBefore ? placeLabel(ranksBefore[abbr], tied(ranksBefore, abbr)) : null,
+      placeBefore: ranksBefore
+        ? placeLabel(ranksBefore[abbr], tied(ranksBefore, abbr))
+        : null,
       rankChange: ranksBefore ? ranksBefore[abbr] - ranks[abbr] : null,
       record: [wAll, lAll],
       recordBefore: o ? [wBefore, lBefore] : null,
@@ -153,6 +193,9 @@ const FLOOR = 0.24;
 /** A team block's share of the header's width: its share of the points once played, its win chance before. */
 export function blockShare(view: GameView, side: GameSide): number {
   const { away, home } = view;
-  const raw = side.line && away.line && home.line ? side.line.score / (away.line.score + home.line.score) : side.chance;
+  const raw =
+    side.line && away.line && home.line
+      ? side.line.score / (away.line.score + home.line.score)
+      : side.chance;
   return Math.min(1 - FLOOR, Math.max(FLOOR, raw));
 }

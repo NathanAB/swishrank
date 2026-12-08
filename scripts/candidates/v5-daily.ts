@@ -5,14 +5,23 @@
 import { V5 } from "../../src/lib/v5.ts";
 import type { Candidate } from "../past-seasons.ts";
 import { chooseFill, withRoster } from "../roster-candidates.ts";
-import version5Default, { describe, priced, type Settings, type version5 } from "./v5.ts";
+import version5Default, {
+  describe,
+  priced,
+  type Settings,
+  type version5,
+} from "./v5.ts";
 
-const daily = (settings: Settings): Settings => ({ ...settings, onCourt: { ...settings.onCourt, refitEvery: 1 } });
+const daily = (settings: Settings): Settings => ({
+  ...settings,
+  onCourt: { ...settings.onCourt, refitEvery: 1 },
+});
 
 /** `v5` with roster-based lineups and daily refits: its settings for the earlier seasons, at the fill chosen from them. */
 export const version5Daily = (v5: ReturnType<typeof version5>): Candidate => ({
   name: "Version 5 with roster-based lineups, refitted every game day",
-  choose: (earlier) => priced(earlier, daily(v5.settings(earlier)), { fill: chooseFill(earlier) }),
+  choose: (earlier) =>
+    priced(earlier, daily(v5.settings(earlier)), { fill: chooseFill(earlier) }),
 });
 
 /** Candidate files this one is also scored against (scripts/backtest-v5.ts). */

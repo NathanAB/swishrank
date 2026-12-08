@@ -17,19 +17,32 @@ export const GET: APIRoute = () => {
       remainingRank: r.rank,
       playedRank: r.playedRank,
       playedGames: r.playedGames,
-      playedOppElo: r.playedOppElo !== null ? Math.round(r.playedOppElo * 10) / 10 : null,
+      playedOppElo:
+        r.playedOppElo !== null ? Math.round(r.playedOppElo * 10) / 10 : null,
       remainingGames: r.remainingGames,
       remainingHome: r.remainingHome,
       remainingAway: r.remainingAway,
       remainingB2b: r.remainingB2b,
-      remainingOppElo: r.remainingOppElo !== null ? Math.round(r.remainingOppElo * 10) / 10 : null,
-      remainingDifficultyElo: r.remainingDifficulty !== null ? Math.round(r.remainingDifficulty * 10) / 10 : null,
-      avgTeamExpectedWinPct: r.avgTeamWinPct !== null ? Math.round(r.avgTeamWinPct * 1000) / 1000 : null,
+      remainingOppElo:
+        r.remainingOppElo !== null
+          ? Math.round(r.remainingOppElo * 10) / 10
+          : null,
+      remainingDifficultyElo:
+        r.remainingDifficulty !== null
+          ? Math.round(r.remainingDifficulty * 10) / 10
+          : null,
+      avgTeamExpectedWinPct:
+        r.avgTeamWinPct !== null
+          ? Math.round(r.avgTeamWinPct * 1000) / 1000
+          : null,
       vsTop10: r.vsTop10,
       vsBottom10: r.vsBottom10,
     })),
   };
   return new Response(JSON.stringify(payload, null, 2), {
-    headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+    },
   });
 };

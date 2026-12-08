@@ -121,19 +121,43 @@
     line-height: var(--type-micro-lh);
   }
 
-  .ds-text[data-tone="primary"] { color: var(--text-primary); }
-  .ds-text[data-tone="secondary"] { color: var(--text-secondary); }
-  .ds-text[data-tone="muted"] { color: var(--text-muted); }
-  .ds-text[data-tone="accent"] { color: var(--accent-default); }
-  .ds-text[data-tone="positive"] { color: var(--status-positive); }
-  .ds-text[data-tone="negative"] { color: var(--status-negative); }
-  .ds-text[data-tone="warning"] { color: var(--status-warning); }
-  .ds-text[data-tone="danger"] { color: var(--status-danger); }
+  .ds-text[data-tone="primary"] {
+    color: var(--text-primary);
+  }
+  .ds-text[data-tone="secondary"] {
+    color: var(--text-secondary);
+  }
+  .ds-text[data-tone="muted"] {
+    color: var(--text-muted);
+  }
+  .ds-text[data-tone="accent"] {
+    color: var(--accent-default);
+  }
+  .ds-text[data-tone="positive"] {
+    color: var(--status-positive);
+  }
+  .ds-text[data-tone="negative"] {
+    color: var(--status-negative);
+  }
+  .ds-text[data-tone="warning"] {
+    color: var(--status-warning);
+  }
+  .ds-text[data-tone="danger"] {
+    color: var(--status-danger);
+  }
 
-  .ds-text[data-weight="medium"] { font-weight: 500; }
-  .ds-text[data-weight="semibold"] { font-weight: 600; }
-  .ds-text[data-weight="bold"] { font-weight: 700; }
-  .ds-text[data-mono="true"] { font-family: var(--font-mono); }
+  .ds-text[data-weight="medium"] {
+    font-weight: 500;
+  }
+  .ds-text[data-weight="semibold"] {
+    font-weight: 600;
+  }
+  .ds-text[data-weight="bold"] {
+    font-weight: 700;
+  }
+  .ds-text[data-mono="true"] {
+    font-family: var(--font-mono);
+  }
 
   /* Small contextual note under a table, chart or section. */
   .ds-note {
@@ -147,7 +171,9 @@
   .ds-link {
     text-decoration: underline;
     text-underline-offset: 3px;
-    transition: color var(--motion-fast) var(--motion-ease), text-decoration-color var(--motion-fast) var(--motion-ease);
+    transition:
+      color var(--motion-fast) var(--motion-ease),
+      text-decoration-color var(--motion-fast) var(--motion-ease);
   }
 
   .ds-link[data-variant="default"] {
@@ -162,7 +188,11 @@
   .ds-link[data-variant="accent"] {
     color: var(--accent-default);
     font-weight: 500;
-    text-decoration-color: color-mix(in oklab, var(--accent-default) 45%, transparent);
+    text-decoration-color: color-mix(
+      in oklab,
+      var(--accent-default) 45%,
+      transparent
+    );
     white-space: nowrap;
   }
 

@@ -1,10 +1,25 @@
 // Pre-game matchup breakdown and client-side "What if he plays?" lineup simulator for upcoming games.
 // Every figure comes from the exact same arithmetic as compute() (src/lib/elo.ts) and rosterAvailability()
 // (src/lib/roster-lineups.ts), so with no overrides the simulator reproduces model.gaps[game.id] and winProb().
-import { EARLY, ELO_PER_SIGMA, PARAMS, phi, played, START, type Abbr, type Game, type ModelInputs, type Season } from "./elo.ts";
+import {
+  EARLY,
+  ELO_PER_SIGMA,
+  PARAMS,
+  phi,
+  played,
+  START,
+  type Abbr,
+  type Game,
+  type ModelInputs,
+  type Season,
+} from "./elo.ts";
 import type { GameReport } from "./nba-report.ts";
 import type { Athlete } from "./players.ts";
-import { priceProspects, type PricedProspect, type Status } from "./roster-lineups.ts";
+import {
+  priceProspects,
+  type PricedProspect,
+  type Status,
+} from "./roster-lineups.ts";
 import { SITE } from "./site.ts";
 
 const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
@@ -52,7 +67,11 @@ export type MatchupSim = {
   home: SimSide;
 };
 
-export type Factor = { key: "ratings" | "home" | "b2b" | "lineups"; label: string; value: number };
+export type Factor = {
+  key: "ratings" | "home" | "b2b" | "lineups";
+  label: string;
+  value: number;
+};
 
 export type MatchupResult = {
   factors: Factor[];
@@ -76,9 +95,16 @@ export type MatchupPreview = {
 };
 
 /** A player's effective play chance under an optional reader override. */
-export const effectivePlays = (p: Pick<SimPlayer, "plays">, override?: Override) => (override === "in" ? 1 : override === "out" ? 0 : p.plays);
+export const effectivePlays = (
+  p: Pick<SimPlayer, "plays">,
+  override?: Override,
+) => (override === "in" ? 1 : override === "out" ? 0 : p.plays);
 
-function evalSide(side: SimSide, overrides: Readonly<Record<number, Override>>, fillScale: number) {
+function evalSide(
+  side: SimSide,
+  overrides: Readonly<Record<number, Override>>,
+  fillScale: number,
+) {
   const priced = priceProspects(
     side.players.map((p) => ({
       athlete: p.id,
@@ -90,21 +116,31 @@ function evalSide(side: SimSide, overrides: Readonly<Record<number, Override>>, 
   );
   const byId = new Map(side.players.map((p) => [p.id, p.value]));
   let part = 0;
-  for (const slot of priced.lineup) part += slot.share * (byId.get(slot.athlete) ?? 0);
+  for (const slot of priced.lineup)
+    part += slot.share * (byId.get(slot.athlete) ?? 0);
   const fill = fillScale * priced.missing;
   const total = part + fill;
-  return { total, shift: total - side.shownPart, expected: priced.expected, missing: priced.missing };
+  return {
+    total,
+    shift: total - side.shownPart,
+    expected: priced.expected,
+    missing: priced.missing,
+  };
 }
 
 /** Recomputes a game's gap, factor breakdown, win chances and block widths for any set of player overrides. */
-export function recomputeMatchup(sim: MatchupSim, overrides: Readonly<Record<number, Override>> = {}): MatchupResult {
+export function recomputeMatchup(
+  sim: MatchupSim,
+  overrides: Readonly<Record<number, Override>> = {},
+): MatchupResult {
   const away = evalSide(sim.away, overrides, sim.fillScale);
   const home = evalSide(sim.home, overrides, sim.fillScale);
   const lineupsEdge = home.shift - away.shift;
   const totalGap = sim.baseGap + home.total - away.total;
   const pHome = phi(totalGap / (ELO_PER_SIGMA * sim.earlyWiden));
   const pAway = 1 - pHome;
-  const clamp = (p: number) => Math.min(1 - BLOCK_FLOOR, Math.max(BLOCK_FLOOR, p));
+  const clamp = (p: number) =>
+    Math.min(1 - BLOCK_FLOOR, Math.max(BLOCK_FLOOR, p));
   return {
     factors: [
       { key: "ratings", label: "Team ratings", value: sim.ratingsGap },
@@ -129,7 +165,8 @@ export function recomputeMatchup(sim: MatchupSim, overrides: Readonly<Record<num
 export function reportClock(published: string): string {
   const m = /T(\d\d):(\d\d)/.exec(published);
   if (!m) return published;
-  const h = Number(m[1]), min = m[2];
+  const h = Number(m[1]),
+    min = m[2];
   return `${h % 12 || 12}:${min} ${h >= 12 ? "PM" : "AM"} ET`;
 }
 
@@ -139,7 +176,11 @@ export function matchupPreview(
   inputs: ModelInputs | undefined,
   report: GameReport | undefined,
   game: Game,
-  opts: { nameOf: (id: Athlete) => string; linkOf: (id: Athlete) => string | undefined; ratingOf?: (id: Athlete) => number | null },
+  opts: {
+    nameOf: (id: Athlete) => string;
+    linkOf: (id: Athlete) => string | undefined;
+    ratingOf?: (id: Athlete) => number | null;
+  },
 ): MatchupPreview | null {
   if (game.final) return null;
   const both = inputs?.players?.prospects?.get(game.id);
@@ -148,10 +189,17 @@ export function matchupPreview(
   const ratingsGap = model.r[game.home] - model.r[game.away];
   const homeEdge = game.neutral ? 0 : model.home;
   const b2bEdge = model.b2b[game.id] ?? 0;
-  const baseGap = (model.fit.r[game.home] - model.fit.r[game.away]) * SCALE + homeEdge + b2bEdge;
+  const baseGap =
+    (model.fit.r[game.home] - model.fit.r[game.away]) * SCALE +
+    homeEdge +
+    b2bEdge;
   const earlyWiden = played(model.log, game) < EARLY.games ? EARLY.widen : 1;
 
-  const buildSide = (abbr: Abbr, raw: readonly PricedProspect[], covered: boolean): SimSide => ({
+  const buildSide = (
+    abbr: Abbr,
+    raw: readonly PricedProspect[],
+    covered: boolean,
+  ): SimSide => ({
     abbr,
     short: model.data.teams[abbr].short,
     covered,
@@ -181,8 +229,16 @@ export function matchupPreview(
     baseGap,
     fillScale,
     earlyWiden,
-    away: buildSide(game.away, both.away, report?.away !== null && report?.away !== undefined),
-    home: buildSide(game.home, both.home, report?.home !== null && report?.home !== undefined),
+    away: buildSide(
+      game.away,
+      both.away,
+      report?.away !== null && report?.away !== undefined,
+    ),
+    home: buildSide(
+      game.home,
+      both.home,
+      report?.home !== null && report?.home !== undefined,
+    ),
   };
 
   return {

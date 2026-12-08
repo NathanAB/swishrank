@@ -6,7 +6,9 @@ import type { SeasonOdds } from "./odds.ts";
 import { conferenceOf, standingsRecord, type Conference } from "./teams.ts";
 
 /** Official NBA lottery combinations out of 1,000 for pre-lottery seeds 1 through 14 (since 2019). */
-export const LOTTERY_WEIGHTS: readonly number[] = [140, 140, 140, 125, 105, 90, 75, 60, 45, 30, 20, 15, 10, 5];
+export const LOTTERY_WEIGHTS: readonly number[] = [
+  140, 140, 140, 125, 105, 90, 75, 60, 45, 30, 20, 15, 10, 5,
+];
 
 export type LotterySeed = {
   /** Pre-lottery slot, 1 (worst record) through 14. */
@@ -47,7 +49,9 @@ export type LotteryResult = {
  * that pre-lottery slot `seedIndex` (0-based) ends up with pick `pickIndex` (0-based).
  * Computed by exact enumeration of all 14 * 13 * 12 * 11 = 24,024 top-4 drawing sequences.
  */
-export function exactPickMatrix(weights: readonly number[] = LOTTERY_WEIGHTS): number[][] {
+export function exactPickMatrix(
+  weights: readonly number[] = LOTTERY_WEIGHTS,
+): number[][] {
   const n = weights.length;
   const total = weights.reduce((s, w) => s + w, 0);
   const matrix = Array.from({ length: n }, () => new Array<number>(n).fill(0));
@@ -88,7 +92,9 @@ export function exactPickMatrix(weights: readonly number[] = LOTTERY_WEIGHTS): n
 }
 
 /** Exact top-4 chance (0–100, rounded to 1 decimal) for each pre-lottery seed 1..14. */
-export function slotOdds(weights: readonly number[] = LOTTERY_WEIGHTS): { first: number; top4: number }[] {
+export function slotOdds(
+  weights: readonly number[] = LOTTERY_WEIGHTS,
+): { first: number; top4: number }[] {
   const m = exactPickMatrix(weights);
   return m.map((row) => ({
     first: Math.round(row[0] * 1000) / 10,
@@ -103,7 +109,9 @@ export function drawLottery<T extends { seed: number }>(
   weights: readonly number[] = LOTTERY_WEIGHTS,
 ): { pick: number; delta: number; drawn: boolean; entry: T }[] {
   const n = Math.min(entries.length, weights.length);
-  const pool = entries.slice(0, n).map((entry, idx) => ({ entry, weight: weights[idx] }));
+  const pool = entries
+    .slice(0, n)
+    .map((entry, idx) => ({ entry, weight: weights[idx] }));
   const winners: T[] = [];
   let remWeight = pool.reduce((s, p) => s + p.weight, 0);
 
@@ -187,9 +195,18 @@ export function buildLotteryBoard(
     });
   }
 
-  const pickBottom7 = (list: RawTeam[], by: (a: RawTeam, b: RawTeam) => number): RawTeam[] => {
-    const east = list.filter((t) => t.conference === "East").sort(by).slice(0, 7);
-    const west = list.filter((t) => t.conference === "West").sort(by).slice(0, 7);
+  const pickBottom7 = (
+    list: RawTeam[],
+    by: (a: RawTeam, b: RawTeam) => number,
+  ): RawTeam[] => {
+    const east = list
+      .filter((t) => t.conference === "East")
+      .sort(by)
+      .slice(0, 7);
+    const west = list
+      .filter((t) => t.conference === "West")
+      .sort(by)
+      .slice(0, 7);
     return [...east, ...west].sort(by);
   };
 
@@ -201,7 +218,7 @@ export function buildLotteryBoard(
 
   const byCurrent = (a: RawTeam, b: RawTeam) =>
     a.winPct - b.winPct ||
-    (a.wins - a.losses) - (b.wins - b.losses) ||
+    a.wins - a.losses - (b.wins - b.losses) ||
     a.rating - b.rating ||
     a.abbr.localeCompare(b.abbr);
 
@@ -227,8 +244,18 @@ export function buildLotteryBoard(
     });
 
   // For Projected, select the 7 teams per conference with the lowest playoff odds (tiebreak projected wins), then order by projected wins.
-  const projEast = all.filter((t) => t.conference === "East").sort((a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b)).slice(0, 7);
-  const projWest = all.filter((t) => t.conference === "West").sort((a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b)).slice(0, 7);
+  const projEast = all
+    .filter((t) => t.conference === "East")
+    .sort(
+      (a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b),
+    )
+    .slice(0, 7);
+  const projWest = all
+    .filter((t) => t.conference === "West")
+    .sort(
+      (a, b) => (a.playoffs ?? 50) - (b.playoffs ?? 50) || byProjected(a, b),
+    )
+    .slice(0, 7);
   const projected = toSeeds([...projEast, ...projWest].sort(byProjected));
   const current = toSeeds(pickBottom7(all, byCurrent));
 

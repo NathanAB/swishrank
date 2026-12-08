@@ -13,7 +13,8 @@ export type Month = { key: string; days: Day[] };
 /** The months that have final games, oldest first, which is the order the month switch shows them. */
 export function months(model: Season): Month[] {
   const days = new Map<string, Result[]>();
-  for (const r of model.results) days.set(r.day, [...(days.get(r.day) ?? []), r]);
+  for (const r of model.results)
+    days.set(r.day, [...(days.get(r.day) ?? []), r]);
   const out = new Map<string, Month>();
   for (const day of [...days.keys()].sort().reverse()) {
     const key = day.slice(0, 7);
@@ -26,10 +27,16 @@ export function months(model: Season): Month[] {
 
 /** The game days in the `count` calendar days that end on the newest one, newest first: the latest results. */
 export function recentDays(model: Season, count: number): Day[] {
-  const days = months(model).reverse().flatMap((m) => m.days);
+  const days = months(model)
+    .reverse()
+    .flatMap((m) => m.days);
   const from = days[0] ? addDays(days[0].day, 1 - count) : "";
   return days.filter((d) => d.day >= from);
 }
 
 /** Where a month's page lives: under its key, the newest month included, so a shared link keeps its month. */
-export const monthRoute = (season: SeasonRef, key: string): Route => ({ kind: "games", season, month: key });
+export const monthRoute = (season: SeasonRef, key: string): Route => ({
+  kind: "games",
+  season,
+  month: key,
+});

@@ -4,7 +4,14 @@ import type { APIRoute } from "astro";
 import { pct, pctTenth, rating } from "../lib/format.ts";
 import { share } from "../lib/injury-record.ts";
 import { oddsPct } from "../lib/race.ts";
-import { allTrackRecord, BUILT_AT, currentSeason, injuryRecord, playerDirectory, scheduleStrength } from "../lib/season.ts";
+import {
+  allTrackRecord,
+  BUILT_AT,
+  currentSeason,
+  injuryRecord,
+  playerDirectory,
+  scheduleStrength,
+} from "../lib/season.ts";
 import { currentOdds, todaySlate } from "../lib/season-odds.ts";
 
 export const GET: APIRoute = ({ site }) => {
@@ -18,8 +25,17 @@ export const GET: APIRoute = ({ site }) => {
   const rec = allTrackRecord();
   const sos = scheduleStrength();
 
-  const topTeams = m.order.slice(0, 5).map((a, i) => `${i + 1}. ${m.data.teams[a].name} (${rating(m.r[a])})`).join(", ");
-  const topPlayers = dir.slice(0, 5).map((p) => `${p.rank}. ${p.name} (${p.teamShort}, ${Math.round(p.total)} value/g)`).join(", ");
+  const topTeams = m.order
+    .slice(0, 5)
+    .map((a, i) => `${i + 1}. ${m.data.teams[a].name} (${rating(m.r[a])})`)
+    .join(", ");
+  const topPlayers = dir
+    .slice(0, 5)
+    .map(
+      (p) =>
+        `${p.rank}. ${p.name} (${p.teamShort}, ${Math.round(p.total)} value/g)`,
+    )
+    .join(", ");
   const titleFavs = odds
     ? [...m.abbrs]
         .sort((a, b) => odds.teams[b].title - odds.teams[a].title)
@@ -41,12 +57,19 @@ export const GET: APIRoute = ({ site }) => {
     ...(topPlayers ? [`- Top 5 NBA Players (rating): ${topPlayers}`] : []),
     `- NBA Injury Report Play Rates (${inj.games} games since ${inj.since}): Probable ${pctTenth(share(inj.statuses.Probable))}, Questionable ${pctTenth(share(inj.statuses.Questionable))}, Doubtful ${pctTenth(share(inj.statuses.Doubtful))}, Out ${pctTenth(share(inj.statuses.Out))}`,
     `- Track Record (${rec.all.games} games since 2015–16): Favorites won ${pctTenth(rec.all.favouriteWon)}; vs Vegas log loss ${rec.same.model.logLoss.toFixed(4)} vs ${rec.same.vegas.logLoss.toFixed(4)}`,
-    ...(sos.rows.length ? [`- Hardest Remaining Schedule: ${m.data.teams[sos.rows[0].abbr].name} | Easiest: ${m.data.teams[sos.rows.at(-1)!.abbr].name}`] : []),
+    ...(sos.rows.length
+      ? [
+          `- Hardest Remaining Schedule: ${m.data.teams[sos.rows[0].abbr].name} | Easiest: ${m.data.teams[sos.rows.at(-1)!.abbr].name}`,
+        ]
+      : []),
     ...(slate.day && slate.games.length
       ? [
           `- Active Slate (${slate.day}, ${slate.games.length} games): ${slate.games
             .slice(0, 6)
-            .map((g) => `${g.awayShort} ${pct(g.fixture.lines[0].chance)} at ${g.homeShort} ${pct(g.fixture.lines[1].chance)}`)
+            .map(
+              (g) =>
+                `${g.awayShort} ${pct(g.fixture.lines[0].chance)} at ${g.homeShort} ${pct(g.fixture.lines[1].chance)}`,
+            )
             .join("; ")}`,
         ]
       : []),
@@ -74,6 +97,9 @@ export const GET: APIRoute = ({ site }) => {
   ];
 
   return new Response(lines.join("\n"), {
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*" },
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+    },
   });
 };

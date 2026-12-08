@@ -5,7 +5,10 @@ import type { APIRoute } from "astro";
 import { withBase } from "../lib/routes.ts";
 
 export const GET: APIRoute = ({ site }) => {
-  if (!site) throw new Error("astro.config.mjs has no site to make the sitemap's URL absolute");
+  if (!site)
+    throw new Error(
+      "astro.config.mjs has no site to make the sitemap's URL absolute",
+    );
   const sitemap = new URL(withBase("/sitemap-index.xml"), site);
   return new Response(`User-agent: *\nAllow: /\n\nSitemap: ${sitemap.href}\n`);
 };

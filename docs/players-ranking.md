@@ -20,11 +20,11 @@ Ranking by rating per 48 alone stretched a 20-minute bench role to 48 minutes an
 
 Agreement, as Spearman's rank correlation over each list's players, value a game against rating per 48 (measured 1 December 2026):
 
-| List | Rating per 48 | Value a game |
-| --- | --- | --- |
-| All-NBA points, 10 seasons, median | 0.57 | 0.61 |
-| Ringer Top 100, 9 lists, median | 0.61 | 0.69 |
-| Ringer, 20 November 2026 | 0.62 | 0.71 |
+| List                               | Rating per 48 | Value a game |
+| ---------------------------------- | ------------- | ------------ |
+| All-NBA points, 10 seasons, median | 0.57          | 0.61         |
+| Ringer Top 100, 9 lists, median    | 0.61          | 0.69         |
+| Ringer, 20 November 2026           | 0.62          | 0.71         |
 
 Value a game agrees better in 16 of the 19 lists.
 
@@ -44,18 +44,19 @@ After those fixes, 50 flags remain across the 19 lists. On-off below is a team's
 
 **The experts rank him far above us, and his on-off gives them little support (20 flags).**
 
-| Player | Season | Ours | Theirs | On-off |
-| --- | --- | --- | --- | --- |
-| Jaylen Brown | 2022-23 to 2026-27 | 123rd to 223rd | All-NBA 2nd team twice, Ringer 10th to 25th | -3.3, -5.9, +1.4, -3.5 |
-| DeMar DeRozan | 2016-17 | 104th | All-NBA 3rd team | -7.5 |
-| Jalen Williams | 2024-25, 2025-26 | 71st, 92nd | All-NBA 3rd team, Ringer 25th | -4.6, +1.0 |
-| De'Aaron Fox | 2022-23 | 72nd | All-NBA 3rd team | -1.4 |
-| Ben Simmons | 2019-20 | 51st | All-NBA 3rd team | +0.6 |
-| Devin Booker | 2021-22 | 32nd | MVP voting 4th | +1.5 |
-| Paolo Banchero | 2024-25 | 132nd, 133rd | Ringer 19th, 23rd | +2.0 |
-| Jalen Johnson | 2025-26 | 62nd | All-NBA 3rd team | +2.1 |
+| Player         | Season             | Ours           | Theirs                                      | On-off                 |
+| -------------- | ------------------ | -------------- | ------------------------------------------- | ---------------------- |
+| Jaylen Brown   | 2022-23 to 2026-27 | 123rd to 223rd | All-NBA 2nd team twice, Ringer 10th to 25th | -3.3, -5.9, +1.4, -3.5 |
+| DeMar DeRozan  | 2016-17            | 104th          | All-NBA 3rd team                            | -7.5                   |
+| Jalen Williams | 2024-25, 2025-26   | 71st, 92nd     | All-NBA 3rd team, Ringer 25th               | -4.6, +1.0             |
+| De'Aaron Fox   | 2022-23            | 72nd           | All-NBA 3rd team                            | -1.4                   |
+| Ben Simmons    | 2019-20            | 51st           | All-NBA 3rd team                            | +0.6                   |
+| Devin Booker   | 2021-22            | 32nd           | MVP voting 4th                              | +1.5                   |
+| Paolo Banchero | 2024-25            | 132nd, 133rd   | Ringer 19th, 23rd                           | +2.0                   |
+| Jalen Johnson  | 2025-26            | 62nd           | All-NBA 3rd team                            | +2.1                   |
 
 **The experts rank him far above us, and his on-off backs them (12 flags).** Here our ranking may be too low:
+
 - **Pascal Siakam** (2019-20): 80th, against the All-NBA 2nd team, with an on-off of +5.3.
 - **Evan Mobley** (2024-25 to 2026-27 preseason): 76th to 87th, against the All-NBA 2nd team in 2024-25 and the Ringer's 13th to 24th. His on-off was +2.5, +1.9 and +5.5 across 2023-24 to 2025-26.
 - **Jamal Murray** (2023-24 to 2026-27): 81st to 133rd, against the All-NBA 3rd team in 2025-26 and the Ringer's 15th to 23rd. His raw on-off is +3.2, +16.0 and +6.4. Split by Nikola Jokic, the evidence runs both ways:
@@ -65,6 +66,7 @@ After those fixes, 50 flags remain across the 19 lists. On-off below is a team's
 The plus-minus part gives credit between teammates, and for these three the split may be wrong. The data on file can't say which.
 
 **We rank him far above the experts, and his on-off backs us (8 flags):**
+
 - Kyle Lowry (+14.5) in 2016-17;
 - James Harden (+3.1) in 2021-22;
 - Walker Kessler (+6.6) in 2022-23 (2 flags);
@@ -73,6 +75,7 @@ The plus-minus part gives credit between teammates, and for these three the spli
 **We rank him far above the experts, and his on-off doesn't back us (1 flag).** Joel Embiid was 18th by us in October 2025 and left off the Ringer's list, after 19 games and 574 minutes in 2024-25 with an on-off of -5.3. His rank rests on his box score and earlier seasons. The Ringer was weighing his health, which the ranking doesn't see.
 
 **Availability (9 flags).** These come from the two lists ranking at different times or counting injuries differently:
+
 - **Out for the season (1 flag):** Victor Wembanyama in April 2025 after missing 25 straight games to end the season.
 - **Out for the season ahead, or returning from a missed season (5 flags):** we rank players before a season starts with no injury information, and leave them unranked after a full missed season. Tyrese Haliburton (ranked 11th by us in October 2025 before missing 2025-26, then unranked in October 2026 while the Ringer put him 17th), Jayson Tatum, Fred VanVleet and Kyrie Irving in October 2025.
 - **Too few games for voters, before the 65-game rule (3 flags):** Stephen Curry (5 games) in 2019-20, Karl-Anthony Towns (50) in 2020-21 and Paul George (31) in 2021-22.

@@ -73,7 +73,10 @@ export function parseTeamRosterJson(
 }
 
 /** Compute diverging axis bounds around 0% with room on both ends for direct tip labels. */
-export function divergingBounds(values: readonly number[]): { min: number; max: number } {
+export function divergingBounds(values: readonly number[]): {
+  min: number;
+  max: number;
+} {
   const minVal = Math.min(0, ...values);
   const maxVal = Math.max(0, ...values);
   const span = Math.max(3, maxVal - minVal);
@@ -85,14 +88,18 @@ export function divergingBounds(values: readonly number[]): { min: number; max: 
 }
 
 /** Build the complete Satori tree and exact symmetric dimensions for a Team Rotation card. */
-export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotationLayout {
-  if (input.players.length === 0) throw new Error("buildTeamRotationCard requires at least one player");
+export function buildTeamRotationCard(
+  input: TeamRotationCardInput,
+): TeamRotationLayout {
+  if (input.players.length === 0)
+    throw new Error("buildTeamRotationCard requires at least one player");
   const { min, max } = divergingBounds(input.players.map((p) => p.winPctAdded));
   const xOf = (v: number) => ((v - min) / (max - min)) * PLOT_W;
   const zeroX = xOf(0);
 
   const chartH = input.players.length * (ROW_H + 1);
-  const cardH = 2 + CARD_PAD_TOP + COL_HDR_H + COL_HDR_GAP + chartH + CARD_PAD_BOT;
+  const cardH =
+    2 + CARD_PAD_TOP + COL_HDR_H + COL_HDR_GAP + chartH + CARD_PAD_BOT;
   const height = PAD_TOP + HEADER_H + HEADER_GAP + cardH + PAD_BOT;
 
   const tree = h(
@@ -148,7 +155,9 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
           ),
           h(
             "div",
-            { style: { display: "flex", fontSize: 19, color: COLORS.textMuted } },
+            {
+              style: { display: "flex", fontSize: 19, color: COLORS.textMuted },
+            },
             input.subtitle,
           ),
         ),
@@ -169,7 +178,13 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
         },
         h(
           "div",
-          { style: { display: "flex", flexDirection: "column", margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px` } },
+          {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px`,
+            },
+          },
           // Column headers
           h(
             "div",
@@ -189,15 +204,40 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
             h("div", { style: { display: "flex", width: MPG_W } }, "MIN"),
             h(
               "div",
-              { style: { position: "relative", display: "flex", width: PLOT_W, height: COL_HDR_H, alignItems: "center" } },
-              h("div", { style: { position: "absolute", left: zeroX - 10, display: "flex", color: COLORS.textSecondary } }, "0%"),
+              {
+                style: {
+                  position: "relative",
+                  display: "flex",
+                  width: PLOT_W,
+                  height: COL_HDR_H,
+                  alignItems: "center",
+                },
+              },
+              h(
+                "div",
+                {
+                  style: {
+                    position: "absolute",
+                    left: zeroX - 10,
+                    display: "flex",
+                    color: COLORS.textSecondary,
+                  },
+                },
+                "0%",
+              ),
             ),
           ),
 
           // Rows + vertical 0% spine
           h(
             "div",
-            { style: { position: "relative", display: "flex", flexDirection: "column" } },
+            {
+              style: {
+                position: "relative",
+                display: "flex",
+                flexDirection: "column",
+              },
+            },
             h("div", {
               style: {
                 position: "absolute",
@@ -237,7 +277,8 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
                       width: NAME_W,
                       fontSize: 19,
                       fontWeight: hi ? 700 : 500,
-                      color: hi || pos ? COLORS.textPrimary : COLORS.textSecondary,
+                      color:
+                        hi || pos ? COLORS.textPrimary : COLORS.textSecondary,
                     },
                   },
                   p.name,
@@ -257,7 +298,15 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
                 ),
                 h(
                   "div",
-                  { style: { position: "relative", display: "flex", alignItems: "center", width: PLOT_W, height: ROW_H } },
+                  {
+                    style: {
+                      position: "relative",
+                      display: "flex",
+                      alignItems: "center",
+                      width: PLOT_W,
+                      height: ROW_H,
+                    },
+                  },
                   h("div", {
                     style: {
                       position: "absolute",
@@ -277,7 +326,11 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
                         fontFamily: "IBM Plex Mono",
                         fontSize: 16,
                         fontWeight: hi ? 700 : 600,
-                        color: hi ? ACCENT : pos ? COLORS.textPrimary : COLORS.textSecondary,
+                        color: hi
+                          ? ACCENT
+                          : pos
+                            ? COLORS.textPrimary
+                            : COLORS.textSecondary,
                         ...labelStyle,
                       },
                     },
@@ -320,22 +373,36 @@ export async function loadTeamRotationCardInput(
   const highlight = opts.highlight ?? "top";
   const baseUrl = (opts.baseUrl ?? "https://swishrank.com").replace(/\/$/, "");
 
-  const rawGames = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "games", `${season}.json`), "utf8")) as {
+  const rawGames = JSON.parse(
+    readFileSync(
+      join(REPO_ROOT, "src", "data", "games", `${season}.json`),
+      "utf8",
+    ),
+  ) as {
     teams: Record<Abbr, Team>;
   };
   const q = opts.team.trim().toUpperCase();
   const teamEntry =
     Object.entries(rawGames.teams).find(([abbr]) => abbr.toUpperCase() === q) ??
-    Object.entries(rawGames.teams).find(([, t]) => t.short.toUpperCase() === q || t.name.toUpperCase().includes(q));
+    Object.entries(rawGames.teams).find(
+      ([, t]) =>
+        t.short.toUpperCase() === q || t.name.toUpperCase().includes(q),
+    );
   if (!teamEntry) throw new Error(`Unknown team "${opts.team}" in ${season}`);
   const [abbr, teamInfo] = teamEntry as [Abbr, Team];
 
-  const html = await fetch(`${baseUrl}/teams/${abbr.toLowerCase()}/`).then((r) => {
-    if (!r.ok) throw new Error(`Team page fetch failed for ${abbr}: ${r.status}`);
-    return r.text();
-  });
-  const m = html.match(/<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/);
-  if (!m) throw new Error(`No roster JSON found on /teams/${abbr.toLowerCase()}/`);
+  const html = await fetch(`${baseUrl}/teams/${abbr.toLowerCase()}/`).then(
+    (r) => {
+      if (!r.ok)
+        throw new Error(`Team page fetch failed for ${abbr}: ${r.status}`);
+      return r.text();
+    },
+  );
+  const m = html.match(
+    /<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/,
+  );
+  if (!m)
+    throw new Error(`No roster JSON found on /teams/${abbr.toLowerCase()}/`);
 
   const rawRoster = JSON.parse(m[1]) as { name: string; note?: string }[];
   const filtered = parseTeamRosterJson(rawRoster)

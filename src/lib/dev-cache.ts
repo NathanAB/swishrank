@@ -4,35 +4,76 @@
 // across daily score updates and half-hourly injury reports.
 // Inactive during `node --test` unless SWISHRANK_CACHE is set so unit tests always run fresh math.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { deserialize, serialize } from "node:v8";
 
 /** Core src/lib modules that affect modelInputs(), compute(), or finished-season ratings. */
 const CORE_MODEL_LIB = new Set([
-  "box-weights.ts", "draft.ts", "elo.ts", "home.ts", "injuries.ts", "inputs.ts",
-  "nba-report.ts", "on-court.ts", "players.ts", "preseason.ts", "report-lineup.ts",
-  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v5.ts", "v6.ts", "v7.ts",
+  "box-weights.ts",
+  "draft.ts",
+  "elo.ts",
+  "home.ts",
+  "injuries.ts",
+  "inputs.ts",
+  "nba-report.ts",
+  "on-court.ts",
+  "players.ts",
+  "preseason.ts",
+  "report-lineup.ts",
+  "rookies.ts",
+  "roster-lineups.ts",
+  "site.ts",
+  "stints.ts",
+  "v4.ts",
+  "v5.ts",
+  "v6.ts",
+  "v7.ts",
 ]);
 
 /** Additional src/lib modules that affect full-model caches (timelines, odds, schedules, track record). */
 const EXTENDED_MODEL_LIB = new Set([
   ...CORE_MODEL_LIB,
-  "injury-record.ts", "ledger.ts", "names.ts", "odds.ts", "player-chart.ts", "player-timeline.ts",
-  "player-total.ts", "project.ts", "record.ts", "returns.ts", "schedule.ts", "season-odds.ts",
-  "season.ts", "sos.ts", "teams.ts",
+  "injury-record.ts",
+  "ledger.ts",
+  "names.ts",
+  "odds.ts",
+  "player-chart.ts",
+  "player-timeline.ts",
+  "player-total.ts",
+  "project.ts",
+  "record.ts",
+  "returns.ts",
+  "schedule.ts",
+  "season-odds.ts",
+  "season.ts",
+  "sos.ts",
+  "teams.ts",
 ]);
 
 /** Root cache directory, or null when caching is disabled (e.g. unit tests without SWISHRANK_CACHE). */
 export function cacheDir(subdir = "v8"): string | null {
-  if (process.env.SWISHRANK_CACHE) return join(process.env.SWISHRANK_CACHE, subdir);
-  if (process.env.SWISHRANK_CACHE_READONLY) return join(process.env.SWISHRANK_CACHE_READONLY, subdir);
+  if (process.env.SWISHRANK_CACHE)
+    return join(process.env.SWISHRANK_CACHE, subdir);
+  if (process.env.SWISHRANK_CACHE_READONLY)
+    return join(process.env.SWISHRANK_CACHE_READONLY, subdir);
   const isDev = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
-  return isDev ? join(process.cwd(), ".cache", subdir === "v8" ? "dev" : subdir) : null;
+  return isDev
+    ? join(process.cwd(), ".cache", subdir === "v8" ? "dev" : subdir)
+    : null;
 }
 
 /** True when cache reads are enabled via SWISHRANK_CACHE_READONLY without write permission. */
-export const isCacheReadOnly = (): boolean => Boolean(!process.env.SWISHRANK_CACHE && process.env.SWISHRANK_CACHE_READONLY);
+export const isCacheReadOnly = (): boolean =>
+  Boolean(!process.env.SWISHRANK_CACHE && process.env.SWISHRANK_CACHE_READONLY);
 
 type FileMemo = { size: number; mtimeMs: number; sha: string };
 type JsonMemo = { size: number; mtimeMs: number; value: unknown };
@@ -47,7 +88,14 @@ type GlobalMemo = {
 
 const globalMemo = (): GlobalMemo => {
   const g = globalThis as { __swishrankMemo?: GlobalMemo };
-  if (!g.__swishrankMemo) g.__swishrankMemo = { playedFp: new Map(), finishedFp: new Map(), files: new Map(), json: new Map(), mem: new Map() };
+  if (!g.__swishrankMemo)
+    g.__swishrankMemo = {
+      playedFp: new Map(),
+      finishedFp: new Map(),
+      files: new Map(),
+      json: new Map(),
+      mem: new Map(),
+    };
   g.__swishrankMemo.playedFp ??= new Map();
   g.__swishrankMemo.finishedFp ??= new Map();
   g.__swishrankMemo.files ??= new Map();
@@ -91,7 +139,9 @@ function walkContent(
   filter?: (name: string, fullPath: string) => boolean,
 ) {
   if (!existsSync(dir)) return;
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       walkContent(full, root, hash, filter);
@@ -113,7 +163,9 @@ export function modelFingerprint(): string {
   walkContent(join(root, "src", "data"), root, hash);
   walkContent(join(root, "scripts", "stints"), root, hash);
   walkContent(join(root, "scripts", "vegas"), root, hash);
-  walkContent(join(root, "src", "lib"), root, hash, (n) => EXTENDED_MODEL_LIB.has(n));
+  walkContent(join(root, "src", "lib"), root, hash, (n) =>
+    EXTENDED_MODEL_LIB.has(n),
+  );
 
   const value = hash.digest("hex").slice(0, 24);
   memo.fp = { value, at: now };
@@ -143,19 +195,29 @@ export function playedModelFingerprint(maxFinishedId = ""): string {
   });
   // For the season(s) in progress, hash only nba-reports entries whose games are already final.
   if (existsSync(nbaDir)) {
-    for (const entry of readdirSync(nbaDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of readdirSync(nbaDir, { withFileTypes: true }).sort(
+      (a, b) => a.name.localeCompare(b.name),
+    )) {
       const m = /^(\d{4}-\d{2})\.json$/.exec(entry.name);
       if (!m || (maxFinishedId !== "" && m[1] <= maxFinishedId)) continue;
       const seasonId = m[1];
       const gamesPath = join(root, "src", "data", "games", `${seasonId}.json`);
       const nbaPath = join(nbaDir, entry.name);
       if (!existsSync(gamesPath)) {
-        hash.update(`${nbaPath.slice(root.length)}:${fileContentHash(nbaPath)}\n`);
+        hash.update(
+          `${nbaPath.slice(root.length)}:${fileContentHash(nbaPath)}\n`,
+        );
         continue;
       }
-      const gamesRaw = JSON.parse(readFileSync(gamesPath, "utf8")) as { games?: { id: string; final: boolean }[] };
-      const finalIds = new Set((gamesRaw.games ?? []).filter((g) => g.final).map((g) => g.id));
-      const nbaRaw = JSON.parse(readFileSync(nbaPath, "utf8")) as { games?: Record<string, unknown> };
+      const gamesRaw = JSON.parse(readFileSync(gamesPath, "utf8")) as {
+        games?: { id: string; final: boolean }[];
+      };
+      const finalIds = new Set(
+        (gamesRaw.games ?? []).filter((g) => g.final).map((g) => g.id),
+      );
+      const nbaRaw = JSON.parse(readFileSync(nbaPath, "utf8")) as {
+        games?: Record<string, unknown>;
+      };
       const finalReports: [string, unknown][] = [];
       for (const id of Object.keys(nbaRaw.games ?? {}).sort()) {
         if (finalIds.has(id)) finalReports.push([id, nbaRaw.games![id]]);
@@ -165,7 +227,9 @@ export function playedModelFingerprint(maxFinishedId = ""): string {
   }
   walkContent(join(root, "scripts", "stints"), root, hash);
   walkContent(join(root, "scripts", "vegas"), root, hash);
-  walkContent(join(root, "src", "lib"), root, hash, (n) => EXTENDED_MODEL_LIB.has(n));
+  walkContent(join(root, "src", "lib"), root, hash, (n) =>
+    EXTENDED_MODEL_LIB.has(n),
+  );
 
   const value = hash.digest("hex").slice(0, 24);
   memo.playedFp.set(maxFinishedId, { value, at: now });
@@ -193,10 +257,16 @@ export function finishedModelFingerprint(maxFinishedId: string): string {
     walkContent(join(root, "src", "data", sub), root, hash, seasonFilter);
   }
   walkContent(join(root, "scripts", "stints"), root, hash, seasonFilter);
-  for (const fixed of [join(root, "src", "data", "seasons.json"), join(root, "src", "data", "draft.json")]) {
-    if (existsSync(fixed)) hash.update(`${fixed.slice(root.length)}:${fileContentHash(fixed)}\n`);
+  for (const fixed of [
+    join(root, "src", "data", "seasons.json"),
+    join(root, "src", "data", "draft.json"),
+  ]) {
+    if (existsSync(fixed))
+      hash.update(`${fixed.slice(root.length)}:${fileContentHash(fixed)}\n`);
   }
-  walkContent(join(root, "src", "lib"), root, hash, (n) => CORE_MODEL_LIB.has(n));
+  walkContent(join(root, "src", "lib"), root, hash, (n) =>
+    CORE_MODEL_LIB.has(n),
+  );
 
   const value = hash.digest("hex").slice(0, 24);
   memo.finishedFp.set(maxFinishedId, { value, at: now });
@@ -215,7 +285,10 @@ export function cachedByKey<T>(name: string, key: string, compute: () => T): T {
   const file = join(dir, `${name}.v8`);
   if (existsSync(file)) {
     try {
-      const parsed = deserialize(readFileSync(file)) as { key: string; value: T };
+      const parsed = deserialize(readFileSync(file)) as {
+        key: string;
+        value: T;
+      };
       if (parsed && parsed.key === key) {
         memo.mem.set(name, parsed);
         return parsed.value;
@@ -249,7 +322,9 @@ export function cachedByKey<T>(name: string, key: string, compute: () => T): T {
 export function cached<T>(name: string, compute: () => T, extraKey = ""): T {
   const dir = cacheDir("v8");
   if (!dir) return compute();
-  const key = extraKey ? `${modelFingerprint()}:${extraKey}` : modelFingerprint();
+  const key = extraKey
+    ? `${modelFingerprint()}:${extraKey}`
+    : modelFingerprint();
   return cachedByKey(name, key, compute);
 }
 
@@ -257,7 +332,12 @@ export function cached<T>(name: string, compute: () => T, extraKey = ""): T {
  * Like `cached()`, but keyed by `playedModelFingerprint(maxFinishedId)` so 30-minute NBA injury-report
  * updates to upcoming games stay a 100% cache hit.
  */
-export function cachedPlayed<T>(name: string, maxFinishedId: string | undefined, compute: () => T, extraKey = ""): T {
+export function cachedPlayed<T>(
+  name: string,
+  maxFinishedId: string | undefined,
+  compute: () => T,
+  extraKey = "",
+): T {
   const dir = cacheDir("v8");
   if (!dir) return compute();
   const fp = playedModelFingerprint(maxFinishedId ?? "");

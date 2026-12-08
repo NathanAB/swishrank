@@ -1,8 +1,19 @@
 // Client-side engine for /players/compare/: loads /players/compare.json, syncs selected players with ?p=,
 // renders the interactive multi-player SVG career curve with hover crosshair, updates the side-by-side
 // stat breakdown table, and wires Copy Link + Save PNG exports.
-import { createColorDot, createEl, createTipRow, DS_CLASS, DS_TOKENS } from "../design-system/client.ts";
-import { resolveCompared, searchComparePlayers, type CompareDataset, type ComparePlayer } from "../lib/player-compare.ts";
+import {
+  createColorDot,
+  createEl,
+  createTipRow,
+  DS_CLASS,
+  DS_TOKENS,
+} from "../design-system/client.ts";
+import {
+  resolveCompared,
+  searchComparePlayers,
+  type CompareDataset,
+  type ComparePlayer,
+} from "../lib/player-compare.ts";
 import { track } from "./analytics.ts";
 import { sharePage } from "./share-card.ts";
 
@@ -18,8 +29,14 @@ if (root) {
   const chartBox = root.querySelector<HTMLElement>("[data-cmp-chart]")!;
   const tipEl = root.querySelector<HTMLElement>("[data-cmp-tip]")!;
   const tableEl = root.querySelector<HTMLElement>("[data-cmp-table]")!;
-  const rangeBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-cmp-range] button[data-value]")];
-  const presetBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-cmp-preset]")];
+  const rangeBtns = [
+    ...root.querySelectorAll<HTMLButtonElement>(
+      "[data-cmp-range] button[data-value]",
+    ),
+  ];
+  const presetBtns = [
+    ...root.querySelectorAll<HTMLButtonElement>("[data-cmp-preset]"),
+  ];
   const shareBtn = root.querySelector<HTMLButtonElement>("[data-cmp-share]");
 
   let data: CompareDataset | null = null;
@@ -28,11 +45,26 @@ if (root) {
 
   const fmtDate = (iso: string) => {
     const [y, m, d] = iso.split("-").map(Number);
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const months = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
     return `${months[(m || 1) - 1]} ${d}, ${y}`;
   };
-  const fmtSigned = (n: number | null) => (n === null ? "—" : n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
-  const fmtVal = (n: number | null) => (n === null ? "—" : n < 0 ? `−${Math.abs(n)}` : String(n));
+  const fmtSigned = (n: number | null) =>
+    n === null ? "—" : n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0";
+  const fmtVal = (n: number | null) =>
+    n === null ? "—" : n < 0 ? `−${Math.abs(n)}` : String(n);
 
   function colorFor(idx: number): string {
     return PALETTE[idx % PALETTE.length];
@@ -73,7 +105,11 @@ if (root) {
       const dot = createColorDot(colorFor(idx));
       const link = createEl("a", undefined, p.name);
       link.href = p.link;
-      const meta = createEl("span", `${DS_CLASS.chipMeta} ${DS_CLASS.num}`, p.rank ? `#${p.rank}` : p.teamShort || "Former");
+      const meta = createEl(
+        "span",
+        `${DS_CLASS.chipMeta} ${DS_CLASS.num}`,
+        p.rank ? `#${p.rank}` : p.teamShort || "Former",
+      );
       const rm = createEl("button", DS_CLASS.chipRemove, "×");
       rm.type = "button";
       rm.setAttribute("aria-label", `Remove ${p.name}`);
@@ -89,7 +125,10 @@ if (root) {
     });
     chipsEl.replaceChildren(frag);
     input.disabled = selected.length >= MAX_PLAYERS;
-    input.placeholder = selected.length >= MAX_PLAYERS ? `Maximum ${MAX_PLAYERS} players selected` : "Add a player to compare…";
+    input.placeholder =
+      selected.length >= MAX_PLAYERS
+        ? `Maximum ${MAX_PLAYERS} players selected`
+        : "Add a player to compare…";
   }
 
   function renderChart() {
@@ -103,12 +142,23 @@ if (root) {
         if (i < from || i > to) continue;
         pts.push({ i, val });
       }
-      return { player: p, color: colorFor(idx), pts, byDay: new Map(pts.map((x) => [x.i, x.val])) };
+      return {
+        player: p,
+        color: colorFor(idx),
+        pts,
+        byDay: new Map(pts.map((x) => [x.i, x.val])),
+      };
     });
 
     const allVals = seriesList.flatMap((s) => s.pts.map((pt) => pt.val));
     if (!allVals.length) {
-      chartBox.replaceChildren(createEl("p", DS_CLASS.empty, "No rating data in this date range. Try switching to Career."));
+      chartBox.replaceChildren(
+        createEl(
+          "p",
+          DS_CLASS.empty,
+          "No rating data in this date range. Try switching to Career.",
+        ),
+      );
       return;
     }
 
@@ -135,18 +185,27 @@ if (root) {
 
     const tickStep = spanY > 180 ? 50 : spanY > 90 ? 25 : 20;
     const yTicks: number[] = [];
-    for (let t = Math.ceil(lo / tickStep) * tickStep; t <= hi; t += tickStep) yTicks.push(t);
+    for (let t = Math.ceil(lo / tickStep) * tickStep; t <= hi; t += tickStep)
+      yTicks.push(t);
 
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("data-cmp-svg", "");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `Comparison chart of ${selected.map((p) => p.name).join(" vs ")}`);
+    svg.setAttribute(
+      "aria-label",
+      `Comparison chart of ${selected.map((p) => p.name).join(" vs ")}`,
+    );
 
-    const addSvg = (tag: string, attrs: Record<string, string | number>, text?: string) => {
+    const addSvg = (
+      tag: string,
+      attrs: Record<string, string | number>,
+      text?: string,
+    ) => {
       const node = document.createElementNS(ns, tag);
-      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      for (const [k, v] of Object.entries(attrs))
+        node.setAttribute(k, String(v));
       if (text !== undefined) node.textContent = text;
       svg.append(node);
       return node;
@@ -275,7 +334,9 @@ if (root) {
       cross.setAttribute("x2", x.toFixed(1));
       cross.setAttribute("visibility", "visible");
 
-      const lines: HTMLElement[] = [createEl("span", DS_CLASS.tipWho, fmtDate(data!.days[dayIdx] ?? ""))];
+      const lines: HTMLElement[] = [
+        createEl("span", DS_CLASS.tipWho, fmtDate(data!.days[dayIdx] ?? "")),
+      ];
 
       seriesList.forEach((s, idx) => {
         const val = s.byDay.get(dayIdx);
@@ -292,8 +353,17 @@ if (root) {
       tipEl.replaceChildren(...lines);
       tipEl.hidden = lines.length <= 1;
       const boxRect = chartBox.getBoundingClientRect();
-      const leftPx = Math.min(Math.max(8, e.clientX - boxRect.left + 14), Math.max(8, boxRect.width - tipEl.offsetWidth - 8));
-      const topPx = Math.max(8, Math.min(boxRect.height - tipEl.offsetHeight - 8, e.clientY - boxRect.top - 12));
+      const leftPx = Math.min(
+        Math.max(8, e.clientX - boxRect.left + 14),
+        Math.max(8, boxRect.width - tipEl.offsetWidth - 8),
+      );
+      const topPx = Math.max(
+        8,
+        Math.min(
+          boxRect.height - tipEl.offsetHeight - 8,
+          e.clientY - boxRect.top - 12,
+        ),
+      );
       tipEl.style.transform = `translate(${Math.round(leftPx)}px, ${Math.round(topPx)}px)`;
     };
 
@@ -316,15 +386,56 @@ if (root) {
       lowerBetter?: boolean;
     };
     const rows: RowDef[] = [
-      { label: "Rank", values: selected.map((p) => p.rank), format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
-      { label: "Rating", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
-      { label: "Minutes baseline", values: selected.map((p) => p.base), format: (p) => fmtVal(p.base) },
-      { label: "Box score", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
-      { label: "Plus-minus", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
-      { label: "Team results", values: selected.map((p) => p.games), format: (p) => fmtSigned(p.games) },
-      { label: "Career high", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
-      { label: "Min / game", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },
-      { label: "Team impact", values: selected.map((p) => p.teamDrop), format: (p) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—") },
+      {
+        label: "Rank",
+        values: selected.map((p) => p.rank),
+        format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"),
+        lowerBetter: true,
+      },
+      {
+        label: "Rating",
+        values: selected.map((p) => p.total),
+        format: (p) => fmtVal(p.total),
+      },
+      {
+        label: "Minutes baseline",
+        values: selected.map((p) => p.base),
+        format: (p) => fmtVal(p.base),
+      },
+      {
+        label: "Box score",
+        values: selected.map((p) => p.box),
+        format: (p) => fmtSigned(p.box),
+      },
+      {
+        label: "Plus-minus",
+        values: selected.map((p) => p.onCourt),
+        format: (p) => fmtSigned(p.onCourt),
+      },
+      {
+        label: "Team results",
+        values: selected.map((p) => p.games),
+        format: (p) => fmtSigned(p.games),
+      },
+      {
+        label: "Career high",
+        values: selected.map((p) => p.peakTotal),
+        format: (p) =>
+          p.peakTotal !== null
+            ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}`
+            : "—",
+      },
+      {
+        label: "Min / game",
+        values: selected.map((p) => p.minutes),
+        format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—"),
+      },
+      {
+        label: "Team impact",
+        values: selected.map((p) => p.teamDrop),
+        format: (p) =>
+          p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—",
+      },
     ];
 
     const wrap = createEl("div", "ds-table-wrap");
@@ -351,14 +462,23 @@ if (root) {
     const tbody = createEl("tbody");
     for (const r of rows) {
       const valid = r.values.filter((v): v is number => v !== null);
-      const best = valid.length >= 2 ? (r.lowerBetter ? Math.min(...valid) : Math.max(...valid)) : null;
+      const best =
+        valid.length >= 2
+          ? r.lowerBetter
+            ? Math.min(...valid)
+            : Math.max(...valid)
+          : null;
       const tr = createEl("tr");
       const th = createEl("th", undefined, r.label);
       th.scope = "row";
       tr.append(th);
       selected.forEach((p, idx) => {
         const isBest = best !== null && r.values[idx] === best;
-        const td = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num}${isBest ? " ds-val" : ""}`, r.format(p));
+        const td = createEl(
+          "td",
+          `${DS_CLASS.alignRight} ${DS_CLASS.num}${isBest ? " ds-val" : ""}`,
+          r.format(p),
+        );
         if (isBest) td.dataset.tone = "accent";
         tr.append(td);
       });
@@ -385,9 +505,16 @@ if (root) {
       menuEl.hidden = true;
       return;
     }
-    const hits = searchComparePlayers(data.players, q, new Set(selected.map((p) => p.id)), 8);
+    const hits = searchComparePlayers(
+      data.players,
+      q,
+      new Set(selected.map((p) => p.id)),
+      8,
+    );
     if (!hits.length) {
-      menuEl.replaceChildren(createEl("p", DS_CLASS.menuEmpty, `No player matches “${q}”.`));
+      menuEl.replaceChildren(
+        createEl("p", DS_CLASS.menuEmpty, `No player matches “${q}”.`),
+      );
       menuEl.hidden = false;
       return;
     }
@@ -397,11 +524,16 @@ if (root) {
       btn.type = "button";
       const left = createEl("span", DS_CLASS.menuLeft);
       left.append(createEl("span", undefined, h.name));
-      if (h.teamShort) left.append(createEl("span", DS_CLASS.menuSub, h.teamShort));
+      if (h.teamShort)
+        left.append(createEl("span", DS_CLASS.menuSub, h.teamShort));
       const right = createEl(
         "span",
         `${DS_CLASS.menuSub} ${DS_CLASS.num}`,
-        h.rank ? `#${h.rank} · ${h.total} rtg` : h.peakTotal !== null ? `Peak ${h.peakTotal} rtg` : "Former",
+        h.rank
+          ? `#${h.rank} · ${h.total} rtg`
+          : h.peakTotal !== null
+            ? `Peak ${h.peakTotal} rtg`
+            : "Former",
       );
       btn.append(left, right);
       btn.addEventListener("click", () => {
@@ -425,7 +557,9 @@ if (root) {
       menuEl.hidden = true;
       input.blur();
     } else if (e.key === "Enter") {
-      const first = menuEl.querySelector<HTMLButtonElement>(`button.${DS_CLASS.menuHit}`);
+      const first = menuEl.querySelector<HTMLButtonElement>(
+        `button.${DS_CLASS.menuHit}`,
+      );
       if (first) {
         e.preventDefault();
         first.click();
@@ -433,14 +567,16 @@ if (root) {
     }
   });
   document.addEventListener("click", (e) => {
-    if (!menuEl.contains(e.target as Node) && e.target !== input) menuEl.hidden = true;
+    if (!menuEl.contains(e.target as Node) && e.target !== input)
+      menuEl.hidden = true;
   });
 
   for (const b of rangeBtns) {
     b.addEventListener("click", () => {
       const v = b.dataset.value;
       range = v === "season" ? "season" : v === "3y" ? "3y" : "career";
-      for (const o of rangeBtns) o.setAttribute("aria-pressed", String(o === b));
+      for (const o of rangeBtns)
+        o.setAttribute("aria-pressed", String(o === b));
       syncUrl(false);
       renderChart();
     });
@@ -453,13 +589,19 @@ if (root) {
       selected = resolveCompared(data, slugs, MAX_PLAYERS);
       syncUrl(true);
       renderAll();
-      track("player_compare", { preset: b.textContent?.trim(), players: selected.map((x) => x.slug) });
+      track("player_compare", {
+        preset: b.textContent?.trim(),
+        players: selected.map((x) => x.slug),
+      });
     });
   }
 
   shareBtn?.addEventListener("click", () => {
     sharePage(shareBtn, {
-      title: selected.length >= 2 ? `${selected.map((p) => p.name).join(" vs ")} · SwishRank` : document.title,
+      title:
+        selected.length >= 2
+          ? `${selected.map((p) => p.name).join(" vs ")} · SwishRank`
+          : document.title,
       source: "player_compare",
     });
   });
@@ -470,7 +612,8 @@ if (root) {
     const raw = (params.get("p") ?? "").split(",").filter(Boolean);
     const r = params.get("r");
     range = r === "season" ? "season" : r === "3y" ? "3y" : "career";
-    for (const o of rangeBtns) o.setAttribute("aria-pressed", String(o.dataset.value === range));
+    for (const o of rangeBtns)
+      o.setAttribute("aria-pressed", String(o.dataset.value === range));
     selected = resolveCompared(data, raw, MAX_PLAYERS);
     renderAll();
   }

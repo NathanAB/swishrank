@@ -5,10 +5,27 @@
 import { V6 } from "../../src/lib/v6.ts";
 import type { Candidate } from "../past-seasons.ts";
 import { withRoster } from "../roster-candidates.ts";
-import { describe, LEARNED, SEARCH, versionBpm, type BoxRule, type Search, type Settings } from "./v5-bpm.ts";
+import {
+  describe,
+  LEARNED,
+  SEARCH,
+  versionBpm,
+  type BoxRule,
+  type Search,
+  type Settings,
+} from "./v5-bpm.ts";
 
 export const SEARCH6: Search = {
-  rules: [1500, 3000, 6000, 12000].flatMap((ridge) => [365, 730, 1460].flatMap((halfLife) => [1, 1.5, 2, 3].map((boxPrior) => ({ ridge, halfLife, boxPrior, refitEvery: 7 })))),
+  rules: [1500, 3000, 6000, 12000].flatMap((ridge) =>
+    [365, 730, 1460].flatMap((halfLife) =>
+      [1, 1.5, 2, 3].map((boxPrior) => ({
+        ridge,
+        halfLife,
+        boxPrior,
+        refitEvery: 7,
+      })),
+    ),
+  ),
   as: Array.from({ length: 9 }, (_, i) => Number((0.08 + 0.04 * i).toFixed(2))),
   weights: SEARCH.weights,
 };
@@ -20,7 +37,12 @@ export const against = ["v5-daily"];
 export const BOX: BoxRule = { ...LEARNED, name: "Version 6" };
 
 /** The settings src/lib/v6.ts holds for the site, as this candidate's. */
-export const ON_FILE: Settings = { a: V6.box.a, onCourt: V6.onCourt, sigma: V6.sigma, widen: V6.widen };
+export const ON_FILE: Settings = {
+  a: V6.box.a,
+  onCourt: V6.onCourt,
+  sigma: V6.sigma,
+  widen: V6.widen,
+};
 
 /** The settings string of ON_FILE, which `npm run backtest:v5` checks against the one chosen from every finished season. */
 export const frozen = withRoster(describe(ON_FILE, BOX.label), V6.roster);

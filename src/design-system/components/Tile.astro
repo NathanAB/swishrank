@@ -15,7 +15,14 @@ interface Props extends Omit<HTMLAttributes<"li">, "class" | "style"> {
   as?: "li" | "div";
 }
 
-const { href, ariaLabel, size = "default", upset = false, as: Tag = "li", ...rest } = Astro.props;
+const {
+  href,
+  ariaLabel,
+  size = "default",
+  upset = false,
+  as: Tag = "li",
+  ...rest
+} = Astro.props;
 ---
 
 <Tag

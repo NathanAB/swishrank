@@ -12,15 +12,21 @@ interface WorkerEnv {
   ASSETS: AssetsBinding;
 }
 
-export function resolvePostHogTarget(url: URL): { host: string; url: string } | null {
+export function resolvePostHogTarget(
+  url: URL,
+): { host: string; url: string } | null {
   if (!url.pathname.startsWith(`${PROXY_PREFIX}/`)) return null;
   const upstreamPath = url.pathname.slice(PROXY_PREFIX.length);
-  const isAsset = upstreamPath.startsWith("/static/") || upstreamPath.startsWith("/array/");
+  const isAsset =
+    upstreamPath.startsWith("/static/") || upstreamPath.startsWith("/array/");
   const host = isAsset ? POSTHOG_ASSET_HOST : POSTHOG_API_HOST;
   return { host, url: `https://${host}${upstreamPath}${url.search}` };
 }
 
-export function buildUpstreamHeaders(incoming: Headers, targetHost: string): Headers {
+export function buildUpstreamHeaders(
+  incoming: Headers,
+  targetHost: string,
+): Headers {
   const headers = new Headers(incoming);
   headers.delete("cookie");
   headers.set("host", targetHost);

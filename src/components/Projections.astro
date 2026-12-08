@@ -2,7 +2,9 @@
 // Team projections panel: vertical KPI StatStrip beside a slotted chart, plus seed histogram & playoff path bars.
 import Panel from "../design-system/components/Panel.astro";
 import SectionHeader from "../design-system/components/SectionHeader.astro";
-import StatStrip, { type StatItem } from "../design-system/components/StatStrip.astro";
+import StatStrip, {
+  type StatItem,
+} from "../design-system/components/StatStrip.astro";
 import Heading from "../design-system/primitives/Heading.astro";
 import Stack from "../design-system/primitives/Stack.astro";
 import ProgressBar from "../design-system/viz/ProgressBar.astro";
@@ -53,21 +55,35 @@ const rounds = pick
 <Panel aria-label="Projections">
   <div class="ds-proj-top">
     <Stack gap="4">
-      <Heading as="h2" scale="heading">Projections</Heading>
-      <StatStrip label={`The ${whose} projections`} layout="vertical" items={figures} />
+      <Heading as="h2" scale="heading">
+        Projections
+      </Heading>
+      <StatStrip
+        label={`The ${whose} projections`}
+        layout="vertical"
+        items={figures}
+      />
     </Stack>
-    <div><slot /></div>
+    <div>
+      <slot />
+    </div>
   </div>
 
   <div class="ds-proj-detail">
     <SeedHistogram teamShort={me.short} seeds={o.seed} />
     <div>
-      <SectionHeader as="h3" title={pick ? "Draft & playoff odds" : "Playoff path"} ruled={false} />
+      <SectionHeader
+        as="h3"
+        title={pick ? "Draft & playoff odds" : "Playoff path"}
+        ruled={false}
+      />
       <dl class="ds-rounds">
         {rounds.map((r) => (
           <div class="ds-round-row">
             <dt>{r.label}</dt>
-            <dd><ProgressBar pct={r.value} tone="accent" full /></dd>
+            <dd>
+              <ProgressBar pct={r.value} tone="accent" full />
+            </dd>
             <dd class="ds-num">{oddsPct(r.value)}</dd>
           </div>
         ))}

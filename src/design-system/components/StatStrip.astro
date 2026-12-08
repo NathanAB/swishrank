@@ -37,7 +37,9 @@ const { label, items, layout = "inline", align = "start" } = Astro.props;
   {items.map((item) => (
     <div class="ds-stat" title={item.title}>
       <dt class="ds-stat-label">
-        {item.dotTone && <span class="ds-dot" data-tone={item.dotTone} aria-hidden="true" />}
+        {item.dotTone && (
+          <span class="ds-dot" data-tone={item.dotTone} aria-hidden="true" />
+        )}
         {item.label}
       </dt>
       <dd
@@ -45,10 +47,18 @@ const { label, items, layout = "inline", align = "start" } = Astro.props;
         data-tone={item.tone && item.tone !== "default" ? item.tone : undefined}
         data-figure={item.valueHook ? "" : undefined}
       >
-        {item.value}{item.inline && <span class="ds-stat-inline">{item.inline}</span>}
+        {item.value}
+        {item.inline && <span class="ds-stat-inline">{item.inline}</span>}
       </dd>
       {item.sub && (
-        <dd class="ds-stat-sub ds-num" data-tone={item.subTone && item.subTone !== "default" ? item.subTone : undefined}>
+        <dd
+          class="ds-stat-sub ds-num"
+          data-tone={
+            item.subTone && item.subTone !== "default"
+              ? item.subTone
+              : undefined
+          }
+        >
           {item.sub}
         </dd>
       )}

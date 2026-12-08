@@ -835,12 +835,6 @@
           "description": "Typography scale token."
         },
         {
-          "name": "tone",
-          "optional": true,
-          "type": "\"primary\" | \"secondary\" | \"muted\" | \"accent\" | \"positive\" | \"negative\" | \"warning\" | \"danger\"",
-          "description": "Semantic ink tone."
-        },
-        {
           "name": "weight",
           "optional": true,
           "type": "\"regular\" | \"medium\" | \"semibold\" | \"bold\"",
@@ -921,12 +915,6 @@
       "importPath": "src/design-system/components/Button.astro",
       "description": "Canonical button / action link control. Every interactive button on the site uses this component.",
       "props": [
-        {
-          "name": "variant",
-          "optional": true,
-          "type": "\"primary\" | \"secondary\" | \"ghost\" | \"toggle\" | \"pill\" | \"search-trigger\"",
-          "description": "Visual role: primary (accent CTA), secondary (default surface), ghost, toggle, pill, or search-trigger."
-        },
         {
           "name": "size",
           "optional": true,

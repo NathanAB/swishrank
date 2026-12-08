@@ -17,7 +17,8 @@ interface Props {
 }
 
 const { zero, steps, total, totalText } = Astro.props;
-const barStyle = (b: Bar) => `left: ${b.left.toFixed(2)}%; width: ${b.width.toFixed(2)}%`;
+const barStyle = (b: Bar) =>
+  `left: ${b.left.toFixed(2)}%; width: ${b.width.toFixed(2)}%`;
 ---
 
 <div class="ds-waterfall">
@@ -25,8 +26,15 @@ const barStyle = (b: Bar) => `left: ${b.left.toFixed(2)}%; width: ${b.width.toFi
     <>
       <span>{s.label}</span>
       <div class="ds-waterfall-lane">
-        <span class="ds-waterfall-zero" style={`left: ${zero.toFixed(2)}%`}></span>
-        <i class="ds-waterfall-bar" data-neg={s.v < 0 ? "true" : undefined} style={barStyle(s.bar)}></i>
+        <span
+          class="ds-waterfall-zero"
+          style={`left: ${zero.toFixed(2)}%`}
+        ></span>
+        <i
+          class="ds-waterfall-bar"
+          data-neg={s.v < 0 ? "true" : undefined}
+          style={barStyle(s.bar)}
+        ></i>
       </div>
       <b class="ds-num">{s.text}</b>
     </>

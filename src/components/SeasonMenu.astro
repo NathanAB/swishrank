@@ -12,21 +12,40 @@ interface Props {
 }
 
 const { route, all } = Astro.props;
-const seasons = all || routeSeason(route) ? seasonSwitch(route).map((o) => ({ label: o.season.label, href: o.href, active: o.active })) : [];
+const seasons =
+  all || routeSeason(route)
+    ? seasonSwitch(route).map((o) => ({
+        label: o.season.label,
+        href: o.href,
+        active: o.active,
+      }))
+    : [];
 const options = all ? [all, ...seasons] : seasons;
 ---
 
 {options.length > 1 && (
   <Select
     label="Season"
-    options={options.map((o) => ({ value: o.href, label: o.label, selected: o.active }))}
+    options={options.map((o) => ({
+      value: o.href,
+      label: o.label,
+      selected: o.active,
+    }))}
     data-season-menu
   />
 )}
 
 <script>
-  for (const menu of document.querySelectorAll<HTMLSelectElement>("select[data-season-menu]")) {
+  for (const menu of document.querySelectorAll<HTMLSelectElement>(
+    "select[data-season-menu]",
+  )) {
     menu.addEventListener("change", () => location.assign(menu.value));
-    addEventListener("pageshow", () => (menu.selectedIndex = [...menu.options].findIndex((o) => o.defaultSelected)));
+    addEventListener(
+      "pageshow",
+      () =>
+        (menu.selectedIndex = [...menu.options].findIndex(
+          (o) => o.defaultSelected,
+        )),
+    );
   }
 </script>

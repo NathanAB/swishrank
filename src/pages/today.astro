@@ -28,18 +28,37 @@ const season = currentSeason();
 const slate = todaySlate();
 const dayLabel = slate.day ? shortDay(slate.day) : null;
 const fullDay = slate.day ? longDay(slate.day) : null;
-const heading = slate.day ? (slate.isToday ? "Today's games" : `Games · ${dayLabel}`) : "Today's games";
+const heading = slate.day
+  ? slate.isToday
+    ? "Today's games"
+    : `Games · ${dayLabel}`
+  : "Today's games";
 
 const topGameLabel = slate.highlights.gameOfNight
   ? `${slate.highlights.gameOfNight.awayShort} at ${slate.highlights.gameOfNight.homeShort}`
   : undefined;
-const description = todayDescription(slate.games.length, fullDay, topGameLabel, slate.injuries.length);
+const description = todayDescription(
+  slate.games.length,
+  fullDay,
+  topGameLabel,
+  slate.injuries.length,
+);
 
 const statusTone = (s: ActiveStatus): "danger" | "warning" | "positive" =>
-  s === "Out" || s === "Doubtful" ? "danger" : s === "Questionable" ? "warning" : "positive";
+  s === "Out" || s === "Doubtful"
+    ? "danger"
+    : s === "Questionable"
+      ? "warning"
+      : "positive";
 
 const shortStatus = (s: ActiveStatus): string =>
-  s === "Questionable" ? "Q" : s === "Doubtful" ? "D" : s === "Probable" ? "P" : "Out";
+  s === "Questionable"
+    ? "Q"
+    : s === "Doubtful"
+      ? "D"
+      : s === "Probable"
+        ? "P"
+        : "Out";
 
 const shortCup = (cup: string | null): string | null =>
   cup ? cup.replace(/^NBA /, "") : null;
@@ -48,16 +67,26 @@ const b2bNote = (g: SlateGame): { text: string; title: string } | null => {
   const b2b = Math.round(g.b2bEdge);
   if (b2b === 0) return null;
   const tired = b2b > 0 ? g.awayShort : g.homeShort;
-  return { text: `${tired} back-to-back`, title: `${tired} playing the second night of a back-to-back` };
+  return {
+    text: `${tired} back-to-back`,
+    title: `${tired} playing the second night of a back-to-back`,
+  };
 };
 
 const injurySummary = (list: SlateGame["injuries"]): string =>
-  list.map((i) => `${i.name} (${i.team}, ${i.status}, −${i.winSwingPct.toFixed(1)}%)`).join(" · ");
+  list
+    .map(
+      (i) =>
+        `${i.name} (${i.team}, ${i.status}, −${i.winSwingPct.toFixed(1)}%)`,
+    )
+    .join(" · ");
 
 const shortName = (full: string) => {
   const parts = full.trim().split(/\s+/);
   if (parts.length < 2) return full;
-  const suffix = /^(Jr\.|Sr\.|II|III|IV|V)$/i.test(parts.at(-1)!) ? parts.pop() : null;
+  const suffix = /^(Jr\.|Sr\.|II|III|IV|V)$/i.test(parts.at(-1)!)
+    ? parts.pop()
+    : null;
   const last = parts.at(-1)!;
   return suffix ? `${last} ${suffix}` : last;
 };
@@ -65,17 +94,34 @@ const shortName = (full: string) => {
 const DEFAULT_INJURY_LIMIT = 12;
 const featuredCount = Math.min(
   DEFAULT_INJURY_LIMIT,
-  Math.max(Math.min(6, slate.injuries.length), slate.injuries.filter((x) => x.winSwingPct >= 1.5).length),
+  Math.max(
+    Math.min(6, slate.injuries.length),
+    slate.injuries.filter((x) => x.winSwingPct >= 1.5).length,
+  ),
 );
 const hiddenInjuryCount = Math.max(0, slate.injuries.length - featuredCount);
 
-const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : slate.isToday ? dayLabel ?? undefined : undefined;
+const panelMeta = slate.latestReport
+  ? `Updated ${reportClock(slate.latestReport)}`
+  : slate.isToday
+    ? (dayLabel ?? undefined)
+    : undefined;
 ---
 
-<Base title={heading} docTitle={todayTitle(dayLabel)} description={description} route={{ kind: "today" }} ownHeading>
+<Base
+  title={heading}
+  docTitle={todayTitle(dayLabel)}
+  description={description}
+  route={{ kind: "today" }}
+  ownHeading
+>
   <Stack gap="section">
     <Panel level={1} variant="plain" title={heading} meta={panelMeta}>
-      {slate.games.length > 0 && <Button slot="aside" data-share-slate>Share</Button>}
+      {slate.games.length > 0 && (
+        <Button slot="aside" data-share-slate>
+          Share
+        </Button>
+      )}
 
       {slate.games.length === 0 ? (
         <EmptyState>
@@ -99,46 +145,85 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
                 ariaLabel={`${matchup(g.awayShort, g.homeShort, g.game.neutral)}${cup ? `, ${cup}` : ""}`}
               >
                 <div class="ds-tile-teams">
-                  <span class="ds-tile-team" data-fav={g.fixture.fav === "a" ? "true" : undefined}>
-                    <Link href={g.awayHref} variant="subtle">{g.awayShort}</Link>
-                    <span class="ds-tile-rk ds-num" title={`SwishRank #${g.awayRank} overall`}>#{g.awayRank}</span>
+                  <span
+                    class="ds-tile-team"
+                    data-fav={g.fixture.fav === "a" ? "true" : undefined}
+                  >
+                    <Link href={g.awayHref} variant="subtle">
+                      {g.awayShort}
+                    </Link>
+                    <span
+                      class="ds-tile-rk ds-num"
+                      title={`SwishRank #${g.awayRank} overall`}
+                    >
+                      #{g.awayRank}
+                    </span>
                   </span>
-                  <span class="ds-tile-team" data-fav={g.fixture.fav === "h" ? "true" : undefined}>
+                  <span
+                    class="ds-tile-team"
+                    data-fav={g.fixture.fav === "h" ? "true" : undefined}
+                  >
                     <span class="ds-tile-rk">{between(g.game.neutral)}</span>
-                    <Link href={g.homeHref} variant="subtle">{g.homeShort}</Link>
-                    <span class="ds-tile-rk ds-num" title={`SwishRank #${g.homeRank} overall`}>#{g.homeRank}</span>
+                    <Link href={g.homeHref} variant="subtle">
+                      {g.homeShort}
+                    </Link>
+                    <span
+                      class="ds-tile-rk ds-num"
+                      title={`SwishRank #${g.homeRank} overall`}
+                    >
+                      #{g.homeRank}
+                    </span>
                   </span>
                 </div>
-                <ChanceBar fixture={g.fixture} teams={season.model.data.teams} />
+                <ChanceBar
+                  fixture={g.fixture}
+                  teams={season.model.data.teams}
+                />
                 <div class="ds-tile-foot-row ds-num">
                   <span class="ds-tile-foot-meta">
                     <LocalTime at={g.game.t} />
                     {cupShort && (
                       <>
-                        <span class="ds-tile-foot-sep" aria-hidden="true">·</span>
+                        <span class="ds-tile-foot-sep" aria-hidden="true">
+                          ·
+                        </span>
                         <span title={cup ?? undefined}>{cupShort}</span>
                       </>
                     )}
                   </span>
                   {leadInjury ? (
-                    <span class="ds-tile-foot-note" title={injurySummary(keyInjuries)}>
+                    <span
+                      class="ds-tile-foot-note"
+                      title={injurySummary(keyInjuries)}
+                    >
                       <span class="ds-tile-foot-team">{leadInjury.team}</span>
                       <span class="ds-tile-foot-name">
                         {leadInjury.link ? (
-                          <Link href={leadInjury.link} variant="subtle">{shortName(leadInjury.name)}</Link>
+                          <Link href={leadInjury.link} variant="subtle">
+                            {shortName(leadInjury.name)}
+                          </Link>
                         ) : (
                           shortName(leadInjury.name)
                         )}
                       </span>
-                      <Text as="span" scale="caption" tone={statusTone(leadInjury.status)} weight="medium">
+                      <Text
+                        as="span"
+                        scale="caption"
+                        tone={statusTone(leadInjury.status)}
+                        weight="medium"
+                      >
                         {shortStatus(leadInjury.status)}
                       </Text>
-                      {extraInjuries > 0 && <span class="ds-tile-foot-more">+{extraInjuries}</span>}
+                      {extraInjuries > 0 && (
+                        <span class="ds-tile-foot-more">+{extraInjuries}</span>
+                      )}
                     </span>
                   ) : b2b ? (
                     <span class="ds-tile-foot-note" title={b2b.title}>
                       <span class="ds-tile-foot-name">
-                        <Text as="span" scale="caption" tone="muted">{b2b.text}</Text>
+                        <Text as="span" scale="caption" tone="muted">
+                          {b2b.text}
+                        </Text>
                       </span>
                     </span>
                   ) : null}
@@ -169,30 +254,51 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
             <thead>
               <tr>
                 <th scope="col">Player</th>
-                <th scope="col" class="ds-hide-sm">Game</th>
+                <th scope="col" class="ds-hide-sm">
+                  Game
+                </th>
                 <th scope="col">Status</th>
                 <th scope="col" class="ds-cell-r">
                   <abbr title="How much this player shifts his team's win chance (playing vs. sitting)">
-                    <span class="ds-hide-sm">Win swing</span><span class="ds-only-sm">Swing</span>
+                    <span class="ds-hide-sm">Win swing</span>
+                    <span class="ds-only-sm">Swing</span>
                   </abbr>
                 </th>
               </tr>
             </thead>
             <tbody data-inj-rows>
               {slate.injuries.map((inj, i) => (
-                <tr data-status={inj.status} data-extra={i >= featuredCount ? "1" : undefined} hidden={i >= featuredCount}>
+                <tr
+                  data-status={inj.status}
+                  data-extra={i >= featuredCount ? "1" : undefined}
+                  hidden={i >= featuredCount}
+                >
                   <th scope="row">
                     <span class="ds-team-id">
-                      {inj.link ? <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link> : <span class="ds-team-id-name">{inj.name}</span>}
+                      {inj.link ? (
+                        <Link href={inj.link} variant="subtle">
+                          <span class="ds-team-id-name">{inj.name}</span>
+                        </Link>
+                      ) : (
+                        <span class="ds-team-id-name">{inj.name}</span>
+                      )}
                       <span class="ds-team-id-meta">{inj.teamShort}</span>
                     </span>
                     <span class="ds-team-id-sub ds-only-sm">
-                      <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
+                      <Link href={inj.gameHref} variant="muted">
+                        {inj.gameLabel}
+                      </Link>
                     </span>
                   </th>
-                  <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
+                  <td class="ds-hide-sm">
+                    <Link href={inj.gameHref} variant="subtle">
+                      {inj.gameLabel}
+                    </Link>
+                  </td>
                   <td>
-                    <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
+                    <Badge tone={statusTone(inj.status)} variant="subtle">
+                      {inj.status}
+                    </Badge>
                   </td>
                   <td
                     class="ds-cell-r ds-num ds-strong"
@@ -213,7 +319,9 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
                 </Button>
               )}
             </div>
-            <Link href={href({ kind: "injury-report" })} variant="muted">Full injury report →</Link>
+            <Link href={href({ kind: "injury-report" })} variant="muted">
+              Full injury report →
+            </Link>
           </Cluster>
         </Stack>
       </Panel>
@@ -233,19 +341,28 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
 
   const applyInjFilter = () => {
     if (!injBody) return;
-    const rows = [...injBody.querySelectorAll<HTMLTableRowElement>("tr[data-status]")];
+    const rows = [
+      ...injBody.querySelectorAll<HTMLTableRowElement>("tr[data-status]"),
+    ];
     for (const r of rows) {
       const st = r.dataset.status ?? "";
       const isExtra = r.dataset.extra === "1";
       const matchesStatus =
-        activeFilter === "all" ? true : activeFilter === "out" ? st === "Out" || st === "Doubtful" : st === activeFilter;
-      r.hidden = !matchesStatus || (activeFilter === "all" && isExtra && !expanded);
+        activeFilter === "all"
+          ? true
+          : activeFilter === "out"
+            ? st === "Out" || st === "Doubtful"
+            : st === activeFilter;
+      r.hidden =
+        !matchesStatus || (activeFilter === "all" && isExtra && !expanded);
     }
     if (moreBtn) moreBtn.hidden = activeFilter !== "all" || expanded;
   };
 
   if (filterWrap && injBody) {
-    const btns = [...filterWrap.querySelectorAll<HTMLButtonElement>("button[data-value]")];
+    const btns = [
+      ...filterWrap.querySelectorAll<HTMLButtonElement>("button[data-value]"),
+    ];
     for (const b of btns) {
       b.addEventListener("click", () => {
         activeFilter = b.dataset.value ?? "all";
@@ -262,7 +379,8 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
     track("today_injury_expand");
   });
 
-  const shareBtn = document.querySelector<HTMLButtonElement>("[data-share-slate]");
+  const shareBtn =
+    document.querySelector<HTMLButtonElement>("[data-share-slate]");
   shareBtn?.addEventListener("click", () => {
     sharePage(shareBtn, { source: "today_slate" });
   });

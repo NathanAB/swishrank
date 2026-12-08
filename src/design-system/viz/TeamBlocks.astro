@@ -18,7 +18,8 @@ interface Props {
 const { season, view, paint } = Astro.props;
 // Keep the narrower block wide enough on desktop that team names and horizontal stat strips never stack vertically.
 const VISUAL_FLOOR = 0.34;
-const visualShare = (side: (typeof view)["away"]) => Math.min(1 - VISUAL_FLOOR, Math.max(VISUAL_FLOOR, blockShare(view, side)));
+const visualShare = (side: (typeof view)["away"]) =>
+  Math.min(1 - VISUAL_FLOOR, Math.max(VISUAL_FLOOR, blockShare(view, side)));
 const narrow = Math.min(visualShare(view.away), visualShare(view.home));
 const sides = [view.away, view.home];
 ---
@@ -28,7 +29,8 @@ const sides = [view.away, view.home];
     {sides.map((s) => {
       const share = visualShare(s);
       const ratingDelta = s.line?.change ?? 0;
-      const ratingBeforeLabel = s.ratingBefore !== null ? rating(s.ratingBefore) : null;
+      const ratingBeforeLabel =
+        s.ratingBefore !== null ? rating(s.ratingBefore) : null;
       const rankDelta = s.rankChange ?? 0;
       const rankChanged = s.placeBefore !== null && s.placeBefore !== s.place;
       const rankTitle =
@@ -63,9 +65,13 @@ const sides = [view.away, view.home];
           <span class="ds-team-block-in">
             <span class="ds-team-block-id">
               <span class="ds-team-block-abbr">{s.abbr}</span>
-              <span class="ds-team-block-name">{team(season, s.abbr).name}</span>
+              <span class="ds-team-block-name">
+                {team(season, s.abbr).name}
+              </span>
             </span>
-            <span class="ds-team-block-big ds-num">{s.line ? s.line.score : pct(s.chance)}</span>
+            <span class="ds-team-block-big ds-num">
+              {s.line ? s.line.score : pct(s.chance)}
+            </span>
             <dl class="ds-team-block-stats">
               {view.played && (
                 <div class="ds-team-block-odds">
@@ -73,7 +79,12 @@ const sides = [view.away, view.home];
                   <dd class="ds-num">
                     {pct(s.chance)}
                     {s.upset && (
-                      <Badge tone="accent" variant="solid" icon="bolt" title="Winner had under a 35% pre-game win chance">
+                      <Badge
+                        tone="accent"
+                        variant="solid"
+                        icon="bolt"
+                        title="Winner had under a 35% pre-game win chance"
+                      >
                         Upset
                       </Badge>
                     )}
@@ -84,11 +95,18 @@ const sides = [view.away, view.home];
                 <dt>Rating</dt>
                 <dd
                   class="ds-num"
-                  title={ratingBeforeLabel !== null ? `${ratingBeforeLabel} → ${rating(s.rating)} (${signed(ratingDelta)})` : "1000 is an average NBA team"}
+                  title={
+                    ratingBeforeLabel !== null
+                      ? `${ratingBeforeLabel} → ${rating(s.rating)} (${signed(ratingDelta)})`
+                      : "1000 is an average NBA team"
+                  }
                 >
                   {rating(s.rating)}
                   {s.line && (
-                    <span class="ds-team-block-delta ds-val" data-tone={ratingDelta > 0 ? "positive" : "muted"}>
+                    <span
+                      class="ds-team-block-delta ds-val"
+                      data-tone={ratingDelta > 0 ? "positive" : "muted"}
+                    >
                       {ratingDelta !== 0 ? signed(ratingDelta) : "—"}
                     </span>
                   )}
@@ -99,25 +117,41 @@ const sides = [view.away, view.home];
                 <dd class="ds-num" title={rankTitle}>
                   {s.place}
                   {view.played && (
-                    <span class="ds-team-block-delta ds-val" data-tone={rankDelta > 0 ? "positive" : "muted"}>
-                      {rankDelta > 0 ? `▲${rankDelta}` : rankDelta < 0 ? `▼${-rankDelta}` : "—"}
+                    <span
+                      class="ds-team-block-delta ds-val"
+                      data-tone={rankDelta > 0 ? "positive" : "muted"}
+                    >
+                      {rankDelta > 0
+                        ? `▲${rankDelta}`
+                        : rankDelta < 0
+                          ? `▼${-rankDelta}`
+                          : "—"}
                     </span>
                   )}
                 </dd>
               </div>
               <div>
-                <dt>{view.stage.phase === "regular" ? "Record" : "Postseason"}</dt>
+                <dt>
+                  {view.stage.phase === "regular" ? "Record" : "Postseason"}
+                </dt>
                 <dd class="ds-num" title={recTitle}>
                   {recAfter}
-                  {s.line && (
-                    recChanged ? (
-                      <span class="ds-team-block-wl ds-val" data-tone={s.line.won ? "positive" : "muted"}>
+                  {s.line &&
+                    (recChanged ? (
+                      <span
+                        class="ds-team-block-wl ds-val"
+                        data-tone={s.line.won ? "positive" : "muted"}
+                      >
                         {s.line.won ? "W" : "L"}
                       </span>
                     ) : (
-                      <span class="ds-team-block-delta ds-val" data-tone="muted">—</span>
-                    )
-                  )}
+                      <span
+                        class="ds-team-block-delta ds-val"
+                        data-tone="muted"
+                      >
+                        —
+                      </span>
+                    ))}
                 </dd>
               </div>
             </dl>

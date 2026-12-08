@@ -15,6 +15,15 @@ const { pct, paint, tone = "tint", full = false } = Astro.props;
 const clamped = Math.max(0, Math.min(100, pct));
 ---
 
-<span class="ds-pbar" data-full={full ? "true" : undefined} style={paint} aria-hidden="true">
-  <i class="ds-pbar-fill" data-tone={tone !== "tint" ? tone : undefined} style={`width: ${clamped.toFixed(1)}%`} />
+<span
+  class="ds-pbar"
+  data-full={full ? "true" : undefined}
+  style={paint}
+  aria-hidden="true"
+>
+  <i
+    class="ds-pbar-fill"
+    data-tone={tone !== "tint" ? tone : undefined}
+    style={`width: ${clamped.toFixed(1)}%`}
+  />
 </span>

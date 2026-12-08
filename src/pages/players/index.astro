@@ -24,7 +24,17 @@ import { contentVersion } from "../../lib/chart.ts";
 import { figure, signed } from "../../lib/format.ts";
 import { PLAYERS_TITLE, playersDescription } from "../../lib/meta.ts";
 import {
-  axisLabels, dayView, DEFAULT_RANGE, frame, gridLines, linesFile, rangeLabel, RANGES, runsAtTop, strip, tickLabels,
+  axisLabels,
+  dayView,
+  DEFAULT_RANGE,
+  frame,
+  gridLines,
+  linesFile,
+  rangeLabel,
+  RANGES,
+  runsAtTop,
+  strip,
+  tickLabels,
 } from "../../lib/player-chart.ts";
 import { href, withBase } from "../../lib/routes.ts";
 import { playerChart, playerDirectory } from "../../lib/season.ts";
@@ -33,30 +43,60 @@ const d = playerChart();
 const f = frame(d, DEFAULT_RANGE);
 const runs = runsAtTop(d, f.from, f.to);
 const view = dayView(d, f, runs, f.to);
-const lines = withBase(`/players/lines.svg?v=${contentVersion(linesFile(d))}#lines`);
-const src = withBase(`/players/timeline.json?v=${contentVersion(JSON.stringify(d))}`);
-const description = playersDescription(d.seasons[0].label, { name: view.lead.name, total: view.lead.total, from: view.lead.since });
+const lines = withBase(
+  `/players/lines.svg?v=${contentVersion(linesFile(d))}#lines`,
+);
+const src = withBase(
+  `/players/timeline.json?v=${contentVersion(JSON.stringify(d))}`,
+);
+const description = playersDescription(d.seasons[0].label, {
+  name: view.lead.name,
+  total: view.lead.total,
+  from: view.lead.since,
+});
 const directory = playerDirectory();
 const maxTotal = Math.max(1, ...directory.map((r) => r.total));
-const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team, r.teamShort])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+const dirTeams = [
+  ...new Map(
+    directory.filter((r) => r.team).map((r) => [r.team, r.teamShort]),
+  ).entries(),
+].sort((a, b) => a[1].localeCompare(b[1]));
 ---
 
-<Base title="Players" docTitle={PLAYERS_TITLE} description={description} route={{ kind: "players" }} ownHeading>
+<Base
+  title="Players"
+  docTitle={PLAYERS_TITLE}
+  description={description}
+  route={{ kind: "players" }}
+  ownHeading
+>
   <Stack gap="section" data-players data-src={src}>
     <PageHeader paint={`--tint: ${view.lead.tint}`} data-top>
       <Fragment slot="kicker">
-        <Heading as="h1" scale="sub">The best player in the league on <span data-date>{view.date}</span></Heading>
+        <Heading as="h1" scale="sub">
+          The best player in the league on <span data-date>{view.date}</span>
+        </Heading>
       </Fragment>
       <span class="ds-heading" data-scale="display">
-        <a data-name href={view.lead.link}>{view.lead.name}</a>
+        <a data-name href={view.lead.link}>
+          {view.lead.name}
+        </a>
       </span>
-      <span class="ds-page-header-sub" data-team-name>{view.lead.team}</span>
-      <Badge variant="outline" data-lead-out hidden={!view.lead.out}>Out</Badge>
+      <span class="ds-page-header-sub" data-team-name>
+        {view.lead.team}
+      </span>
+      <Badge variant="outline" data-lead-out hidden={!view.lead.out}>
+        Out
+      </Badge>
       <StatStrip
         slot="stats"
         label="The No. 1 in numbers"
         align="end"
-        items={view.figures.map((fig) => ({ label: fig.label, value: fig.value, valueHook: true }))}
+        items={view.figures.map((fig) => ({
+          label: fig.label,
+          value: fig.value,
+          valueHook: true,
+        }))}
       />
     </PageHeader>
 
@@ -67,12 +107,20 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
             <div data-range>
               <Segmented
                 label="Range"
-                options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))}
+                options={RANGES.map((r) => ({
+                  label: rangeLabel(d, r),
+                  value: r,
+                  pressed: r === DEFAULT_RANGE,
+                }))}
               />
             </div>
-            <Button variant="ghost" size="sm" data-back concealed>Back to the latest day</Button>
+            <Button variant="ghost" size="sm" data-back concealed>
+              Back to the latest day
+            </Button>
             <span class="ds-pchart-bar-end">
-              <Link href={href({ kind: "compare" })} variant="accent">Compare players →</Link>
+              <Link href={href({ kind: "compare" })} variant="accent">
+                Compare players →
+              </Link>
             </span>
           </div>
           <PlayerTimelineChart
@@ -96,41 +144,81 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
       <Panel title="Every ranked player" data-dir>
         <Stack gap="4">
           <div class="ds-dir-bar" data-dir-tools hidden>
-            <SearchInput label="Find a player or team" placeholder="Find a player or team" data-dir-query />
+            <SearchInput
+              label="Find a player or team"
+              placeholder="Find a player or team"
+              data-dir-query
+            />
             <Select
               label="Filter by team"
-              options={[{ value: "", label: "All teams" }, ...dirTeams.map(([value, label]) => ({ value, label }))]}
+              options={[
+                { value: "", label: "All teams" },
+                ...dirTeams.map(([value, label]) => ({ value, label })),
+              ]}
               data-dir-team
             />
-            <Button variant="toggle" pressed={false} data-dir-hide-out>Hide injured</Button>
+            <Button variant="toggle" pressed={false} data-dir-hide-out>
+              Hide injured
+            </Button>
             <span class="ds-dir-count">
-              <Text as="span" scale="caption" tone="muted" tabular data-dir-count hidden />
+              <Text
+                as="span"
+                scale="caption"
+                tone="muted"
+                tabular
+                data-dir-count
+                hidden
+              />
             </span>
           </div>
 
           <DataTable hover data-dir-table>
             <thead>
               <tr>
-                <th scope="col" class="ds-cell-r">#</th>
+                <th scope="col" class="ds-cell-r">
+                  #
+                </th>
                 <th scope="col">Player</th>
                 <th scope="col" class="ds-cell-r">
                   <SortHeader
                     data-dsort="total"
                     sort="descending"
                     title="Estimated value per game above a replacement player (0 = replacement)"
-                  >Rating</SortHeader>
+                  >
+                    Rating
+                  </SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-sm">
-                  <SortHeader data-dsort="box" title="Box-score component of rating">Box impact</SortHeader>
+                  <SortHeader
+                    data-dsort="box"
+                    title="Box-score component of rating"
+                  >
+                    Box impact
+                  </SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-sm">
-                  <SortHeader data-dsort="onCourt" title="On-court plus-minus component beyond box score">On-court +/-</SortHeader>
+                  <SortHeader
+                    data-dsort="onCourt"
+                    title="On-court plus-minus component beyond box score"
+                  >
+                    On-court +/-
+                  </SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-md">
-                  <SortHeader data-dsort="minutes" title="Expected minutes per game in the team's rotation">Min/g</SortHeader>
+                  <SortHeader
+                    data-dsort="minutes"
+                    title="Expected minutes per game in the team's rotation"
+                  >
+                    Min/g
+                  </SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-md">
-                  <SortHeader data-dsort="seasonChange" title="Rating change since opening night">Season change</SortHeader>
+                  <SortHeader
+                    data-dsort="seasonChange"
+                    title="Rating change since opening night"
+                  >
+                    Season change
+                  </SortHeader>
                 </th>
               </tr>
             </thead>
@@ -147,13 +235,19 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                   data-box={r.box === null ? "" : r.box.toFixed(2)}
                   data-on-court={r.onCourt === null ? "" : r.onCourt.toFixed(2)}
                   data-minutes={r.minutes === null ? "" : String(r.minutes)}
-                  data-season-change={r.seasonChange === null ? "" : String(r.seasonChange)}
+                  data-season-change={
+                    r.seasonChange === null ? "" : String(r.seasonChange)
+                  }
                   class={r.out ? "ds-row-out" : undefined}
                 >
-                  <td class="ds-cell-r ds-num ds-muted" data-drank>{r.rank}</td>
+                  <td class="ds-cell-r ds-num ds-muted" data-drank>
+                    {r.rank}
+                  </td>
                   <td>
                     <span class="ds-team-id">
-                      <Link href={r.link} variant="subtle"><span class="ds-team-id-name">{r.name}</span></Link>
+                      <Link href={r.link} variant="subtle">
+                        <span class="ds-team-id-name">{r.name}</span>
+                      </Link>
                       <span class="ds-team-id-meta">{r.teamShort}</span>
                       {r.out && <Badge variant="outline">Out</Badge>}
                     </span>
@@ -161,17 +255,36 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                   <td class="ds-cell-r ds-num">
                     <span class="ds-rating-cell">
                       <span class="ds-hide-md">
-                        <ProgressBar pct={Math.max(0, (r.total / maxTotal) * 100)} tone={r.total >= 0 ? "accent" : "muted"} />
+                        <ProgressBar
+                          pct={Math.max(0, (r.total / maxTotal) * 100)}
+                          tone={r.total >= 0 ? "accent" : "muted"}
+                        />
                       </span>
-                      <strong class="ds-strong ds-rating-num">{figure(Math.round(r.total))}</strong>
+                      <strong class="ds-strong ds-rating-num">
+                        {figure(Math.round(r.total))}
+                      </strong>
                     </span>
                   </td>
-                  <td class="ds-cell-r ds-num ds-hide-sm">{r.box === null ? "–" : signed(Math.round(r.box))}</td>
-                  <td class="ds-cell-r ds-num ds-hide-sm">{r.onCourt === null ? "–" : signed(Math.round(r.onCourt))}</td>
-                  <td class="ds-cell-r ds-num ds-hide-md">{r.minutes === null ? "–" : r.minutes}</td>
+                  <td class="ds-cell-r ds-num ds-hide-sm">
+                    {r.box === null ? "–" : signed(Math.round(r.box))}
+                  </td>
+                  <td class="ds-cell-r ds-num ds-hide-sm">
+                    {r.onCourt === null ? "–" : signed(Math.round(r.onCourt))}
+                  </td>
+                  <td class="ds-cell-r ds-num ds-hide-md">
+                    {r.minutes === null ? "–" : r.minutes}
+                  </td>
                   <td
                     class="ds-cell-r ds-num ds-hide-md ds-val"
-                    data-tone={r.seasonChange === null ? undefined : r.seasonChange > 0 ? "positive" : r.seasonChange < 0 ? "negative" : undefined}
+                    data-tone={
+                      r.seasonChange === null
+                        ? undefined
+                        : r.seasonChange > 0
+                          ? "positive"
+                          : r.seasonChange < 0
+                            ? "negative"
+                            : undefined
+                    }
                   >
                     {r.seasonChange === null ? "–" : signed(r.seasonChange)}
                   </td>
@@ -179,7 +292,9 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
               ))}
             </tbody>
           </DataTable>
-          <Note data-dir-empty hidden>No ranked players match that filter.</Note>
+          <Note data-dir-empty hidden>
+            No ranked players match that filter.
+          </Note>
         </Stack>
       </Panel>
     )}

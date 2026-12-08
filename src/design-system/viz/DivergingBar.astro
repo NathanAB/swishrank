@@ -15,7 +15,11 @@ const { share, dir, tone = "neutral", size = "default" } = Astro.props;
 const clamped = Math.max(0, Math.min(1, share));
 ---
 
-<span class="ds-dbar" data-size={size !== "default" ? size : undefined} aria-hidden="true">
+<span
+  class="ds-dbar"
+  data-size={size !== "default" ? size : undefined}
+  aria-hidden="true"
+>
   <span
     class="ds-dbar-fill"
     data-dir={dir}

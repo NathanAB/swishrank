@@ -46,11 +46,24 @@ const PLOT_H = 408;
 const SVG_PAD_L = 10;
 
 /** Choose clean, readable rank bounds and 3–4 ticks (never < 1) for any player's rank trajectory. */
-export function rankScale(ranks: readonly number[]): { top: number; bot: number; ticks: number[] } {
+export function rankScale(ranks: readonly number[]): {
+  top: number;
+  bot: number;
+  ticks: number[];
+} {
   const minR = Math.min(...ranks);
   const maxR = Math.max(...ranks);
   const span = Math.max(12, maxR - minR);
-  const step = span <= 25 ? 10 : span <= 65 ? 20 : span <= 140 ? 40 : span <= 240 ? 50 : 100;
+  const step =
+    span <= 25
+      ? 10
+      : span <= 65
+        ? 20
+        : span <= 140
+          ? 40
+          : span <= 240
+            ? 50
+            : 100;
 
   const top = Math.max(1, Math.floor((minR - step * 0.4) / step) * step || 1);
   const bot = Math.ceil((maxR + step * 0.4) / step) * step;
@@ -59,7 +72,11 @@ export function rankScale(ranks: readonly number[]): { top: number; bot: number;
   if (top === 1 && minR <= step) ticks.push(1);
   const firstTick = Math.ceil((top === 1 ? step : top) / step) * step;
   for (let v = firstTick; v <= bot; v += step) {
-    if (v >= top && v <= bot && (!ticks.length || v - ticks[ticks.length - 1] >= step * 0.6)) {
+    if (
+      v >= top &&
+      v <= bot &&
+      (!ticks.length || v - ticks[ticks.length - 1] >= step * 0.6)
+    ) {
       ticks.push(v);
     }
   }
@@ -67,22 +84,38 @@ export function rankScale(ranks: readonly number[]): { top: number; bot: number;
 }
 
 function formatTickDay(day: string): string {
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(
-    new Date(`${day}T12:00:00Z`),
-  );
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T12:00:00Z`));
 }
 
 /** Build the complete Satori tree for a single-season player rank trajectory card. */
-export function buildPlayerRankCard(input: PlayerRankCardInput): PlayerRankLayout {
-  if (input.series.length < 2) throw new Error("buildPlayerRankCard requires at least 2 daily rank points");
+export function buildPlayerRankCard(
+  input: PlayerRankCardInput,
+): PlayerRankLayout {
+  if (input.series.length < 2)
+    throw new Error(
+      "buildPlayerRankCard requires at least 2 daily rank points",
+    );
   const series = input.series;
   const n = series.length;
-  const { top: rkTop, bot: rkBot, ticks: yTicks } = rankScale(series.map((p) => p.rank));
+  const {
+    top: rkTop,
+    bot: rkBot,
+    ticks: yTicks,
+  } = rankScale(series.map((p) => p.rank));
 
   const xPos = (i: number) => (i / (n - 1)) * PLOT_W;
   const yPos = (rk: number) => ((rk - rkTop) / (rkBot - rkTop)) * PLOT_H;
 
-  const pts = series.map((p, i) => `${(SVG_PAD_L + xPos(i)).toFixed(1)},${yPos(p.rank).toFixed(1)}`).join(" ");
+  const pts = series
+    .map(
+      (p, i) =>
+        `${(SVG_PAD_L + xPos(i)).toFixed(1)},${yPos(p.rank).toFixed(1)}`,
+    )
+    .join(" ");
   const first = series[0];
   const last = series[n - 1];
   const firstX = xPos(0);
@@ -92,11 +125,18 @@ export function buildPlayerRankCard(input: PlayerRankCardInput): PlayerRankLayou
   const gained = first.rank - last.rank; // positive = climbed toward #1
 
   // Place start label opposite the initial slope so it never collides with the line
-  const earlyAvg = series.slice(1, Math.min(4, n)).reduce((s, p) => s + p.rank, 0) / Math.min(3, n - 1);
+  const earlyAvg =
+    series.slice(1, Math.min(4, n)).reduce((s, p) => s + p.rank, 0) /
+    Math.min(3, n - 1);
   const risingEarly = earlyAvg < first.rank; // smaller rank = line goes UP
   const startLabelTop = risingEarly ? firstY + 14 : firstY - 28;
 
-  const xIndices = [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1];
+  const xIndices = [
+    0,
+    Math.round((n - 1) / 3),
+    Math.round(((n - 1) * 2) / 3),
+    n - 1,
+  ];
   const pool = last.pool;
   const deltaColor = gained > 0 ? POS : NEG;
   const triPts = gained > 0 ? "5,1 10,9 0,9" : "0,1 10,1 5,9";
@@ -126,7 +166,13 @@ export function buildPlayerRankCard(input: PlayerRankCardInput): PlayerRankLayou
       // Header
       h(
         "div",
-        { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" } },
+        {
+          style: {
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+          },
+        },
         h(
           "div",
           { style: { display: "flex", flexDirection: "column", gap: 6 } },
@@ -146,7 +192,9 @@ export function buildPlayerRankCard(input: PlayerRankCardInput): PlayerRankLayou
           ),
           h(
             "div",
-            { style: { display: "flex", fontSize: 20, color: COLORS.textMuted } },
+            {
+              style: { display: "flex", fontSize: 20, color: COLORS.textMuted },
+            },
             `${input.seasonLabel} rank · ${pool} NBA players`,
           ),
         ),
@@ -305,8 +353,16 @@ export function buildPlayerRankCard(input: PlayerRankCardInput): PlayerRankLayou
             pos === 0
               ? { left: Y_AXIS_W }
               : pos === xIndices.length - 1
-                ? { left: Y_AXIS_W + PLOT_W - 60, width: 60, justifyContent: "flex-end" }
-                : { left: Y_AXIS_W + xPos(idx) - 36, width: 72, justifyContent: "center" };
+                ? {
+                    left: Y_AXIS_W + PLOT_W - 60,
+                    width: 60,
+                    justifyContent: "flex-end",
+                  }
+                : {
+                    left: Y_AXIS_W + xPos(idx) - 36,
+                    width: 72,
+                    justifyContent: "center",
+                  };
           return h(
             "div",
             {
@@ -338,10 +394,16 @@ interface CachedSeasonRanks {
   stamp: string;
   days: string[];
   pools: number[];
-  players: Record<string, { id: number; name: string; team: Abbr | null; ranks: (number | null)[] }>;
+  players: Record<
+    string,
+    { id: number; name: string; team: Abbr | null; ranks: (number | null)[] }
+  >;
 }
 
-function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; teams: Record<Abbr, Team> } {
+function loadOrBuildSeasonRanks(seasonId: string): {
+  cache: CachedSeasonRanks;
+  teams: Record<Abbr, Team>;
+} {
   const idx = listed.findIndex((l) => l.id === seasonId);
   if (idx < 0) throw new Error(`Unknown season "${seasonId}"`);
   const targetSeason = seasons[idx];
@@ -357,8 +419,12 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
     };
   }
 
-  const names = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "players.json"), "utf8")) as Record<string, string>;
-  const draft = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "draft.json"), "utf8"));
+  const names = JSON.parse(
+    readFileSync(join(REPO_ROOT, "src", "data", "players.json"), "utf8"),
+  ) as Record<string, string>;
+  const draft = JSON.parse(
+    readFileSync(join(REPO_ROOT, "src", "data", "draft.json"), "utf8"),
+  );
   const inputs = siteInputs(seasons, draft);
   const ins = listed.map((l, i) => ({
     id: l.id,
@@ -369,7 +435,8 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
   }));
   const tl = walkTimeline(ins, (id) => names[String(id)]);
   const span = tl.seasons.find((s) => s.id === seasonId);
-  if (!span) throw new Error(`Season "${seasonId}" missing from player timeline`);
+  if (!span)
+    throw new Error(`Season "${seasonId}" missing from player timeline`);
 
   const days: string[] = [];
   const pools: number[] = [];
@@ -377,7 +444,10 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
   const perDaySorted: number[][] = [];
   for (let i = span.from; i <= span.to; i++) {
     days.push(tl.days[i]);
-    const vals = tl.players.map((p) => p.total[i]).filter((v): v is number => v !== null).sort((a, b) => b - a);
+    const vals = tl.players
+      .map((p) => p.total[i])
+      .filter((v): v is number => v !== null)
+      .sort((a, b) => b - a);
     pools.push(vals.length);
     perDaySorted.push(vals);
   }
@@ -410,7 +480,13 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
     }
   }
 
-  const cache: CachedSeasonRanks = { season: seasonId, stamp, days, pools, players: playersOut };
+  const cache: CachedSeasonRanks = {
+    season: seasonId,
+    stamp,
+    days,
+    pools,
+    players: playersOut,
+  };
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(cachePath, JSON.stringify(cache));
   return { cache, teams: targetSeason.data.teams };
@@ -422,7 +498,10 @@ export interface LoadPlayerRankOptions {
   title?: string;
 }
 
-export function loadPlayerRankCardInput(opts: LoadPlayerRankOptions): { input: PlayerRankCardInput; slug: string } {
+export function loadPlayerRankCardInput(opts: LoadPlayerRankOptions): {
+  input: PlayerRankCardInput;
+  slug: string;
+} {
   const seasonId = opts.season ?? listed.at(-1)!.id;
   const { cache, teams } = loadOrBuildSeasonRanks(seasonId);
   const query = opts.player.trim().toLowerCase();
@@ -433,20 +512,31 @@ export function loadPlayerRankCardInput(opts: LoadPlayerRankOptions): { input: P
     all.find((p) => p.name.toLowerCase().includes(query));
 
   if (!match) {
-    throw new Error(`No ranked player matching "${opts.player}" in ${seasonId}`);
+    throw new Error(
+      `No ranked player matching "${opts.player}" in ${seasonId}`,
+    );
   }
 
   const series: PlayerRankPoint[] = [];
   for (let i = 0; i < cache.days.length; i++) {
     const rk = match.ranks[i];
-    if (rk !== null) series.push({ day: cache.days[i], rank: rk, pool: cache.pools[i] });
+    if (rk !== null)
+      series.push({ day: cache.days[i], rank: rk, pool: cache.pools[i] });
   }
   if (series.length < 2) {
-    throw new Error(`Player "${match.name}" has fewer than 2 ranked samples in ${seasonId}`);
+    throw new Error(
+      `Player "${match.name}" has fewer than 2 ranked samples in ${seasonId}`,
+    );
   }
 
-  const color = match.team && teams[match.team] ? lineColor(teams[match.team]) : COLORS.accent;
-  const slug = match.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const color =
+    match.team && teams[match.team]
+      ? lineColor(teams[match.team])
+      : COLORS.accent;
+  const slug = match.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
   return {
     slug,

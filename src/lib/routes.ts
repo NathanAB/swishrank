@@ -47,7 +47,10 @@ export type GameRef = Pick<Game, "t" | "home" | "away" | "neutral">;
 export const teamSlug = (abbr: string) => abbr.toLowerCase();
 
 /** A game's place under its season's games: its US Eastern day, then the two teams, 2026-01-23/ind-at-okc. */
-export const gameSlug = (g: GameRef) => ({ day: dayKey(g.t), matchup: `${teamSlug(g.away)}-${between(g.neutral)}-${teamSlug(g.home)}` });
+export const gameSlug = (g: GameRef) => ({
+  day: dayKey(g.t),
+  matchup: `${teamSlug(g.away)}-${between(g.neutral)}-${teamSlug(g.home)}`,
+});
 
 /** A game's compact share-image key: 2026-01-23-ind-at-okc. */
 export const gameShareKey = (g: GameRef) => {
@@ -56,10 +59,12 @@ export const gameShareKey = (g: GameRef) => {
 };
 
 /** A player's URL segment: his name without accents, then his ESPN id, which tells apart two players of one name. */
-export const playerSlug = (id: number, name: string) => `${slugify(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))}-${id}`;
+export const playerSlug = (id: number, name: string) =>
+  `${slugify(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))}-${id}`;
 
 /** A conference's URL segment: east or west. */
-export const conferenceSlug = (conference: Conference) => conference.toLowerCase();
+export const conferenceSlug = (conference: Conference) =>
+  conference.toLowerCase();
 
 const prefix = (season: SeasonRef) => (season.current ? "" : `/${season.id}`);
 
@@ -112,8 +117,10 @@ export function routePath(route: Route): string {
  * same tables as the whole league's page, so it is filed under that; every other page is its own.
  */
 export function canonicalRoute(route: Route): Route {
-  if (route.kind === "home" && route.conference) return { kind: "home", season: route.season };
-  if (route.kind === "odds" && route.conference) return { kind: "odds", season: route.season };
+  if (route.kind === "home" && route.conference)
+    return { kind: "home", season: route.season };
+  if (route.kind === "odds" && route.conference)
+    return { kind: "odds", season: route.season };
   return route;
 }
 
@@ -143,7 +150,11 @@ export type ShareScope = {
  * The picture a page shares. Flagship pages get bespoke cards, active current-season games and top ranked
  * players get dedicated cards when present in `scope`, and fallback pages share their season's chart.
  */
-export function shareImage(route: Route | undefined, current: SeasonRef, scope?: ShareScope): ShareImage {
+export function shareImage(
+  route: Route | undefined,
+  current: SeasonRef,
+  scope?: ShareScope,
+): ShareImage {
   if (!route) return { kind: "season", season: current };
   switch (route.kind) {
     case "team":
@@ -152,11 +163,14 @@ export function shareImage(route: Route | undefined, current: SeasonRef, scope?:
     case "games":
       return { kind: "season", season: route.season };
     case "game":
-      return route.season.current && scope?.activeGames?.has(gameShareKey(route.game))
+      return route.season.current &&
+        scope?.activeGames?.has(gameShareKey(route.game))
         ? { kind: "game", season: route.season, game: route.game }
         : { kind: "season", season: route.season };
     case "odds":
-      return route.season.current ? { kind: "odds" } : { kind: "season", season: route.season };
+      return route.season.current
+        ? { kind: "odds" }
+        : { kind: "season", season: route.season };
     case "today":
       return { kind: "today" };
     case "players":
@@ -164,9 +178,13 @@ export function shareImage(route: Route | undefined, current: SeasonRef, scope?:
     case "compare":
       return { kind: "compare" };
     case "player":
-      return scope?.topPlayers?.has(route.id) ? { kind: "player", id: route.id, name: route.name } : { kind: "players" };
+      return scope?.topPlayers?.has(route.id)
+        ? { kind: "player", id: route.id, name: route.name }
+        : { kind: "players" };
     case "record":
-      return route.season ? { kind: "season", season: route.season } : { kind: "record" };
+      return route.season
+        ? { kind: "season", season: route.season }
+        : { kind: "record" };
     case "injury-report":
       return { kind: "injury-report" };
     case "lottery":
@@ -212,10 +230,12 @@ export function shareName(image: ShareImage): string {
 }
 
 /** A share image's path below the site base. */
-export const sharePath = (image: ShareImage) => `/share/${shareName(image)}.png`;
+export const sharePath = (image: ShareImage) =>
+  `/share/${shareName(image)}.png`;
 
 /** A path under the site base, for files in public/ and for routePath(). */
-export const withBase = (path: string) => `${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`;
+export const withBase = (path: string) =>
+  `${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`;
 
 /** The link to a page, base included. Every internal link goes through this. */
 export const href = (route: Route) => withBase(routePath(route));
@@ -225,7 +245,11 @@ export const href = (route: Route) => withBase(routePath(route));
  * conference carries over, a month of games or a game does not, a team that `to` lacks falls back to that
  * season's home, and so do the odds in a season that is over.
  */
-export function switchTarget(route: Route, to: SeasonRef, hasTeam: (abbr: string) => boolean): Route {
+export function switchTarget(
+  route: Route,
+  to: SeasonRef,
+  hasTeam: (abbr: string) => boolean,
+): Route {
   switch (route.kind) {
     case "home":
       return { ...route, season: to };
@@ -246,9 +270,13 @@ export function switchTarget(route: Route, to: SeasonRef, hasTeam: (abbr: string
     case "game":
       return { kind: "games", season: to };
     case "team":
-      return hasTeam(route.abbr) ? { kind: "team", season: to, abbr: route.abbr } : { kind: "home", season: to };
+      return hasTeam(route.abbr)
+        ? { kind: "team", season: to, abbr: route.abbr }
+        : { kind: "home", season: to };
     case "odds":
-      return to.current ? { ...route, season: to } : { kind: "home", season: to, conference: route.conference };
+      return to.current
+        ? { ...route, season: to }
+        : { kind: "home", season: to, conference: route.conference };
     default: {
       const _exhaustive: never = route;
       return _exhaustive;
@@ -257,7 +285,11 @@ export function switchTarget(route: Route, to: SeasonRef, hasTeam: (abbr: string
 }
 
 /** A name as a URL segment would spell it: "Trail Blazers" and "trail%20blazers" both become trail-blazers. */
-export const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const slugify = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 /** What guessPath knows of the site: the current season's id, each team name's slug, and each month's season. */
 export type Guesses = {
@@ -291,10 +323,16 @@ const SHORTCUTS: Record<string, string> = {
  * link shared during its season still finds it once the next season takes the root. A guess is its own guess,
  * so a guess that has no page either stops there.
  */
-export function guessPath(path: string, { current, aliases, months }: Guesses): string | null {
+export function guessPath(
+  path: string,
+  { current, aliases, months }: Guesses,
+): string | null {
   let parts: string[];
   try {
-    parts = path.split("/").filter(Boolean).map((p) => decodeURIComponent(p).toLowerCase().replace(/[–—]/g, "-"));
+    parts = path
+      .split("/")
+      .filter(Boolean)
+      .map((p) => decodeURIComponent(p).toLowerCase().replace(/[–—]/g, "-"));
   } catch {
     return null;
   }
@@ -304,9 +342,11 @@ export function guessPath(path: string, { current, aliases, months }: Guesses): 
     return target === path ? null : target;
   }
   const t = parts.indexOf("teams");
-  if (t >= 0 && parts[t + 1]) parts[t + 1] = aliases[slugify(parts[t + 1])] ?? parts[t + 1];
+  if (t >= 0 && parts[t + 1])
+    parts[t + 1] = aliases[slugify(parts[t + 1])] ?? parts[t + 1];
   const g = parts.indexOf("games");
-  const owner = g >= 0 && parts[g + 1] ? months[parts[g + 1].slice(0, 7)] : undefined;
+  const owner =
+    g >= 0 && parts[g + 1] ? months[parts[g + 1].slice(0, 7)] : undefined;
   if (owner) parts = [...(owner === current ? [] : [owner]), ...parts.slice(g)];
   const guess = `/${parts.map(encodeURIComponent).join("/")}${parts.length ? "/" : ""}`;
   return guess === path ? null : guess;

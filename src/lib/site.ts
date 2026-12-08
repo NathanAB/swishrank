@@ -9,10 +9,18 @@ import type { RosterRule } from "./roster-lineups.ts";
 import { V7 } from "./v7.ts";
 
 /** What the site prices with: a version's SIGMA and early widening, and the on-court, roster, learned-box and rookie settings its inputs read, if any. */
-export type SiteVersion = { readonly sigma: number; readonly widen: number; readonly onCourt?: OnCourt; readonly roster?: RosterRule; readonly box?: LearnedBox; readonly rookie?: RookieRule };
+export type SiteVersion = {
+  readonly sigma: number;
+  readonly widen: number;
+  readonly onCourt?: OnCourt;
+  readonly roster?: RosterRule;
+  readonly box?: LearnedBox;
+  readonly rookie?: RookieRule;
+};
 
 /** Whether a version reads the play-by-play record (scripts/stints/): its on-court rating does, and so do box weights fitted to plus-minus. */
-export const readsStints = (v: SiteVersion) => v.onCourt !== undefined || v.box !== undefined;
+export const readsStints = (v: SiteVersion) =>
+  v.onCourt !== undefined || v.box !== undefined;
 
 /** The version the site publishes: version 7 (src/lib/v7.ts). */
 export const SITE: SiteVersion = V7;

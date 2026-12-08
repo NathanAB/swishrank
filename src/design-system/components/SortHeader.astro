@@ -2,7 +2,10 @@
 // Unified sortable column header button with one consistent ▾/▴ accent indicator site-wide.
 import type { HTMLAttributes } from "astro/types";
 
-interface Props extends Omit<HTMLAttributes<"button">, "class" | "style" | "type"> {
+interface Props extends Omit<
+  HTMLAttributes<"button">,
+  "class" | "style" | "type"
+> {
   /** Column header text (optional if provided via default slot). */
   label?: string;
   /** Optional shorter label on narrow mobile screens. */
@@ -17,7 +20,15 @@ interface Props extends Omit<HTMLAttributes<"button">, "class" | "style" | "type
   sort?: "ascending" | "descending";
 }
 
-const { label, narrowLabel, sortKey, sortAttr = "data-sort", dir, sort, ...rest } = Astro.props;
+const {
+  label,
+  narrowLabel,
+  sortKey,
+  sortAttr = "data-sort",
+  dir,
+  sort,
+  ...rest
+} = Astro.props;
 const attrs: Record<string, unknown> = { ...rest };
 if (sortKey !== undefined) attrs[sortAttr] = sortKey;
 const initialDir = dir ?? sort;

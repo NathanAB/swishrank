@@ -9,7 +9,8 @@ import version5Default, { priced, type version5 } from "./v5.ts";
 /** `v5` with roster-based lineups: its settings for the earlier seasons, at the fill chosen from them. */
 export const version5Roster = (v5: ReturnType<typeof version5>): Candidate => ({
   name: "Version 5 with roster-based lineups",
-  choose: (earlier) => priced(earlier, v5.settings(earlier), { fill: chooseFill(earlier) }),
+  choose: (earlier) =>
+    priced(earlier, v5.settings(earlier), { fill: chooseFill(earlier) }),
 });
 
 /** Candidate files this one is also scored against (scripts/backtest-v5.ts). */

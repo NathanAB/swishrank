@@ -2,7 +2,10 @@
 // Canonical search input with leading search icon, screen-reader label, and optional autocomplete menu slot.
 import type { HTMLAttributes } from "astro/types";
 
-interface Props extends Omit<HTMLAttributes<"input">, "class" | "style" | "type"> {
+interface Props extends Omit<
+  HTMLAttributes<"input">,
+  "class" | "style" | "type"
+> {
   /** Accessible label for the search field. */
   label: string;
   /** Render an autocomplete dropdown menu container below the input. */
@@ -15,18 +18,43 @@ interface Props extends Omit<HTMLAttributes<"input">, "class" | "style" | "type"
   menuHook?: string;
 }
 
-const { label, hasMenu = false, wrapperHidden = false, wrapperHook, menuHook, id, ...inputRest } = Astro.props;
-const wrapAttrs: Record<string, unknown> = { hidden: wrapperHidden || undefined };
+const {
+  label,
+  hasMenu = false,
+  wrapperHidden = false,
+  wrapperHook,
+  menuHook,
+  id,
+  ...inputRest
+} = Astro.props;
+const wrapAttrs: Record<string, unknown> = {
+  hidden: wrapperHidden || undefined,
+};
 if (wrapperHook) wrapAttrs[wrapperHook] = "";
 const menuAttrs: Record<string, unknown> = { hidden: true };
 if (menuHook) menuAttrs[menuHook] = "";
 ---
 
 <div class="ds-search" {...wrapAttrs}>
-  <label class="ds-sr" for={id}>{label}</label>
+  <label class="ds-sr" for={id}>
+    {label}
+  </label>
   <svg class="ds-search-ico" viewBox="0 0 20 20" aria-hidden="true">
-    <circle cx="8.75" cy="8.75" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
-    <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+    <circle
+      cx="8.75"
+      cy="8.75"
+      r="5.5"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+    />
+    <path
+      d="M13 13l4 4"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+    />
   </svg>
   <input
     id={id}

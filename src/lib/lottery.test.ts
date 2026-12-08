@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawLottery, exactPickMatrix, LOTTERY_WEIGHTS, slotOdds } from "./lottery.ts";
+import {
+  drawLottery,
+  exactPickMatrix,
+  LOTTERY_WEIGHTS,
+  slotOdds,
+} from "./lottery.ts";
 import { generator } from "./project.ts";
 
 test("exactPickMatrix reproduces official NBA lottery probabilities and forms a doubly stochastic matrix", () => {
@@ -25,7 +30,10 @@ test("exactPickMatrix reproduces official NBA lottery probabilities and forms a 
 });
 
 test("drawLottery produces a valid 14-team permutation with exact delta and post-pick-4 seed ordering", () => {
-  const seeds = Array.from({ length: 14 }, (_, i) => ({ seed: i + 1, abbr: `T${i + 1}` }));
+  const seeds = Array.from({ length: 14 }, (_, i) => ({
+    seed: i + 1,
+    abbr: `T${i + 1}`,
+  }));
   const rng = generator(42);
   const res = drawLottery(seeds, rng.next);
   assert.equal(res.length, 14);

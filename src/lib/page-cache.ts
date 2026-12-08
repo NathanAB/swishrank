@@ -10,10 +10,25 @@
 // Restoring reads `manifest.json` (zero directory walks) and hardlinks every file into `dist/` (zero bytes copied).
 // Activated only by astro.config.mjs when SWISHRANK_CACHE is set.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { copyFile, link, mkdir } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
-import { cacheDir, fileContentHash, finishedModelFingerprint, isCacheReadOnly, playedModelFingerprint } from "./dev-cache.ts";
+import {
+  cacheDir,
+  fileContentHash,
+  finishedModelFingerprint,
+  isCacheReadOnly,
+  playedModelFingerprint,
+} from "./dev-cache.ts";
 
 export type PageBucket =
   | "finished-games"
@@ -69,9 +84,17 @@ const setGlobalState = (state: BuildPageCacheState | undefined) => {
 };
 
 /** Called by astro.config.mjs in `astro:build:start` when SWISHRANK_CACHE is set. */
-export function initBuildPageCache(outDir: string, site = "https://swishrank.com"): void {
+export function initBuildPageCache(
+  outDir: string,
+  site = "https://swishrank.com",
+): void {
   if (!process.env.SWISHRANK_CACHE) return;
-  setGlobalState({ outDir, site: site.replace(/\/$/, ""), buckets: new Map(), usedShareHashes: new Set() });
+  setGlobalState({
+    outDir,
+    site: site.replace(/\/$/, ""),
+    buckets: new Map(),
+    usedShareHashes: new Set(),
+  });
 }
 
 /** Records a share PNG hash used during the current build so stale PNGs can be pruned after a full build. */
@@ -80,7 +103,11 @@ export function recordUsedShareHash(hash: string): void {
 }
 
 /** Traces transitive relative source imports from `entry`, skipping `.css` (emitted to stable `_astro/site.css`) and `skip`. */
-export function traceTemplateDeps(root: string, entry: string, skip: ReadonlySet<string>): string[] {
+export function traceTemplateDeps(
+  root: string,
+  entry: string,
+  skip: ReadonlySet<string>,
+): string[] {
   const seen = new Set<string>();
   const stack = [normalize(entry)];
   while (stack.length) {
@@ -102,7 +129,10 @@ export function traceTemplateDeps(root: string, entry: string, skip: ReadonlySet
   return [...seen].sort();
 }
 
-const BUCKET_TEMPLATE: Record<PageBucket, { entry: string; skip: ReadonlySet<string> }> = {
+const BUCKET_TEMPLATE: Record<
+  PageBucket,
+  { entry: string; skip: ReadonlySet<string> }
+> = {
   "finished-games": {
     entry: "src/pages/[...season]/games/[day]/[matchup].astro",
     skip: new Set([
@@ -122,10 +152,7 @@ const BUCKET_TEMPLATE: Record<PageBucket, { entry: string; skip: ReadonlySet<str
   },
   "finished-months": {
     entry: "src/pages/[...season]/games/[month].astro",
-    skip: new Set([
-      "src/lib/season.ts",
-      "src/lib/season-odds.ts",
-    ]),
+    skip: new Set(["src/lib/season.ts", "src/lib/season-odds.ts"]),
   },
   "current-played-games": {
     entry: "src/pages/[...season]/games/[day]/[matchup].astro",
@@ -137,10 +164,7 @@ const BUCKET_TEMPLATE: Record<PageBucket, { entry: string; skip: ReadonlySet<str
   },
   players: {
     entry: "src/pages/players/[player].astro",
-    skip: new Set([
-      "src/lib/season.ts",
-      "src/lib/season-odds.ts",
-    ]),
+    skip: new Set(["src/lib/season.ts", "src/lib/season-odds.ts"]),
   },
 };
 
@@ -160,9 +184,12 @@ const UNRELATED_ASTRO_PREFIXES = [
 function relevantAstroAssets(astroDir: string, bucket: PageBucket): string[] {
   return readdirSync(astroDir)
     .filter((name) => {
-      if (UNRELATED_ASTRO_PREFIXES.some((p) => name.startsWith(p))) return false;
-      if (bucket !== "players" && name.startsWith("_player_.astro_")) return false;
-      if (bucket !== "finished-teams" && name.startsWith("Heatmap.astro_")) return false;
+      if (UNRELATED_ASTRO_PREFIXES.some((p) => name.startsWith(p)))
+        return false;
+      if (bucket !== "players" && name.startsWith("_player_.astro_"))
+        return false;
+      if (bucket !== "finished-teams" && name.startsWith("Heatmap.astro_"))
+        return false;
       return true;
     })
     .sort();
@@ -191,13 +218,22 @@ export function computeBucketKey(inputs: BucketKeyInputs): string | null {
 
   const { bucket, maxFinished, extra } = inputs;
   const spec = BUCKET_TEMPLATE[bucket];
-  const isFinished = bucket === "finished-games" || bucket === "finished-teams" || bucket === "finished-months";
-  const modelFp = isFinished ? finishedModelFingerprint(maxFinished) : playedModelFingerprint(maxFinished);
+  const isFinished =
+    bucket === "finished-games" ||
+    bucket === "finished-teams" ||
+    bucket === "finished-months";
+  const modelFp = isFinished
+    ? finishedModelFingerprint(maxFinished)
+    : playedModelFingerprint(maxFinished);
 
   const hash = createHash("sha256");
   hash.update(`manifest-v2:${bucket}:${modelFp}\n`);
 
-  for (const rel of ["src/data/seasons.json", "astro.config.mjs", "public/favicon.svg"]) {
+  for (const rel of [
+    "src/data/seasons.json",
+    "astro.config.mjs",
+    "public/favicon.svg",
+  ]) {
     const abs = join(root, rel);
     if (existsSync(abs)) hash.update(`${rel}:${fileContentHash(abs)}\n`);
   }
@@ -242,18 +278,32 @@ export function shouldSkipPageBucket(
   const bucketDir = join(baseDir, bucket);
   const keyDir = join(bucketDir, key);
   const hit = existsSync(join(keyDir, "manifest.json"));
-  state.buckets.set(bucket, { bucket, key, bucketDir, keyDir, hit, expectedFiles });
+  state.buckets.set(bucket, {
+    bucket,
+    key,
+    bucketDir,
+    keyDir,
+    hit,
+    expectedFiles,
+  });
   return hit;
 }
 
-async function runPool<T>(items: readonly T[], concurrency: number, fn: (item: T) => Promise<void>): Promise<void> {
+async function runPool<T>(
+  items: readonly T[],
+  concurrency: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
   let next = 0;
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++];
-      await fn(item);
-    }
-  });
+  const workers = Array.from(
+    { length: Math.min(concurrency, items.length) },
+    async () => {
+      while (next < items.length) {
+        const item = items[next++];
+        await fn(item);
+      }
+    },
+  );
   await Promise.all(workers);
 }
 
@@ -272,7 +322,11 @@ async function linkOrCopy(src: string, dst: string): Promise<void> {
 }
 
 /** Hardlinks (falling back to copying across filesystems) `relFiles` from `srcRoot` into `dstRoot`. */
-export async function transferFiles(srcRoot: string, dstRoot: string, relFiles: readonly string[]): Promise<void> {
+export async function transferFiles(
+  srcRoot: string,
+  dstRoot: string,
+  relFiles: readonly string[],
+): Promise<void> {
   const dirs = new Set<string>();
   for (const rel of relFiles) dirs.add(dirname(join(dstRoot, rel)));
   await runPool([...dirs], CONCURRENCY, async (d) => {
@@ -283,13 +337,23 @@ export async function transferFiles(srcRoot: string, dstRoot: string, relFiles: 
   });
 }
 
-async function restoreBucket(keyDir: string, outDir: string): Promise<string[]> {
-  const files = JSON.parse(readFileSync(join(keyDir, "manifest.json"), "utf8")) as string[];
+async function restoreBucket(
+  keyDir: string,
+  outDir: string,
+): Promise<string[]> {
+  const files = JSON.parse(
+    readFileSync(join(keyDir, "manifest.json"), "utf8"),
+  ) as string[];
   await transferFiles(keyDir, outDir, files);
   return files;
 }
 
-async function saveBucket(outDir: string, bucketDir: string, keyDir: string, expectedFiles: readonly string[]): Promise<number> {
+async function saveBucket(
+  outDir: string,
+  bucketDir: string,
+  keyDir: string,
+  expectedFiles: readonly string[],
+): Promise<number> {
   if (isCacheReadOnly()) return 0;
   const present = expectedFiles.filter((rel) => existsSync(join(outDir, rel)));
   // Only persist complete buckets so partial scratch builds never poison the cache.
@@ -354,7 +418,15 @@ export type FinishPageCacheResult = {
 export async function finishBuildPageCache(): Promise<FinishPageCacheResult> {
   const state = getGlobalState();
   setGlobalState(undefined);
-  if (!state) return { restored: 0, saved: 0, restoredUrls: [], prunedShares: 0, ms: 0, details: [] };
+  if (!state)
+    return {
+      restored: 0,
+      saved: 0,
+      restoredUrls: [],
+      prunedShares: 0,
+      ms: 0,
+      details: [],
+    };
 
   const t0 = performance.now();
   let restored = 0;
@@ -374,7 +446,12 @@ export async function finishBuildPageCache(): Promise<FinishPageCacheResult> {
         }
       }
     } else {
-      const count = await saveBucket(state.outDir, plan.bucketDir, plan.keyDir, plan.expectedFiles);
+      const count = await saveBucket(
+        state.outDir,
+        plan.bucketDir,
+        plan.keyDir,
+        plan.expectedFiles,
+      );
       if (count > 0) {
         saved += count;
         details.push(`cached ${count} ${plan.bucket}`);
@@ -383,5 +460,12 @@ export async function finishBuildPageCache(): Promise<FinishPageCacheResult> {
   }
 
   const prunedShares = pruneStaleSharePngs(state.usedShareHashes);
-  return { restored, saved, restoredUrls, prunedShares, ms: performance.now() - t0, details };
+  return {
+    restored,
+    saved,
+    restoredUrls,
+    prunedShares,
+    ms: performance.now() - t0,
+    details,
+  };
 }

@@ -15,5 +15,11 @@ const { chart } = Astro.props;
   <Tooltip />
 </div>
 <VisuallyHidden aria-live="polite" data-live />
-<p class="ds-player-chart-legend" data-legend hidden><i aria-hidden="true"></i>No. 1 in the league</p>
-<script type="application/json" data-chart-data set:html={JSON.stringify(chart).replace(/</g, "\\u003c")} />
+<p class="ds-player-chart-legend" data-legend hidden>
+  <i aria-hidden="true"></i>No. 1 in the league
+</p>
+<script
+  type="application/json"
+  data-chart-data
+  set:html={JSON.stringify(chart).replace(/</g, "\\u003c")}
+/>

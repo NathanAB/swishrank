@@ -37,27 +37,45 @@ import manifest from "../design-system/manifest.json";
 import { DS_TOKENS } from "../design-system/tokens.generated.ts";
 
 export function getStaticPaths() {
-  return import.meta.env.DEV ? [{ params: { devCatalog: "design-system" } }] : [];
+  return import.meta.env.DEV
+    ? [{ params: { devCatalog: "design-system" } }]
+    : [];
 }
 
-const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v === "string") as [string, string][];
+const colorEntries = Object.entries(DS_TOKENS.color).filter(
+  ([, v]) => typeof v === "string",
+) as [string, string][];
 ---
 
-<Base title="SwishRank Design System" description="Dev-only visual catalog of tokens, primitives, components, and data viz." ownHeading noindex>
+<Base
+  title="SwishRank Design System"
+  description="Dev-only visual catalog of tokens, primitives, components, and data viz."
+  ownHeading
+  noindex
+>
   <Stack gap="section">
     <PageHeader>
       <Fragment slot="kicker">
-        <Badge tone="accent" variant="solid">Dev Catalog</Badge>
-        <Text as="span" scale="caption" tone="muted">W3C DTCG 3-tier tokens · Zero custom CSS outside src/design-system/</Text>
+        <Badge tone="accent" variant="solid">
+          Dev Catalog
+        </Badge>
+        <Text as="span" scale="caption" tone="muted">
+          W3C DTCG 3-tier tokens · Zero custom CSS outside src/design-system/
+        </Text>
       </Fragment>
-      <Heading as="h1" scale="hero">SwishRank Design System</Heading>
+      <Heading as="h1" scale="hero">
+        SwishRank Design System
+      </Heading>
       <StatStrip
         slot="stats"
         label="Catalog inventory"
         align="end"
         items={[
           { label: "Components", value: String(manifest.components.length) },
-          { label: "Semantic tokens", value: String(Object.keys(manifest.tokens).length) },
+          {
+            label: "Semantic tokens",
+            value: String(Object.keys(manifest.tokens).length),
+          },
           { label: "Breakpoints", value: "2", inline: "640 / 1024px" },
           { label: "Page CSS allowed", value: "0", tone: "accent" },
         ]}
@@ -71,8 +89,12 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
             <Cluster gap="2" align="center">
               <ColorDot paint={`--tint: ${value}`} ring />
               <Stack gap="0">
-                <Text as="span" scale="caption" tone="primary" weight="medium">{name}</Text>
-                <Text as="span" scale="micro" tone="muted" mono>{value}</Text>
+                <Text as="span" scale="caption" tone="primary" weight="medium">
+                  {name}
+                </Text>
+                <Text as="span" scale="micro" tone="muted" mono>
+                  {value}
+                </Text>
               </Stack>
             </Cluster>
           </Tile>
@@ -80,35 +102,72 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
       </Grid>
     </Panel>
 
-    <Panel title="Typography scale" meta="Space Grotesk (display) + IBM Plex Sans (body/tables) + IBM Plex Mono (code)">
+    <Panel
+      title="Typography scale"
+      meta="Space Grotesk (display) + IBM Plex Sans (body/tables) + IBM Plex Mono (code)"
+    >
       <Stack gap="4">
-        <Heading as="p" scale="display">118 — Display 56px</Heading>
-        <Heading as="p" scale="hero">Oklahoma City Thunder — Hero 40px</Heading>
-        <Heading as="h2" scale="title">2026–27 NBA power rankings — Title 24px</Heading>
-        <Heading as="h3" scale="heading">Matchup breakdown — Heading 17px</Heading>
-        <Text scale="body" tone="primary">Body 15px — Every NBA team starts the season from its preseason odds, then moves after every game.</Text>
-        <Text scale="caption" tone="muted">Caption 13px — Table headers, dates, metadata, and secondary labels.</Text>
-        <Text scale="micro" tone="muted">Micro 12px — Axis ticks, compact badges, and chart legends.</Text>
+        <Heading as="p" scale="display">
+          118 — Display 56px
+        </Heading>
+        <Heading as="p" scale="hero">
+          Oklahoma City Thunder — Hero 40px
+        </Heading>
+        <Heading as="h2" scale="title">
+          2026–27 NBA power rankings — Title 24px
+        </Heading>
+        <Heading as="h3" scale="heading">
+          Matchup breakdown — Heading 17px
+        </Heading>
+        <Text scale="body" tone="primary">
+          Body 15px — Every NBA team starts the season from its preseason odds,
+          then moves after every game.
+        </Text>
+        <Text scale="caption" tone="muted">
+          Caption 13px — Table headers, dates, metadata, and secondary labels.
+        </Text>
+        <Text scale="micro" tone="muted">
+          Micro 12px — Axis ticks, compact badges, and chart legends.
+        </Text>
         <Cluster gap="4">
-          <Link href="#links" variant="default">Default link</Link>
-          <Link href="#links" variant="accent">Accent action link</Link>
-          <Link href="#links" variant="muted">Muted meta link</Link>
-          <Link href="#links" variant="subtle">Subtle hover link</Link>
+          <Link href="#links" variant="default">
+            Default link
+          </Link>
+          <Link href="#links" variant="accent">
+            Accent action link
+          </Link>
+          <Link href="#links" variant="muted">
+            Muted meta link
+          </Link>
+          <Link href="#links" variant="subtle">
+            Subtle hover link
+          </Link>
         </Cluster>
-        <CodeBlock code={`curl -s https://swishrank.com/api/ratings.json | jq '.teams[:3]'`} />
+        <CodeBlock
+          code={`curl -s https://swishrank.com/api/ratings.json | jq '.teams[:3]'`}
+        />
       </Stack>
     </Panel>
 
-    <Panel title="Controls & inputs" meta="Unified 38px desktop / 44px mobile touch height">
+    <Panel
+      title="Controls & inputs"
+      meta="Unified 38px desktop / 44px mobile touch height"
+    >
       <Stack gap="5">
         <Cluster gap="3">
           <Button variant="primary">Primary CTA</Button>
           <Button variant="secondary">Secondary</Button>
-          <Button variant="toggle" pressed={false}>Toggle off</Button>
-          <Button variant="toggle" pressed={true}>Toggle on</Button>
+          <Button variant="toggle" pressed={false}>
+            Toggle off
+          </Button>
+          <Button variant="toggle" pressed={true}>
+            Toggle on
+          </Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="pill">Full game</Button>
-          <Button variant="secondary" disabled>Disabled</Button>
+          <Button variant="secondary" disabled>
+            Disabled
+          </Button>
         </Cluster>
         <Cluster gap="3">
           <Segmented
@@ -126,7 +185,10 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
               { value: "2025-26", label: "2025–26" },
             ]}
           />
-          <SearchInput label="Demo search" placeholder="Find a player or team…" />
+          <SearchInput
+            label="Demo search"
+            placeholder="Find a player or team…"
+          />
         </Cluster>
         <Tabs
           label="Months demo"
@@ -143,24 +205,51 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
     <Panel title="Badges, chips & disclosures">
       <Stack gap="4">
         <Cluster gap="2">
-          <Badge tone="accent" variant="solid" icon="bolt">Upset</Badge>
-          <Badge tone="neutral" variant="outline" icon="trophy">NBA Cup</Badge>
-          <Badge tone="neutral" variant="outline" icon="trophy">NBA Cup QF</Badge>
-          <Badge tone="positive" variant="subtle">Probable</Badge>
-          <Badge tone="warning" variant="subtle">Questionable · 54%</Badge>
-          <Badge tone="danger" variant="subtle">Out</Badge>
-          <Badge tone="neutral" variant="outline">Out</Badge>
-          <Badge tone="danger" variant="outline">Doubtful</Badge>
+          <Badge tone="accent" variant="solid" icon="bolt">
+            Upset
+          </Badge>
+          <Badge tone="neutral" variant="outline" icon="trophy">
+            NBA Cup
+          </Badge>
+          <Badge tone="neutral" variant="outline" icon="trophy">
+            NBA Cup QF
+          </Badge>
+          <Badge tone="positive" variant="subtle">
+            Probable
+          </Badge>
+          <Badge tone="warning" variant="subtle">
+            Questionable · 54%
+          </Badge>
+          <Badge tone="danger" variant="subtle">
+            Out
+          </Badge>
+          <Badge tone="neutral" variant="outline">
+            Out
+          </Badge>
+          <Badge tone="danger" variant="outline">
+            Doubtful
+          </Badge>
         </Cluster>
         <Cluster gap="2">
-          <Chip dotColor={DS_TOKENS.color.vizSeries[0]} meta="#1">Nikola Jokic</Chip>
-          <Chip dotColor={DS_TOKENS.color.vizSeries[1]} meta="#2">Shai Gilgeous-Alexander</Chip>
-          <Chip size="compact" tone="negative">@OKC</Chip>
-          <Chip size="compact" tone="positive" b2b>vs WAS</Chip>
+          <Chip dotColor={DS_TOKENS.color.vizSeries[0]} meta="#1">
+            Nikola Jokic
+          </Chip>
+          <Chip dotColor={DS_TOKENS.color.vizSeries[1]} meta="#2">
+            Shai Gilgeous-Alexander
+          </Chip>
+          <Chip size="compact" tone="negative">
+            @OKC
+          </Chip>
+          <Chip size="compact" tone="positive" b2b>
+            vs WAS
+          </Chip>
           <Chip size="compact">vs MIA</Chip>
         </Cluster>
         <Disclosure summary="Show methodology details" variant="subtle">
-          <Text tone="muted">All disclosures share the same +/- toggle affordance and tokenized borders.</Text>
+          <Text tone="muted">
+            All disclosures share the same +/- toggle affordance and tokenized
+            borders.
+          </Text>
         </Disclosure>
       </Stack>
     </Panel>
@@ -171,37 +260,100 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
           label="Sample KPI grid"
           layout="grid"
           items={[
-            { label: "Probable", value: "91.4%", sub: "1,842 of 2,015", dotTone: "positive" },
-            { label: "Questionable", value: "51.8%", sub: "2,410 of 4,652", dotTone: "warning" },
-            { label: "Doubtful", value: "7.2%", sub: "84 of 1,167", dotTone: "danger" },
-            { label: "7-day swing", value: "+24", tone: "positive", sub: "Biggest rise this week" },
+            {
+              label: "Probable",
+              value: "91.4%",
+              sub: "1,842 of 2,015",
+              dotTone: "positive",
+            },
+            {
+              label: "Questionable",
+              value: "51.8%",
+              sub: "2,410 of 4,652",
+              dotTone: "warning",
+            },
+            {
+              label: "Doubtful",
+              value: "7.2%",
+              sub: "84 of 1,167",
+              dotTone: "danger",
+            },
+            {
+              label: "7-day swing",
+              value: "+24",
+              tone: "positive",
+              sub: "Biggest rise this week",
+            },
           ]}
         />
-        <SectionHeader title="Sample sortable table" meta="Unified sort indicators & tabular alignment" />
+        <SectionHeader
+          title="Sample sortable table"
+          meta="Unified sort indicators & tabular alignment"
+        />
         <DataTable hover>
           <thead>
             <tr>
               <th scope="col">#</th>
               <th scope="col">Team</th>
-              <th scope="col" class="ds-cell-r"><SortHeader label="Rating" sortKey="rating" dir="descending" /></th>
-              <th scope="col" class="ds-cell-r">7d move</th>
+              <th scope="col" class="ds-cell-r">
+                <SortHeader label="Rating" sortKey="rating" dir="descending" />
+              </th>
+              <th scope="col" class="ds-cell-r">
+                7d move
+              </th>
               <th scope="col">Finish odds</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td class="ds-num">1</td>
-              <th scope="row"><span class="ds-team-id">Thunder</span></th>
-              <td class="ds-cell-r ds-num ds-strong">1642 <ProgressBar pct={92} tone="accent" /></td>
-              <td class="ds-cell-r ds-num"><DivergingBar share={0.78} dir="up" tone="positive" /><span class="ds-val" data-tone="positive">+18</span></td>
-              <td><StackedBar ariaLabel="Top 6 94%, Play-in 5%, Lottery 1%" segments={[{ share: 94, tone: "top6" }, { share: 5, tone: "playin" }, { share: 1, tone: "lottery" }]} /></td>
+              <th scope="row">
+                <span class="ds-team-id">Thunder</span>
+              </th>
+              <td class="ds-cell-r ds-num ds-strong">
+                1642 <ProgressBar pct={92} tone="accent" />
+              </td>
+              <td class="ds-cell-r ds-num">
+                <DivergingBar share={0.78} dir="up" tone="positive" />
+                <span class="ds-val" data-tone="positive">
+                  +18
+                </span>
+              </td>
+              <td>
+                <StackedBar
+                  ariaLabel="Top 6 94%, Play-in 5%, Lottery 1%"
+                  segments={[
+                    { share: 94, tone: "top6" },
+                    { share: 5, tone: "playin" },
+                    { share: 1, tone: "lottery" },
+                  ]}
+                />
+              </td>
             </tr>
             <tr>
               <td class="ds-num">2</td>
-              <th scope="row"><span class="ds-team-id">Knicks</span></th>
-              <td class="ds-cell-r ds-num ds-strong">1598 <ProgressBar pct={74} tone="accent" /></td>
-              <td class="ds-cell-r ds-num"><DivergingBar share={0.45} dir="down" tone="negative" /><span class="ds-val" data-tone="negative">−11</span></td>
-              <td><StackedBar ariaLabel="Top 6 72%, Play-in 21%, Lottery 7%" segments={[{ share: 72, tone: "top6" }, { share: 21, tone: "playin" }, { share: 7, tone: "lottery" }]} /></td>
+              <th scope="row">
+                <span class="ds-team-id">Knicks</span>
+              </th>
+              <td class="ds-cell-r ds-num ds-strong">
+                1598 <ProgressBar pct={74} tone="accent" />
+              </td>
+              <td class="ds-cell-r ds-num">
+                <DivergingBar share={0.45} dir="down" tone="negative" />
+                <span class="ds-val" data-tone="negative">
+                  −11
+                </span>
+              </td>
+              <td>
+                <StackedBar
+                  ariaLabel="Top 6 72%, Play-in 21%, Lottery 7%"
+                  segments={[
+                    { share: 72, tone: "top6" },
+                    { share: 21, tone: "playin" },
+                    { share: 7, tone: "lottery" },
+                  ]}
+                />
+              </td>
             </tr>
           </tbody>
         </DataTable>
@@ -214,8 +366,13 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
           ]}
         />
         <ScaleKey />
-        <EmptyState>Empty states render with consistent spacing and muted ink.</EmptyState>
-        <Note>This catalog exists only when running astro dev and is omitted from production builds.</Note>
+        <EmptyState>
+          Empty states render with consistent spacing and muted ink.
+        </EmptyState>
+        <Note>
+          This catalog exists only when running astro dev and is omitted from
+          production builds.
+        </Note>
       </Stack>
     </Panel>
   </Stack>

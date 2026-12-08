@@ -2,10 +2,20 @@
 // his points a game over replacement at every sample of the timeline walk (lib/player-timeline.ts walkTimeline, which keeps every player, not only the
 // players page's top 12), the current season's model (lib/elo.ts compute) for his team and what he is worth to it, and
 // the season's inputs for what his value is made of and his games.
-import { dayKey, ELO_PER_SIGMA, PARAMS, type Abbr, type Season } from "./elo.ts";
+import {
+  dayKey,
+  ELO_PER_SIGMA,
+  PARAMS,
+  type Abbr,
+  type Season,
+} from "./elo.ts";
 import { figure, signed } from "./format.ts";
 import { firstFull, ranking } from "./player-chart.ts";
-import { KEEP_TOP, type PlayerTimeline, type TimelinePlayer } from "./player-timeline.ts";
+import {
+  KEEP_TOP,
+  type PlayerTimeline,
+  type TimelinePlayer,
+} from "./player-timeline.ts";
 import type { Athlete, BoxLine, BoxRatings, SeasonBox } from "./players.ts";
 import type { GameRef } from "./routes.ts";
 import { SITE } from "./site.ts";
@@ -18,7 +28,9 @@ const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
  */
 export const BOX_SHARE =
   SITE.onCourt && SITE.onCourt.boxPrior > 1
-    ? ((SITE.box?.a ?? PARAMS.players.a) - SITE.onCourt.weight * (SITE.onCourt.boxPrior - 1)) / (SITE.box?.a ?? PARAMS.players.a)
+    ? ((SITE.box?.a ?? PARAMS.players.a) -
+        SITE.onCourt.weight * (SITE.onCourt.boxPrior - 1)) /
+      (SITE.box?.a ?? PARAMS.players.a)
     : 1;
 
 /** A sample of his rating: its day, his rating, and his place in the league when he was in the top KEEP_TOP. */
@@ -38,7 +50,13 @@ export type Worth = {
 };
 
 /** His rating split into playing time over replacement, box score, plus-minus against 1x his box rating, and team results. */
-export type Parts = { base: number; box: number; onCourt: number; games: number; value: number };
+export type Parts = {
+  base: number;
+  box: number;
+  onCourt: number;
+  games: number;
+  value: number;
+};
 
 /** One game of the season under way, dated by its Eastern day, with his rating after it and how far that day moved it. */
 export type GameRow = {
@@ -67,7 +85,9 @@ export type PlayerView = {
   /** Provisional rating for a player who has played this season but is still short of MIN_MINUTES. */
   provisional: number | null;
   /** His current rating and place among everyone ranked at the latest sample, or why he isn't ranked. */
-  rank: { kind: "ranked"; total: number; rank: number; of: number } | { kind: "unranked"; why: Unranked };
+  rank:
+    | { kind: "ranked"; total: number; rank: number; of: number }
+    | { kind: "unranked"; why: Unranked };
   /** His last ranked sample, for a player not currently ranked. */
   last: { day: string; value: number } | null;
   peak: { day: string; value: number } | null;
@@ -92,10 +112,13 @@ export type PlayerWorld = {
 
 const memo = <K extends object, V>(make: (k: K) => V) => {
   const cache = new WeakMap<K, V>();
-  return (k: K) => (cache.has(k) ? cache.get(k)! : (cache.set(k, make(k)), cache.get(k)!));
+  return (k: K) =>
+    cache.has(k) ? cache.get(k)! : (cache.set(k, make(k)), cache.get(k)!);
 };
 
-const byId = memo((t: PlayerTimeline) => new Map(t.players.map((p) => [p.id, p])));
+const byId = memo(
+  (t: PlayerTimeline) => new Map(t.players.map((p) => [p.id, p])),
+);
 
 /**
  * Each player's place among everyone ranked at the table's last sample by points a game over replacement: every player
@@ -103,9 +126,19 @@ const byId = memo((t: PlayerTimeline) => new Map(t.players.map((p) => [p.id, p])
  */
 export const standings = memo((t: PlayerTimeline) => {
   const at = t.days.length - 1;
-  const ranked = t.players.filter((p) => p.total[at] !== null).sort((a, b) => b.total[at]! - a.total[at]!);
+  const ranked = t.players
+    .filter((p) => p.total[at] !== null)
+    .sort((a, b) => b.total[at]! - a.total[at]!);
   const out = new Map<Athlete, { rank: number; of: number }>();
-  ranked.forEach((p, k) => out.set(p.id, { rank: k > 0 && ranked[k - 1].total[at] === p.total[at] ? out.get(ranked[k - 1].id)!.rank : k + 1, of: ranked.length }));
+  ranked.forEach((p, k) =>
+    out.set(p.id, {
+      rank:
+        k > 0 && ranked[k - 1].total[at] === p.total[at]
+          ? out.get(ranked[k - 1].id)!.rank
+          : k + 1,
+      of: ranked.length,
+    }),
+  );
   return out;
 });
 
@@ -114,40 +147,78 @@ export const standings = memo((t: PlayerTimeline) => {
  * short of MIN_MINUTES included, so every name the site shows from a lineup or a box score can link to one.
  */
 export const pageIds = (w: Pick<PlayerWorld, "full" | "box">): Athlete[] => {
-  const played = new Set(Object.values(w.box?.games ?? {}).flatMap((g) => Object.values(g).flatMap((lines) => lines!.map((l) => l[0]))));
-  return w.full.players.filter((p) => played.has(p.id) || p.v.some((v) => v !== null)).map((p) => p.id);
+  const played = new Set(
+    Object.values(w.box?.games ?? {}).flatMap((g) =>
+      Object.values(g).flatMap((lines) => lines!.map((l) => l[0])),
+    ),
+  );
+  return w.full.players
+    .filter((p) => played.has(p.id) || p.v.some((v) => v !== null))
+    .map((p) => p.id);
 };
 
-const shownTotal = (p: TimelinePlayer, i: number): number | null => p.total[i] ?? p.provisional?.[i] ?? null;
+const shownTotal = (p: TimelinePlayer, i: number): number | null =>
+  p.total[i] ?? p.provisional?.[i] ?? null;
 
 /** His samples (ranked and provisional), each with his place when the players page's table ranks him in its top KEEP_TOP that day. */
-export function seriesOf(p: TimelinePlayer, full: PlayerTimeline, kept: PlayerTimeline): Sample[] {
+export function seriesOf(
+  p: TimelinePlayer,
+  full: PlayerTimeline,
+  kept: PlayerTimeline,
+): Sample[] {
   const ranked = byId(kept).get(p.id);
   const from = firstFull(kept);
   return full.days.flatMap((day, i): Sample[] => {
     const t = shownTotal(p, i);
     if (t === null) return [];
-    const place = p.total[i] !== null && ranked && i >= from ? ranking(kept, i).indexOf(ranked) + 1 : 0;
+    const place =
+      p.total[i] !== null && ranked && i >= from
+        ? ranking(kept, i).indexOf(ranked) + 1
+        : 0;
     return [[day, t, place > 0 && place <= KEEP_TOP ? place : null]];
   });
 }
 
 /** His team now: the team whose shown lineup counts him, the one he last played for when two do. */
-export function worthOf(m: Season, id: Athlete, lastTeam: Abbr | undefined): Worth | null {
-  const teams = m.abbrs.filter((a) => m.players[a].some((p) => p.athlete === id));
+export function worthOf(
+  m: Season,
+  id: Athlete,
+  lastTeam: Abbr | undefined,
+): Worth | null {
+  const teams = m.abbrs.filter((a) =>
+    m.players[a].some((p) => p.athlete === id),
+  );
   const team = teams.find((a) => a === lastTeam) ?? teams[0];
   if (team === undefined) return null;
   const slot = m.players[team].find((p) => p.athlete === id)!;
-  return { team, minutes: slot.minutes, out: slot.out, league: m.r, without: m.r[team] - slot.worth };
+  return {
+    team,
+    minutes: slot.minutes,
+    out: slot.out,
+    league: m.r,
+    without: m.r[team] - slot.worth,
+  };
 }
 
 /** A team's place by displayed (rounded) rating among the other teams of `league`, when it is rated `r`. */
-export const placeAmong = (league: Record<Abbr, number>, team: Abbr, r: number) =>
-  1 + Object.entries(league).filter(([a, o]) => a !== team && Math.round(o) > Math.round(r)).length;
+export const placeAmong = (
+  league: Record<Abbr, number>,
+  team: Abbr,
+  r: number,
+) =>
+  1 +
+  Object.entries(league).filter(
+    ([a, o]) => a !== team && Math.round(o) > Math.round(r),
+  ).length;
 
 /** Scaling context (replacement level and 20-game minutes load) for breaking down a player's latest rating. */
-export const latestScale = (full: PlayerTimeline, id: Athlete): { load?: number; repl?: number } =>
-  full.latest ? { repl: full.latest.repl, load: full.latest.loads[id] ?? 48 } : {};
+export const latestScale = (
+  full: PlayerTimeline,
+  id: Athlete,
+): { load?: number; repl?: number } =>
+  full.latest
+    ? { repl: full.latest.repl, load: full.latest.loads[id] ?? 48 }
+    : {};
 
 /** His rating split into playing time over replacement, box score, plus-minus against 1x his box rating, and team results, on the latest day. */
 export function partsOf(
@@ -160,8 +231,12 @@ export function partsOf(
   if (!ratings) return null;
   const j = ratings.all.athletes.indexOf(id);
   if (j < 0) return null;
-  const day = [...ratings.all.after.keys()].filter((d) => d <= lastDay).sort().at(-1);
-  const at = (b: BoxRatings) => (day === undefined ? b.start : b.after.get(day)!)[j];
+  const day = [...ratings.all.after.keys()]
+    .filter((d) => d <= lastDay)
+    .sort()
+    .at(-1);
+  const at = (b: BoxRatings) =>
+    (day === undefined ? b.start : b.after.get(day)!)[j];
   const boxShare = opts.boxShare ?? BOX_SHARE;
   const share = (opts.load ?? 48) / 48;
   const base = -(opts.repl ?? 0) * share;
@@ -180,7 +255,12 @@ export function partsOf(
  * His games in the season under way, oldest first, each on its Eastern day. His rating after a game is his sample on
  * that day, which is after that day's games, and its change the gap from the sample before, both rounded as shown.
  */
-export function gameLog(m: Season, box: SeasonBox | undefined, full: PlayerTimeline, p: TimelinePlayer): GameRow[] {
+export function gameLog(
+  m: Season,
+  box: SeasonBox | undefined,
+  full: PlayerTimeline,
+  p: TimelinePlayer,
+): GameRow[] {
   const index = new Map(full.days.map((d, i) => [d, i]));
   const rows: GameRow[] = [];
   for (const g of m.data.games) {
@@ -198,8 +278,18 @@ export function gameLog(m: Season, box: SeasonBox | undefined, full: PlayerTimel
         day,
         game: { t: g.t, home: g.home, away: g.away, neutral: g.neutral },
         note: g.note,
-        team, opp: home ? g.away : g.home, home, neutral: g.neutral, us: home ? g.hs : g.as, them: home ? g.as : g.hs, line, after,
-        change: after === null || before === null ? null : Math.round(after) - Math.round(before),
+        team,
+        opp: home ? g.away : g.home,
+        home,
+        neutral: g.neutral,
+        us: home ? g.hs : g.as,
+        them: home ? g.as : g.hs,
+        line,
+        after,
+        change:
+          after === null || before === null
+            ? null
+            : Math.round(after) - Math.round(before),
       });
     }
   }
@@ -220,21 +310,55 @@ export function playerView(w: PlayerWorld, id: Athlete): PlayerView {
   const shownNow = total ?? provisional;
   const opening = p.total[season.from];
   const log = gameLog(w.model, w.box, w.full, p);
-  const rankedSeries = p.total.flatMap((t, i): [string, number][] => (t === null ? [] : [[w.full.days[i], t]]));
-  const best = rankedSeries.reduce<[string, number] | undefined>((b, s) => (b === undefined || s[1] > b[1] ? s : b), undefined);
+  const rankedSeries = p.total.flatMap((t, i): [string, number][] =>
+    t === null ? [] : [[w.full.days[i], t]],
+  );
+  const best = rankedSeries.reduce<[string, number] | undefined>(
+    (b, s) => (b === undefined || s[1] > b[1] ? s : b),
+    undefined,
+  );
   return {
     id,
     name: p.name,
-    now: total === null ? null : { value: total, change: opening === null ? null : Math.round(total) - Math.round(opening) },
+    now:
+      total === null
+        ? null
+        : {
+            value: total,
+            change:
+              opening === null ? null : Math.round(total) - Math.round(opening),
+          },
     provisional,
-    rank: total !== null && place ? { kind: "ranked", total, rank: place.rank, of: place.of } : { kind: "unranked", why: value !== null ? "lately" : log.length ? "minutes" : "season" },
-    last: total === null && rankedSeries.length ? { day: rankedSeries.at(-1)![0], value: rankedSeries.at(-1)![1] } : null,
+    rank:
+      total !== null && place
+        ? { kind: "ranked", total, rank: place.rank, of: place.of }
+        : {
+            kind: "unranked",
+            why: value !== null ? "lately" : log.length ? "minutes" : "season",
+          },
+    last:
+      total === null && rankedSeries.length
+        ? { day: rankedSeries.at(-1)![0], value: rankedSeries.at(-1)![1] }
+        : null,
     peak: best ? { day: best[0], value: best[1] } : null,
     worth: worthOf(w.model, id, log.at(-1)?.team),
-    parts: shownNow === null ? null : partsOf(w.ratings, id, shownNow, w.full.days[at], latestScale(w.full, id)),
+    parts:
+      shownNow === null
+        ? null
+        : partsOf(
+            w.ratings,
+            id,
+            shownNow,
+            w.full.days[at],
+            latestScale(w.full, id),
+          ),
     series,
     stints: p.stints.map(([i, a]) => [w.full.days[i], a]),
-    seasons: w.full.seasons.map((s) => ({ label: s.label, from: w.full.days[s.from], to: w.full.days[s.to] })),
+    seasons: w.full.seasons.map((s) => ({
+      label: s.label,
+      from: w.full.days[s.from],
+      to: w.full.days[s.to],
+    })),
     log,
   };
 }
@@ -248,20 +372,40 @@ export type Bar = { left: number; width: number };
 const MIN_BAR = 0.6;
 
 /** The breakdown as a waterfall on one scale: each part a step from where the last ended, the rating a bar from zero. */
-export function waterfall(p: Parts): { zero: number; steps: { label: string; v: number; text: string; bar: Bar }[]; total: Bar } {
+export function waterfall(p: Parts): {
+  zero: number;
+  steps: { label: string; v: number; text: string; bar: Bar }[];
+  total: Bar;
+} {
   let at = 0;
-  const spans = ([["Minutes baseline", p.base], ["Box score", p.box], ["Plus-minus", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
+  const spans = (
+    [
+      ["Minutes baseline", p.base],
+      ["Box score", p.box],
+      ["Plus-minus", p.onCourt],
+      ["Team results", p.games],
+    ] as const
+  ).map(([label, v]) => {
     const span = [at, at + v] as const;
     at += v;
     return { label, v, span };
   });
   const ends = [0, p.value, ...spans.flatMap((s) => s.span)];
-  const lo = Math.min(...ends), hi = Math.max(...ends);
+  const lo = Math.min(...ends),
+    hi = Math.max(...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
-  const bar = (a: number, b: number): Bar => ({ left: pos(Math.min(a, b)), width: Math.max(MIN_BAR, Math.abs(pos(b) - pos(a))) });
+  const bar = (a: number, b: number): Bar => ({
+    left: pos(Math.min(a, b)),
+    width: Math.max(MIN_BAR, Math.abs(pos(b) - pos(a))),
+  });
   return {
     zero: pos(0),
-    steps: spans.map((s, k) => ({ label: s.label, v: s.v, text: k ? signed(Math.round(s.v)) : shown(s.v), bar: bar(...s.span) })),
+    steps: spans.map((s, k) => ({
+      label: s.label,
+      v: s.v,
+      text: k ? signed(Math.round(s.v)) : shown(s.v),
+      bar: bar(...s.span),
+    })),
     total: bar(0, p.value),
   };
 }
@@ -272,9 +416,12 @@ export function waterfall(p: Parts): { zero: number; steps: { label: string; v: 
  */
 export function impactStrip(w: Worth) {
   const rating = w.league[w.team];
-  const others = Object.entries(w.league).filter(([a]) => a !== w.team).map(([, r]) => r);
+  const others = Object.entries(w.league)
+    .filter(([a]) => a !== w.team)
+    .map(([, r]) => r);
   const all = [...others, rating, w.without];
-  const lo = Math.min(...all), hi = Math.max(...all);
+  const lo = Math.min(...all),
+    hi = Math.max(...all);
   const pos = (r: number) => 4 + ((r - lo) / (hi - lo || 1)) * 92;
   return {
     gain: signed(Math.round(rating) - Math.round(w.without)),

@@ -9,15 +9,24 @@ import { modelInputs } from "../../src/lib/inputs.ts";
 import { V4 } from "../../src/lib/v4.ts";
 import { callsOf, type Candidate } from "../past-seasons.ts";
 
-const draft = JSON.parse(readFileSync(new URL("../../src/data/draft.json", import.meta.url), "utf8")) as DraftFile;
+const draft = JSON.parse(
+  readFileSync(new URL("../../src/data/draft.json", import.meta.url), "utf8"),
+) as DraftFile;
 
 const version4: Candidate = {
   name: "Version 4",
   choose: (earlier) => ({
     settings: `version 4's: SIGMA ${V4.sigma}, early widening ${V4.widen}`,
     price: (season) => {
-      const inputs = modelInputs([...earlier, season], draft).get(season.data.season)!;
-      return callsOf(season.data, fitModel(season.data, inputs), V4.sigma, V4.widen);
+      const inputs = modelInputs([...earlier, season], draft).get(
+        season.data.season,
+      )!;
+      return callsOf(
+        season.data,
+        fitModel(season.data, inputs),
+        V4.sigma,
+        V4.widen,
+      );
     },
   }),
 };

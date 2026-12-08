@@ -60,12 +60,21 @@ curl -s ${base}/api/today.json | jq '.games[] | {away: .away.abbr, home: .home.a
 curl -s ${base}/api/ratings.json | jq '.teams[:5] | .[] | {rank, team: .name, rating}'`;
 ---
 
-<Base title="NBA data and feeds" docTitle={DATA_TITLE} description={DATA_DESCRIPTION} route={{ kind: "data" }} ownHeading>
+<Base
+  title="NBA data and feeds"
+  docTitle={DATA_TITLE}
+  description={DATA_DESCRIPTION}
+  route={{ kind: "data" }}
+  ownHeading
+>
   <Stack gap="section">
     <Panel level={1} title="Data and feeds">
       <Stack gap="4">
         <Text tone="muted">
-          The ratings, game chances, playoff odds and schedules are also here as static JSON and RSS. No API key or login is needed; link back to <Link href={href({ kind: "home", season })}>SwishRank</Link> if you use them in a post or tool.
+          The ratings, game chances, playoff odds and schedules are also here as
+          static JSON and RSS. No API key or login is needed; link back to{" "}
+          <Link href={href({ kind: "home", season })}>SwishRank</Link> if you
+          use them in a post or tool.
         </Text>
 
         <DataTable stackMobile>
@@ -98,11 +107,15 @@ curl -s ${base}/api/ratings.json | jq '.teams[:5] | .[] | {rank, team: .name, ra
     <Panel title="Examples">
       <Stack gap="3">
         <Text tone="muted">
-          Each JSON endpoint returns static JSON with <code>Access-Control-Allow-Origin: *</code> (usable directly from a browser).
+          Each JSON endpoint returns static JSON with{" "}
+          <code>Access-Control-Allow-Origin: *</code> (usable directly from a
+          browser).
         </Text>
         <CodeBlock code={exampleCmd} />
         <Note>
-          See <Link href={href({ kind: "about" })}>How it works</Link> for the math, and <Link href={href({ kind: "record" })}>Track record</Link> for how the predictions have scored against Vegas.
+          See <Link href={href({ kind: "about" })}>How it works</Link> for the
+          math, and <Link href={href({ kind: "record" })}>Track record</Link>{" "}
+          for how the predictions have scored against Vegas.
         </Note>
       </Stack>
     </Panel>

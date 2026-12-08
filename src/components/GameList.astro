@@ -17,10 +17,21 @@ interface Props {
 const { season, day } = Astro.props;
 const games = day.results.map(outcome);
 
-const labels = day.results.map((r) => (cupStage(r.game.note) ? null : stage(r.game.note).label));
-const meta = labels.length && labels.every((l) => l !== null) ? [...new Set(labels)].join(" · ") : undefined;
+const labels = day.results.map((r) =>
+  cupStage(r.game.note) ? null : stage(r.game.note).label,
+);
+const meta =
+  labels.length && labels.every((l) => l !== null)
+    ? [...new Set(labels)].join(" · ")
+    : undefined;
 ---
 
-<GameDay heading={weekdayDay(day.day)} meta={meta} label={`Games on ${longDay(day.day)}`}>
-  {games.map((o) => <ResultTile season={season} outcome={o} />)}
+<GameDay
+  heading={weekdayDay(day.day)}
+  meta={meta}
+  label={`Games on ${longDay(day.day)}`}
+>
+  {games.map((o) => (
+    <ResultTile season={season} outcome={o} />
+  ))}
 </GameDay>

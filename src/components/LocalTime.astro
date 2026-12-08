@@ -12,4 +12,6 @@ interface Props {
 const { at, kind = "tip" } = Astro.props;
 ---
 
-<time datetime={at} data-local={kind}>{easternTime(new Date(at), kind)}</time>
+<time datetime={at} data-local={kind}>
+  {easternTime(new Date(at), kind)}
+</time>

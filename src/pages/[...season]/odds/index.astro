@@ -7,7 +7,14 @@ import type { SeasonOdds } from "../../../lib/odds.ts";
 
 export function getStaticPaths() {
   const odds = currentOdds();
-  return odds ? [{ params: { season: undefined }, props: { season: currentSeason(), odds } }] : [];
+  return odds
+    ? [
+        {
+          params: { season: undefined },
+          props: { season: currentSeason(), odds },
+        },
+      ]
+    : [];
 }
 
 interface Props {

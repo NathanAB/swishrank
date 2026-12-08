@@ -1,7 +1,13 @@
 // Shared rendering kit for SwishRank social graphics (Satori + Sharp).
 // All surfaces, borders, text inks, and brand accents come strictly from DS_TOKENS,
 // and game-bar fills/tints use SwishRank's exact OKLab gameColours() logic from src/lib/tint.ts.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import satori, { type Font, type FontWeight } from "satori";
@@ -18,15 +24,23 @@ export interface SatoriNode {
   type: string;
   props: Record<string, unknown>;
 }
-export type SatoriChild = SatoriNode | string | number | null | undefined | false;
+export type SatoriChild =
+  SatoriNode | string | number | null | undefined | false;
 
 /** Lightweight JSX-free element builder for Satori trees. */
-export function h(type: string, props: Record<string, unknown> | null, ...children: SatoriChild[]): SatoriNode {
-  const flat = children.filter((c): c is SatoriNode | string | number => c !== null && c !== undefined && c !== false);
+export function h(
+  type: string,
+  props: Record<string, unknown> | null,
+  ...children: SatoriChild[]
+): SatoriNode {
+  const flat = children.filter(
+    (c): c is SatoriNode | string | number =>
+      c !== null && c !== undefined && c !== false,
+  );
   return {
     type,
     props: {
-      ...(props ?? {}),
+      ...props,
       children: flat.length === 1 ? flat[0] : flat.length ? flat : undefined,
     },
   };
@@ -49,13 +63,16 @@ export const COLORS = {
 } as const;
 
 const FAVICON_DATA_URI =
-  "data:image/svg+xml;base64," + readFileSync(join(REPO_ROOT, "public", "favicon.svg")).toString("base64");
+  "data:image/svg+xml;base64," +
+  readFileSync(join(REPO_ROOT, "public", "favicon.svg")).toString("base64");
 
 /** Single canonical SwishRank header mark (never duplicate with a footer URL). */
 export function brandLockup(iconSize = 25, fontSize = 20): SatoriNode {
   return h(
     "div",
-    { style: { display: "flex", alignItems: "center", gap: 10, flexShrink: 0 } },
+    {
+      style: { display: "flex", alignItems: "center", gap: 10, flexShrink: 0 },
+    },
     h("img", { src: FAVICON_DATA_URI, width: iconSize, height: iconSize }),
     h(
       "div",
@@ -83,8 +100,13 @@ const channels = (hex: string): [number, number, number] => [
   parseInt(hex.slice(2, 4), 16) / 255,
   parseInt(hex.slice(4, 6), 16) / 255,
 ];
-const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const toSrgb = (c: number) => Math.max(0, Math.min(1, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
+const toLinear = (c: number) =>
+  c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+const toSrgb = (c: number) =>
+  Math.max(
+    0,
+    Math.min(1, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055),
+  );
 
 function hexToOkLab(hex: string): [number, number, number] {
   const [r, g, b] = channels(hex).map(toLinear);
@@ -108,7 +130,16 @@ function okLabToHex(L: number, a: number, b: number): string {
   const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
   const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
   const bl = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
-  return "#" + [r, g, bl].map((v) => Math.round(toSrgb(v) * 255).toString(16).padStart(2, "0")).join("");
+  return (
+    "#" +
+    [r, g, bl]
+      .map((v) =>
+        Math.round(toSrgb(v) * 255)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
 }
 
 export interface TeamBarPaint {
@@ -146,17 +177,72 @@ interface FontSpec {
 }
 
 const FONT_SPECS: readonly FontSpec[] = [
-  { file: "sg-500.woff", family: "Space Grotesk", weight: 500, googleFamily: "Space+Grotesk:wght@500" },
-  { file: "sg-600.woff", family: "Space Grotesk", weight: 600, googleFamily: "Space+Grotesk:wght@600" },
-  { file: "sg-700.woff", family: "Space Grotesk", weight: 700, googleFamily: "Space+Grotesk:wght@700" },
-  { file: "ips-400.woff", family: "IBM Plex Sans", weight: 400, googleFamily: "IBM+Plex+Sans:wght@400" },
-  { file: "ips-500.woff", family: "IBM Plex Sans", weight: 500, googleFamily: "IBM+Plex+Sans:wght@500" },
-  { file: "ips-600.woff", family: "IBM Plex Sans", weight: 600, googleFamily: "IBM+Plex+Sans:wght@600" },
-  { file: "ips-700.woff", family: "IBM Plex Sans", weight: 700, googleFamily: "IBM+Plex+Sans:wght@700" },
-  { file: "ipm-400.woff", family: "IBM Plex Mono", weight: 400, googleFamily: "IBM+Plex+Mono:wght@400" },
-  { file: "ipm-500.woff", family: "IBM Plex Mono", weight: 500, googleFamily: "IBM+Plex+Mono:wght@500" },
-  { file: "ipm-600.woff", family: "IBM Plex Mono", weight: 600, googleFamily: "IBM+Plex+Mono:wght@600" },
-  { file: "ipm-700.woff", family: "IBM Plex Mono", weight: 700, googleFamily: "IBM+Plex+Mono:wght@700" },
+  {
+    file: "sg-500.woff",
+    family: "Space Grotesk",
+    weight: 500,
+    googleFamily: "Space+Grotesk:wght@500",
+  },
+  {
+    file: "sg-600.woff",
+    family: "Space Grotesk",
+    weight: 600,
+    googleFamily: "Space+Grotesk:wght@600",
+  },
+  {
+    file: "sg-700.woff",
+    family: "Space Grotesk",
+    weight: 700,
+    googleFamily: "Space+Grotesk:wght@700",
+  },
+  {
+    file: "ips-400.woff",
+    family: "IBM Plex Sans",
+    weight: 400,
+    googleFamily: "IBM+Plex+Sans:wght@400",
+  },
+  {
+    file: "ips-500.woff",
+    family: "IBM Plex Sans",
+    weight: 500,
+    googleFamily: "IBM+Plex+Sans:wght@500",
+  },
+  {
+    file: "ips-600.woff",
+    family: "IBM Plex Sans",
+    weight: 600,
+    googleFamily: "IBM+Plex+Sans:wght@600",
+  },
+  {
+    file: "ips-700.woff",
+    family: "IBM Plex Sans",
+    weight: 700,
+    googleFamily: "IBM+Plex+Sans:wght@700",
+  },
+  {
+    file: "ipm-400.woff",
+    family: "IBM Plex Mono",
+    weight: 400,
+    googleFamily: "IBM+Plex+Mono:wght@400",
+  },
+  {
+    file: "ipm-500.woff",
+    family: "IBM Plex Mono",
+    weight: 500,
+    googleFamily: "IBM+Plex+Mono:wght@500",
+  },
+  {
+    file: "ipm-600.woff",
+    family: "IBM Plex Mono",
+    weight: 600,
+    googleFamily: "IBM+Plex+Mono:wght@600",
+  },
+  {
+    file: "ipm-700.woff",
+    family: "IBM Plex Mono",
+    weight: 700,
+    googleFamily: "IBM+Plex+Mono:wght@700",
+  },
 ];
 
 let cachedFonts: Promise<Font[]> | undefined;
@@ -175,15 +261,23 @@ async function ensureWoff(spec: FontSpec): Promise<Buffer> {
   // Request legacy woff (not woff2) using an older UA string that Google Fonts serves .woff to.
   const cssUrl = `https://fonts.googleapis.com/css2?family=${spec.googleFamily}&display=swap`;
   const css = await fetch(cssUrl, {
-    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko" },
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko",
+    },
   }).then((r) => {
-    if (!r.ok) throw new Error(`Failed to fetch font CSS ${cssUrl}: ${r.status}`);
+    if (!r.ok)
+      throw new Error(`Failed to fetch font CSS ${cssUrl}: ${r.status}`);
     return r.text();
   });
   const urlMatch = css.match(/src:\s*url\(([^)]+\.woff)\)/);
-  if (!urlMatch) throw new Error(`No .woff URL found in Google Fonts CSS for ${spec.family} ${spec.weight}`);
+  if (!urlMatch)
+    throw new Error(
+      `No .woff URL found in Google Fonts CSS for ${spec.family} ${spec.weight}`,
+    );
   const fontRes = await fetch(urlMatch[1]);
-  if (!fontRes.ok) throw new Error(`Failed to fetch font ${urlMatch[1]}: ${fontRes.status}`);
+  if (!fontRes.ok)
+    throw new Error(`Failed to fetch font ${urlMatch[1]}: ${fontRes.status}`);
   const buf = Buffer.from(await fontRes.bytes());
   writeFileSync(cached, buf);
   return buf;
@@ -200,13 +294,26 @@ export function loadSocialFonts(): Promise<Font[]> {
   ));
 }
 
-export async function renderCardBuffer(tree: SatoriNode, width: number, height: number): Promise<Buffer> {
+export async function renderCardBuffer(
+  tree: SatoriNode,
+  width: number,
+  height: number,
+): Promise<Buffer> {
   const fonts = await loadSocialFonts();
-  const svg = await satori(tree as unknown as Parameters<typeof satori>[0], { width, height, fonts });
+  const svg = await satori(tree as unknown as Parameters<typeof satori>[0], {
+    width,
+    height,
+    fonts,
+  });
   return sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
 }
 
-export async function renderCardToFile(tree: SatoriNode, width: number, height: number, outPath: string): Promise<number> {
+export async function renderCardToFile(
+  tree: SatoriNode,
+  width: number,
+  height: number,
+  outPath: string,
+): Promise<number> {
   const png = await renderCardBuffer(tree, width, height);
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, png);

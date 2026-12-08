@@ -13,15 +13,37 @@ interface Props {
   axisHtml: string;
 }
 
-const { ticksHtml, gridHtml, linesHref, frontHtml, at, marksHtml, stripHtml, axisHtml } = Astro.props;
+const {
+  ticksHtml,
+  gridHtml,
+  linesHref,
+  frontHtml,
+  at,
+  marksHtml,
+  stripHtml,
+  axisHtml,
+} = Astro.props;
 ---
 
-<div class="ds-pchart" tabindex="0" role="group" aria-label="Rating over time. Left and right arrows move through time." data-chart-area>
+<div
+  class="ds-pchart"
+  tabindex="0"
+  role="group"
+  aria-label="Rating over time. Left and right arrows move through time."
+  data-chart-area
+>
   <div class="ticks" data-ticks set:html={ticksHtml} />
   <div class="plot" style={`height: ${PLOT.h}px`} data-plot-area>
-    <svg viewBox={`0 0 ${PLOT.w} ${PLOT.h}`} preserveAspectRatio="none" height={PLOT.h} aria-hidden="true">
+    <svg
+      viewBox={`0 0 ${PLOT.w} ${PLOT.h}`}
+      preserveAspectRatio="none"
+      height={PLOT.h}
+      aria-hidden="true"
+    >
       <g data-grid set:html={gridHtml} />
-      <g class="bg" data-bg><use href={linesHref} /></g>
+      <g class="bg" data-bg>
+        <use href={linesHref} />
+      </g>
       <g data-front set:html={frontHtml} />
     </svg>
     <div class="day" style={`left: ${at}`} data-day></div>

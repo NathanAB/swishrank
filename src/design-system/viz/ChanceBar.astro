@@ -17,9 +17,16 @@ const [away, home] = f.lines;
 const paints = gamePaint(teams[away.abbr], teams[home.abbr]);
 ---
 
-<div class="ds-chance-bar ds-num" style={`grid-template-columns: minmax(max-content, ${(away.chance * 100).toFixed(2)}fr) minmax(max-content, ${(home.chance * 100).toFixed(2)}fr)`}>
+<div
+  class="ds-chance-bar ds-num"
+  style={`grid-template-columns: minmax(max-content, ${(away.chance * 100).toFixed(2)}fr) minmax(max-content, ${(home.chance * 100).toFixed(2)}fr)`}
+>
   {f.lines.map((l, i) => (
-    <span class:list={["num", { fav: f.fav === l.side }]} data-team={l.abbr} style={paints[i]}>
+    <span
+      class:list={["num", { fav: f.fav === l.side }]}
+      data-team={l.abbr}
+      style={paints[i]}
+    >
       {pct(l.chance)}
     </span>
   ))}

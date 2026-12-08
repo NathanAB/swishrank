@@ -13,7 +13,13 @@ interface Props extends Omit<HTMLAttributes<"table">, "class" | "style"> {
   stackMobile?: boolean;
 }
 
-const { density = "default", hover = false, rowLink = false, stackMobile = false, ...rest } = Astro.props;
+const {
+  density = "default",
+  hover = false,
+  rowLink = false,
+  stackMobile = false,
+  ...rest
+} = Astro.props;
 ---
 
 <div class="ds-table-wrap">

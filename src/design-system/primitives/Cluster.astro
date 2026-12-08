@@ -15,7 +15,14 @@ interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
   as?: "div" | "p" | "nav" | "span";
 }
 
-const { gap = "2", align = "center", justify = "start", nowrap = false, as: Tag = "div", ...rest } = Astro.props;
+const {
+  gap = "2",
+  align = "center",
+  justify = "start",
+  nowrap = false,
+  as: Tag = "div",
+  ...rest
+} = Astro.props;
 ---
 
 <Tag
@@ -25,4 +32,6 @@ const { gap = "2", align = "center", justify = "start", nowrap = false, as: Tag 
   data-justify={justify}
   data-nowrap={nowrap ? "true" : undefined}
   {...rest}
-><slot /></Tag>
+>
+  <slot />
+</Tag>

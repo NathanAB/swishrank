@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    "dist/**",
+    ".astro/**",
+    ".cache/**",
+    ".wrangler/**",
+    ".metastack/**",
+    ".agents/**",
+    ".claude/**",
+    ".worktrees/**",
+    "node_modules/**",
+    "src/design-system/tokens.generated.ts",
+    "src/components/PostHog.astro"
+  ],
+  "rules": {
+    "no-debugger": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_"
+      }
+    ],
+    "unicorn/no-new-array": "off"
+  }
+}

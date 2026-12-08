@@ -5,13 +5,16 @@
 export type PlotLine = { team: string; ys: ArrayLike<number> };
 
 /** The day under a point `fx` across a plot of `days` days (0 on the first day, 1 on the last), kept on the plot. */
-export const dayAt = (fx: number, days: number) => Math.min(days - 1, Math.max(0, Math.round(fx * (days - 1))));
+export const dayAt = (fx: number, days: number) =>
+  Math.min(days - 1, Math.max(0, Math.round(fx * (days - 1))));
 
 /** A line's height at `fx`, along the straight segment between the two days either side, kept on the plot. */
 const heightAt = (ys: ArrayLike<number>, fx: number) => {
   const at = Math.min(1, Math.max(0, fx)) * (ys.length - 1);
   const i = Math.floor(at);
-  return i >= ys.length - 1 ? ys[ys.length - 1] : ys[i] + (ys[i + 1] - ys[i]) * (at - i);
+  return i >= ys.length - 1
+    ? ys[ys.length - 1]
+    : ys[i] + (ys[i + 1] - ys[i]) * (at - i);
 };
 
 /**
@@ -19,7 +22,11 @@ const heightAt = (ys: ArrayLike<number>, fx: number) => {
  * 1 on the last; `y` is its height in the lines' units. A tie goes to the earlier line. Null only when there
  * are no lines.
  */
-export function nearestLine(lines: readonly PlotLine[], fx: number, y: number): string | null {
+export function nearestLine(
+  lines: readonly PlotLine[],
+  fx: number,
+  y: number,
+): string | null {
   let best: string | null = null;
   let gap = Infinity;
   for (const l of lines) {

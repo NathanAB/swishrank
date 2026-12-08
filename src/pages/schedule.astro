@@ -27,8 +27,12 @@ const heading = `${season.label} strength of schedule`;
 const hardest = sos.rows[0];
 const easiest = sos.rows.at(-1);
 
-const diffs = sos.rows.map((r) => r.remainingDifficulty).filter((d): d is number => d !== null);
-const avgDiff = diffs.length ? diffs.reduce((s, x) => s + x, 0) / diffs.length : START;
+const diffs = sos.rows
+  .map((r) => r.remainingDifficulty)
+  .filter((d): d is number => d !== null);
+const avgDiff = diffs.length
+  ? diffs.reduce((s, x) => s + x, 0) / diffs.length
+  : START;
 const maxDelta = Math.max(8, ...diffs.map((d) => Math.abs(d - avgDiff)));
 
 const description = scheduleDescription(
@@ -38,7 +42,13 @@ const description = scheduleDescription(
 );
 ---
 
-<Base title={heading} docTitle={scheduleTitle(season)} description={description} route={{ kind: "schedule" }} ownHeading>
+<Base
+  title={heading}
+  docTitle={scheduleTitle(season)}
+  description={description}
+  route={{ kind: "schedule" }}
+  ownHeading
+>
   <Stack gap="section" data-sos>
     <Panel level={1} variant="plain" title={heading}>
       <div slot="aside" data-sos-conf>
@@ -64,35 +74,58 @@ const description = scheduleDescription(
         <DataTable hover data-sos-table>
           <thead>
             <tr>
-              <th scope="col" class="ds-cell-c ds-sticky-1">#</th>
-              <th scope="col" class="ds-sticky-2">Team</th>
+              <th scope="col" class="ds-cell-c ds-sticky-1">
+                #
+              </th>
+              <th scope="col" class="ds-sticky-2">
+                Team
+              </th>
               <th scope="col" class="ds-cell-r">
                 <SortHeader
                   data-sort="diff"
                   sort="descending"
                   title="Average remaining opponent rating adjusted for home/road and back-to-backs (higher = tougher)"
-                >Remaining</SortHeader>
+                >
+                  Remaining
+                </SortHeader>
               </th>
               <th scope="col" class="ds-cell-r">
                 <SortHeader
                   data-sort="played"
                   title="Average current rating of opponents already faced"
-                >Played</SortHeader>
+                >
+                  Played
+                </SortHeader>
               </th>
               <th scope="col" class="ds-cell-r ds-hide-md">
-                <SortHeader data-sort="away" title="Remaining Home / Road games (sorts by most road games left)">Home / Road</SortHeader>
+                <SortHeader
+                  data-sort="away"
+                  title="Remaining Home / Road games (sorts by most road games left)"
+                >
+                  Home / Road
+                </SortHeader>
               </th>
               <th scope="col" class="ds-cell-r ds-hide-md">
-                <SortHeader data-sort="b2b" title="Remaining second nights of back-to-backs">B2Bs</SortHeader>
+                <SortHeader
+                  data-sort="b2b"
+                  title="Remaining second nights of back-to-backs"
+                >
+                  B2Bs
+                </SortHeader>
               </th>
-              <th scope="col" class="ds-cell-r ds-hide-sm">Next 5</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">
+                Next 5
+              </th>
             </tr>
           </thead>
           <tbody data-sos-body>
             {sos.rows.map((r) => {
               const t = team(season, r.abbr);
               const [W, L] = standingsRecord(m, r.abbr);
-              const delta = r.remainingDifficulty !== null ? r.remainingDifficulty - avgDiff : 0;
+              const delta =
+                r.remainingDifficulty !== null
+                  ? r.remainingDifficulty - avgDiff
+                  : 0;
               const share = Math.min(1, Math.abs(delta) / maxDelta);
               return (
                 <tr
@@ -102,10 +135,15 @@ const description = scheduleDescription(
                   data-away={r.remainingAway}
                   data-b2b={r.remainingB2b}
                 >
-                  <td class="ds-cell-c ds-num ds-muted ds-sticky-1" data-rank>{r.rank}</td>
+                  <td class="ds-cell-c ds-num ds-muted ds-sticky-1" data-rank>
+                    {r.rank}
+                  </td>
                   <th scope="row" class="ds-sticky-2">
                     <span class="ds-team-id">
-                      <Link href={href({ kind: "team", season, abbr: r.abbr })} variant="subtle">
+                      <Link
+                        href={href({ kind: "team", season, abbr: r.abbr })}
+                        variant="subtle"
+                      >
                         <span class="ds-team-id-name">{t.short}</span>
                       </Link>
                       <span class="ds-team-id-meta ds-num">{record(W, L)}</span>
@@ -114,13 +152,26 @@ const description = scheduleDescription(
                   <td class="ds-cell-r ds-num">
                     <span class="ds-rating-cell">
                       <span class="ds-hide-sm">
-                        <DivergingBar size="wide" share={share} dir={delta >= 0 ? "up" : "down"} tone={delta >= 0 ? "negative" : "positive"} />
+                        <DivergingBar
+                          size="wide"
+                          share={share}
+                          dir={delta >= 0 ? "up" : "down"}
+                          tone={delta >= 0 ? "negative" : "positive"}
+                        />
                       </span>
-                      <strong class="ds-strong ds-rating-num">{r.remainingDifficulty !== null ? rating(r.remainingDifficulty) : "—"}</strong>
+                      <strong class="ds-strong ds-rating-num">
+                        {r.remainingDifficulty !== null
+                          ? rating(r.remainingDifficulty)
+                          : "—"}
+                      </strong>
                     </span>
                   </td>
-                  <td class="ds-cell-r ds-num ds-muted">{r.playedOppElo !== null ? rating(r.playedOppElo) : "—"}</td>
-                  <td class="ds-cell-r ds-num ds-muted ds-hide-md">{r.remainingHome} / {r.remainingAway}</td>
+                  <td class="ds-cell-r ds-num ds-muted">
+                    {r.playedOppElo !== null ? rating(r.playedOppElo) : "—"}
+                  </td>
+                  <td class="ds-cell-r ds-num ds-muted ds-hide-md">
+                    {r.remainingHome} / {r.remainingAway}
+                  </td>
                   <td class="ds-cell-r ds-num ds-hide-md">{r.remainingB2b}</td>
                   <td class="ds-cell-r ds-num ds-hide-sm">
                     <Cluster justify="end" gap="1" nowrap>
@@ -128,7 +179,9 @@ const description = scheduleDescription(
                         const oppTeam = team(season, n.opp);
                         const prefix = n.neutral ? "" : n.home ? "" : "@";
                         const suffix = n.neutral ? " (N)" : "";
-                        const link = n.game ? href({ kind: "game", season, game: n.game }) : href({ kind: "team", season, abbr: n.opp });
+                        const link = n.game
+                          ? href({ kind: "game", season, game: n.game })
+                          : href({ kind: "team", season, abbr: n.opp });
                         const isHard = n.oppRank <= 10;
                         const isEasy = n.oppRank >= m.abbrs.length - 9;
                         const cup = n.game ? cupStage(n.game.note) : null;
@@ -136,11 +189,19 @@ const description = scheduleDescription(
                           <Chip
                             size="compact"
                             href={link}
-                            tone={isHard ? "negative" : isEasy ? "positive" : "neutral"}
+                            tone={
+                              isHard
+                                ? "negative"
+                                : isEasy
+                                  ? "positive"
+                                  : "neutral"
+                            }
                             b2b={n.b2b}
                             title={`${shortDay(n.day)} · ${n.neutral ? "Neutral vs " : n.home ? "Home vs " : "At "}${oppTeam.name} (#${n.oppRank}, ${rating(n.oppRating)} rating)${cup ? ` · ${cup}` : ""}${n.b2b ? " · Back-to-back" : ""}`}
                           >
-                            {prefix}{n.opp}{suffix}
+                            {prefix}
+                            {n.opp}
+                            {suffix}
                           </Chip>
                         );
                       })}
@@ -161,8 +222,14 @@ const description = scheduleDescription(
   if (root) {
     const tbody = root.querySelector<HTMLElement>("[data-sos-body]")!;
     const rows = [...tbody.querySelectorAll<HTMLTableRowElement>("tr")];
-    const confBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-sos-conf] button[data-value]")];
-    const sortBtns = [...root.querySelectorAll<HTMLButtonElement>("button[data-sort]")];
+    const confBtns = [
+      ...root.querySelectorAll<HTMLButtonElement>(
+        "[data-sos-conf] button[data-value]",
+      ),
+    ];
+    const sortBtns = [
+      ...root.querySelectorAll<HTMLButtonElement>("button[data-sort]"),
+    ];
     let conf = "all";
     let sortKey = "diff";
     let sortDir: "descending" | "ascending" = "descending";
@@ -172,7 +239,9 @@ const description = scheduleDescription(
       const sorted = [...rows].sort((a, b) => {
         const av = Number(a.dataset[sortKey] ?? 0);
         const bv = Number(b.dataset[sortKey] ?? 0);
-        return (av - bv) * mult || Number(b.dataset.diff) - Number(a.dataset.diff);
+        return (
+          (av - bv) * mult || Number(b.dataset.diff) - Number(a.dataset.diff)
+        );
       });
       tbody.append(...sorted);
       let rank = 0;
@@ -194,7 +263,8 @@ const description = scheduleDescription(
     for (const b of confBtns) {
       b.addEventListener("click", () => {
         conf = b.dataset.value ?? "all";
-        for (const o of confBtns) o.setAttribute("aria-pressed", String(o === b));
+        for (const o of confBtns)
+          o.setAttribute("aria-pressed", String(o === b));
         apply();
       });
     }
@@ -202,7 +272,8 @@ const description = scheduleDescription(
     for (const b of sortBtns) {
       b.addEventListener("click", () => {
         const key = b.dataset.sort ?? "diff";
-        if (key === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
+        if (key === sortKey)
+          sortDir = sortDir === "descending" ? "ascending" : "descending";
         else {
           sortKey = key;
           sortDir = "descending";

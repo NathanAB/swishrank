@@ -70,11 +70,15 @@ export type Ledger = {
 
 /** An empty ledger, or one resumed from `initial`. */
 export function ledger(initial?: LedgerState): Ledger {
-  const minutes = initial ? new Map(initial.minutes) : new Map<Athlete, number>();
+  const minutes = initial
+    ? new Map(initial.minutes)
+    : new Map<Athlete, number>();
   const teams = initial ? new Map(initial.teams) : new Map<Athlete, Abbr>();
   /** Each player's most recent LOAD_GAMES games, oldest first. */
   const recent = initial
-    ? new Map([...initial.recent].map(([k, v]) => [k, v.map((g) => ({ ...g }))]))
+    ? new Map(
+        [...initial.recent].map(([k, v]) => [k, v.map((g) => ({ ...g }))]),
+      )
     : new Map<Athlete, { day: string; minutes: number }[]>();
   /** Each team's most recent DROP game days this season, oldest first. */
   const teamDays = initial
@@ -115,7 +119,8 @@ export function ledger(initial?: LedgerState): Ledger {
       for (const l of lines) {
         minutes.set(l.athlete, (minutes.get(l.athlete) ?? 0) + l.minutes);
         teams.set(l.athlete, l.abbr);
-        const games = recent.get(l.athlete) ?? recent.set(l.athlete, []).get(l.athlete)!;
+        const games =
+          recent.get(l.athlete) ?? recent.set(l.athlete, []).get(l.athlete)!;
         keep(games, { day, minutes: l.minutes }, LOAD_GAMES);
       }
     },
@@ -129,7 +134,12 @@ export function ledger(initial?: LedgerState): Ledger {
     totals(rates) {
       const pool = [...rates].filter(([a]) => rated(a));
       const repl = replacement(pool.map(([, r]) => r));
-      return new Map(pool.map(([a, r]) => [a, available(a) ? ((r - repl) * load(a)) / 48 : null]));
+      return new Map(
+        pool.map(([a, r]) => [
+          a,
+          available(a) ? ((r - repl) * load(a)) / 48 : null,
+        ]),
+      );
     },
     provisional(a, rate, repl) {
       return played(a) && available(a) ? ((rate - repl) * load(a)) / 48 : null;
@@ -138,7 +148,9 @@ export function ledger(initial?: LedgerState): Ledger {
       return {
         minutes: new Map(minutes),
         teams: new Map(teams),
-        recent: new Map([...recent].map(([k, v]) => [k, v.map((g) => ({ ...g }))])),
+        recent: new Map(
+          [...recent].map(([k, v]) => [k, v.map((g) => ({ ...g }))]),
+        ),
         teamDays: new Map([...teamDays].map(([k, v]) => [k, [...v]])),
       };
     },

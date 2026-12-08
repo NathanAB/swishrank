@@ -14,7 +14,12 @@ const BRAND_ACCENT = DS_TOKENS.color.accent;
 const FONT_DISPLAY = DS_TOKENS.font.display;
 const FONT_STACK = DS_TOKENS.font.body;
 
-function drawEloSphereMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+function drawEloSphereMark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+) {
   ctx.save();
   ctx.translate(x, y);
   const s = size / 32;
@@ -62,7 +67,13 @@ function drawEloSphereMark(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.restore();
 }
 
-function drawSpacedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, tracking: number): number {
+function drawSpacedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  tracking: number,
+): number {
   let cursor = x;
   for (const ch of text) {
     ctx.fillText(ch, cursor, y);
@@ -71,7 +82,14 @@ function drawSpacedText(ctx: CanvasRenderingContext2D, text: string, x: number, 
   return cursor;
 }
 
-function drawChrome(ctx: CanvasRenderingContext2D, w: number, h: number, title: string, subtitle: string, urlLabel: string) {
+function drawChrome(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  title: string,
+  subtitle: string,
+  urlLabel: string,
+) {
   ctx.fillStyle = BRAND_BG;
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = BRAND_BORDER;
@@ -107,14 +125,27 @@ function inlineSvgStyles(svg: SVGSVGElement): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   const srcEls = [svg, ...svg.querySelectorAll("*")];
   const dstEls = [clone, ...clone.querySelectorAll("*")];
-  const props = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "opacity", "font-family", "font-size", "font-weight"];
+  const props = [
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-dasharray",
+    "stroke-opacity",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "opacity",
+    "font-family",
+    "font-size",
+    "font-weight",
+  ];
   srcEls.forEach((el, i) => {
     const cs = getComputedStyle(el);
     const dst = dstEls[i] as SVGElement;
     for (const p of props) {
       const v = cs.getPropertyValue(p);
       if (v && v !== "none" && v !== "normal") dst.style.setProperty(p, v);
-      else if ((p === "fill" || p === "stroke") && v === "none") dst.style.setProperty(p, "none");
+      else if ((p === "fill" || p === "stroke") && v === "none")
+        dst.style.setProperty(p, "none");
     }
   });
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
@@ -160,7 +191,14 @@ export async function exportSvgCard(opts: SvgExportOpts): Promise<void> {
   ctx.scale(scale, scale);
 
   const path = location.pathname.replace(/\/$/, "");
-  drawChrome(ctx, W, H, opts.title, opts.subtitle ?? "", `swishrank.com${path}`);
+  drawChrome(
+    ctx,
+    W,
+    H,
+    opts.title,
+    opts.subtitle ?? "",
+    `swishrank.com${path}`,
+  );
 
   // Optional legend pills
   let plotTop = opts.subtitle ? 176 : 146;
@@ -193,7 +231,10 @@ export async function exportSvgCard(opts: SvgExportOpts): Promise<void> {
       i.onerror = reject;
       i.src = url;
     });
-    const ratio = Math.min(plotW / Math.max(1, img.width), plotH / Math.max(1, img.height));
+    const ratio = Math.min(
+      plotW / Math.max(1, img.width),
+      plotH / Math.max(1, img.height),
+    );
     const drawW = img.width * ratio;
     const drawH = img.height * ratio;
     const dx = 48 + (plotW - drawW) / 2;
@@ -241,7 +282,14 @@ export function exportRowsCard(opts: {
   ctx.scale(scale, scale);
 
   const path = location.pathname.replace(/\/$/, "");
-  drawChrome(ctx, W, H, opts.title, opts.subtitle ?? "", `swishrank.com${path}`);
+  drawChrome(
+    ctx,
+    W,
+    H,
+    opts.title,
+    opts.subtitle ?? "",
+    `swishrank.com${path}`,
+  );
 
   if (cols === 2) {
     const gap = 48;
@@ -340,7 +388,12 @@ export function exportRowsCard(opts: {
 }
 
 /** Copies text to clipboard and flashes a button's label briefly. */
-export async function copyWithFlash(btn: HTMLButtonElement, text: string, doneLabel = "Copied", source?: string): Promise<void> {
+export async function copyWithFlash(
+  btn: HTMLButtonElement,
+  text: string,
+  doneLabel = "Copied",
+  source?: string,
+): Promise<void> {
   const prev = btn.textContent ?? "";
   try {
     await navigator.clipboard.writeText(text);
@@ -361,7 +414,10 @@ export async function sharePage(
 ): Promise<void> {
   const url = opts.url ?? location.href;
   const title = opts.title ?? document.title;
-  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function"
+  ) {
     try {
       await navigator.share({ title, text: opts.text, url });
       if (opts.source) track("share_native", { source: opts.source });
@@ -370,5 +426,10 @@ export async function sharePage(
       if (err instanceof DOMException && err.name === "AbortError") return;
     }
   }
-  await copyWithFlash(btn, opts.text ? `${opts.text}\n${url}` : url, "Link copied", opts.source);
+  await copyWithFlash(
+    btn,
+    opts.text ? `${opts.text}\n${url}` : url,
+    "Link copied",
+    opts.source,
+  );
 }

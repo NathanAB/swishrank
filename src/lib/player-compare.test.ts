@@ -1,10 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveCompared, searchComparePlayers, type CompareDataset, type ComparePlayer } from "./player-compare.ts";
+import {
+  resolveCompared,
+  searchComparePlayers,
+  type CompareDataset,
+  type ComparePlayer,
+} from "./player-compare.ts";
 
-const mk = (id: number, name: string, team: string, rank: number | null): ComparePlayer => ({
+const mk = (
+  id: number,
+  name: string,
+  team: string,
+  rank: number | null,
+): ComparePlayer => ({
   id,
-  slug: `${name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${id}`,
+  slug: `${name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")}-${id}`,
   name,
   link: `/players/${id}/`,
   team,
@@ -34,7 +48,12 @@ const dataset: CompareDataset = {
     mk(3032977, "Giannis Antetokounmpo", "MIL", 3),
     mk(1966, "LeBron James", "LAL", null),
   ],
-  featured: [{ label: "#1 vs #2", slugs: ["nikola-jokic-3112335", "shai-gilgeous-alexander-4278073"] }],
+  featured: [
+    {
+      label: "#1 vs #2",
+      slugs: ["nikola-jokic-3112335", "shai-gilgeous-alexander-4278073"],
+    },
+  ],
 };
 
 test("resolveCompared accepts slugs, numeric ids, and falls back to featured matchup when empty", () => {
@@ -43,7 +62,11 @@ test("resolveCompared accepts slugs, numeric ids, and falls back to featured mat
     [3112335, 4278073],
   );
   assert.deepEqual(
-    resolveCompared(dataset, ["3032977", "nikola-jokic-3112335", "3032977"]).map((p) => p.id),
+    resolveCompared(dataset, [
+      "3032977",
+      "nikola-jokic-3112335",
+      "3032977",
+    ]).map((p) => p.id),
     [3032977, 3112335],
   );
 });
@@ -53,6 +76,14 @@ test("searchComparePlayers matches accent-insensitively and excludes already-cho
   assert.equal(hits.length, 1);
   assert.equal(hits[0].id, 3112335);
 
-  const filtered = searchComparePlayers(dataset.players, "", new Set([3112335]), 2);
-  assert.deepEqual(filtered.map((p) => p.id), [4278073, 3032977]);
+  const filtered = searchComparePlayers(
+    dataset.players,
+    "",
+    new Set([3112335]),
+    2,
+  );
+  assert.deepEqual(
+    filtered.map((p) => p.id),
+    [4278073, 3032977],
+  );
 });

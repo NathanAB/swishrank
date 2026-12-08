@@ -10,19 +10,38 @@ import {
 
 test("resolvePostHogTarget splits /s/static and /s/array to asset host and events to API host", () => {
   assert.deepEqual(
-    resolvePostHogTarget(new URL("https://swishrank.com/s/static/array.js?v=1")),
-    { host: POSTHOG_ASSET_HOST, url: `https://${POSTHOG_ASSET_HOST}/static/array.js?v=1` },
+    resolvePostHogTarget(
+      new URL("https://swishrank.com/s/static/array.js?v=1"),
+    ),
+    {
+      host: POSTHOG_ASSET_HOST,
+      url: `https://${POSTHOG_ASSET_HOST}/static/array.js?v=1`,
+    },
   );
   assert.deepEqual(
-    resolvePostHogTarget(new URL("https://swishrank.com/s/array/phc_abc/config.js")),
-    { host: POSTHOG_ASSET_HOST, url: `https://${POSTHOG_ASSET_HOST}/array/phc_abc/config.js` },
+    resolvePostHogTarget(
+      new URL("https://swishrank.com/s/array/phc_abc/config.js"),
+    ),
+    {
+      host: POSTHOG_ASSET_HOST,
+      url: `https://${POSTHOG_ASSET_HOST}/array/phc_abc/config.js`,
+    },
   );
   assert.deepEqual(
     resolvePostHogTarget(new URL("https://swishrank.com/s/e/?ip=1&ver=1.0")),
-    { host: POSTHOG_API_HOST, url: `https://${POSTHOG_API_HOST}/e/?ip=1&ver=1.0` },
+    {
+      host: POSTHOG_API_HOST,
+      url: `https://${POSTHOG_API_HOST}/e/?ip=1&ver=1.0`,
+    },
   );
-  assert.equal(resolvePostHogTarget(new URL("https://swishrank.com/schedule/")), null);
-  assert.equal(resolvePostHogTarget(new URL("https://swishrank.com/search.json")), null);
+  assert.equal(
+    resolvePostHogTarget(new URL("https://swishrank.com/schedule/")),
+    null,
+  );
+  assert.equal(
+    resolvePostHogTarget(new URL("https://swishrank.com/search.json")),
+    null,
+  );
   assert.equal(resolvePostHogTarget(new URL("https://swishrank.com/s")), null);
 });
 
@@ -53,11 +72,17 @@ test("handleFetch proxies /s/* upstream and falls through to ASSETS for everythi
   };
   const fakeFetch: typeof fetch = async (input) => {
     upstreamUrl = input instanceof Request ? input.url : String(input);
-    return new Response('{"status":1}', { status: 200, headers: { "content-type": "application/json" } });
+    return new Response('{"status":1}', {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
   };
 
   const proxied = await handleFetch(
-    new Request("https://swishrank.com/s/e/?ver=1", { method: "POST", body: "{}" }),
+    new Request("https://swishrank.com/s/e/?ver=1", {
+      method: "POST",
+      body: "{}",
+    }),
     env,
     fakeFetch,
   );
@@ -65,7 +90,11 @@ test("handleFetch proxies /s/* upstream and falls through to ASSETS for everythi
   assert.equal(upstreamUrl, `https://${POSTHOG_API_HOST}/e/?ver=1`);
   assert.equal(assetHits, 0);
 
-  const fallback = await handleFetch(new Request("https://swishrank.com/today/"), env, fakeFetch);
+  const fallback = await handleFetch(
+    new Request("https://swishrank.com/today/"),
+    env,
+    fakeFetch,
+  );
   assert.equal(await fallback.text(), "static-ok");
   assert.equal(assetHits, 1);
 });

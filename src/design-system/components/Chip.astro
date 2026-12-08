@@ -17,7 +17,15 @@ interface Props extends Omit<HTMLAttributes<"a">, "class" | "style"> {
   meta?: string;
 }
 
-const { href, size = "default", tone = "neutral", b2b = false, dotColor, meta, ...rest } = Astro.props;
+const {
+  href,
+  size = "default",
+  tone = "neutral",
+  b2b = false,
+  dotColor,
+  meta,
+  ...rest
+} = Astro.props;
 ---
 
 {href ? (
@@ -29,7 +37,9 @@ const { href, size = "default", tone = "neutral", b2b = false, dotColor, meta, .
     href={href}
     {...rest}
   >
-    {dotColor && <i class="ds-dot" style={`--tint: ${dotColor}`} aria-hidden="true" />}
+    {dotColor && (
+      <i class="ds-dot" style={`--tint: ${dotColor}`} aria-hidden="true" />
+    )}
     <slot />
     {meta && <span class="ds-chip-meta ds-num">{meta}</span>}
   </a>
@@ -41,7 +51,9 @@ const { href, size = "default", tone = "neutral", b2b = false, dotColor, meta, .
     data-b2b={b2b ? "true" : undefined}
     {...(rest as Record<string, unknown>)}
   >
-    {dotColor && <i class="ds-dot" style={`--tint: ${dotColor}`} aria-hidden="true" />}
+    {dotColor && (
+      <i class="ds-dot" style={`--tint: ${dotColor}`} aria-hidden="true" />
+    )}
     <slot />
     {meta && <span class="ds-chip-meta ds-num">{meta}</span>}
   </span>

@@ -1,0 +1,8 @@
+#!/bin/sh
+if [ ! -x "node_modules/.bin/lint-staged" ]; then
+  echo "Commit gate can't check this commit: its tools aren't installed. Run \`npm install\`, then commit again." >&2
+  exit 1
+fi
+npm run check:staged && exit 0
+echo "Commit gate: the staged files named above fail. \`npm run format\` fixes formatting; fix each lint or type error where it points, then stage the fixes and commit again. If a tool is missing, run \`npm install\`." >&2
+exit 1

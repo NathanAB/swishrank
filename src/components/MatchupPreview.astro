@@ -9,7 +9,11 @@ import Stack from "../design-system/primitives/Stack.astro";
 import Text from "../design-system/primitives/Text.astro";
 import MatchupPricing from "../design-system/viz/MatchupPricing.astro";
 import { figure } from "../lib/format.ts";
-import { reportClock, type MatchupPreview, type SimPlayer } from "../lib/matchup.ts";
+import {
+  reportClock,
+  type MatchupPreview,
+  type SimPlayer,
+} from "../lib/matchup.ts";
 import type { GameStake } from "../lib/odds.ts";
 import { oddsPct } from "../lib/race.ts";
 
@@ -22,27 +26,49 @@ interface Props {
 const { preview, paint, stake } = Astro.props;
 const { sim, result, reportPublished } = preview;
 
-const shownFactors = result.factors.filter((f) => f.key !== "b2b" || Math.round(f.value) !== 0);
-const maxBar = Math.max(Math.abs(result.totalGap), ...shownFactors.map((f) => Math.abs(f.value)), 80);
+const shownFactors = result.factors.filter(
+  (f) => f.key !== "b2b" || Math.round(f.value) !== 0,
+);
+const maxBar = Math.max(
+  Math.abs(result.totalGap),
+  ...shownFactors.map((f) => Math.abs(f.value)),
+  80,
+);
 
-const statusPill = (p: SimPlayer): { text: string; tone: "danger" | "warning" | "positive" | "neutral" } | null => {
+const statusPill = (
+  p: SimPlayer,
+): {
+  text: string;
+  tone: "danger" | "warning" | "positive" | "neutral";
+} | null => {
   const pct = Math.round(p.plays * 100);
   const uncertain = pct > 0 && pct < 90 ? ` · ${pct}%` : "";
   if (p.status === "Out") return { text: "Out", tone: "danger" };
-  if (p.status === "Doubtful") return { text: `Doubtful${uncertain}`, tone: "danger" };
-  if (p.status === "Questionable") return { text: `Questionable${uncertain}`, tone: "warning" };
+  if (p.status === "Doubtful")
+    return { text: `Doubtful${uncertain}`, tone: "danger" };
+  if (p.status === "Questionable")
+    return { text: `Questionable${uncertain}`, tone: "warning" };
   if (p.status === "Probable") return { text: "Probable", tone: "positive" };
-  if (p.missed >= 2) return { text: `Missed last ${p.missed}${uncertain}`, tone: "neutral" };
-  if (p.missed === 1) return { text: `Missed last game${uncertain}`, tone: "neutral" };
+  if (p.missed >= 2)
+    return { text: `Missed last ${p.missed}${uncertain}`, tone: "neutral" };
+  if (p.missed === 1)
+    return { text: `Missed last game${uncertain}`, tone: "neutral" };
   return null;
 };
 
-function splitRoster(players: readonly SimPlayer[]): { main: SimPlayer[]; bench: SimPlayer[] } {
+function splitRoster(players: readonly SimPlayer[]): {
+  main: SimPlayer[];
+  bench: SimPlayer[];
+} {
   const main: SimPlayer[] = [];
   const bench: SimPlayer[] = [];
   for (let i = 0; i < players.length; i++) {
     const p = players[i];
-    const notableAbsence = (p.status === "Out" || p.status === "Doubtful" || p.status === "Questionable") && p.usual >= 10;
+    const notableAbsence =
+      (p.status === "Out" ||
+        p.status === "Doubtful" ||
+        p.status === "Questionable") &&
+      p.usual >= 10;
     if (p.expected >= 8 || notableAbsence || i < 8) main.push(p);
     else bench.push(p);
   }
@@ -54,26 +80,53 @@ const sides = [
   { key: "home" as const, data: sim.home, ...splitRoster(sim.home.players) },
 ];
 
-const reportNote = reportPublished ? `Updated ${reportClock(reportPublished)}` : undefined;
+const reportNote = reportPublished
+  ? `Updated ${reportClock(reportPublished)}`
+  : undefined;
 
-type StakeRow = { abbr: string; short: string; label: string; ifWin: number; ifLoss: number };
+type StakeRow = {
+  abbr: string;
+  short: string;
+  label: string;
+  ifWin: number;
+  ifLoss: number;
+};
 const stakeRows: StakeRow[] = [];
 if (stake && stake.maxSwing >= 0.5) {
   for (const side of ["away", "home"] as const) {
     const s = stake[side];
     const teamData = sim[side];
-    if (Math.abs(Math.round((s.playoffsIfWin - s.playoffsIfLoss) * 10) / 10) >= 0.5) {
-      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Playoffs", ifWin: s.playoffsIfWin, ifLoss: s.playoffsIfLoss });
+    if (
+      Math.abs(Math.round((s.playoffsIfWin - s.playoffsIfLoss) * 10) / 10) >=
+      0.5
+    ) {
+      stakeRows.push({
+        abbr: teamData.abbr,
+        short: teamData.short,
+        label: "Playoffs",
+        ifWin: s.playoffsIfWin,
+        ifLoss: s.playoffsIfLoss,
+      });
     }
     if (Math.abs(Math.round((s.titleIfWin - s.titleIfLoss) * 10) / 10) >= 0.5) {
-      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Champion", ifWin: s.titleIfWin, ifLoss: s.titleIfLoss });
+      stakeRows.push({
+        abbr: teamData.abbr,
+        short: teamData.short,
+        label: "Champion",
+        ifWin: s.titleIfWin,
+        ifLoss: s.titleIfLoss,
+      });
     }
   }
 }
 const hasStakes = stakeRows.length > 0;
 
 const rows = [
-  ...shownFactors.map((f) => ({ label: f.label, value: f.value, total: false })),
+  ...shownFactors.map((f) => ({
+    label: f.label,
+    value: f.value,
+    total: false,
+  })),
   { label: "Net edge", value: result.totalGap, total: true },
 ];
 const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
@@ -108,9 +161,16 @@ const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
                     <span class="ds-strong">{row.short}</span>
                     <span class="ds-muted">{row.label}</span>
                   </span>
-                  <strong class="ds-stakes-col ds-strong">{oddsPct(row.ifWin)}</strong>
-                  <span class="ds-stakes-col ds-muted">{oddsPct(row.ifLoss)}</span>
-                  <span class="ds-stakes-col ds-val" data-tone={swing > 0 ? "positive" : undefined}>
+                  <strong class="ds-stakes-col ds-strong">
+                    {oddsPct(row.ifWin)}
+                  </strong>
+                  <span class="ds-stakes-col ds-muted">
+                    {oddsPct(row.ifLoss)}
+                  </span>
+                  <span
+                    class="ds-stakes-col ds-val"
+                    data-tone={swing > 0 ? "positive" : undefined}
+                  >
                     {swing > 0 ? `+${swing}%` : "<1%"}
                   </span>
                 </div>
@@ -122,20 +182,50 @@ const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
     )}
   </Split>
 
-  <Panel title="Expected lineups" variant="bilateral" edges={edges} headingId="h-lineups">
+  <Panel
+    title="Expected lineups"
+    variant="bilateral"
+    edges={edges}
+    headingId="h-lineups"
+  >
     <div class="ds-bilateral">
       {sides.map(({ key, data, main, bench }) => {
         const renderRow = (p: SimPlayer) => {
           const pill = statusPill(p);
-          const val = p.rating !== undefined && p.rating !== null ? Math.round(p.rating) : null;
+          const val =
+            p.rating !== undefined && p.rating !== null
+              ? Math.round(p.rating)
+              : null;
           return (
-            <li class="ds-roster-row" data-out={p.expected < 0.5 ? "true" : undefined}>
+            <li
+              class="ds-roster-row"
+              data-out={p.expected < 0.5 ? "true" : undefined}
+            >
               <div class="ds-roster-who">
-                {p.link ? <Link href={p.link} variant="subtle"><span class="ds-roster-name">{p.name}</span></Link> : <span class="ds-roster-name">{p.name}</span>}
-                {pill && <Badge tone={pill.tone} variant="subtle">{pill.text}</Badge>}
+                {p.link ? (
+                  <Link href={p.link} variant="subtle">
+                    <span class="ds-roster-name">{p.name}</span>
+                  </Link>
+                ) : (
+                  <span class="ds-roster-name">{p.name}</span>
+                )}
+                {pill && (
+                  <Badge tone={pill.tone} variant="subtle">
+                    {pill.text}
+                  </Badge>
+                )}
               </div>
               <span class="ds-roster-min ds-num">{Math.round(p.expected)}</span>
-              <span class="ds-roster-val ds-val" data-tone={val !== null && val >= 60 ? "positive" : val !== null && val < 0 ? "negative" : undefined}>
+              <span
+                class="ds-roster-val ds-val"
+                data-tone={
+                  val !== null && val >= 60
+                    ? "positive"
+                    : val !== null && val < 0
+                      ? "negative"
+                      : undefined
+                }
+              >
                 {val === null ? "–" : figure(val)}
               </span>
             </li>
@@ -143,9 +233,16 @@ const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
         };
         return (
           <div class="ds-bilateral-col ds-roster-col" data-side={key}>
-            <div class="ds-bilateral-head ds-roster-team-head" data-uncovered={!data.covered ? "true" : undefined}>
+            <div
+              class="ds-bilateral-head ds-roster-team-head"
+              data-uncovered={!data.covered ? "true" : undefined}
+            >
               <b>{data.short}</b>
-              {!data.covered && <Text as="span" scale="micro" tone="muted">Report not filed</Text>}
+              {!data.covered && (
+                <Text as="span" scale="micro" tone="muted">
+                  Report not filed
+                </Text>
+              )}
             </div>
             <div class="ds-roster-head" aria-hidden="true">
               <span>Player</span>
@@ -155,7 +252,10 @@ const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
             <ul class="ds-roster-list">{main.map(renderRow)}</ul>
             {bench.length > 0 && (
               <div class="ds-roster-bench">
-                <Disclosure summary={`Show ${bench.length} more bench ${bench.length === 1 ? "player" : "players"}`} variant="subtle">
+                <Disclosure
+                  summary={`Show ${bench.length} more bench ${bench.length === 1 ? "player" : "players"}`}
+                  variant="subtle"
+                >
                   <ul class="ds-roster-list">{bench.map(renderRow)}</ul>
                 </Disclosure>
               </div>

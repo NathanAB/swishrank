@@ -4,7 +4,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Abbr, Team } from "../../../src/lib/elo.ts";
 import { shortDay } from "../../../src/lib/format.ts";
-import { brandLockup, COLORS, gameBarPaint, h, REPO_ROOT, type SatoriNode, type TeamBarPaint } from "../kit.ts";
+import {
+  brandLockup,
+  COLORS,
+  gameBarPaint,
+  h,
+  REPO_ROOT,
+  type SatoriNode,
+  type TeamBarPaint,
+} from "../kit.ts";
 
 export interface GameInjuryRow {
   name: string;
@@ -84,7 +92,9 @@ export function formatTipET(iso: string): string {
 function cardHeight(g: GameCardEntry): number {
   const base = 2 + CARD_PAD_TOP + TIP_H + TIP_GAP + BAR_H + CARD_PAD_BOT;
   if (g.injuries.length === 0) return base + 6;
-  return base + INJ_HDR_TOP + INJ_HDR_H + INJ_HDR_BOT + g.injuries.length * INJ_ROW_H;
+  return (
+    base + INJ_HDR_TOP + INJ_HDR_H + INJ_HDR_BOT + g.injuries.length * INJ_ROW_H
+  );
 }
 
 function computeHeight(games: readonly GameCardEntry[]): number {
@@ -93,7 +103,11 @@ function computeHeight(games: readonly GameCardEntry[]): number {
   return PAD_TOP + HEADER_H + HEADER_GAP + cardsTotal + gaps + PAD_BOT;
 }
 
-function renderSideHalf(side: GameSide, width: number, isAway: boolean): SatoriNode {
+function renderSideHalf(
+  side: GameSide,
+  width: number,
+  isAway: boolean,
+): SatoriNode {
   const tight = width < 220;
   const veryTight = width < 155;
   const marginX = veryTight ? 10 : tight ? 14 : 18;
@@ -156,7 +170,12 @@ function renderSideHalf(side: GameSide, width: number, isAway: boolean): SatoriN
   );
 
   const edgeBar = h("div", {
-    style: { width: 5, height: BAR_H, background: side.paint.tint, flexShrink: 0 },
+    style: {
+      width: 5,
+      height: BAR_H,
+      background: side.paint.tint,
+      flexShrink: 0,
+    },
   });
 
   const inner = h(
@@ -271,7 +290,17 @@ function renderGameBlock(g: GameCardEntry): SatoriNode {
               },
               h("div", { style: { display: "flex", flexGrow: 1 } }, "INJURY"),
               h("div", { style: { display: "flex", width: 170 } }, "STATUS"),
-              h("div", { style: { display: "flex", width: 120, justifyContent: "flex-end" } }, "IMPACT"),
+              h(
+                "div",
+                {
+                  style: {
+                    display: "flex",
+                    width: 120,
+                    justifyContent: "flex-end",
+                  },
+                },
+                "IMPACT",
+              ),
             ),
             ...g.injuries.map((inj) =>
               h(
@@ -335,7 +364,8 @@ function renderGameBlock(g: GameCardEntry): SatoriNode {
 
 /** Build the complete Satori tree and exact symmetric dimensions for a Games Slate card. */
 export function buildGamesCard(input: GamesCardInput): RenderedLayout {
-  if (input.games.length === 0) throw new Error("buildGamesCard requires at least one game");
+  if (input.games.length === 0)
+    throw new Error("buildGamesCard requires at least one game");
   const height = computeHeight(input.games);
 
   const tree = h(
@@ -438,14 +468,25 @@ interface ApiRatingsResponse {
   teams: { abbr: Abbr; wins: number; losses: number; rank: number }[];
 }
 
-function loadTeamColors(season = "2026-27"): Record<Abbr, Pick<Team, "color" | "alternateColor">> {
-  const raw = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "games", `${season}.json`), "utf8")) as {
+function loadTeamColors(
+  season = "2026-27",
+): Record<Abbr, Pick<Team, "color" | "alternateColor">> {
+  const raw = JSON.parse(
+    readFileSync(
+      join(REPO_ROOT, "src", "data", "games", `${season}.json`),
+      "utf8",
+    ),
+  ) as {
     teams: Record<Abbr, Team>;
   };
   return raw.teams;
 }
 
-function matchesGameFilter(away: string, home: string, filters: readonly string[]): number {
+function matchesGameFilter(
+  away: string,
+  home: string,
+  filters: readonly string[],
+): number {
   const key = `${away}-${home}`.toUpperCase();
   const rev = `${home}-${away}`.toUpperCase();
   return filters.findIndex((f) => {
@@ -454,7 +495,9 @@ function matchesGameFilter(away: string, home: string, filters: readonly string[
   });
 }
 
-export async function loadGamesCardInput(opts: LoadGamesOptions = {}): Promise<{ input: GamesCardInput; day: string }> {
+export async function loadGamesCardInput(
+  opts: LoadGamesOptions = {},
+): Promise<{ input: GamesCardInput; day: string }> {
   const minImpact = opts.minImpact ?? 1.5;
   const maxInjuries = opts.maxInjuries ?? 4;
   const limit = opts.limit ?? 3;
@@ -478,7 +521,10 @@ export async function loadGamesCardInput(opts: LoadGamesOptions = {}): Promise<{
   let selected = [...today.games];
   if (opts.games?.length) {
     selected = selected
-      .map((g) => ({ g, idx: matchesGameFilter(g.away.abbr, g.home.abbr, opts.games!) }))
+      .map((g) => ({
+        g,
+        idx: matchesGameFilter(g.away.abbr, g.home.abbr, opts.games!),
+      }))
       .filter((x) => x.idx >= 0)
       .sort((a, b) => a.idx - b.idx)
       .map((x) => x.g);
@@ -489,7 +535,10 @@ export async function loadGamesCardInput(opts: LoadGamesOptions = {}): Promise<{
   const entries: GameCardEntry[] = selected.map((g) => {
     const awayInfo = byTeam.get(g.away.abbr);
     const homeInfo = byTeam.get(g.home.abbr);
-    const [awayPaint, homePaint] = gameBarPaint(teamColors[g.away.abbr], teamColors[g.home.abbr]);
+    const [awayPaint, homePaint] = gameBarPaint(
+      teamColors[g.away.abbr],
+      teamColors[g.home.abbr],
+    );
     const gameInjuries = today.injuries
       .filter(
         (i) =>

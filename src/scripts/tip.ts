@@ -15,11 +15,24 @@ export type Side = "beside" | "above" | "above-or-below";
 
 type Size = { w: number; h: number };
 /** A pointer's event, or a point for a keyboard's focus, which keeps a mouse's distance. */
-export type Pointer = { clientX: number; clientY: number; pointerType?: string };
+export type Pointer = {
+  clientX: number;
+  clientY: number;
+  pointerType?: string;
+};
 
-type Place = { tip: Size; area: Size; x: number; y: number; finger: boolean; side: Side; rise?: boolean };
+type Place = {
+  tip: Size;
+  area: Size;
+  x: number;
+  y: number;
+  finger: boolean;
+  side: Side;
+  rise?: boolean;
+};
 
-const within = (v: number, least: number, most: number) => Math.max(least, Math.min(v, most));
+const within = (v: number, least: number, most: number) =>
+  Math.max(least, Math.min(v, most));
 
 /**
  * The tip's top left corner in its area, for a pointer at `x`, `y` from the area's top left corner. With `rise`, a
@@ -28,14 +41,34 @@ const within = (v: number, least: number, most: number) => Math.max(least, Math.
  */
 export function tipAt({ tip, area, x, y, finger, side, rise = false }: Place) {
   const gap = finger ? GAP.finger : GAP.mouse;
-  const left = side === "beside" ? (x + gap + tip.w > area.w ? x - gap - tip.w : x + gap) : x - tip.w / 2;
+  const left =
+    side === "beside"
+      ? x + gap + tip.w > area.w
+        ? x - gap - tip.w
+        : x + gap
+      : x - tip.w / 2;
   const above = y - tip.h - gap;
   const top = side === "above-or-below" && above < 0 ? y + gap : above;
-  return { left: within(left, 0, area.w - tip.w), top: within(top, rise && finger ? -tip.h : 0, area.h - tip.h) };
+  return {
+    left: within(left, 0, area.w - tip.w),
+    top: within(top, rise && finger ? -tip.h : 0, area.h - tip.h),
+  };
 }
 
 /** Moves a shown tip to its place in `area`, the box it is positioned in, for the pointer `at`. */
-export function placeTip({ tip, area, at, side = "beside", rise }: { tip: HTMLElement; area: Element; at: Pointer; side?: Side; rise?: boolean }) {
+export function placeTip({
+  tip,
+  area,
+  at,
+  side = "beside",
+  rise,
+}: {
+  tip: HTMLElement;
+  area: Element;
+  at: Pointer;
+  side?: Side;
+  rise?: boolean;
+}) {
   const box = area.getBoundingClientRect();
   const { left, top } = tipAt({
     tip: { w: tip.offsetWidth, h: tip.offsetHeight },

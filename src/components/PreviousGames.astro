@@ -17,7 +17,8 @@ interface Props {
 const { season, view, paint } = Astro.props;
 const sides = [view.away, view.home];
 const n = Math.max(...sides.map((s) => s.previous.length));
-const heading = n > 1 ? `Previous ${n} games` : n === 1 ? "Previous game" : "Previous games";
+const heading =
+  n > 1 ? `Previous ${n} games` : n === 1 ? "Previous game" : "Previous games";
 ---
 
 <Panel
@@ -28,12 +29,22 @@ const heading = n > 1 ? `Previous ${n} games` : n === 1 ? "Previous game" : "Pre
   <div class="ds-bilateral-bar">
     <p class="ds-bilateral-side" data-side="away">
       <b>{team(season, view.away.abbr).short}</b>
-      <span class="ds-num">{view.away.previous.length ? record(...recordOf(view.away.previous)) : "No games yet."}</span>
+      <span class="ds-num">
+        {view.away.previous.length
+          ? record(...recordOf(view.away.previous))
+          : "No games yet."}
+      </span>
     </p>
-    <Heading as="h2" scale="heading" id="h-prev">{heading}</Heading>
+    <Heading as="h2" scale="heading" id="h-prev">
+      {heading}
+    </Heading>
     <p class="ds-bilateral-side" data-side="home">
       <b>{team(season, view.home.abbr).short}</b>
-      <span class="ds-num">{view.home.previous.length ? record(...recordOf(view.home.previous)) : "No games yet."}</span>
+      <span class="ds-num">
+        {view.home.previous.length
+          ? record(...recordOf(view.home.previous))
+          : "No games yet."}
+      </span>
     </p>
   </div>
   <div class="ds-bilateral">
@@ -41,9 +52,17 @@ const heading = n > 1 ? `Previous ${n} games` : n === 1 ? "Previous game" : "Pre
       <div class="ds-bilateral-col" data-side={s.side}>
         <p class="ds-bilateral-head">
           <b>{team(season, s.abbr).short}</b>
-          <span class="ds-num">{s.previous.length ? record(...recordOf(s.previous)) : "No games yet."}</span>
+          <span class="ds-num">
+            {s.previous.length
+              ? record(...recordOf(s.previous))
+              : "No games yet."}
+          </span>
         </p>
-        <TeamGames season={season} games={[...s.previous].reverse()} mirror={s.side === "home"} />
+        <TeamGames
+          season={season}
+          games={[...s.previous].reverse()}
+          mirror={s.side === "home"}
+        />
       </div>
     ))}
   </div>

@@ -2,9 +2,13 @@
 // Canonical button / action link control. Every interactive button on the site uses this component.
 import type { HTMLAttributes } from "astro/types";
 
-interface Props extends Omit<HTMLAttributes<"button">, "class" | "style" | "type"> {
+interface Props extends Omit<
+  HTMLAttributes<"button">,
+  "class" | "style" | "type"
+> {
   /** Visual role: primary (accent CTA), secondary (default surface), ghost, toggle, pill, or search-trigger. */
-  variant?: "primary" | "secondary" | "ghost" | "toggle" | "pill" | "search-trigger";
+  variant?:
+    "primary" | "secondary" | "ghost" | "toggle" | "pill" | "search-trigger";
   /** Size preset. */
   size?: "md" | "sm";
   /** Render as an anchor link when href is supplied. */
@@ -40,7 +44,9 @@ const {
     inert={concealed || undefined}
     href={href}
     {...(rest as Record<string, unknown>)}
-  ><slot /></a>
+  >
+    <slot />
+  </a>
 ) : (
   <button
     class={variant === "search-trigger" ? "ds-search-trigger" : "ds-btn"}
@@ -52,5 +58,7 @@ const {
     disabled={disabled}
     aria-pressed={pressed !== undefined ? String(pressed) : undefined}
     {...rest}
-  ><slot /></button>
+  >
+    <slot />
+  </button>
 )}

@@ -3,7 +3,10 @@
 // right-aligned header controls (aside slot), and 2:3 side-by-side split layout (side slot).
 import type { HTMLAttributes } from "astro/types";
 
-interface Props extends Omit<HTMLAttributes<"section">, "title" | "class" | "style"> {
+interface Props extends Omit<
+  HTMLAttributes<"section">,
+  "title" | "class" | "style"
+> {
   /** Card heading text. Omit only for borderless/chart-only panels that supply aria-label. */
   title?: string;
   /** Heading level: 1 for a page's lead card (h1), 2 (default) for every other card. */
@@ -20,9 +23,22 @@ interface Props extends Omit<HTMLAttributes<"section">, "title" | "class" | "sty
   edges?: { away: string; home: string };
 }
 
-const { title, level = 2, meta, headingId: hid, variant = "default", ruled = false, edges, ...rest } = Astro.props;
+const {
+  title,
+  level = 2,
+  meta,
+  headingId: hid,
+  variant = "default",
+  ruled = false,
+  edges,
+  ...rest
+} = Astro.props;
 const headingId = title
-  ? (hid ?? `h-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`)
+  ? (hid ??
+    `h-${title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")}`)
   : hid;
 const Heading = level === 1 ? "h1" : "h2";
 const hasSide = Astro.slots.has("side");
@@ -40,19 +56,47 @@ const hasHead = Boolean(title || meta || Astro.slots.has("aside"));
 >
   {edges && (
     <>
-      <span class="ds-panel-edge" data-side="away" style={edges.away} aria-hidden="true" />
-      <span class="ds-panel-edge" data-side="home" style={edges.home} aria-hidden="true" />
+      <span
+        class="ds-panel-edge"
+        data-side="away"
+        style={edges.away}
+        aria-hidden="true"
+      />
+      <span
+        class="ds-panel-edge"
+        data-side="home"
+        style={edges.home}
+        aria-hidden="true"
+      />
     </>
   )}
   {hasHead && (
     <header class="ds-panel-head">
       <div class="ds-panel-title-group">
-        {title && <Heading id={headingId} class="ds-heading" data-scale={level === 1 ? "title" : "heading"}>{title}</Heading>}
+        {title && (
+          <Heading
+            id={headingId}
+            class="ds-heading"
+            data-scale={level === 1 ? "title" : "heading"}
+          >
+            {title}
+          </Heading>
+        )}
         {meta && <p class="ds-panel-meta">{meta}</p>}
       </div>
-      {Astro.slots.has("aside") && <div class="ds-panel-aside"><slot name="aside" /></div>}
+      {Astro.slots.has("aside") && (
+        <div class="ds-panel-aside">
+          <slot name="aside" />
+        </div>
+      )}
     </header>
   )}
-  <div class="ds-panel-body"><slot /></div>
-  {hasSide && <div class="ds-panel-side"><slot name="side" /></div>}
+  <div class="ds-panel-body">
+    <slot />
+  </div>
+  {hasSide && (
+    <div class="ds-panel-side">
+      <slot name="side" />
+    </div>
+  )}
 </section>

@@ -13,22 +13,35 @@ import { regularSeasonEnd, runEnds } from "./teams.ts";
  * ends at the plot's edge while the others centre on their day, so days at least two labels apart leave
  * half a label of air before the last.
  */
-export function dateTicks(days: readonly string[], tick: number): { i: number; text: string }[] {
+export function dateTicks(
+  days: readonly string[],
+  tick: number,
+): { i: number; text: string }[] {
   const n = days.length;
   const out: { i: number; text: string }[] = [];
   if (n > 60) {
     const firsts = days.flatMap((d, i) => (d.endsWith("-01") ? [i] : []));
     const k = Math.ceil(firsts.length / 4);
-    firsts.forEach((i, j) => { if (j % k === 0) out.push({ i, text: monthShort(days[i].slice(0, 7)) }); });
+    firsts.forEach((i, j) => {
+      if (j % k === 0) out.push({ i, text: monthShort(days[i].slice(0, 7)) });
+    });
   } else {
-    const k = Math.max(1, Math.ceil((n - 1) / 4), Math.ceil(2 * tick * (n - 1)));
-    for (let i = n - 1; i >= 1; i -= k) out.unshift({ i, text: shortDay(days[i]) });
+    const k = Math.max(
+      1,
+      Math.ceil((n - 1) / 4),
+      Math.ceil(2 * tick * (n - 1)),
+    );
+    for (let i = n - 1; i >= 1; i -= k)
+      out.unshift({ i, text: shortDay(days[i]) });
   }
   return out;
 }
 
 /** A rating axis: 3 to 6 round ticks that include 1000, the top one above the highest rating. */
-export function ratingTicks(min: number, max: number): { lo: number; hi: number; ticks: number[] } {
+export function ratingTicks(
+  min: number,
+  max: number,
+): { lo: number; hi: number; ticks: number[] } {
   for (const step of [25, 50, 100, 150, 200, 250, 300, 500]) {
     const lo = START - Math.ceil((START - min) / step) * step;
     let hi = START + Math.ceil((max - START) / step) * step;
@@ -68,11 +81,14 @@ export function seriesDays(model: Season): readonly string[] {
  * The regular season's last day, as an index into the daily series, with its label; null until the postseason
  * has a game. The lines of the teams it ended stop at this mark.
  */
-export function seasonEndMark(model: Season): { i: number; label: string } | null {
+export function seasonEndMark(
+  model: Season,
+): { i: number; label: string } | null {
   if (endMarkCache.has(model)) return endMarkCache.get(model)!;
   const day = regularSeasonEnd(model);
   const i = day ? seriesDayIndex(model, day) : -1;
-  const out = day && i >= 0 ? { i, label: `Regular season ends ${shortDay(day)}` } : null;
+  const out =
+    day && i >= 0 ? { i, label: `Regular season ends ${shortDay(day)}` } : null;
   endMarkCache.set(model, out);
   return out;
 }
@@ -82,7 +98,12 @@ export function seasonEndMark(model: Season): { i: number; label: string } | nul
  * ends just left of its marker. Places and widths are fractions of the plot's width; give the widths at the
  * narrowest plot that shows the labels, so they stay apart at every wider one.
  */
-export function clearOfMark<T extends { i: number }>(ticks: readonly T[], n: number, mark: { i: number } | null, widths: { mark: number; tick: number }): T[] {
+export function clearOfMark<T extends { i: number }>(
+  ticks: readonly T[],
+  n: number,
+  mark: { i: number } | null,
+  widths: { mark: number; tick: number },
+): T[] {
   if (!mark || n < 2) return [...ticks];
   const end = mark.i / (n - 1);
   const start = end - widths.mark;
@@ -98,13 +119,23 @@ export function clearOfMark<T extends { i: number }>(ticks: readonly T[], n: num
  * the run's last point so the two meet. No trail while the team still plays, or played on the latest day.
  */
 const endIdxCache = new WeakMap<Season, Map<Abbr, number>>();
-const splitCache = new WeakMap<Season, WeakMap<string[], Map<Abbr, { run: string; trail: string | null }>>>();
+const splitCache = new WeakMap<
+  Season,
+  WeakMap<string[], Map<Abbr, { run: string; trail: string | null }>>
+>();
 
-export function runAndTrail(model: Season): (a: Abbr, pts: string[]) => { run: string; trail: string | null } {
+export function runAndTrail(
+  model: Season,
+): (a: Abbr, pts: string[]) => { run: string; trail: string | null } {
   let byTeam = endIdxCache.get(model);
   if (!byTeam) {
     const ends = runEnds(model);
-    byTeam = new Map(model.abbrs.map((a) => [a, ends[a] ? seriesDayIndex(model, ends[a]!) : -1]));
+    byTeam = new Map(
+      model.abbrs.map((a) => [
+        a,
+        ends[a] ? seriesDayIndex(model, ends[a]!) : -1,
+      ]),
+    );
     endIdxCache.set(model, byTeam);
   }
   let byPts = splitCache.get(model);
@@ -118,7 +149,13 @@ export function runAndTrail(model: Season): (a: Abbr, pts: string[]) => { run: s
     const cached = byAbbr?.get(a);
     if (cached) return cached;
     const end = byTeam!.get(a) ?? -1;
-    const res = end > 0 && end < last ? { run: pts.slice(0, end + 1).join(" "), trail: pts.slice(end).join(" ") } : { run: pts.join(" "), trail: null };
+    const res =
+      end > 0 && end < last
+        ? {
+            run: pts.slice(0, end + 1).join(" "),
+            trail: pts.slice(end).join(" "),
+          }
+        : { run: pts.join(" "), trail: null };
     if (!byAbbr) {
       byAbbr = new Map();
       byPts!.set(pts, byAbbr);
@@ -134,10 +171,18 @@ export function runAndTrail(model: Season): (a: Abbr, pts: string[]) => { run: s
  * the round ticks (ratingTicks) that fall inside it. Every drawing of a season's ratings uses it (seasonPlot);
  * the league table's leaves no margin, so its top and bottom ratings sit level with its first and last rows.
  */
-export function ratingScale(min: number, max: number, margin = Math.max(1, max - min) / 20): { lo: number; hi: number; ticks: number[] } {
+export function ratingScale(
+  min: number,
+  max: number,
+  margin = Math.max(1, max - min) / 20,
+): { lo: number; hi: number; ticks: number[] } {
   const lo = min - margin;
   const hi = max + margin;
-  return { lo, hi, ticks: ratingTicks(min, max).ticks.filter((t) => t >= lo && t <= hi) };
+  return {
+    lo,
+    hi,
+    ticks: ratingTicks(min, max).ticks.filter((t) => t >= lo && t <= hi),
+  };
 }
 
 /**
@@ -191,7 +236,10 @@ type Size = { w?: number; h?: number; pad?: number; flush?: boolean };
 
 const plots = new WeakMap<Season, Map<string, SeasonPlot>>();
 
-export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.pad, flush = false }: Size = {}): SeasonPlot {
+export function seasonPlot(
+  model: Season,
+  { w = PLOT.w, h = PLOT.h, pad = PLOT.pad, flush = false }: Size = {},
+): SeasonPlot {
   const bySize = plots.get(model) ?? new Map<string, SeasonPlot>();
   plots.set(model, bySize);
   const key = `${w} ${h} ${pad} ${flush}`;
@@ -201,15 +249,22 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
   const ser = model.series;
   const n = ser.length;
   const range = ratingRange(model);
-  const { lo, hi, ticks } = ratingScale(range.lo, range.hi, flush ? 0 : undefined);
+  const { lo, hi, ticks } = ratingScale(
+    range.lo,
+    range.hi,
+    flush ? 0 : undefined,
+  );
   // A flush scale before the first game is one rating, drawn halfway down.
-  const y = (v: number) => (hi === lo ? h / 2 : pad + ((h - 2 * pad) * (hi - v)) / (hi - lo));
+  const y = (v: number) =>
+    hi === lo ? h / 2 : pad + ((h - 2 * pad) * (hi - v)) / (hi - lo);
   const x = (i: number) => (n <= 1 ? 0 : (i / (n - 1)) * w);
   const ptsCache = new Map<Abbr, string[]>();
   const pts = (a: Abbr) => {
     let hit = ptsCache.get(a);
     if (!hit) {
-      hit = ser.map((d, i) => `${x(i).toFixed(1)},${y(Math.round(d.r[a])).toFixed(1)}`);
+      hit = ser.map(
+        (d, i) => `${x(i).toFixed(1)},${y(Math.round(d.r[a])).toFixed(1)}`,
+      );
       ptsCache.set(a, hit);
     }
     return hit;
@@ -222,8 +277,14 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
     ser.map((d) => {
       const rank = ranksOf(d.r);
       const count = new Map<number, number>();
-      for (const r of Object.values(rank)) count.set(r, (count.get(r) ?? 0) + 1);
-      return Object.fromEntries(Object.entries(rank).map(([a, r]): [Abbr, Place] => [a, { rank: r, tied: (count.get(r) ?? 0) > 1 }]));
+      for (const r of Object.values(rank))
+        count.set(r, (count.get(r) ?? 0) + 1);
+      return Object.fromEntries(
+        Object.entries(rank).map(([a, r]): [Abbr, Place] => [
+          a,
+          { rank: r, tied: (count.get(r) ?? 0) > 1 },
+        ]),
+      );
     }),
   );
   const ranksCache = new Map<Abbr, string>();
@@ -237,11 +298,27 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
   };
   // Each line keeps its width however far the page stretches the plot, as the page's own lines do.
   const leagueLines = once(() => {
-    const lines = model.abbrs.map((a) => `<polyline vector-effect="non-scaling-stroke" points="${pts(a).join(" ")}"/>`).join("");
+    const lines = model.abbrs
+      .map(
+        (a) =>
+          `<polyline vector-effect="non-scaling-stroke" points="${pts(a).join(" ")}"/>`,
+      )
+      .join("");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><g id="lines" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">${lines}</g></svg>`;
   });
   const version = once(() => contentVersion(leagueLines()));
-  const plot: SeasonPlot = { n, lo, hi, ticks, x, y, pts, ranks, leagueLines, version };
+  const plot: SeasonPlot = {
+    n,
+    lo,
+    hi,
+    ticks,
+    x,
+    y,
+    pts,
+    ranks,
+    leagueLines,
+    version,
+  };
   bySize.set(key, plot);
   return plot;
 }

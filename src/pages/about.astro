@@ -21,7 +21,11 @@ import { UPSET } from "../lib/facts.ts";
 import { int, pct, placeLabel, signed, weekdayDay } from "../lib/format.ts";
 import { ABOUT_TITLE } from "../lib/meta.ts";
 import { examples, upsetRatio } from "../lib/method.ts";
-import { AVAILABLE, LOAD_GAMES, REPLACEMENT_RANKS } from "../lib/player-total.ts";
+import {
+  AVAILABLE,
+  LOAD_GAMES,
+  REPLACEMENT_RANKS,
+} from "../lib/player-total.ts";
 import { href } from "../lib/routes.ts";
 import { allSeasons, team } from "../lib/season.ts";
 
@@ -35,14 +39,22 @@ const tired = Math.round((PARAMS.b2b * ELO_PER_SIGMA) / PARAMS.sigma);
 const GAP_ANSWER = "gap-answer";
 
 const upsetTimes = Math.round(upsetRatio(model?.results ?? []) ?? 0);
-const TIMES: Record<number, string> = { 2: "twice", 3: "three times", 4: "four times", 5: "five times" };
-const upsetSay = upsetTimes >= 2
-  ? `An underdog's win earns about ${TIMES[upsetTimes] ?? `${upsetTimes} times`} what a favorite's does, because it was unexpected.`
-  : "An underdog's win earns more than a favorite's, because it was unexpected.";
+const TIMES: Record<number, string> = {
+  2: "twice",
+  3: "three times",
+  4: "four times",
+  5: "five times",
+};
+const upsetSay =
+  upsetTimes >= 2
+    ? `An underdog's win earns about ${TIMES[upsetTimes] ?? `${upsetTimes} times`} what a favorite's does, because it was unexpected.`
+    : "An underdog's win earns more than a favorite's, because it was unexpected.";
 
 const game = opener && {
   day: weekdayDay(opener.result.day),
-  score: [opener.winner, opener.loser].map((s) => `${name(s.abbr)} ${s.score}`).join(", "),
+  score: [opener.winner, opener.loser]
+    .map((s) => `${name(s.abbr)} ${s.score}`)
+    .join(", "),
   rows: [opener.winner, opener.loser].map((s) => ({
     name: name(s.abbr),
     before: Math.round(opener.result.pre[s.side]),
@@ -58,13 +70,24 @@ const game = opener && {
   description="Every NBA team starts the season from its preseason odds, and every rating is worked out again after each day of games."
   route={{ kind: "about" }}
 >
-  <Fragment slot="lede">A rating says how strong a team is, from how it has played this season and who is playing for it.</Fragment>
+  <Fragment slot="lede">
+    A rating says how strong a team is, from how it has played this season and
+    who is playing for it.
+  </Fragment>
 
   <Panel slot="aside" variant="callout" title="In short">
     <ul class="ds-bullets">
-      <li><b>Teams sit around {START}.</b> Higher is better.</li>
-      <li><b>The gap sets the odds.</b> A team rated 100 points higher wins about {pct(winProb(100))} of the time.</li>
-      <li><b>Wins move ratings.</b> Beating a good team, or winning big, counts more.</li>
+      <li>
+        <b>Teams sit around {START}.</b> Higher is better.
+      </li>
+      <li>
+        <b>The gap sets the odds.</b> A team rated 100 points higher wins about{" "}
+        {pct(winProb(100))} of the time.
+      </li>
+      <li>
+        <b>Wins move ratings.</b> Beating a good team, or winning big, counts
+        more.
+      </li>
     </ul>
   </Panel>
 
@@ -72,43 +95,77 @@ const game = opener && {
     <ol class="ds-steps">
       <li>
         <Panel title="Everyone starts from the preseason odds">
-          <Text>Before opening night, each team is rated from sportsbooks' win totals, which already count the summer's trades and signings. That head start fades as the team's own games come in.</Text>
-          <Fragment slot="side">{season && <ExplainSeasonFan season={season} />}</Fragment>
+          <Text>
+            Before opening night, each team is rated from sportsbooks' win
+            totals, which already count the summer's trades and signings. That
+            head start fades as the team's own games come in.
+          </Text>
+          <Fragment slot="side">
+            {season && <ExplainSeasonFan season={season} />}
+          </Fragment>
         </Panel>
       </li>
 
       <li>
         <Panel title="The gap between two teams sets the odds">
-          <Text>A team rated 100 points higher wins about {pct(winProb(100))} of the time, and 200 points higher about {pct(winProb(200))}. Home court is worth {int(edge)} points, so a home team is a {pct(winProb(edge))} favorite over an equal rival.</Text>
+          <Text>
+            A team rated 100 points higher wins about {pct(winProb(100))} of the
+            time, and 200 points higher about {pct(winProb(200))}. Home court is
+            worth {int(edge)} points, so a home team is a {pct(winProb(edge))}{" "}
+            favorite over an equal rival.
+          </Text>
           <ExplainGapAnswer id={GAP_ANSWER} />
-          <Fragment slot="side"><ExplainGapCurve answer={GAP_ANSWER} /></Fragment>
+          <Fragment slot="side">
+            <ExplainGapCurve answer={GAP_ANSWER} />
+          </Fragment>
         </Panel>
       </li>
 
       <li>
         <Panel title="Beating good teams, and winning big, counts more">
-          <Text>{upsetSay} Winning big helps too, though each extra point adds less than the one before.</Text>
+          <Text>
+            {upsetSay} Winning big helps too, though each extra point adds less
+            than the one before.
+          </Text>
           {season && <ExplainWinPair season={season} />}
-          <Fragment slot="side">{season && <ExplainWinValue season={season} />}</Fragment>
+          <Fragment slot="side">
+            {season && <ExplainWinValue season={season} />}
+          </Fragment>
         </Panel>
       </li>
 
       <li>
         <Panel title="Every rating is redone each game day">
-          <Text>Each time a team plays, its rating is worked out again from all of its games so far. Each game counts the opponent as it was rated going in, so nothing that opponent does later changes an old result. A team that doesn't play keeps its rating unless its injury or rotation picture changes.</Text>
+          <Text>
+            Each time a team plays, its rating is worked out again from all of
+            its games so far. Each game counts the opponent as it was rated
+            going in, so nothing that opponent does later changes an old result.
+            A team that doesn't play keeps its rating unless its injury or
+            rotation picture changes.
+          </Text>
           <Fragment slot="side">
             {game && (
               <Stack gap="2">
-                <Text scale="caption" tone="muted">Opening night, {game.day}</Text>
-                <Heading as="h3" scale="heading">{game.score}</Heading>
+                <Text scale="caption" tone="muted">
+                  Opening night, {game.day}
+                </Text>
+                <Heading as="h3" scale="heading">
+                  {game.score}
+                </Heading>
                 <DataTable density="compact">
                   <thead>
                     <tr>
                       <th scope="col">Team</th>
-                      <th scope="col" class="ds-cell-r">Before</th>
+                      <th scope="col" class="ds-cell-r">
+                        Before
+                      </th>
                       <th scope="col" class="ds-cell-c"></th>
-                      <th scope="col" class="ds-cell-r">After</th>
-                      <th scope="col" class="ds-cell-r">Change</th>
+                      <th scope="col" class="ds-cell-r">
+                        After
+                      </th>
+                      <th scope="col" class="ds-cell-r">
+                        Change
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -118,7 +175,10 @@ const game = opener && {
                         <td class="ds-cell-r ds-num">{r.before}</td>
                         <td class="ds-cell-c ds-muted">→</td>
                         <td class="ds-cell-r ds-num ds-strong">{r.after}</td>
-                        <td class="ds-cell-r ds-num ds-val" data-tone={r.change > 0 ? "accent" : "muted"}>
+                        <td
+                          class="ds-cell-r ds-num ds-val"
+                          data-tone={r.change > 0 ? "accent" : "muted"}
+                        >
                           {signed(r.change)}
                         </td>
                       </tr>
@@ -133,8 +193,17 @@ const game = opener && {
 
       <li>
         <Panel title="Each game's chance, worked out">
-          <Text>Take the home team's rating, subtract the visitor's and add home court. The curve in step 2 turns that rating gap into each team's win chance. The game's expected lineup then shifts that chance by up to a few percentage points, depending on who is likely to play and for how long. A team playing the second night of a back-to-back gives up another {int(tired)} rating points.</Text>
-          <Fragment slot="side">{season && <ExplainMatchup season={season} />}</Fragment>
+          <Text>
+            Take the home team's rating, subtract the visitor's and add home
+            court. The curve in step 2 turns that rating gap into each team's
+            win chance. The game's expected lineup then shifts that chance by up
+            to a few percentage points, depending on who is likely to play and
+            for how long. A team playing the second night of a back-to-back
+            gives up another {int(tired)} rating points.
+          </Text>
+          <Fragment slot="side">
+            {season && <ExplainMatchup season={season} />}
+          </Fragment>
         </Panel>
       </li>
     </ol>
@@ -142,27 +211,99 @@ const game = opener && {
     <Disclosure variant="card" summary="The fine print">
       <dl class="ds-dl">
         <dt>Scale</dt>
-        <dd>Ratings sit around {START} for an average team, with 100 points equal to roughly a {pct(winProb(100))} win chance. A team's rating is recalculated from all of its games each time it plays.</dd>
+        <dd>
+          Ratings sit around {START} for an average team, with 100 points equal
+          to roughly a {pct(winProb(100))} win chance. A team's rating is
+          recalculated from all of its games each time it plays.
+        </dd>
         <dt>Players</dt>
-        <dd>Each player has one value, built from three things. His box scores say what he did himself per 100 team possessions, adjusted for league scoring era and weighted by position and offensive role based on how strongly each play leads to outscoring opponents in past seasons. His team's scoring margin while he is on the floor, adjusted for teammates and opponents, captures on-court impact beyond the box score. Both carry over from past seasons, and his team's results this season move his value further. A rookie has no past seasons, so a rookie-heavy team's preseason estimate fades sooner while the rookie's own rating is not distorted by team losses, and a top-three draft pick starts from the level such picks have played at. A team's rating counts its recent rotation using an exponentially weighted average of recent games, with returning players stepping back in faster after missing three or more games. A player's rating is the value he adds per game over a replacement-level player (the middle of the league's {placeLabel(REPLACEMENT_RANKS[0], false)} to {placeLabel(REPLACEMENT_RANKS[1], false)} best), weighted by his minutes over his last {LOAD_GAMES} games. After a player misses {AVAILABLE.out} straight team games this season his chart line turns dashed and he is marked Out; after {AVAILABLE.drop} in a row he leaves the ranking until he plays again. Before a season's first game, everyone is ranked.</dd>
+        <dd>
+          Each player has one value, built from three things. His box scores say
+          what he did himself per 100 team possessions, adjusted for league
+          scoring era and weighted by position and offensive role based on how
+          strongly each play leads to outscoring opponents in past seasons. His
+          team's scoring margin while he is on the floor, adjusted for teammates
+          and opponents, captures on-court impact beyond the box score. Both
+          carry over from past seasons, and his team's results this season move
+          his value further. A rookie has no past seasons, so a rookie-heavy
+          team's preseason estimate fades sooner while the rookie's own rating
+          is not distorted by team losses, and a top-three draft pick starts
+          from the level such picks have played at. A team's rating counts its
+          recent rotation using an exponentially weighted average of recent
+          games, with returning players stepping back in faster after missing
+          three or more games. A player's rating is the value he adds per game
+          over a replacement-level player (the middle of the league's{" "}
+          {placeLabel(REPLACEMENT_RANKS[0], false)} to{" "}
+          {placeLabel(REPLACEMENT_RANKS[1], false)} best), weighted by his
+          minutes over his last {LOAD_GAMES} games. After a player misses{" "}
+          {AVAILABLE.out} straight team games this season his chart line turns
+          dashed and he is marked Out; after {AVAILABLE.drop} in a row he leaves
+          the ranking until he plays again. Before a season's first game,
+          everyone is ranked.
+        </dd>
         <dt>Chances</dt>
-        <dd>They follow how often past favorites won at each rating gap, close to 1 / (1 + 10^(−gap / 400)).</dd>
+        <dd>
+          They follow how often past favorites won at each rating gap, close to
+          1 / (1 + 10^(−gap / 400)).
+        </dd>
         <dt>Later games</dt>
-        <dd>Each one moves a rating less, because it's one result among many.</dd>
+        <dd>
+          Each one moves a rating less, because it's one result among many.
+        </dd>
         <dt>Early games</dt>
-        <dd>Until both teams have played {EARLY.games}, the chances stay closer to 50%, because a few games say little about a team.</dd>
+        <dd>
+          Until both teams have played {EARLY.games}, the chances stay closer to
+          50%, because a few games say little about a team.
+        </dd>
         <dt>Lineups</dt>
-        <dd>A game's chances count each team's recent players: everyone who played in one of its last 10 games and is still with the team. Each counts for his usual minutes times his chance of playing, learned from how often players with the same NBA injury-report status and consecutive games missed have played in past seasons. A player listed as out counts for almost nothing (leaving a tiny chance for late changes). A questionable player counts for part of his minutes, and so does a regular who sat the last game without being listed. When regulars from the last 10 games are out, bench players take more minutes, discounted slightly because backups perform worse than regulars. When a team hasn't filed an injury report yet, each player is weighted by typical play rates without a report. Seasons before 2020–21 lack prior injury reports to train those rates, so their games use each team's last-game rotation minus players listed Out.</dd>
+        <dd>
+          A game's chances count each team's recent players: everyone who played
+          in one of its last 10 games and is still with the team. Each counts
+          for his usual minutes times his chance of playing, learned from how
+          often players with the same NBA injury-report status and consecutive
+          games missed have played in past seasons. A player listed as out
+          counts for almost nothing (leaving a tiny chance for late changes). A
+          questionable player counts for part of his minutes, and so does a
+          regular who sat the last game without being listed. When regulars from
+          the last 10 games are out, bench players take more minutes, discounted
+          slightly because backups perform worse than regulars. When a team
+          hasn't filed an injury report yet, each player is weighted by typical
+          play rates without a report. Seasons before 2020–21 lack prior injury
+          reports to train those rates, so their games use each team's last-game
+          rotation minus players listed Out.
+        </dd>
         <dt>Injuries</dt>
-        <dd>A team's overall rating excludes players who are out for weeks. The rest of the rotation takes their minutes (discounted slightly) until recent games show who fills them.</dd>
+        <dd>
+          A team's overall rating excludes players who are out for weeks. The
+          rest of the rotation takes their minutes (discounted slightly) until
+          recent games show who fills them.
+        </dd>
         <dt>Home court</dt>
-        <dd>Its worth is measured each season from the three seasons before.</dd>
+        <dd>
+          Its worth is measured each season from the three seasons before.
+        </dd>
         <dt>Back-to-backs</dt>
-        <dd>A tired team's game win chance drops, but its overall rating doesn't.</dd>
+        <dd>
+          A tired team's game win chance drops, but its overall rating doesn't.
+        </dd>
         <dt>Upsets</dt>
-        <dd>A win by a team given under {UPSET}% is marked as an <Badge tone="accent" variant="solid" icon="bolt" title="Winner had under a 35% pre-game win chance">Upset</Badge>.</dd>
+        <dd>
+          A win by a team given under {UPSET}% is marked as an{" "}
+          <Badge
+            tone="accent"
+            variant="solid"
+            icon="bolt"
+            title="Winner had under a 35% pre-game win chance"
+          >
+            Upset
+          </Badge>
+          .
+        </dd>
         <dt>Accuracy</dt>
-        <dd><Link href={href({ kind: "record" })}>The track record</Link> scores every pre-game chance against how the game went.</dd>
+        <dd>
+          <Link href={href({ kind: "record" })}>The track record</Link> scores
+          every pre-game chance against how the game went.
+        </dd>
       </dl>
     </Disclosure>
   </Stack>

@@ -7,10 +7,15 @@ import { seasonPlot } from "../../lib/chart.ts";
 import { allSeasons, type SeasonView } from "../../lib/season.ts";
 
 export function getStaticPaths() {
-  return allSeasons().map((season) => ({ params: { season: season.id }, props: { season } }));
+  return allSeasons().map((season) => ({
+    params: { season: season.id },
+    props: { season },
+  }));
 }
 
 type Props = { season: SeasonView };
 
 export const GET: APIRoute<Props> = ({ props }) =>
-  new Response(seasonPlot(props.season.model).leagueLines(), { headers: { "Content-Type": "image/svg+xml" } });
+  new Response(seasonPlot(props.season.model).leagueLines(), {
+    headers: { "Content-Type": "image/svg+xml" },
+  });

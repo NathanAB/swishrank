@@ -11,7 +11,13 @@ export const V6 = {
   /** What a player's centre counts of his box rating, fitted to plus-minus, where version 5 counts Game Score's at PARAMS.players.a. */
   box: { a: 0.24 } satisfies LearnedBox,
   /** The on-court rating's ridge, half-life in days, box prior and game days between refits, and what the fit's player centre counts of it. */
-  onCourt: { ridge: 3000, halfLife: 365, boxPrior: 2, refitEvery: 1, weight: 0.14 } satisfies OnCourt,
+  onCourt: {
+    ridge: 3000,
+    halfLife: 365,
+    boxPrior: 2,
+    refitEvery: 1,
+    weight: 0.14,
+  } satisfies OnCourt,
   sigma: 3.198,
   widen: 1.21,
   /** Roster-based lineups (src/lib/roster-lineups.ts) at the fill scripts/roster-candidates.ts chooseFill() chooses from every finished season. */

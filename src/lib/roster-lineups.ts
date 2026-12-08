@@ -6,8 +6,19 @@
 // 4; and a report adds a player only once he has played this season, because the fit holds a value for a player
 // before his first game of a season only when he plays later in it.
 import { finalDays, type Abbr, type Game, type SeasonData } from "./elo.ts";
-import { NBA_STATUSES, type NbaArchive, type NbaStatus, type SideReport } from "./nba-report.ts";
-import { scaled, type Athlete, type Lineup, type SeasonBox, type Sides } from "./players.ts";
+import {
+  NBA_STATUSES,
+  type NbaArchive,
+  type NbaStatus,
+  type SideReport,
+} from "./nba-report.ts";
+import {
+  scaled,
+  type Athlete,
+  type Lineup,
+  type SeasonBox,
+  type Sides,
+} from "./players.ts";
 import type { Availability } from "./v4.ts";
 
 /** A player's report status as a rate reads it: the report's five, not listed by a report that covers his side, or no report for his side. */
@@ -56,8 +67,17 @@ const RULE = {
 };
 
 /** One rate dimension: its name, its bucket labels in order, and a prospect's label among them. */
-type Dim = { name: string; labels: readonly string[]; of: (p: Prospect) => string };
-const banded = (name: string, value: (p: Prospect) => number, edges: readonly number[], labels: readonly string[]): Dim => ({
+type Dim = {
+  name: string;
+  labels: readonly string[];
+  of: (p: Prospect) => string;
+};
+const banded = (
+  name: string,
+  value: (p: Prospect) => number,
+  edges: readonly number[],
+  labels: readonly string[],
+): Dim => ({
   name,
   labels,
   of: (p) => labels[edges.filter((e) => value(p) >= e).length],
@@ -65,9 +85,24 @@ const banded = (name: string, value: (p: Prospect) => number, edges: readonly nu
 const STATUSES: readonly Status[] = [...NBA_STATUSES, "unlisted", "uncovered"];
 const DIMS = {
   status: { name: "status", labels: STATUSES, of: (p) => p.status },
-  missed: banded("missed", (p) => p.missed, [1, 2, 3, 6], ["0", "1", "2", "3-5", "6+"]),
-  usual: banded("usual", (p) => p.usual, [10, 18, 26], ["<10", "10-18", "18-26", "26+"]),
-  absent: banded("absent", (p) => p.absent, [0.08, 0.2, 0.35], ["<8%", "8-20%", "20-35%", "35%+"]),
+  missed: banded(
+    "missed",
+    (p) => p.missed,
+    [1, 2, 3, 6],
+    ["0", "1", "2", "3-5", "6+"],
+  ),
+  usual: banded(
+    "usual",
+    (p) => p.usual,
+    [10, 18, 26],
+    ["<10", "10-18", "18-26", "26+"],
+  ),
+  absent: banded(
+    "absent",
+    (p) => p.absent,
+    [0.08, 0.2, 0.35],
+    ["<8%", "8-20%", "20-35%", "35%+"],
+  ),
 } satisfies Record<string, Dim>;
 
 /**
@@ -76,7 +111,10 @@ const DIMS = {
  */
 type Table = {
   dims: readonly Dim[];
-  observe: (p: Prospect, played: ReadonlyMap<Athlete, number>) => number | undefined;
+  observe: (
+    p: Prospect,
+    played: ReadonlyMap<Athlete, number>,
+  ) => number | undefined;
   chain: readonly { depth: number; min: number }[];
   otherwise: number;
 };
@@ -87,26 +125,37 @@ const TABLES: Record<TableName, Table> = {
   plays: {
     dims: [DIMS.status, DIMS.missed, DIMS.usual],
     observe: (p, played) => (played.has(p.athlete) ? 1 : 0),
-    chain: [{ depth: 3, min: 40 }, { depth: 2, min: 1 }, { depth: 1, min: 1 }],
+    chain: [
+      { depth: 3, min: 40 },
+      { depth: 2, min: 1 },
+      { depth: 1, min: 1 },
+    ],
     otherwise: 0.5,
   },
   /** When he plays, his minutes of 240 over his usual minutes, at least RULE.floor. */
   minutes: {
     dims: [DIMS.usual, DIMS.absent],
-    observe: (p, played) => { const m = played.get(p.athlete); return m === undefined ? undefined : m / Math.max(p.usual, RULE.floor); },
+    observe: (p, played) => {
+      const m = played.get(p.athlete);
+      return m === undefined ? undefined : m / Math.max(p.usual, RULE.floor);
+    },
     chain: [{ depth: 2, min: 1 }],
     otherwise: 1,
   },
 };
 
 /** One side as the walk saw it: its prospects before tip-off, and each player's minutes scaled to 240 after it, null for a side without a box score. */
-type SideSeen = { prospects: readonly Prospect[]; played: ReadonlyMap<Athlete, number> | null };
+type SideSeen = {
+  prospects: readonly Prospect[];
+  played: ReadonlyMap<Athlete, number> | null;
+};
 /** A season walked: every game final or to come, in the order it was seen. */
 type SeasonSeen = { season: string; games: Map<string, Sides<SideSeen>> };
 
 const SIDES = ["home", "away"] as const;
 const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
-const byTip = (x: Game, y: Game) => x.t.localeCompare(y.t) || x.id.localeCompare(y.id);
+const byTip = (x: Game, y: Game) =>
+  x.t.localeCompare(y.t) || x.id.localeCompare(y.id);
 
 /**
  * Every season's sides, seasons oldest first; no rate is read. Across seasons it keeps each player's last minutes,
@@ -115,7 +164,10 @@ const byTip = (x: Game, y: Game) => x.t.localeCompare(y.t) || x.id.localeCompare
  * scores enter only after every one of its games is seen. The games still to come follow, from the state the last
  * final day left.
  */
-function walk(seasons: readonly { data: SeasonData; box: SeasonBox }[], archives: ReadonlyMap<string, NbaArchive>): SeasonSeen[] {
+function walk(
+  seasons: readonly { data: SeasonData; box: SeasonBox }[],
+  archives: ReadonlyMap<string, NbaArchive>,
+): SeasonSeen[] {
   const minutes = new Map<Athlete, number[]>();
   const teamOf = new Map<Athlete, Abbr>();
   const sighted = new Map<Athlete, Abbr>();
@@ -129,51 +181,87 @@ function walk(seasons: readonly { data: SeasonData; box: SeasonBox }[], archives
       const latestFirst = [...(recent.get(abbr) ?? [])].reverse();
       if (!latestFirst.length) return [];
       const ids = new Set<Athlete>();
-      for (const players of latestFirst) for (const a of players) if (teamOf.get(a) === abbr && (sighted.get(a) ?? abbr) === abbr) ids.add(a);
-      for (const [key, status] of Object.entries(report ?? {})) if (RULE.back.includes(status) && appeared.has(Number(key))) ids.add(Number(key));
+      for (const players of latestFirst)
+        for (const a of players)
+          if (teamOf.get(a) === abbr && (sighted.get(a) ?? abbr) === abbr)
+            ids.add(a);
+      for (const [key, status] of Object.entries(report ?? {}))
+        if (RULE.back.includes(status) && appeared.has(Number(key)))
+          ids.add(Number(key));
       const base = [...ids].map((a) => {
         const back = latestFirst.findIndex((players) => players.includes(a));
         const listed: NbaStatus | undefined = report?.[a];
         const status: Status = report ? (listed ?? "unlisted") : "uncovered";
-        return { athlete: a, usual: sum(minutes.get(a)!) / minutes.get(a)!.length, missed: back === -1 ? latestFirst.length : back, status };
+        return {
+          athlete: a,
+          usual: sum(minutes.get(a)!) / minutes.get(a)!.length,
+          missed: back === -1 ? latestFirst.length : back,
+          status,
+        };
       });
       const regulars = base.filter((p) => p.usual >= RULE.regular);
-      const away = regulars.filter((p) => RULE.out.includes(p.status) || (p.missed >= 1 && RULE.guessed.includes(p.status)));
+      const away = regulars.filter(
+        (p) =>
+          RULE.out.includes(p.status) ||
+          (p.missed >= 1 && RULE.guessed.includes(p.status)),
+      );
       const total = sum(regulars.map((p) => p.usual));
       const absent = total ? sum(away.map((p) => p.usual)) / total : 0;
       return base.map((p) => ({ ...p, absent }));
     };
     const see = (g: Game): Sides<readonly Prospect[]> => {
       const report = archive?.games[g.id];
-      for (const which of SIDES) for (const key of Object.keys(report?.[which] ?? {})) {
-        const team = teamOf.get(Number(key));
-        if (team !== undefined && team !== g[which]) sighted.set(Number(key), g[which]);
-      }
-      return { home: prospectsOf(g.home, report?.home ?? null), away: prospectsOf(g.away, report?.away ?? null) };
+      for (const which of SIDES)
+        for (const key of Object.keys(report?.[which] ?? {})) {
+          const team = teamOf.get(Number(key));
+          if (team !== undefined && team !== g[which])
+            sighted.set(Number(key), g[which]);
+        }
+      return {
+        home: prospectsOf(g.home, report?.home ?? null),
+        away: prospectsOf(g.away, report?.away ?? null),
+      };
     };
     for (const { games: today } of finalDays(data)) {
-      const seen = [...today].sort(byTip).map((g) => ({ g, prospects: see(g) }));
+      const seen = [...today]
+        .sort(byTip)
+        .map((g) => ({ g, prospects: see(g) }));
       for (const { g, prospects } of seen) {
         const side = (which: "home" | "away"): SideSeen => {
           const abbr = g[which];
           const lines = box.games[g.id]?.[abbr];
-          if (!lines?.length) return { prospects: prospects[which], played: null };
-          recent.set(abbr, [...(recent.get(abbr) ?? []), lines.map((l) => l[0])].slice(-RULE.window));
+          if (!lines?.length)
+            return { prospects: prospects[which], played: null };
+          recent.set(
+            abbr,
+            [...(recent.get(abbr) ?? []), lines.map((l) => l[0])].slice(
+              -RULE.window,
+            ),
+          );
           for (const l of lines) {
-            minutes.set(l[0], [...(minutes.get(l[0]) ?? []), l[1]].slice(-RULE.recent));
+            minutes.set(
+              l[0],
+              [...(minutes.get(l[0]) ?? []), l[1]].slice(-RULE.recent),
+            );
             teamOf.set(l[0], abbr);
             appeared.add(l[0]);
             sighted.delete(l[0]);
           }
           const total = sum(lines.map((l) => l[1]));
-          return { prospects: prospects[which], played: new Map(lines.map((l) => [l[0], (l[1] * 240) / total])) };
+          return {
+            prospects: prospects[which],
+            played: new Map(lines.map((l) => [l[0], (l[1] * 240) / total])),
+          };
         };
         games.set(g.id, { home: side("home"), away: side("away") });
       }
     }
     for (const g of data.games.filter((x) => !x.final).sort(byTip)) {
       const prospects = see(g);
-      games.set(g.id, { home: { prospects: prospects.home, played: null }, away: { prospects: prospects.away, played: null } });
+      games.set(g.id, {
+        home: { prospects: prospects.home, played: null },
+        away: { prospects: prospects.away, played: null },
+      });
     }
     return { season: data.season, games };
   });
@@ -181,35 +269,40 @@ function walk(seasons: readonly { data: SeasonData; box: SeasonBox }[], archives
 
 /** Observations summed by cell, keyed by table name and a prefix of its dimensions' labels. Tallies merge by addition. */
 type Tally = Map<string, { sum: number; n: number }>;
-const cellKey = (name: TableName, labels: readonly string[]) => [name, ...labels].join("|");
-const labelsOf = (name: TableName, p: Prospect) => TABLES[name].dims.map((d) => d.of(p));
+const cellKey = (name: TableName, labels: readonly string[]) =>
+  [name, ...labels].join("|");
+const labelsOf = (name: TableName, p: Prospect) =>
+  TABLES[name].dims.map((d) => d.of(p));
 
 /** A season's observations, from its sides with a box score, at every prefix of every table's dimensions. */
 function tally(season: SeasonSeen): Tally {
   const out: Tally = new Map();
-  for (const sides of season.games.values()) for (const which of SIDES) {
-    const { prospects, played } = sides[which];
-    if (!played) continue;
-    for (const p of prospects) for (const name of TABLE_NAMES) {
-      const x = TABLES[name].observe(p, played);
-      if (x === undefined) continue;
-      const labels = labelsOf(name, p);
-      for (let depth = 1; depth <= labels.length; depth++) {
-        const key = cellKey(name, labels.slice(0, depth));
-        const cell = out.get(key) ?? { sum: 0, n: 0 };
-        out.set(key, { sum: cell.sum + x, n: cell.n + 1 });
-      }
+  for (const sides of season.games.values())
+    for (const which of SIDES) {
+      const { prospects, played } = sides[which];
+      if (!played) continue;
+      for (const p of prospects)
+        for (const name of TABLE_NAMES) {
+          const x = TABLES[name].observe(p, played);
+          if (x === undefined) continue;
+          const labels = labelsOf(name, p);
+          for (let depth = 1; depth <= labels.length; depth++) {
+            const key = cellKey(name, labels.slice(0, depth));
+            const cell = out.get(key) ?? { sum: 0, n: 0 };
+            out.set(key, { sum: cell.sum + x, n: cell.n + 1 });
+          }
+        }
     }
-  }
   return out;
 }
 
 function merge(tallies: readonly Tally[]): Tally {
   const out: Tally = new Map();
-  for (const t of tallies) for (const [key, c] of t) {
-    const cell = out.get(key) ?? { sum: 0, n: 0 };
-    out.set(key, { sum: cell.sum + c.sum, n: cell.n + c.n });
-  }
+  for (const t of tallies)
+    for (const [key, c] of t) {
+      const cell = out.get(key) ?? { sum: 0, n: 0 };
+      out.set(key, { sum: cell.sum + c.sum, n: cell.n + c.n });
+    }
   return out;
 }
 
@@ -224,20 +317,44 @@ function rate(rates: Tally, name: TableName, p: Prospect): number {
 }
 
 /** One priced prospect before tip-off: his roster state plus his learned play chance, minutes multiplier, expected minutes of 240 and regular flag. */
-export type PricedProspect = Prospect & { plays: number; minMult: number; expected: number; regular: boolean };
+export type PricedProspect = Prospect & {
+  plays: number;
+  minMult: number;
+  expected: number;
+  regular: boolean;
+};
 
 /** Pure lineup pricing from each prospect's play chance and minutes multiplier, shared by the model and the game page's simulator. */
-export function priceProspects(prospects: readonly { athlete: Athlete; usual: number; plays: number; minMult: number; regular: boolean }[]): {
+export function priceProspects(
+  prospects: readonly {
+    athlete: Athlete;
+    usual: number;
+    plays: number;
+    minMult: number;
+    regular: boolean;
+  }[],
+): {
   lineup: Lineup;
   missing: number;
   expected: Map<Athlete, number>;
 } {
-  const raw = prospects.map((p) => ({ athlete: p.athlete, min: p.plays * p.minMult * Math.max(p.usual, RULE.floor) }));
+  const raw = prospects.map((p) => ({
+    athlete: p.athlete,
+    min: p.plays * p.minMult * Math.max(p.usual, RULE.floor),
+  }));
   const lineup = scaled(raw.filter((x) => x.min > 0));
-  const expected = new Map<Athlete, number>(lineup.map((p) => [p.athlete, p.share * 48]));
+  const expected = new Map<Athlete, number>(
+    lineup.map((p) => [p.athlete, p.share * 48]),
+  );
   const regulars = prospects.filter((p) => p.regular);
   const usual = sum(regulars.map((p) => p.usual));
-  return { lineup, missing: (5 * sum(regulars.map((p) => p.usual * (1 - p.plays)))) / Math.max(usual, 1), expected };
+  return {
+    lineup,
+    missing:
+      (5 * sum(regulars.map((p) => p.usual * (1 - p.plays)))) /
+      Math.max(usual, 1),
+    expected,
+  };
 }
 
 /**
@@ -245,7 +362,11 @@ export function priceProspects(prospects: readonly { athlete: Athlete; usual: nu
  * order, those at 0 left out. `missing`, for the fill term, is over regulars who missed at most the latest game:
  * 5 x sum(usual x (1 - plays)) / sum(usual), with the sum at least 1.
  */
-function priceSide(rates: Tally, prospects: readonly Prospect[], regularMissedMax = 1): { lineup: Lineup; missing: number; priced: PricedProspect[] } {
+function priceSide(
+  rates: Tally,
+  prospects: readonly Prospect[],
+  regularMissedMax = 1,
+): { lineup: Lineup; missing: number; priced: PricedProspect[] } {
   const base = prospects.map((p) => ({
     ...p,
     plays: rate(rates, "plays", p),
@@ -253,13 +374,27 @@ function priceSide(rates: Tally, prospects: readonly Prospect[], regularMissedMa
     regular: p.usual >= RULE.regular && p.missed <= regularMissedMax,
   }));
   const { lineup, missing, expected } = priceProspects(base);
-  return { lineup, missing, priced: base.map((p) => ({ ...p, expected: expected.get(p.athlete) ?? 0 })) };
+  return {
+    lineup,
+    missing,
+    priced: base.map((p) => ({ ...p, expected: expected.get(p.athlete) ?? 0 })),
+  };
 }
 
 /** Indices of the walked seasons whose tallies price season `i`, or none when `rule` leaves it on version 4. */
-function sourcesOf(walked: readonly SeasonSeen[], i: number, archives: ReadonlyMap<string, NbaArchive>, rule: RosterRule): number[] {
-  if (!rule.from) return walked.flatMap((s, j) => (j < i && archives.has(s.season) ? [j] : []));
-  const at = rule.from.map((season) => walked.findIndex((s) => s.season === season));
+function sourcesOf(
+  walked: readonly SeasonSeen[],
+  i: number,
+  archives: ReadonlyMap<string, NbaArchive>,
+  rule: RosterRule,
+): number[] {
+  if (!rule.from)
+    return walked.flatMap((s, j) =>
+      j < i && archives.has(s.season) ? [j] : [],
+    );
+  const at = rule.from.map((season) =>
+    walked.findIndex((s) => s.season === season),
+  );
   return at.every((j) => j >= 0 && j < i) ? at : [];
 }
 
@@ -276,23 +411,34 @@ export function rosterAvailability(
 ): Map<string, Availability> {
   const walked = walk(seasons, archives);
   const tallies = new Map<number, Tally>();
-  const tallyOf = (j: number) => tallies.get(j) ?? tallies.set(j, tally(walked[j])).get(j)!;
-  return new Map(walked.map((seen, i) => {
-    const sources = sourcesOf(walked, i, archives, rule);
-    if (!sources.length) return [seen.season, v4.get(seen.season)!];
-    const rates = merge(sources.map(tallyOf));
-    const prospects = new Map<string, Sides<readonly PricedProspect[]>>();
-    const out: Availability = { lineups: new Map(), extra: new Map(), missing: new Map(), prospects };
-    const regularMissedMax = rule.regularMissedMax ?? 1;
-    for (const [id, sides] of seen.games) {
-      const home = priceSide(rates, sides.home.prospects, regularMissedMax), away = priceSide(rates, sides.away.prospects, regularMissedMax);
-      out.lineups.set(id, { home: home.lineup, away: away.lineup });
-      out.missing.set(id, { home: home.missing, away: away.missing });
-      if (!sides.home.played && !sides.away.played) prospects.set(id, { home: home.priced, away: away.priced });
-      if (home.missing !== away.missing) out.extra.set(id, rule.fill * (home.missing - away.missing));
-    }
-    return [seen.season, out];
-  }));
+  const tallyOf = (j: number) =>
+    tallies.get(j) ?? tallies.set(j, tally(walked[j])).get(j)!;
+  return new Map(
+    walked.map((seen, i) => {
+      const sources = sourcesOf(walked, i, archives, rule);
+      if (!sources.length) return [seen.season, v4.get(seen.season)!];
+      const rates = merge(sources.map(tallyOf));
+      const prospects = new Map<string, Sides<readonly PricedProspect[]>>();
+      const out: Availability = {
+        lineups: new Map(),
+        extra: new Map(),
+        missing: new Map(),
+        prospects,
+      };
+      const regularMissedMax = rule.regularMissedMax ?? 1;
+      for (const [id, sides] of seen.games) {
+        const home = priceSide(rates, sides.home.prospects, regularMissedMax),
+          away = priceSide(rates, sides.away.prospects, regularMissedMax);
+        out.lineups.set(id, { home: home.lineup, away: away.lineup });
+        out.missing.set(id, { home: home.missing, away: away.missing });
+        if (!sides.home.played && !sides.away.played)
+          prospects.set(id, { home: home.priced, away: away.priced });
+        if (home.missing !== away.missing)
+          out.extra.set(id, rule.fill * (home.missing - away.missing));
+      }
+      return [seen.season, out];
+    }),
+  );
 }
 
 /**
@@ -300,12 +446,42 @@ export function rosterAvailability(
  * table's leading dimensions, with its sum and count; each dimension's labels in order; and the rate a prospect looks
  * up in a table.
  */
-export function rosterRates(seasons: readonly { data: SeasonData; box: SeasonBox }[], archives: ReadonlyMap<string, NbaArchive>, from: readonly string[]) {
-  const rates = merge(walk(seasons, archives).filter((s) => from.includes(s.season)).map(tally));
-  const cells = TABLE_NAMES.flatMap((name) => [...rates].flatMap(([key, { sum, n }]) => {
-    const [table, ...labels] = key.split("|");
-    return table === name ? [{ table: name, at: Object.fromEntries(labels.map((l, d) => [TABLES[name].dims[d].name, l])), sum, n }] : [];
-  }));
-  const labels: Record<keyof typeof DIMS, readonly string[]> = { status: DIMS.status.labels, missed: DIMS.missed.labels, usual: DIMS.usual.labels, absent: DIMS.absent.labels };
-  return { cells, labels, rate: (table: TableName, p: Prospect) => rate(rates, table, p) };
+export function rosterRates(
+  seasons: readonly { data: SeasonData; box: SeasonBox }[],
+  archives: ReadonlyMap<string, NbaArchive>,
+  from: readonly string[],
+) {
+  const rates = merge(
+    walk(seasons, archives)
+      .filter((s) => from.includes(s.season))
+      .map(tally),
+  );
+  const cells = TABLE_NAMES.flatMap((name) =>
+    [...rates].flatMap(([key, { sum, n }]) => {
+      const [table, ...labels] = key.split("|");
+      return table === name
+        ? [
+            {
+              table: name,
+              at: Object.fromEntries(
+                labels.map((l, d) => [TABLES[name].dims[d].name, l]),
+              ),
+              sum,
+              n,
+            },
+          ]
+        : [];
+    }),
+  );
+  const labels: Record<keyof typeof DIMS, readonly string[]> = {
+    status: DIMS.status.labels,
+    missed: DIMS.missed.labels,
+    usual: DIMS.usual.labels,
+    absent: DIMS.absent.labels,
+  };
+  return {
+    cells,
+    labels,
+    rate: (table: TableName, p: Prospect) => rate(rates, table, p),
+  };
 }

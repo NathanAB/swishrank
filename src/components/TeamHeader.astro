@@ -1,14 +1,22 @@
 ---
 // Team page hero header: team name, season switcher, and headline KPI StatStrip over a team-tinted rule.
 import PageHeader from "../design-system/components/PageHeader.astro";
-import StatStrip, { type StatItem } from "../design-system/components/StatStrip.astro";
+import StatStrip, {
+  type StatItem,
+} from "../design-system/components/StatStrip.astro";
 import Heading from "../design-system/primitives/Heading.astro";
 import SeasonMenu from "./SeasonMenu.astro";
 import type { Abbr } from "../lib/elo.ts";
 import { rating, record, signed } from "../lib/format.ts";
 import type { Route } from "../lib/routes.ts";
 import { TODAY, team, type SeasonView } from "../lib/season.ts";
-import { place, recordOf, standingsRecord, teamGames, weekAgo } from "../lib/teams.ts";
+import {
+  place,
+  recordOf,
+  standingsRecord,
+  teamGames,
+  weekAgo,
+} from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
@@ -24,24 +32,45 @@ const me = team(season, abbr);
 const games = teamGames(m, abbr);
 const postseason = games.filter((g) => g.stage.phase !== "regular");
 const then = weekAgo(m, TODAY);
-const weekDelta = then ? Math.round(m.r[abbr]) - Math.round(then.r[abbr]) : null;
+const weekDelta = then
+  ? Math.round(m.r[abbr]) - Math.round(then.r[abbr])
+  : null;
 const figures: StatItem[] = [
-  { label: "Rating", value: rating(m.r[abbr]), title: "1000 is an average NBA team" },
+  {
+    label: "Rating",
+    value: rating(m.r[abbr]),
+    title: "1000 is an average NBA team",
+  },
   { label: "Rank", value: place(m, abbr) },
   { label: "Record", value: record(...standingsRecord(m, abbr)) },
-  ...(postseason.length ? [{ label: "Postseason", value: record(...recordOf(postseason)) }] : []),
+  ...(postseason.length
+    ? [{ label: "Postseason", value: record(...recordOf(postseason)) }]
+    : []),
   ...(weekDelta !== null
-    ? [{
-        label: "7-day rating",
-        value: signed(weekDelta),
-        tone: (weekDelta > 0 ? "positive" : weekDelta < 0 ? "negative" : "default") as StatItem["tone"],
-      }]
+    ? [
+        {
+          label: "7-day rating",
+          value: signed(weekDelta),
+          tone: (weekDelta > 0
+            ? "positive"
+            : weekDelta < 0
+              ? "negative"
+              : "default") as StatItem["tone"],
+        },
+      ]
     : []),
 ];
 ---
 
 <PageHeader paint={paint}>
-  <Heading as="h1" scale="hero">{me.name}</Heading>
+  <Heading as="h1" scale="hero">
+    {me.name}
+  </Heading>
   <SeasonMenu route={route} />
-  <StatStrip slot="stats" label={`The ${me.short} in numbers`} items={figures} align="end" />
+  <StatStrip
+    slot="stats"
+    label={`The ${me.short} in numbers`}
+    items={figures}
+    align="end"
+  />
 </PageHeader>

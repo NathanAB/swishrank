@@ -25,10 +25,11 @@ const pairing = (game: Game, r: Record<Abbr, number>, p: number): Pairing => ({
 });
 
 /** A game the games page lists, at the chance it lists (fixtures.ts fixture). */
-export const ahead = (f: Fixture, model: Season): Pairing => pairing(f.game, model.r, f.lines[1].chance);
+export const ahead = (f: Fixture, model: Season): Pairing =>
+  pairing(f.game, model.r, f.lines[1].chance);
 
 /** A played game as it stood at tip-off: each side's rating before it, and the chance it was given. */
-export function before(result: Result, model: Season): Pairing {
+export function before(result: Result, _model: Season): Pairing {
   const { game, pre } = result;
   return pairing(game, { [game.home]: pre.h, [game.away]: pre.a }, result.p);
 }
@@ -49,7 +50,9 @@ export function worked(p: Pairing, edge: number): Worked {
 export function told(w: Worked, names: { away: string; home: string }): string {
   const home = `${names.home} ${w.home}${w.court ? ` plus ${w.court} for home court` : ""}`;
   const away = `${names.away} ${w.away}`;
-  return w.gap >= 0 ? `${home} is ${points(w.gap)} above ${away}.` : `${away} is ${points(-w.gap)} above ${home}.`;
+  return w.gap >= 0
+    ? `${home} is ${points(w.gap)} above ${away}.`
+    : `${away} is ${points(-w.gap)} above ${home}.`;
 }
 
 /** A pairing's two sides, in the order a schedule reads them. */

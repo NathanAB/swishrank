@@ -14,20 +14,45 @@ interface Props {
   others: readonly number[];
 }
 
-const { teamName, teamShort, teamTint, out, gain, placeText, rating, without, now, wo, others } = Astro.props;
+const {
+  teamName,
+  teamShort,
+  teamTint,
+  out,
+  gain,
+  placeText,
+  rating,
+  without,
+  now,
+  wo,
+  others,
+} = Astro.props;
 const ariaLabel = out
   ? `${teamName}, without him, rated ${rating}`
   : `${teamName} rated ${rating}, ${without} without him`;
 ---
 
 <div class="ds-impact-headline">
-  {out ? <strong>Out</strong> : <strong class="ds-num">{gain} <em>team rating pts</em></strong>}
+  {out ? (
+    <strong>Out</strong>
+  ) : (
+    <strong class="ds-num">
+      {gain} <em>team rating pts</em>
+    </strong>
+  )}
   <span>{placeText}</span>
 </div>
 
-<div class="ds-impact-strip" role="img" aria-label={ariaLabel} style={`--tint: ${teamTint}`}>
+<div
+  class="ds-impact-strip"
+  role="img"
+  aria-label={ariaLabel}
+  style={`--tint: ${teamTint}`}
+>
   <span class="ds-impact-track"></span>
-  {others.map((x) => <i class="ds-impact-other" style={`left: ${x.toFixed(2)}%`}></i>)}
+  {others.map((x) => (
+    <i class="ds-impact-other" style={`left: ${x.toFixed(2)}%`}></i>
+  ))}
   {!out && (
     <>
       <span
@@ -39,12 +64,25 @@ const ariaLabel = out
       </i>
     </>
   )}
-  <i class="ds-impact-pin" data-kind="now" style={`left: ${now.toFixed(2)}%`}><em>{rating}</em></i>
+  <i class="ds-impact-pin" data-kind="now" style={`left: ${now.toFixed(2)}%`}>
+    <em>{rating}</em>
+  </i>
 </div>
 
-<div class="ds-impact-ends"><span>30th</span><span>1st</span></div>
+<div class="ds-impact-ends">
+  <span>30th</span>
+  <span>1st</span>
+</div>
 <p class="ds-impact-key" aria-hidden="true" style={`--tint: ${teamTint}`}>
-  <span><i class="k-now"></i>With him</span>
-  {!out && <span><i class="k-wo"></i>Without him</span>}
-  <span><i class="k-other"></i>Other 29 teams</span>
+  <span>
+    <i class="k-now"></i>With him
+  </span>
+  {!out && (
+    <span>
+      <i class="k-wo"></i>Without him
+    </span>
+  )}
+  <span>
+    <i class="k-other"></i>Other 29 teams
+  </span>
 </p>

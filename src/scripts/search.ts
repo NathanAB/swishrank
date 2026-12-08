@@ -5,13 +5,19 @@ import { createBadge, createEl, DS_CLASS } from "../design-system/client.ts";
 import { searchItems, type SearchIndex } from "../lib/player-directory.ts";
 import { track } from "./analytics.ts";
 
-const dialog = document.querySelector<HTMLDialogElement>("[data-search-dialog]");
-const triggers = [...document.querySelectorAll<HTMLButtonElement>("[data-search-open]")];
+const dialog = document.querySelector<HTMLDialogElement>(
+  "[data-search-dialog]",
+);
+const triggers = [
+  ...document.querySelectorAll<HTMLButtonElement>("[data-search-open]"),
+];
 
 if (dialog && triggers.length) {
   const input = dialog.querySelector<HTMLInputElement>("[data-search-input]")!;
   const results = dialog.querySelector<HTMLElement>("[data-search-results]")!;
-  const closeBtn = dialog.querySelector<HTMLButtonElement>("[data-search-close]");
+  const closeBtn = dialog.querySelector<HTMLButtonElement>(
+    "[data-search-close]",
+  );
   const src = dialog.dataset.src ?? "/search.json";
 
   let index: SearchIndex | null = null;
@@ -67,14 +73,20 @@ if (dialog && triggers.length) {
 
     if (hits.teams.length) {
       const sec = createEl("div", DS_CLASS.searchGroup);
-      sec.append(createEl("p", DS_CLASS.searchHead, q.trim() ? "Teams" : "Top teams"));
+      sec.append(
+        createEl("p", DS_CLASS.searchHead, q.trim() ? "Teams" : "Top teams"),
+      );
       for (const t of hits.teams) {
         const a = createEl("a", DS_CLASS.searchHit);
         a.href = t.u;
         a.dataset.hit = "team";
         const left = createEl("span", DS_CLASS.searchLeft);
         left.append(createEl("span", DS_CLASS.searchName, t.n));
-        const right = createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, `#${t.k} · ${t.r} rtg`);
+        const right = createEl(
+          "span",
+          `${DS_CLASS.searchRight} ${DS_CLASS.num}`,
+          `#${t.k} · ${t.r} rtg`,
+        );
         a.append(left, right);
         sec.append(a);
       }
@@ -89,8 +101,14 @@ if (dialog && triggers.length) {
         a.href = g.u;
         a.dataset.hit = "game";
         const left = createEl("span", DS_CLASS.searchLeft);
-        left.append(createEl("span", DS_CLASS.searchName, g.l), createEl("span", DS_CLASS.searchSub, g.d));
-        a.append(left, createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, g.p));
+        left.append(
+          createEl("span", DS_CLASS.searchName, g.l),
+          createEl("span", DS_CLASS.searchSub, g.d),
+        );
+        a.append(
+          left,
+          createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, g.p),
+        );
         sec.append(a);
       }
       groups.push(sec);
@@ -98,7 +116,13 @@ if (dialog && triggers.length) {
 
     if (hits.players.length) {
       const sec = createEl("div", DS_CLASS.searchGroup);
-      sec.append(createEl("p", DS_CLASS.searchHead, q.trim() ? "Players" : "Top players"));
+      sec.append(
+        createEl(
+          "p",
+          DS_CLASS.searchHead,
+          q.trim() ? "Players" : "Top players",
+        ),
+      );
       for (const p of hits.players) {
         const a = createEl("a", DS_CLASS.searchHit);
         a.href = p.u;
@@ -107,15 +131,25 @@ if (dialog && triggers.length) {
         left.append(createEl("span", DS_CLASS.searchName, p.n));
         if (p.s) left.append(createEl("span", DS_CLASS.searchSub, p.s));
         if (p.o) left.append(createBadge("Out", "danger"));
-        const meta = p.k !== null && p.v !== null ? `#${p.k} · ${p.v} rtg` : "Past player";
-        a.append(left, createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, meta));
+        const meta =
+          p.k !== null && p.v !== null ? `#${p.k} · ${p.v} rtg` : "Past player";
+        a.append(
+          left,
+          createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, meta),
+        );
         sec.append(a);
       }
       groups.push(sec);
     }
 
     if (!groups.length) {
-      results.replaceChildren(createEl("p", DS_CLASS.empty, `No teams, games or players match “${q.trim()}”.`));
+      results.replaceChildren(
+        createEl(
+          "p",
+          DS_CLASS.empty,
+          `No teams, games or players match “${q.trim()}”.`,
+        ),
+      );
       return;
     }
     results.replaceChildren(...groups);
@@ -145,13 +179,16 @@ if (dialog && triggers.length) {
     render();
   }
 
-  for (const btn of triggers) btn.addEventListener("click", () => open("button"));
+  for (const btn of triggers)
+    btn.addEventListener("click", () => open("button"));
   closeBtn?.addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) dialog.close();
   });
   results.addEventListener("click", (e) => {
-    const target = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[data-hit]");
+    const target = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
+      "a[data-hit]",
+    );
     if (target) recordSelect(target, "click");
   });
   input.addEventListener("input", render);
@@ -182,9 +219,15 @@ if (dialog && triggers.length) {
       else open("shortcut");
       return;
     }
-    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || dialog.open) return;
+    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || dialog.open)
+      return;
     const t = e.target;
-    if (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+    if (
+      t instanceof HTMLElement &&
+      (t.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))
+    )
+      return;
     e.preventDefault();
     open("shortcut");
   });

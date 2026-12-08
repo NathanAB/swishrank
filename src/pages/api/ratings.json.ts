@@ -33,6 +33,9 @@ export const GET: APIRoute = () => {
     }),
   };
   return new Response(JSON.stringify(payload, null, 2), {
-    headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+    },
   });
 };

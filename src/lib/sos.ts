@@ -2,7 +2,18 @@
 // file plus the rest of the regular season in src/data/schedule/<season>.json. Every figure uses the model's
 // current Elo ratings, fitted home-court edge, and back-to-back schedule penalty so road-heavy stretches and
 // second nights count toward difficulty.
-import { b2bTerm, dayKey, ELO_PER_SIGMA, PARAMS, phi, secondNights, START, type Abbr, type Game, type Season } from "./elo.ts";
+import {
+  b2bTerm,
+  dayKey,
+  ELO_PER_SIGMA,
+  PARAMS,
+  phi,
+  secondNights,
+  START,
+  type Abbr,
+  type Game,
+  type Season,
+} from "./elo.ts";
 import type { Schedule } from "./schedule.ts";
 import { conferenceOf, stage, type Conference } from "./teams.ts";
 
@@ -57,11 +68,18 @@ export type ScheduleStrength = {
 };
 
 /** Computes played and remaining Strength of Schedule for every team in `model`. */
-export function scheduleStrengthOf(model: Season, schedule?: Schedule): ScheduleStrength {
+export function scheduleStrengthOf(
+  model: Season,
+  schedule?: Schedule,
+): ScheduleStrength {
   const abbrs = model.abbrs;
   const knownIds = new Set(model.data.games.map((g) => g.id));
   const extra = (schedule?.games ?? []).filter(
-    (g) => !knownIds.has(g.id) && g.home in model.data.teams && g.away in model.data.teams && stage(g.note).standings,
+    (g) =>
+      !knownIds.has(g.id) &&
+      g.home in model.data.teams &&
+      g.away in model.data.teams &&
+      stage(g.note).standings,
   );
   const allGames = [...model.data.games, ...extra];
   const second = secondNights({ ...model.data, games: allGames });
@@ -71,7 +89,17 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
   const bottom10 = new Set(model.order.slice(Math.max(0, abbrs.length - 10)));
 
   const played = new Map<Abbr, number[]>();
-  const remaining = new Map<Abbr, { game: Game; inGamesFile: boolean; opp: Abbr; home: boolean; edgeForTeam: number; b2b: boolean }[]>();
+  const remaining = new Map<
+    Abbr,
+    {
+      game: Game;
+      inGamesFile: boolean;
+      opp: Abbr;
+      home: boolean;
+      edgeForTeam: number;
+      b2b: boolean;
+    }[]
+  >();
   for (const a of abbrs) {
     played.set(a, []);
     remaining.set(a, []);
@@ -84,18 +112,36 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
   }
 
   const upcomingStandings: { game: Game; inGamesFile: boolean }[] = [
-    ...model.upcoming.filter((g) => stage(g.note).standings).map((game) => ({ game, inGamesFile: true })),
+    ...model.upcoming
+      .filter((g) => stage(g.note).standings)
+      .map((game) => ({ game, inGamesFile: true })),
     ...extra.map((game) => ({ game, inGamesFile: false })),
   ].sort((x, y) => x.game.t.localeCompare(y.game.t));
 
   for (const { game, inGamesFile } of upcomingStandings) {
     const b2b = second.get(game.id) ?? { home: false, away: false };
-    const homeEdge = (game.neutral ? 0 : model.home) + b2bTerm(PARAMS, b2b) * scale;
-    remaining.get(game.home)?.push({ game, inGamesFile, opp: game.away, home: true, edgeForTeam: homeEdge, b2b: b2b.home });
-    remaining.get(game.away)?.push({ game, inGamesFile, opp: game.home, home: false, edgeForTeam: -homeEdge, b2b: b2b.away });
+    const homeEdge =
+      (game.neutral ? 0 : model.home) + b2bTerm(PARAMS, b2b) * scale;
+    remaining.get(game.home)?.push({
+      game,
+      inGamesFile,
+      opp: game.away,
+      home: true,
+      edgeForTeam: homeEdge,
+      b2b: b2b.home,
+    });
+    remaining.get(game.away)?.push({
+      game,
+      inGamesFile,
+      opp: game.home,
+      home: false,
+      edgeForTeam: -homeEdge,
+      b2b: b2b.away,
+    });
   }
 
-  const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
+  const mean = (xs: readonly number[]) =>
+    xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
   const leagueMean = mean(abbrs.map((a) => model.r[a])) ?? START;
 
   const rawRows: TeamSos[] = abbrs.map((abbr) => {
@@ -103,10 +149,18 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
     const rList = remaining.get(abbr) ?? [];
     const playedOppElo = mean(pList);
     const remainingOppElo = mean(rList.map((x) => model.r[x.opp]));
-    const remainingDifficulty = mean(rList.map((x) => model.r[x.opp] - x.edgeForTeam));
-    const avgTeamWinPct = mean(rList.map((x) => phi((leagueMean - (model.r[x.opp] - x.edgeForTeam)) / ELO_PER_SIGMA)));
+    const remainingDifficulty = mean(
+      rList.map((x) => model.r[x.opp] - x.edgeForTeam),
+    );
+    const avgTeamWinPct = mean(
+      rList.map((x) =>
+        phi((leagueMean - (model.r[x.opp] - x.edgeForTeam)) / ELO_PER_SIGMA),
+      ),
+    );
     const remainingHome = rList.filter((x) => x.home && !x.game.neutral).length;
-    const remainingAway = rList.filter((x) => !x.home && !x.game.neutral).length;
+    const remainingAway = rList.filter(
+      (x) => !x.home && !x.game.neutral,
+    ).length;
     const remainingB2b = rList.filter((x) => x.b2b).length;
     const vsTop10 = rList.filter((x) => top10.has(x.opp)).length;
     const vsBottom10 = rList.filter((x) => bottom10.has(x.opp)).length;
@@ -145,18 +199,28 @@ export function scheduleStrengthOf(model: Season, schedule?: Schedule): Schedule
     const ad = a.remainingDifficulty ?? -Infinity;
     const bd = b.remainingDifficulty ?? -Infinity;
     if (bd !== ad) return bd - ad;
-    return (b.playedOppElo ?? -Infinity) - (a.playedOppElo ?? -Infinity) || a.abbr.localeCompare(b.abbr);
+    return (
+      (b.playedOppElo ?? -Infinity) - (a.playedOppElo ?? -Infinity) ||
+      a.abbr.localeCompare(b.abbr)
+    );
   });
   rows.forEach((row, i) => {
     row.rank = i + 1;
   });
 
-  const withPlayed = rows.filter((r) => r.playedOppElo !== null).sort((a, b) => b.playedOppElo! - a.playedOppElo! || a.abbr.localeCompare(b.abbr));
+  const withPlayed = rows
+    .filter((r) => r.playedOppElo !== null)
+    .sort(
+      (a, b) =>
+        b.playedOppElo! - a.playedOppElo! || a.abbr.localeCompare(b.abbr),
+    );
   withPlayed.forEach((row, i) => {
     row.playedRank = i + 1;
   });
 
   const byTeam = Object.fromEntries(rows.map((r) => [r.abbr, r]));
-  const avgRemaining = abbrs.length ? rows.reduce((s, r) => s + r.remainingGames, 0) / abbrs.length : 0;
+  const avgRemaining = abbrs.length
+    ? rows.reduce((s, r) => s + r.remainingGames, 0) / abbrs.length
+    : 0;
   return { rows, byTeam, avgRemaining };
 }

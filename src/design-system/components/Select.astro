@@ -9,7 +9,10 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-interface Props extends Omit<HTMLAttributes<"select">, "aria-label" | "class" | "style"> {
+interface Props extends Omit<
+  HTMLAttributes<"select">,
+  "aria-label" | "class" | "style"
+> {
   /** Accessible label read by screen readers. */
   label: string;
   /** Options in display order. */
@@ -21,7 +24,13 @@ const { label, options, ...rest } = Astro.props;
 
 <span class="ds-select">
   <select aria-label={label} {...rest}>
-    {options.map((o) => <option value={o.value} selected={o.selected} disabled={o.disabled}>{o.label}</option>)}
+    {options.map((o) => (
+      <option value={o.value} selected={o.selected} disabled={o.disabled}>
+        {o.label}
+      </option>
+    ))}
   </select>
-  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+  <svg viewBox="0 0 10 6" aria-hidden="true">
+    <path d="M1 1l4 4 4-4" />
+  </svg>
 </span>

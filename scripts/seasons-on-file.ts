@@ -11,7 +11,8 @@ const read = (url: URL): unknown => {
     return undefined;
   }
 };
-const data = (path: string) => read(new URL(`../src/data/${path}`, import.meta.url));
+const data = (path: string) =>
+  read(new URL(`../src/data/${path}`, import.meta.url));
 
 /** src/data/seasons.json: each season's id, and `end` once it is finished. */
 export const listed = data("seasons.json") as { id: string; end?: string }[];

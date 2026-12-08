@@ -9,7 +9,13 @@ import type { RosterRule } from "./roster-lineups.ts";
 
 export const V5 = {
   /** The on-court rating's ridge, half-life in days, box prior and game days between refits, and what the fit's player centre counts of it. */
-  onCourt: { ridge: 1500, halfLife: 365, boxPrior: 0.5, refitEvery: 1, weight: 0.12 } satisfies OnCourt,
+  onCourt: {
+    ridge: 1500,
+    halfLife: 365,
+    boxPrior: 0.5,
+    refitEvery: 1,
+    weight: 0.12,
+  } satisfies OnCourt,
   sigma: 3.194,
   widen: 1.21,
   /** Roster-based lineups (src/lib/roster-lineups.ts), rates learned from every earlier season with NBA reports, at the fill scripts/roster-candidates.ts chooseFill() chooses from every finished season; scripts/candidates/v5-roster.ts's `frozen` checks it. */

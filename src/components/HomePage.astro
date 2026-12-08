@@ -10,7 +10,12 @@ import Base from "../layouts/Base.astro";
 import SeasonMenu from "./SeasonMenu.astro";
 import { PROVISIONAL } from "../lib/elo.ts";
 import { weekChange } from "../lib/facts.ts";
-import { homeDescription, homeHeading, homeTitle, SITE_NAME } from "../lib/meta.ts";
+import {
+  homeDescription,
+  homeHeading,
+  homeTitle,
+  SITE_NAME,
+} from "../lib/meta.ts";
 import { href, type Route } from "../lib/routes.ts";
 import { seasonSwitch, TODAY } from "../lib/season.ts";
 import { oddsHistory } from "../lib/season-odds.ts";
@@ -24,9 +29,14 @@ interface Props {
 
 const { season, conference } = Astro.props;
 const route: Route = { kind: "home", season, conference };
-const preliminary = season.current && season.model.abbrs.some((a) => season.model.log[a].length < PROVISIONAL);
+const preliminary =
+  season.current &&
+  season.model.abbrs.some((a) => season.model.log[a].length < PROVISIONAL);
 const week = season.current ? weekChange(season.model, TODAY) : null;
-const moved = week && season.model.abbrs.some((a) => week.change[a] !== 0) ? week : undefined;
+const moved =
+  week && season.model.abbrs.some((a) => week.change[a] !== 0)
+    ? week
+    : undefined;
 const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
   conference: c,
   label: c ?? "All",
@@ -44,22 +54,39 @@ const race = oddsHistory(season);
   ownHeading
 >
   <Stack gap="section">
-    <Panel level={1} variant="plain" title={homeHeading(season, conference)} meta={season.note ?? undefined}>
+    <Panel
+      level={1}
+      variant="plain"
+      title={homeHeading(season, conference)}
+      meta={season.note ?? undefined}
+    >
       <Fragment slot="aside">
         <Segmented label="Conference" options={views} />
         <SeasonMenu route={route} />
       </Fragment>
       <Stack gap="4">
-        <ScaleKey>{preliminary && ` Preliminary until ${PROVISIONAL} games.`}</ScaleKey>
+        <ScaleKey>
+          {preliminary && ` Preliminary until ${PROVISIONAL} games.`}
+        </ScaleKey>
         {views.map((v) => (
           <div
             hidden={!v.current}
             data-view={v.href}
             data-heading={homeHeading(season, v.conference)}
             data-doc-title={`${homeTitle(season, v.conference)} · ${SITE_NAME}`}
-            data-seasons={JSON.stringify(seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href))}
+            data-seasons={JSON.stringify(
+              seasonSwitch({
+                kind: "home",
+                season,
+                conference: v.conference,
+              }).map((o) => o.href),
+            )}
           >
-            <LeagueTable season={season} conference={v.conference} week={moved} />
+            <LeagueTable
+              season={season}
+              conference={v.conference}
+              week={moved}
+            />
           </div>
         ))}
       </Stack>
@@ -70,9 +97,15 @@ const race = oddsHistory(season);
 
 <script>
   const views = [...document.querySelectorAll<HTMLElement>("[data-view]")];
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Conference"] a')];
+  const links = [
+    ...document.querySelectorAll<HTMLAnchorElement>(
+      'nav[aria-label="Conference"] a',
+    ),
+  ];
   const heading = document.querySelector("h1");
-  const menu = document.querySelector<HTMLSelectElement>("select[data-season-menu]");
+  const menu = document.querySelector<HTMLSelectElement>(
+    "select[data-season-menu]",
+  );
 
   function show(path: string) {
     const view = views.find((v) => v.dataset.view === path);
@@ -85,16 +118,24 @@ const race = oddsHistory(season);
     if (heading) heading.textContent = view.dataset.heading ?? "";
     document.title = view.dataset.docTitle ?? document.title;
     const seasons: unknown = JSON.parse(view.dataset.seasons ?? "[]");
-    if (menu && Array.isArray(seasons)) seasons.forEach((s, i) => menu.options[i] && (menu.options[i].value = String(s)));
+    if (menu && Array.isArray(seasons))
+      seasons.forEach(
+        (s, i) => menu.options[i] && (menu.options[i].value = String(s)),
+      );
     return true;
   }
 
   for (const a of links) {
     a.addEventListener("click", (e) => {
-      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+        return;
       e.preventDefault();
-      if (a.pathname !== location.pathname && show(a.pathname)) history.pushState(null, "", a.href);
+      if (a.pathname !== location.pathname && show(a.pathname))
+        history.pushState(null, "", a.href);
     });
   }
-  addEventListener("popstate", () => show(location.pathname) || location.reload());
+  addEventListener(
+    "popstate",
+    () => show(location.pathname) || location.reload(),
+  );
 </script>

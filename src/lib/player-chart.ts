@@ -4,8 +4,17 @@
 // the range. The page draws its default view with these at build time and its script draws every other day and range
 // with the same ones in the browser, so the two never disagree. It imports only types from server modules, so it ships to the browser.
 import type { Abbr } from "./elo.ts";
-import { dayWithYear, monthShort, monthYear, rating, signed } from "./format.ts";
-import type { ChartPlayer, PlayerTimeline as Table } from "./player-timeline.ts";
+import {
+  dayWithYear,
+  monthShort,
+  monthYear,
+  rating,
+  signed,
+} from "./format.ts";
+import type {
+  ChartPlayer,
+  PlayerTimeline as Table,
+} from "./player-timeline.ts";
 import { textWidth } from "./text-width.ts";
 
 /** A team as the page draws it: its short name and its line colour (lib/tint.ts lineColor). */
@@ -13,30 +22,91 @@ export type TeamLook = { short: string; tint: string };
 /** The players page's table: each player's points a game over replacement, without his rating, which the page doesn't draw. */
 export type PlayerTimeline = Table<ChartPlayer>;
 /** What the page's script fetches: the table, every team it names, and each player's page by his id. */
-export type ChartData = PlayerTimeline & { teams: Record<Abbr, TeamLook>; links: Record<string, string> };
+export type ChartData = PlayerTimeline & {
+  teams: Record<Abbr, TeamLook>;
+  links: Record<string, string>;
+};
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isTotal = (v: unknown): v is number | null => v === null || typeof v === "number";
-const isStint = (v: unknown): v is [number, Abbr] => Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "string";
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isTotal = (v: unknown): v is number | null =>
+  v === null || typeof v === "number";
+const isStint = (v: unknown): v is [number, Abbr] =>
+  Array.isArray(v) &&
+  v.length === 2 &&
+  typeof v[0] === "number" &&
+  typeof v[1] === "string";
 const isOutList = (v: unknown, n: number): v is number[] =>
-  Array.isArray(v) && v.every((k) => typeof k === "number" && Number.isInteger(k) && k >= 0 && k < n);
+  Array.isArray(v) &&
+  v.every(
+    (k) => typeof k === "number" && Number.isInteger(k) && k >= 0 && k < n,
+  );
 
 /** The page's fetched table, checked whole, or null when it is not one. */
 export function parseChartData(raw: unknown): ChartData | null {
-  if (!isRecord(raw) || !Array.isArray(raw.days) || !Array.isArray(raw.seasons) || !Array.isArray(raw.players) || !isRecord(raw.teams) || !isRecord(raw.links)) return null;
+  if (
+    !isRecord(raw) ||
+    !Array.isArray(raw.days) ||
+    !Array.isArray(raw.seasons) ||
+    !Array.isArray(raw.players) ||
+    !isRecord(raw.teams) ||
+    !isRecord(raw.links)
+  )
+    return null;
   const days = raw.days.filter((d): d is string => typeof d === "string");
   const seasons = raw.seasons.flatMap((s) =>
-    isRecord(s) && typeof s.id === "string" && typeof s.label === "string" && typeof s.from === "number" && typeof s.to === "number" ? [{ id: s.id, label: s.label, from: s.from, to: s.to }] : [],
-  );
-  const players = raw.players.flatMap((p) =>
-    isRecord(p) && typeof p.id === "number" && typeof p.name === "string" && Array.isArray(p.total) && p.total.length === days.length && p.total.every(isTotal) && Array.isArray(p.stints) && p.stints.every(isStint) && (p.out === undefined || isOutList(p.out, days.length))
-      ? [{ id: p.id, name: p.name, total: p.total, stints: p.stints, ...(p.out?.length ? { out: p.out } : {}) }]
+    isRecord(s) &&
+    typeof s.id === "string" &&
+    typeof s.label === "string" &&
+    typeof s.from === "number" &&
+    typeof s.to === "number"
+      ? [{ id: s.id, label: s.label, from: s.from, to: s.to }]
       : [],
   );
-  const teams = Object.entries(raw.teams).flatMap(([a, t]) => (isRecord(t) && typeof t.short === "string" && typeof t.tint === "string" ? [[a, { short: t.short, tint: t.tint }] as const] : []));
-  const links = Object.entries(raw.links).filter((e): e is [string, string] => typeof e[1] === "string");
-  const whole = days.length === raw.days.length && seasons.length === raw.seasons.length && players.length === raw.players.length && teams.length === Object.keys(raw.teams).length && links.length === Object.keys(raw.links).length;
-  return whole && days.length > 0 && seasons.length > 0 ? { days, seasons, players, teams: Object.fromEntries(teams), links: Object.fromEntries(links) } : null;
+  const players = raw.players.flatMap((p) =>
+    isRecord(p) &&
+    typeof p.id === "number" &&
+    typeof p.name === "string" &&
+    Array.isArray(p.total) &&
+    p.total.length === days.length &&
+    p.total.every(isTotal) &&
+    Array.isArray(p.stints) &&
+    p.stints.every(isStint) &&
+    (p.out === undefined || isOutList(p.out, days.length))
+      ? [
+          {
+            id: p.id,
+            name: p.name,
+            total: p.total,
+            stints: p.stints,
+            ...(p.out?.length ? { out: p.out } : {}),
+          },
+        ]
+      : [],
+  );
+  const teams = Object.entries(raw.teams).flatMap(([a, t]) =>
+    isRecord(t) && typeof t.short === "string" && typeof t.tint === "string"
+      ? [[a, { short: t.short, tint: t.tint }] as const]
+      : [],
+  );
+  const links = Object.entries(raw.links).filter(
+    (e): e is [string, string] => typeof e[1] === "string",
+  );
+  const whole =
+    days.length === raw.days.length &&
+    seasons.length === raw.seasons.length &&
+    players.length === raw.players.length &&
+    teams.length === Object.keys(raw.teams).length &&
+    links.length === Object.keys(raw.links).length;
+  return whole && days.length > 0 && seasons.length > 0
+    ? {
+        days,
+        seasons,
+        players,
+        teams: Object.fromEntries(teams),
+        links: Object.fromEntries(links),
+      }
+    : null;
 }
 
 /** Players in the day's list, and the fewest ranked players a sample needs before the page shows it. */
@@ -61,20 +131,36 @@ export const DEFAULT_RANGE: Range = "season";
 
 const memo = <K extends object, V>(make: (k: K) => V) => {
   const cache = new WeakMap<K, V>();
-  return (k: K) => (cache.has(k) ? cache.get(k)! : (cache.set(k, make(k)), cache.get(k)!));
+  return (k: K) =>
+    cache.has(k) ? cache.get(k)! : (cache.set(k, make(k)), cache.get(k)!);
 };
 const rankings = memo((t: PlayerTimeline) =>
-  t.days.map((_, i) => t.players.filter((p) => p.total[i] !== null).sort((a, b) => b.total[i]! - a.total[i]! || a.name.localeCompare(b.name))),
+  t.days.map((_, i) =>
+    t.players
+      .filter((p) => p.total[i] !== null)
+      .sort(
+        (a, b) => b.total[i]! - a.total[i]! || a.name.localeCompare(b.name),
+      ),
+  ),
 );
 
 /** The players ranked at sample `i`, most points a game over replacement first; an exact tie goes to the name first in the alphabet. */
-export const ranking = (t: PlayerTimeline, i: number): ChartPlayer[] => rankings(t)[i];
+export const ranking = (t: PlayerTimeline, i: number): ChartPlayer[] =>
+  rankings(t)[i];
 
 /** The first sample with a full list: before it, too few players have their minutes for a ranking to mean much. */
-export const firstFull = memo((t: PlayerTimeline) => Math.max(0, t.days.findIndex((_, i) => ranking(t, i).length >= BOARD)));
+export const firstFull = memo((t: PlayerTimeline) =>
+  Math.max(
+    0,
+    t.days.findIndex((_, i) => ranking(t, i).length >= BOARD),
+  ),
+);
 
 /** The player ranked first at sample `i`, from the first full sample on. */
-export const leaderAt = (t: PlayerTimeline, i: number): ChartPlayer | undefined => (i < firstFull(t) ? undefined : ranking(t, i)[0]);
+export const leaderAt = (
+  t: PlayerTimeline,
+  i: number,
+): ChartPlayer | undefined => (i < firstFull(t) ? undefined : ranking(t, i)[0]);
 
 const outSet = memo((p: ChartPlayer) => new Set(p.out));
 /** Whether `p` is ranked while out at sample `i`. */
@@ -88,7 +174,8 @@ export function teamAt(p: ChartPlayer, i: number): Abbr | undefined {
 }
 
 /** "Jokic" from "Nikola Jokic": everything after the first name. */
-export const surname = (name: string) => name.split(" ").slice(1).join(" ") || name;
+export const surname = (name: string) =>
+  name.split(" ").slice(1).join(" ") || name;
 
 const epochDay = (day: string) => Date.parse(day) / 86_400_000;
 
@@ -97,7 +184,8 @@ export const positions = memo((t: PlayerTimeline) => {
   const u: number[] = [];
   let offset = 0;
   for (const s of t.seasons) {
-    for (let i = s.from; i <= s.to; i++) u[i] = offset + epochDay(t.days[i]) - epochDay(t.days[s.from]);
+    for (let i = s.from; i <= s.to; i++)
+      u[i] = offset + epochDay(t.days[i]) - epochDay(t.days[s.from]);
     offset = u[s.to] + SUMMER_GAP;
   }
   return u;
@@ -105,7 +193,9 @@ export const positions = memo((t: PlayerTimeline) => {
 
 /** A range's first sample: the newest season's, or the first full sample's. */
 export const rangeFrom = (t: PlayerTimeline, range: Range): number =>
-  range === "all" ? firstFull(t) : Math.max(firstFull(t), t.seasons[t.seasons.length - 1].from);
+  range === "all"
+    ? firstFull(t)
+    : Math.max(firstFull(t), t.seasons[t.seasons.length - 1].from);
 
 /**
  * A range's name on the switch: "Since 2015" for the whole table, and the newest season by its own label, since
@@ -128,27 +218,45 @@ export function rangeLabel(t: PlayerTimeline, range: Range): string {
  * A range drawn on PLOT: its samples, where each falls across (`x`), as any place on the timeline does (`across`, by
  * its position in days), where each rating falls down, and the axis's ticks.
  */
-export type Frame = { from: number; to: number; x: (i: number) => number; across: (position: number) => number; y: (v: number) => number; ticks: number[] };
+export type Frame = {
+  from: number;
+  to: number;
+  x: (i: number) => number;
+  across: (position: number) => number;
+  y: (v: number) => number;
+  ticks: number[];
+};
 
 /** The frame of `range`, its rating axis reaching just past the highest rating in it. */
 export function frame(t: PlayerTimeline, range: Range): Frame {
-  const from = rangeFrom(t, range), to = t.days.length - 1;
+  const from = rangeFrom(t, range),
+    to = t.days.length - 1;
   const u = positions(t);
   const span = u[to] - u[from] || 1;
   let max: number = AXIS.lo;
-  for (const p of t.players) for (let i = from; i <= to; i++) if (p.total[i] !== null && p.total[i]! > max) max = p.total[i]!;
+  for (const p of t.players)
+    for (let i = from; i <= to; i++)
+      if (p.total[i] !== null && p.total[i]! > max) max = p.total[i]!;
   const hi = Math.ceil(max / 10) * 10 + 5;
   const ticks: number[] = [];
   for (let v = AXIS.lo + AXIS.step; v <= hi; v += AXIS.step) ticks.push(v);
   const across = (position: number) => ((position - u[from]) / span) * PLOT.w;
-  return { from, to, x: (i) => across(u[i]), across, y: (v) => (1 - (v - AXIS.lo) / (hi - AXIS.lo)) * PLOT.h, ticks };
+  return {
+    from,
+    to,
+    x: (i) => across(u[i]),
+    across,
+    y: (v) => (1 - (v - AXIS.lo) / (hi - AXIS.lo)) * PLOT.h,
+    ticks,
+  };
 }
 
 /** The sample of `f` nearest a point `share` of the way across the plot. */
 export function nearest(f: Frame, share: number): number {
   const at = share * PLOT.w;
   let best = f.from;
-  for (let i = f.from; i <= f.to; i++) if (Math.abs(f.x(i) - at) < Math.abs(f.x(best) - at)) best = i;
+  for (let i = f.from; i <= f.to; i++)
+    if (Math.abs(f.x(i) - at) < Math.abs(f.x(best) - at)) best = i;
   return best;
 }
 
@@ -177,7 +285,9 @@ export function segments(p: ChartPlayer, f: Frame, byTeam = true): Segment[] {
       res.push((run = { team, out: absent, pts: [pt] }));
     } else if (run.team !== team || run.out !== absent) {
       if (!run.out && absent) {
-        res.push((run = { team, out: true, pts: prevPt ? [prevPt, pt] : [pt] }));
+        res.push(
+          (run = { team, out: true, pts: prevPt ? [prevPt, pt] : [pt] }),
+        );
       } else {
         run.pts.push(pt);
         res.push((run = { team, out: absent, pts: [pt] }));
@@ -187,7 +297,11 @@ export function segments(p: ChartPlayer, f: Frame, byTeam = true): Segment[] {
     }
     prevPt = pt;
   }
-  return res.map((s) => ({ team: s.team, out: s.out, points: s.pts.join(" ") }));
+  return res.map((s) => ({
+    team: s.team,
+    out: s.out,
+    points: s.pts.join(" "),
+  }));
 }
 
 /** An unbroken stretch of samples, `from` to `to`, with one player first in every one. */
@@ -215,22 +329,36 @@ export function reignStart(t: PlayerTimeline, i: number): number {
 }
 
 /** Weeks a player had been No. 1 by sample `i`: each stretch from a sample he led to the next one, summers left out. */
-export function weeksAtTop(t: PlayerTimeline, p: ChartPlayer, i: number): number {
+export function weeksAtTop(
+  t: PlayerTimeline,
+  p: ChartPlayer,
+  i: number,
+): number {
   let days = 0;
   for (const s of t.seasons) {
     for (let k = Math.max(s.from, firstFull(t)); k < Math.min(s.to, i); k++) {
-      if (leaderAt(t, k) === p) days += epochDay(t.days[k + 1]) - epochDay(t.days[k]);
+      if (leaderAt(t, k) === p)
+        days += epochDay(t.days[k + 1]) - epochDay(t.days[k]);
     }
   }
   return days / 7;
 }
 
 /** Labels' tops, in plot px, from their points' `ys`: each at least `pitch` below the one above, all inside `h`. */
-export function spread(ys: readonly number[], pitch: number, h: number): number[] {
+export function spread(
+  ys: readonly number[],
+  pitch: number,
+  h: number,
+): number[] {
   const order = ys.map((y, k) => ({ y, k })).sort((a, b) => a.y - b.y);
   const at = order.map((o) => o.y);
-  for (let j = 0; j < at.length; j++) at[j] = Math.max(at[j], j ? at[j - 1] + pitch : pitch / 2);
-  for (let j = at.length - 1; j >= 0; j--) at[j] = Math.min(at[j], j < at.length - 1 ? at[j + 1] - pitch : h - pitch / 2);
+  for (let j = 0; j < at.length; j++)
+    at[j] = Math.max(at[j], j ? at[j - 1] + pitch : pitch / 2);
+  for (let j = at.length - 1; j >= 0; j--)
+    at[j] = Math.min(
+      at[j],
+      j < at.length - 1 ? at[j + 1] - pitch : h - pitch / 2,
+    );
   const out: number[] = [];
   order.forEach((o, j) => (out[o.k] = at[j]));
   return out;
@@ -242,7 +370,8 @@ const LABEL_AIR = 6;
 const STRIP_GAP = 2;
 
 /** A label's width in px set at `size` px, with its air. Measured bold, wider than it sets, so one shown is never cut. */
-const labelWidth = (text: string, size: number) => textWidth(text) * size + LABEL_AIR;
+const labelWidth = (text: string, size: number) =>
+  textWidth(text) * size + LABEL_AIR;
 
 /** The strip widths, of STRIP_STEPS, at which a label `text` set at `size` px fits in a block `share` of the strip wide. */
 export const fitSteps = (text: string, size: number, share: number): number[] =>
@@ -252,12 +381,16 @@ export const fitSteps = (text: string, size: number, share: number): number[] =>
  * The strip widths at which each of a row of labels shows, `share` of the way across, set at `size` px: at each width
  * the labels are taken left to right, each kept where it starts clear of the last one kept and ends inside the row.
  */
-export function rowSteps(marks: readonly { text: string; share: number }[], size: number): number[][] {
+export function rowSteps(
+  marks: readonly { text: string; share: number }[],
+  size: number,
+): number[][] {
   const out = marks.map((): number[] => []);
   for (const w of STRIP_STEPS) {
     let end = -Infinity;
     marks.forEach((m, k) => {
-      const x = m.share * w, right = x + labelWidth(m.text, size);
+      const x = m.share * w,
+        right = x + labelWidth(m.text, size);
       if (x < end || right > w) return;
       out[k].push(w);
       end = right;
@@ -266,19 +399,32 @@ export function rowSteps(marks: readonly { text: string; share: number }[], size
   return out;
 }
 
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+};
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ESCAPES[c]);
 const pct = (px: number) => `${((px / PLOT.w) * 100).toFixed(3)}%`;
-const look = (d: ChartData, abbr: Abbr | undefined): TeamLook => (abbr && d.teams[abbr]) || { short: abbr ?? "", tint: "var(--viz-line-muted)" };
+const look = (d: ChartData, abbr: Abbr | undefined): TeamLook =>
+  (abbr && d.teams[abbr]) || {
+    short: abbr ?? "",
+    tint: "var(--viz-line-muted)",
+  };
 /** A strip name's and a season label's size in px, as tokens.css sets --type-micro and --type-caption: a label is measured at the size it is set. */
 export const LABEL_PX = { tiny: 14, small: 16 } as const;
-const fit = (steps: readonly number[]) => (steps.length ? ` data-fit="${steps.join(" ")}"` : "");
+const fit = (steps: readonly number[]) =>
+  steps.length ? ` data-fit="${steps.join(" ")}"` : "";
 
 /** Every kept player's line in grey, one polyline per stretch: the league-lines file's and the plot's background. */
 export const greyLines = (t: PlayerTimeline, f: Frame) =>
   t.players
     .flatMap((p) => segments(p, f, false))
-    .map((s) => `<polyline${s.out ? ' class="out" stroke-dasharray="4 3" stroke-opacity="0.65"' : ""} vector-effect="non-scaling-stroke" points="${s.points}"/>`)
+    .map(
+      (s) =>
+        `<polyline${s.out ? ' class="out" stroke-dasharray="4 3" stroke-opacity="0.65"' : ""} vector-effect="non-scaling-stroke" points="${s.points}"/>`,
+    )
     .join("");
 
 /** The league-lines file (src/pages/players/lines.svg.ts): the default range's grey lines, which the page draws through <use>. */
@@ -286,33 +432,60 @@ export const linesFile = (t: PlayerTimeline) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PLOT.w} ${PLOT.h}"><g id="lines" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round">${greyLines(t, frame(t, DEFAULT_RANGE))}</g></svg>`;
 
 /** The rating axis's labels, each at its tick's height. */
-export const tickLabels = (f: Frame) => f.ticks.map((v) => `<span style="top:${f.y(v).toFixed(1)}px">${v}</span>`).join("");
+export const tickLabels = (f: Frame) =>
+  f.ticks
+    .map((v) => `<span style="top:${f.y(v).toFixed(1)}px">${v}</span>`)
+    .join("");
 
 /** The plot's grid: a line at each tick and at each season's start inside the range. */
 export const gridLines = (t: PlayerTimeline, f: Frame) =>
   [
     ...f.ticks.map((v) => `M0,${f.y(v).toFixed(1)}H${PLOT.w}`),
-    ...t.seasons.filter((s) => s.from > f.from).map((s) => `M${f.x(s.from).toFixed(1)},0V${PLOT.h}`),
-  ].map((d) => `<path class="grid" d="${d}"/>`).join("");
+    ...t.seasons
+      .filter((s) => s.from > f.from)
+      .map((s) => `M${f.x(s.from).toFixed(1)},0V${PLOT.h}`),
+  ]
+    .map((d) => `<path class="grid" d="${d}"/>`)
+    .join("");
 
 /** The strip of who was No. 1: a block per run in his team's colour then, named where the name fits. */
 export function strip(d: ChartData, f: Frame, runs: readonly Run[]): string {
-  return runs.map((r, k) => {
-    const left = f.x(r.from), right = k + 1 < runs.length ? f.x(runs[k + 1].from) : f.x(r.to);
-    const name = surname(r.player.name);
-    return `<button type="button" tabindex="-1" data-run="${k}"${fit(fitSteps(name, LABEL_PX.tiny, (right - left) / PLOT.w))} title="${esc(`${r.player.name}, ${dayWithYear(d.days[r.from])}`)}" style="left:${pct(left)};width:calc(${pct(right - left)} - ${STRIP_GAP}px);--tint:${look(d, teamAt(r.player, r.from)).tint}"><span>${esc(name)}</span></button>`;
-  }).join("");
+  return runs
+    .map((r, k) => {
+      const left = f.x(r.from),
+        right = k + 1 < runs.length ? f.x(runs[k + 1].from) : f.x(r.to);
+      const name = surname(r.player.name);
+      return `<button type="button" tabindex="-1" data-run="${k}"${fit(fitSteps(name, LABEL_PX.tiny, (right - left) / PLOT.w))} title="${esc(`${r.player.name}, ${dayWithYear(d.days[r.from])}`)}" style="left:${pct(left)};width:calc(${pct(right - left)} - ${STRIP_GAP}px);--tint:${look(d, teamAt(r.player, r.from)).tint}"><span>${esc(name)}</span></button>`;
+    })
+    .join("");
 }
 
 /** The labels under the strip: each season at its start, or the months of a range inside one season. */
 export function axisLabels(t: PlayerTimeline, f: Frame): string {
   const u = positions(t);
   const seasons = t.seasons.filter((s) => s.to > f.from);
-  const marks = seasons.length > 1
-    ? seasons.map((s) => ({ text: s.label, x: f.x(Math.max(s.from, f.from)) }))
-    : monthsIn(t.days[f.from], t.days[f.to]).map((m) => ({ text: monthShort(m), x: f.across(u[f.from] + epochDay(`${m}-01`) - epochDay(t.days[f.from])) }));
-  const steps = rowSteps(marks.map((m) => ({ text: m.text, share: m.x / PLOT.w })), LABEL_PX.small);
-  return marks.map((m, k) => `<span${fit(steps[k])} style="left:${pct(m.x)}">${esc(m.text)}</span>`).join("");
+  const marks =
+    seasons.length > 1
+      ? seasons.map((s) => ({
+          text: s.label,
+          x: f.x(Math.max(s.from, f.from)),
+        }))
+      : monthsIn(t.days[f.from], t.days[f.to]).map((m) => ({
+          text: monthShort(m),
+          x: f.across(
+            u[f.from] + epochDay(`${m}-01`) - epochDay(t.days[f.from]),
+          ),
+        }));
+  const steps = rowSteps(
+    marks.map((m) => ({ text: m.text, share: m.x / PLOT.w })),
+    LABEL_PX.small,
+  );
+  return marks
+    .map(
+      (m, k) =>
+        `<span${fit(steps[k])} style="left:${pct(m.x)}">${esc(m.text)}</span>`,
+    )
+    .join("");
 }
 
 /** The months, YYYY-MM, whose first day falls from `from` to `to`. */
@@ -321,7 +494,10 @@ function monthsIn(from: string, to: string): string[] {
   let [y, m] = from.slice(0, 7).split("-").map(Number);
   if (!from.endsWith("-01")) m++;
   for (;;) {
-    if (m > 12) { y++; m = 1; }
+    if (m > 12) {
+      y++;
+      m = 1;
+    }
     const key = `${y}-${String(m).padStart(2, "0")}`;
     if (`${key}-01` > to) return out;
     out.push(key);
@@ -330,14 +506,25 @@ function monthsIn(from: string, to: string): string[] {
 }
 
 /** A board row's name and team: a link to his page when he has one. */
-const nameCell = (link: string | undefined, html: string) => (link ? `<a class="nm" href="${esc(link)}">${html}</a>` : `<span class="nm">${html}</span>`);
+const nameCell = (link: string | undefined, html: string) =>
+  link
+    ? `<a class="nm" href="${esc(link)}">${html}</a>`
+    : `<span class="nm">${html}</span>`;
 
 /** One day as the page shows it: the header's No. 1, the top five on the plot and the Top 10. */
 export type DayView = {
   i: number;
   date: string;
   /** The No. 1: his name, his team's short name and line colour, his points a game over replacement, when his run at No. 1 began, and whether he is out. */
-  lead: { name: string; link: string | undefined; team: string; tint: string; total: string; since: string; out: boolean };
+  lead: {
+    name: string;
+    link: string | undefined;
+    team: string;
+    tint: string;
+    total: string;
+    since: string;
+    out: boolean;
+  };
   figures: { label: string; value: string }[];
   /** The top five's full lines, worst first so the best draws on top. */
   lines: string;
@@ -356,9 +543,15 @@ const FLIP = 0.78;
 const PITCH = 16;
 
 /** Sample `i` as the page shows it on frame `f`, whose runs at No. 1 are `runs`. */
-export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number): DayView {
+export function dayView(
+  d: ChartData,
+  f: Frame,
+  runs: readonly Run[],
+  i: number,
+): DayView {
   const order = ranking(d, i);
-  const top = order.slice(0, BOARD), five = top.slice(0, FRONT);
+  const top = order.slice(0, BOARD),
+    five = top.slice(0, FRONT);
   const [lead, second] = top;
   const lt = look(d, teamAt(lead, i));
   const x = f.x(i);
@@ -370,22 +563,45 @@ export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number)
   return {
     i,
     date: dayWithYear(d.days[i]),
-    lead: { name: lead.name, link: d.links[lead.id], team: lt.short, tint: lt.tint, total: rating(best), since, out: isOut(lead, i) },
+    lead: {
+      name: lead.name,
+      link: d.links[lead.id],
+      team: lt.short,
+      tint: lt.tint,
+      total: rating(best),
+      since,
+      out: isOut(lead, i),
+    },
     figures: [
       { label: "Rating", value: rating(best) },
-      { label: "Lead over No. 2", value: second ? signed(Math.round(best) - Math.round(second.total[i]!)) : "–" },
+      {
+        label: "Lead over No. 2",
+        value: second
+          ? signed(Math.round(best) - Math.round(second.total[i]!))
+          : "–",
+      },
       { label: "No. 1 since", value: since },
-      { label: "Total weeks at No. 1", value: String(Math.round(weeksAtTop(d, lead, i))) },
+      {
+        label: "Total weeks at No. 1",
+        value: String(Math.round(weeksAtTop(d, lead, i))),
+      },
     ],
     lines: [...five]
       .reverse()
-      .flatMap((p) => segments(p, f).map((s) => `<polyline class="hl${s.out ? " out" : ""}" style="--tint:${look(d, s.team).tint}" points="${s.points}"/>`))
+      .flatMap((p) =>
+        segments(p, f).map(
+          (s) =>
+            `<polyline class="hl${s.out ? " out" : ""}" style="--tint:${look(d, s.team).tint}" points="${s.points}"/>`,
+        ),
+      )
       .join(""),
-    marks: five.map((p, k) => {
-      const tint = look(d, teamAt(p, i)).tint;
-      const absent = isOut(p, i);
-      return `<i class="dot${absent ? " out" : ""}" style="left:${pct(x)};top:${ys[k].toFixed(1)}px;--tint:${tint}"></i><span class="lab${flip ? " flip" : ""}${absent ? " out" : ""}" style="left:${pct(x)};top:${ly[k].toFixed(1)}px"><b>${k + 1}</b> ${esc(surname(p.name))}</span>`;
-    }).join(""),
+    marks: five
+      .map((p, k) => {
+        const tint = look(d, teamAt(p, i)).tint;
+        const absent = isOut(p, i);
+        return `<i class="dot${absent ? " out" : ""}" style="left:${pct(x)};top:${ys[k].toFixed(1)}px;--tint:${tint}"></i><span class="lab${flip ? " flip" : ""}${absent ? " out" : ""}" style="left:${pct(x)};top:${ly[k].toFixed(1)}px"><b>${k + 1}</b> ${esc(surname(p.name))}</span>`;
+      })
+      .join(""),
     at: pct(x),
     board: top.map((p, k) => {
       const abbr = teamAt(p, i);
@@ -394,7 +610,12 @@ export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number)
       const bar = Math.max(0, (p.total[i]! / best) * 100).toFixed(1);
       const badge = absent ? `<em class="out">Out</em>` : "";
       const tag = abbr ? `<i>${esc(abbr)}</i>` : "";
-      return { id: p.id, tint: t.tint, out: absent, row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `<span class="nm-text">${esc(p.name)}</span>${tag}${badge}`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.total[i]!)}</b>` };
+      return {
+        id: p.id,
+        tint: t.tint,
+        out: absent,
+        row: `<span class="rk">${k + 1}</span>${nameCell(d.links[p.id], `<span class="nm-text">${esc(p.name)}</span>${tag}${badge}`)}<span class="bar"><i style="width:${bar}%"></i></span><b class="num">${rating(p.total[i]!)}</b>`,
+      };
     }),
     run: runs.findIndex((r) => r.from <= i && i <= r.to),
   };

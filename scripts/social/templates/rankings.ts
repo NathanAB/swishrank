@@ -80,13 +80,20 @@ export function formatPlayoffsPct(p: number): string {
 
 /** Compute exact 7-day rank spots moved (prevRank - currentRank) from current ratings and 7-day rating changes. */
 export function computeRankMoves(
-  teams: readonly { abbr: string; rank: number; rating: number; weekChange: number }[],
+  teams: readonly {
+    abbr: string;
+    rank: number;
+    rating: number;
+    weekChange: number;
+  }[],
 ): Record<string, number> {
   const prevSorted = [...teams]
     .map((t) => ({ abbr: t.abbr, prev: t.rating - t.weekChange }))
     .sort((a, b) => b.prev - a.prev);
   const prevRank = new Map(prevSorted.map((t, i) => [t.abbr, i + 1]));
-  return Object.fromEntries(teams.map((t) => [t.abbr, (prevRank.get(t.abbr) ?? t.rank) - t.rank]));
+  return Object.fromEntries(
+    teams.map((t) => [t.abbr, (prevRank.get(t.abbr) ?? t.rank) - t.rank]),
+  );
 }
 
 function deltaColor(n: number): string {
@@ -101,14 +108,40 @@ function renderMoveCell(move: number): SatoriNode {
   const pts = move > 0 ? "4,1 8,7 0,7" : "0,1 8,1 4,7";
   return h(
     "div",
-    { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", width: MOVE_W } },
+    {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        width: MOVE_W,
+      },
+    },
     h(
       "div",
-      { style: { display: "flex", alignItems: "center", gap: 4, marginRight: 12 } },
-      h("svg", { width: 8, height: 8, viewBox: "0 0 8 8" }, h("polygon", { points: pts, fill: color })),
+      {
+        style: {
+          display: "flex",
+          alignItems: "center",
+          gap: 4,
+          marginRight: 12,
+        },
+      },
+      h(
+        "svg",
+        { width: 8, height: 8, viewBox: "0 0 8 8" },
+        h("polygon", { points: pts, fill: color }),
+      ),
       h(
         "span",
-        { style: { fontFamily: "IBM Plex Mono", fontSize: 13, fontWeight: 600, color, lineHeight: 1 } },
+        {
+          style: {
+            fontFamily: "IBM Plex Mono",
+            fontSize: 13,
+            fontWeight: 600,
+            color,
+            lineHeight: 1,
+          },
+        },
         String(Math.abs(move)),
       ),
     ),
@@ -132,10 +165,12 @@ function sparklinePoints(curve: readonly number[], width: number): string {
 
 /** Build the complete Satori tree and exact symmetric dimensions for a 1–30 Rankings card. */
 export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
-  if (input.teams.length === 0) throw new Error("buildRankingsCard requires at least one team");
+  if (input.teams.length === 0)
+    throw new Error("buildRankingsCard requires at least one team");
   const right: RankingsRightColumn = input.right ?? "delta";
   const rightColW = right === "spark" ? 96 : right === "playoffs" ? 76 : 56;
-  const rightLabel = right === "spark" ? "SEASON" : right === "playoffs" ? "PLAYOFFS" : "7D";
+  const rightLabel =
+    right === "spark" ? "SEASON" : right === "playoffs" ? "PLAYOFFS" : "7D";
   const plotW = INNER_W - LEFT_COLS - rightColW;
 
   // Dynamic symmetric bounds with room for direct tip labels on both sides
@@ -143,11 +178,15 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
   const maxRating = Math.max(1170, ...input.teams.map((t) => t.rating));
   const scaleMin = minRating - 70;
   const scaleMax = maxRating + 70;
-  const xOf = (r: number) => ((Math.max(scaleMin, Math.min(scaleMax, r)) - scaleMin) / (scaleMax - scaleMin)) * plotW;
+  const xOf = (r: number) =>
+    ((Math.max(scaleMin, Math.min(scaleMax, r)) - scaleMin) /
+      (scaleMax - scaleMin)) *
+    plotW;
   const zeroX = xOf(1000);
 
   const chartH = input.teams.length * (ROW_H + 1);
-  const cardH = 2 + CARD_PAD_TOP + COL_HDR_H + COL_HDR_GAP + chartH + CARD_PAD_BOT;
+  const cardH =
+    2 + CARD_PAD_TOP + COL_HDR_H + COL_HDR_GAP + chartH + CARD_PAD_BOT;
   const height = PAD_TOP + HEADER_H + HEADER_GAP + cardH + PAD_BOT;
 
   const renderRightCell = (t: RankingTeamRow): SatoriNode => {
@@ -157,7 +196,14 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
       const sparkW = 84;
       return h(
         "div",
-        { style: { display: "flex", width: rightColW, justifyContent: "flex-end", alignItems: "center" } },
+        {
+          style: {
+            display: "flex",
+            width: rightColW,
+            justifyContent: "flex-end",
+            alignItems: "center",
+          },
+        },
         h(
           "svg",
           { width: sparkW, height: 26, viewBox: `0 0 ${sparkW} 26` },
@@ -174,7 +220,12 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
     }
     if (right === "playoffs") {
       const p = t.playoffsPct ?? 0;
-      const color = p >= 75 ? COLORS.textPrimary : p >= 20 ? COLORS.textSecondary : COLORS.textMuted;
+      const color =
+        p >= 75
+          ? COLORS.textPrimary
+          : p >= 20
+            ? COLORS.textSecondary
+            : COLORS.textMuted;
       return h(
         "div",
         {
@@ -273,7 +324,13 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
         },
         h(
           "div",
-          { style: { display: "flex", flexDirection: "column", margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px` } },
+          {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px`,
+            },
+          },
           // Column header row (rank-move column intentionally unnamed on the far left)
           h(
             "div",
@@ -295,16 +352,51 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
             h("div", { style: { display: "flex", width: REC_W } }, "W–L"),
             h(
               "div",
-              { style: { position: "relative", display: "flex", width: plotW, height: COL_HDR_H, alignItems: "center" } },
-              h("div", { style: { position: "absolute", left: zeroX - 34, display: "flex", color: COLORS.textSecondary } }, "1000 AVG"),
+              {
+                style: {
+                  position: "relative",
+                  display: "flex",
+                  width: plotW,
+                  height: COL_HDR_H,
+                  alignItems: "center",
+                },
+              },
+              h(
+                "div",
+                {
+                  style: {
+                    position: "absolute",
+                    left: zeroX - 34,
+                    display: "flex",
+                    color: COLORS.textSecondary,
+                  },
+                },
+                "1000 AVG",
+              ),
             ),
-            h("div", { style: { display: "flex", width: rightColW, justifyContent: "flex-end" } }, rightLabel),
+            h(
+              "div",
+              {
+                style: {
+                  display: "flex",
+                  width: rightColW,
+                  justifyContent: "flex-end",
+                },
+              },
+              rightLabel,
+            ),
           ),
 
           // Rows + full-height 1000 AVG spine
           h(
             "div",
-            { style: { position: "relative", display: "flex", flexDirection: "column" } },
+            {
+              style: {
+                position: "relative",
+                display: "flex",
+                flexDirection: "column",
+              },
+            },
             h("div", {
               style: {
                 position: "absolute",
@@ -337,7 +429,15 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
                 renderMoveCell(t.rankMove),
                 h(
                   "div",
-                  { style: { display: "flex", width: RK_W, fontFamily: "IBM Plex Mono", fontSize: 15, color: COLORS.textMuted } },
+                  {
+                    style: {
+                      display: "flex",
+                      width: RK_W,
+                      fontFamily: "IBM Plex Mono",
+                      fontSize: 15,
+                      color: COLORS.textMuted,
+                    },
+                  },
                   String(t.rank),
                 ),
                 h(
@@ -355,12 +455,28 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
                 ),
                 h(
                   "div",
-                  { style: { display: "flex", width: REC_W, fontFamily: "IBM Plex Mono", fontSize: 14, color: COLORS.textMuted } },
+                  {
+                    style: {
+                      display: "flex",
+                      width: REC_W,
+                      fontFamily: "IBM Plex Mono",
+                      fontSize: 14,
+                      color: COLORS.textMuted,
+                    },
+                  },
                   t.record,
                 ),
                 h(
                   "div",
-                  { style: { position: "relative", display: "flex", alignItems: "center", width: plotW, height: ROW_H } },
+                  {
+                    style: {
+                      position: "relative",
+                      display: "flex",
+                      alignItems: "center",
+                      width: plotW,
+                      height: ROW_H,
+                    },
+                  },
                   h("div", {
                     style: {
                       position: "absolute",
@@ -380,7 +496,9 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
                         fontFamily: "IBM Plex Mono",
                         fontSize: 14,
                         fontWeight: 600,
-                        color: above ? COLORS.textPrimary : COLORS.textSecondary,
+                        color: above
+                          ? COLORS.textPrimary
+                          : COLORS.textSecondary,
                         ...labelStyle,
                       },
                     },
@@ -427,14 +545,24 @@ interface ApiOddsResponse {
   teams: { abbr: Abbr; playoffs: number }[];
 }
 
-function loadTeamColors(season: string): Record<Abbr, Pick<Team, "color" | "alternateColor">> {
-  const raw = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "games", `${season}.json`), "utf8")) as {
+function loadTeamColors(
+  season: string,
+): Record<Abbr, Pick<Team, "color" | "alternateColor">> {
+  const raw = JSON.parse(
+    readFileSync(
+      join(REPO_ROOT, "src", "data", "games", `${season}.json`),
+      "utf8",
+    ),
+  ) as {
     teams: Record<Abbr, Team>;
   };
   return raw.teams;
 }
 
-function decodeSparklines(linesSvg: string, teams: readonly ApiRatingsTeam[]): Record<string, number[]> {
+function decodeSparklines(
+  linesSvg: string,
+  teams: readonly ApiRatingsTeam[],
+): Record<string, number[]> {
   // Coordinates in /lines/<season>.svg span yTop=8 .. yBot=292; relative shape is preserved regardless of scale.
   const rawPolys = [...linesSvg.matchAll(/points="([^"]+)"/g)].map((m) =>
     m[1]
@@ -443,7 +571,9 @@ function decodeSparklines(linesSvg: string, teams: readonly ApiRatingsTeam[]): R
       .map((p) => -Number(p.split(",")[1])),
   );
   // Match curves to teams by sorted final position (exact 1-to-1 rank ordering).
-  const byEndDesc = rawPolys.map((curve, idx) => ({ idx, end: curve[curve.length - 1], curve })).sort((a, b) => b.end - a.end);
+  const byEndDesc = rawPolys
+    .map((curve, idx) => ({ idx, end: curve[curve.length - 1], curve }))
+    .sort((a, b) => b.end - a.end);
   const byRatingDesc = [...teams].sort((a, b) => b.rating - a.rating);
   const out: Record<string, number[]> = {};
   for (let i = 0; i < byRatingDesc.length && i < byEndDesc.length; i++) {
@@ -472,7 +602,10 @@ export async function loadRankingsCardInput(
       : Promise.resolve(null),
     right === "spark"
       ? fetch(`${baseUrl}/lines/${ratings.season}.svg`).then((r) => {
-          if (!r.ok) throw new Error(`lines/${ratings.season}.svg fetch failed: ${r.status}`);
+          if (!r.ok)
+            throw new Error(
+              `lines/${ratings.season}.svg fetch failed: ${r.status}`,
+            );
           return r.text();
         })
       : Promise.resolve(null),
@@ -480,10 +613,14 @@ export async function loadRankingsCardInput(
 
   const teamColors = loadTeamColors(ratings.season);
   const rankMoves = computeRankMoves(ratings.teams);
-  const playoffsByAbbr = new Map(odds?.teams.map((t) => [t.abbr, t.playoffs]) ?? []);
+  const playoffsByAbbr = new Map(
+    odds?.teams.map((t) => [t.abbr, t.playoffs]) ?? [],
+  );
   const curves = linesSvg ? decodeSparklines(linesSvg, ratings.teams) : {};
 
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(ratings.updatedAt));
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+  }).format(new Date(ratings.updatedAt));
   const teams: RankingTeamRow[] = ratings.teams.map((t) => ({
     rank: t.rank,
     rankMove: rankMoves[t.abbr] ?? 0,

@@ -25,20 +25,66 @@ import { compareDataset } from "../../lib/season.ts";
 
 const dataset = compareDataset();
 const initial = resolveCompared(dataset, [], 2);
-const src = withBase(`/players/compare.json?v=${contentVersion(JSON.stringify(dataset.seasons))}`);
+const src = withBase(
+  `/players/compare.json?v=${contentVersion(JSON.stringify(dataset.seasons))}`,
+);
 const PALETTE = DS_TOKENS.color.vizSeries;
-const fmtVal = (n: number | null) => (n === null ? "—" : n < 0 ? `−${Math.abs(n)}` : String(n));
+const fmtVal = (n: number | null) =>
+  n === null ? "—" : n < 0 ? `−${Math.abs(n)}` : String(n);
 const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
 const initialRows = [
-  { label: "Rank", values: initial.map((p) => p.rank), format: (p: (typeof initial)[number]) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
-  { label: "Rating", values: initial.map((p) => p.total), format: (p: (typeof initial)[number]) => fmtVal(p.total) },
-  { label: "Minutes baseline", values: initial.map((p) => p.base), format: (p: (typeof initial)[number]) => fmtVal(p.base) },
-  { label: "Box score", values: initial.map((p) => p.box), format: (p: (typeof initial)[number]) => fmtSigned(p.box) },
-  { label: "Plus-minus", values: initial.map((p) => p.onCourt), format: (p: (typeof initial)[number]) => fmtSigned(p.onCourt) },
-  { label: "Team results", values: initial.map((p) => p.games), format: (p: (typeof initial)[number]) => fmtSigned(p.games) },
-  { label: "Career high", values: initial.map((p) => p.peakTotal), format: (p: (typeof initial)[number]) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${dayWithYear(p.peakTotalDay)}` : ""}` : "—") },
-  { label: "Min / game", values: initial.map((p) => p.minutes), format: (p: (typeof initial)[number]) => (p.minutes !== null ? `${p.minutes} min` : "—") },
-  { label: "Team impact", values: initial.map((p) => p.teamDrop), format: (p: (typeof initial)[number]) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—") },
+  {
+    label: "Rank",
+    values: initial.map((p) => p.rank),
+    format: (p: (typeof initial)[number]) =>
+      p.rank ? `#${p.rank} of ${p.of}` : "Unranked",
+    lowerBetter: true,
+  },
+  {
+    label: "Rating",
+    values: initial.map((p) => p.total),
+    format: (p: (typeof initial)[number]) => fmtVal(p.total),
+  },
+  {
+    label: "Minutes baseline",
+    values: initial.map((p) => p.base),
+    format: (p: (typeof initial)[number]) => fmtVal(p.base),
+  },
+  {
+    label: "Box score",
+    values: initial.map((p) => p.box),
+    format: (p: (typeof initial)[number]) => fmtSigned(p.box),
+  },
+  {
+    label: "Plus-minus",
+    values: initial.map((p) => p.onCourt),
+    format: (p: (typeof initial)[number]) => fmtSigned(p.onCourt),
+  },
+  {
+    label: "Team results",
+    values: initial.map((p) => p.games),
+    format: (p: (typeof initial)[number]) => fmtSigned(p.games),
+  },
+  {
+    label: "Career high",
+    values: initial.map((p) => p.peakTotal),
+    format: (p: (typeof initial)[number]) =>
+      p.peakTotal !== null
+        ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${dayWithYear(p.peakTotalDay)}` : ""}`
+        : "—",
+  },
+  {
+    label: "Min / game",
+    values: initial.map((p) => p.minutes),
+    format: (p: (typeof initial)[number]) =>
+      p.minutes !== null ? `${p.minutes} min` : "—",
+  },
+  {
+    label: "Team impact",
+    values: initial.map((p) => p.teamDrop),
+    format: (p: (typeof initial)[number]) =>
+      p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—",
+  },
 ];
 ---
 
@@ -73,7 +119,9 @@ const initialRows = [
                 href={p.link}
                 dotColor={PALETTE[idx % PALETTE.length]}
                 meta={p.rank ? `#${p.rank}` : p.teamShort}
-              >{p.name}</Chip>
+              >
+                {p.name}
+              </Chip>
             ))}
           </Cluster>
           <SearchInput
@@ -88,9 +136,17 @@ const initialRows = [
 
         {dataset.featured.length > 0 && (
           <Cluster gap="1" align="center" aria-label="Popular comparisons">
-            <Text as="span" scale="caption" tone="muted">Try:</Text>
+            <Text as="span" scale="caption" tone="muted">
+              Try:
+            </Text>
             {dataset.featured.map((f) => (
-              <Button variant="ghost" size="sm" data-cmp-preset={f.slugs.join(",")}>{f.label}</Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                data-cmp-preset={f.slugs.join(",")}
+              >
+                {f.label}
+              </Button>
             ))}
           </Cluster>
         )}
@@ -109,7 +165,9 @@ const initialRows = [
                 <th scope="col" class="ds-cell-r">
                   <span class="ds-team-id">
                     <ColorDot color={PALETTE[idx % PALETTE.length]} />
-                    <Link href={p.link} variant="subtle">{p.name}</Link>
+                    <Link href={p.link} variant="subtle">
+                      {p.name}
+                    </Link>
                   </span>
                 </th>
               ))}
@@ -118,14 +176,22 @@ const initialRows = [
           <tbody>
             {initialRows.map((r) => {
               const valid = r.values.filter((v): v is number => v !== null);
-              const best = valid.length >= 2 ? (r.lowerBetter ? Math.min(...valid) : Math.max(...valid)) : null;
+              const best =
+                valid.length >= 2
+                  ? r.lowerBetter
+                    ? Math.min(...valid)
+                    : Math.max(...valid)
+                  : null;
               return (
                 <tr>
                   <th scope="row">{r.label}</th>
                   {initial.map((p, idx) => {
                     const isBest = best !== null && r.values[idx] === best;
                     return (
-                      <td class:list={["ds-cell-r ds-num", { "ds-val": isBest }]} data-tone={isBest ? "accent" : undefined}>
+                      <td
+                        class:list={["ds-cell-r ds-num", { "ds-val": isBest }]}
+                        data-tone={isBest ? "accent" : undefined}
+                      >
                         {r.format(p)}
                       </td>
                     );

@@ -16,10 +16,31 @@ import {
   type SeasonInput,
 } from "./record.ts";
 
-const call = (id: string, p: number, y: 0 | 1): Call => ({ id, season: "2025-26", p, y });
+const call = (id: string, p: number, y: 0 | 1): Call => ({
+  id,
+  season: "2025-26",
+  p,
+  y,
+});
 
-const makeResult = (id: string, p: number, hs: number, as: number, t = "2026-01-20T00:00Z"): Result => ({
-  game: { id, t, home: "OKC", away: "IND", hs, as, final: true, neutral: false, note: null },
+const makeResult = (
+  id: string,
+  p: number,
+  hs: number,
+  as: number,
+  t = "2026-01-20T00:00Z",
+): Result => ({
+  game: {
+    id,
+    t,
+    home: "OKC",
+    away: "IND",
+    hs,
+    as,
+    final: true,
+    neutral: false,
+    note: null,
+  },
   day: t.slice(0, 10),
   p,
   pre: { h: 1500, a: 1500 },
@@ -55,13 +76,21 @@ test("a band counts its games, the favourite's wins and the mean chance it was g
     call("d", 0.52, 1),
   ]);
   assert.equal(got.length, 2);
-  assert.deepEqual({ lo: got[1].lo, games: got[1].games, won: got[1].won }, { lo: 70, games: 3, won: 2 });
+  assert.deepEqual(
+    { lo: got[1].lo, games: got[1].games, won: got[1].won },
+    { lo: 70, games: 3, won: 2 },
+  );
   assert.ok(Math.abs(got[1].stated - 0.72) < 1e-12, `stated ${got[1].stated}`);
 });
 
 test("the summary gives favourite win share, log loss, Brier score and upsets count, and handles empty lists without throwing", () => {
   // a: home favourite won (80%, not upset). b: home underdog won (40%, not upset). c: away underdog at 20% won (upset). d: home at 34.4% won (rounds to 34% < 35%, upset).
-  const got = summary([call("a", 0.8, 1), call("b", 0.4, 1), call("c", 0.8, 0), call("d", 0.344, 1)]);
+  const got = summary([
+    call("a", 0.8, 1),
+    call("b", 0.4, 1),
+    call("c", 0.8, 0),
+    call("d", 0.344, 1),
+  ]);
   assert.equal(got.games, 4);
   assert.equal(got.favouriteWon, 0.25);
   assert.equal(got.upsets, 2);
@@ -97,11 +126,32 @@ test("the comparison scores the model and Vegas on the games Vegas priced and no
 });
 
 test("calibrationScale starts at 50% normally, lowers across both series when needed, and switches to 20-point steps on wide spans", () => {
-  const b = (lo: number, won: number, games: number) => ({ lo, won, games, stated: (lo + 2.5) / 100 });
-  assert.deepEqual(calibrationScale([]), { lo: 50, step: 10, ticks: [50, 60, 70, 80, 90, 100] });
-  assert.deepEqual(calibrationScale([b(55, 6, 10)], [b(60, 4, 9)]), { lo: 40, step: 10, ticks: [40, 50, 60, 70, 80, 90, 100] });
-  assert.deepEqual(calibrationScale([b(70, 1, 3)]), { lo: 20, step: 20, ticks: [20, 40, 60, 80, 100] });
-  assert.deepEqual(calibrationScale([b(80, 0, 1)]), { lo: 0, step: 20, ticks: [0, 20, 40, 60, 80, 100] });
+  const b = (lo: number, won: number, games: number) => ({
+    lo,
+    won,
+    games,
+    stated: (lo + 2.5) / 100,
+  });
+  assert.deepEqual(calibrationScale([]), {
+    lo: 50,
+    step: 10,
+    ticks: [50, 60, 70, 80, 90, 100],
+  });
+  assert.deepEqual(calibrationScale([b(55, 6, 10)], [b(60, 4, 9)]), {
+    lo: 40,
+    step: 10,
+    ticks: [40, 50, 60, 70, 80, 90, 100],
+  });
+  assert.deepEqual(calibrationScale([b(70, 1, 3)]), {
+    lo: 20,
+    step: 20,
+    ticks: [20, 40, 60, 80, 100],
+  });
+  assert.deepEqual(calibrationScale([b(80, 0, 1)]), {
+    lo: 0,
+    step: 20,
+    ticks: [0, 20, 40, 60, 80, 100],
+  });
 });
 
 test("dotRadius scales monotonically with sqrt of sample count and clamps cleanly", () => {
@@ -146,12 +196,23 @@ test("biggestUpsets picks the lowest pre-game win chances under UPSET% and break
 });
 
 test("recordView and trackRecord handle a young season with zero games alongside a played season", () => {
-  const young: SeasonInput = { id: "2026-27", label: "2026–27", current: true, model: { results: [] }, vegas: {} };
+  const young: SeasonInput = {
+    id: "2026-27",
+    label: "2026–27",
+    current: true,
+    model: { results: [] },
+    vegas: {},
+  };
   const past: SeasonInput = {
     id: "2025-26",
     label: "2025–26",
     current: false,
-    model: { results: [makeResult("g1", 0.85, 100, 105), makeResult("g2", 0.72, 112, 100)] },
+    model: {
+      results: [
+        makeResult("g1", 0.85, 100, 105),
+        makeResult("g2", 0.72, 112, 100),
+      ],
+    },
     vegas: { g1: 0.8, g2: 0.7 },
   };
   const singleEmpty = recordView([young]);
@@ -174,7 +235,12 @@ test("calibration bands align model and Vegas to the same priced games when Vega
     id: "2016-17",
     label: "2016–17",
     current: false,
-    model: { results: [makeResult("priced", 0.72, 110, 100), makeResult("unpriced", 0.91, 95, 100)] },
+    model: {
+      results: [
+        makeResult("priced", 0.72, 110, 100),
+        makeResult("unpriced", 0.91, 95, 100),
+      ],
+    },
     vegas: { priced: 0.68 },
   };
   const view = recordView([partial]);
@@ -191,7 +257,10 @@ test("calibration bands align model and Vegas to the same priced games when Vega
   const noVegas = recordView([{ ...partial, vegas: {} }]);
   assert.deepEqual(
     noVegas.bands.map((b) => ({ lo: b.lo, games: b.games })),
-    [{ lo: 70, games: 1 }, { lo: 90, games: 1 }],
+    [
+      { lo: 70, games: 1 },
+      { lo: 90, games: 1 },
+    ],
   );
   assert.deepEqual(noVegas.vegasBands, []);
 });

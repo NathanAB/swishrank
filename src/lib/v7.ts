@@ -13,9 +13,18 @@ import type { RosterRule } from "./roster-lineups.ts";
 
 export const V7 = {
   /** Per-100 era-centered position+role box rating fitted to plus-minus, counted at 0.24 in a player's centre. */
-  box: { a: 0.24, v7: { posRidge: 200_000, useRole: true } satisfies V7BoxSpec } satisfies LearnedBox,
+  box: {
+    a: 0.24,
+    v7: { posRidge: 200_000, useRole: true } satisfies V7BoxSpec,
+  } satisfies LearnedBox,
   /** The on-court rating's ridge, half-life in days, box prior and game days between refits, and its weight in a player's centre. */
-  onCourt: { ridge: 3000, halfLife: 365, boxPrior: 2, refitEvery: 1, weight: 0.12 } satisfies OnCourt,
+  onCourt: {
+    ridge: 3000,
+    halfLife: 365,
+    boxPrior: 2,
+    refitEvery: 1,
+    weight: 0.12,
+  } satisfies OnCourt,
   /** Veteran-strength rookie prior pull paired with rookie-share-aware team prior softening in the ridge fit. */
   rookie: { rookieNp: 320, rookieTeamSoft: 6 } satisfies RookieRule,
   sigma: 3.253,

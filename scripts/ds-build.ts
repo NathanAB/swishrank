@@ -4,7 +4,13 @@
 //   3. src/design-system/manifest.json (machine-readable component & token catalog for AI coding agents)
 //
 // Run via: npm run ds:build
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,9 +33,13 @@ type TokenTree = { [k: string]: TokenLeaf | TokenTree | string | undefined };
 const isLeaf = (v: unknown): v is TokenLeaf =>
   typeof v === "object" && v !== null && "$value" in v && "$type" in v;
 
-const camelToKebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+const camelToKebab = (s: string) =>
+  s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
-function flatten(tree: TokenTree, prefix: string[] = []): Map<string, TokenLeaf> {
+function flatten(
+  tree: TokenTree,
+  prefix: string[] = [],
+): Map<string, TokenLeaf> {
   const out = new Map<string, TokenLeaf>();
   for (const [k, v] of Object.entries(tree)) {
     if (k.startsWith("$") || v === undefined || typeof v === "string") continue;
@@ -43,7 +53,8 @@ function flatten(tree: TokenTree, prefix: string[] = []): Map<string, TokenLeaf>
 /** Converts a dot path like `semantic.color.bg.ground` to its CSS custom property name `--bg-ground`. */
 export function cssVarName(dotPath: string): string {
   const parts = dotPath.split(".").map(camelToKebab);
-  if (parts[0] === "primitive") return `--primitive-${parts.slice(1).join("-")}`;
+  if (parts[0] === "primitive")
+    return `--primitive-${parts.slice(1).join("-")}`;
   if (parts[0] === "semantic") {
     const rest = parts[1] === "color" ? parts.slice(2) : parts.slice(1);
     return `--${rest.join("-")}`;
@@ -54,16 +65,26 @@ export function cssVarName(dotPath: string): string {
 
 const ALIAS_RE = /\{([a-zA-Z0-9._-]+)\}/g;
 
-function toCssValue(raw: string, all: Map<string, TokenLeaf>, path: string): string {
+function toCssValue(
+  raw: string,
+  all: Map<string, TokenLeaf>,
+  path: string,
+): string {
   return raw.replace(ALIAS_RE, (_, ref: string) => {
-    if (!all.has(ref)) throw new Error(`tokens.json: ${path} references unknown token {${ref}}`);
+    if (!all.has(ref))
+      throw new Error(`tokens.json: ${path} references unknown token {${ref}}`);
     return `var(${cssVarName(ref)})`;
   });
 }
 
-function resolveRaw(raw: string, all: Map<string, TokenLeaf>, seen = new Set<string>()): string {
+function resolveRaw(
+  raw: string,
+  all: Map<string, TokenLeaf>,
+  seen = new Set<string>(),
+): string {
   return raw.replace(ALIAS_RE, (_, ref: string) => {
-    if (seen.has(ref)) throw new Error(`tokens.json: circular token reference at {${ref}}`);
+    if (seen.has(ref))
+      throw new Error(`tokens.json: circular token reference at {${ref}}`);
     const leaf = all.get(ref);
     if (!leaf) throw new Error(`tokens.json: unknown token reference {${ref}}`);
     const next = new Set(seen);
@@ -106,7 +127,9 @@ function validateContrast(all: Map<string, TokenLeaf>) {
     const bg = get(bgPath);
     const ratio = contrastRatio(fg, bg);
     if (ratio < min) {
-      throw new Error(`Contrast check failed: ${fgPath} (${fg}) on ${bgPath} (${bg}) is ${ratio.toFixed(2)}:1 (minimum ${min}:1)`);
+      throw new Error(
+        `Contrast check failed: ${fgPath} (${fg}) on ${bgPath} (${bg}) is ${ratio.toFixed(2)}:1 (minimum ${min}:1)`,
+      );
     }
   }
 }
@@ -126,7 +149,9 @@ export function buildTokensCss(all: Map<string, TokenLeaf>): string {
     else components.push(line);
 
     if (leaf.$mobile) {
-      mobile.push(`      ${name}: ${toCssValue(leaf.$mobile, all, `${path}.$mobile`)};`);
+      mobile.push(
+        `      ${name}: ${toCssValue(leaf.$mobile, all, `${path}.$mobile`)};`,
+      );
     }
   }
 
@@ -240,7 +265,12 @@ type ComponentManifestEntry = {
   tier: "primitive" | "component" | "viz";
   importPath: string;
   description: string;
-  props: { name: string; type: string; optional: boolean; description?: string }[];
+  props: {
+    name: string;
+    type: string;
+    optional: boolean;
+    description?: string;
+  }[];
   slots: string[];
 };
 
@@ -255,7 +285,9 @@ function scanComponents(): ComponentManifestEntry[] {
   for (const { dir, tier } of tiers) {
     const absDir = join(DS_DIR, dir);
     if (!existsSync(absDir)) continue;
-    for (const file of readdirSync(absDir).filter((f) => f.endsWith(".astro")).sort()) {
+    for (const file of readdirSync(absDir)
+      .filter((f) => f.endsWith(".astro"))
+      .sort()) {
       const abs = join(absDir, file);
       const src = readFileSync(abs, "utf8");
       const fmMatch = /^---\n([\s\S]*?)\n---/.exec(src);
@@ -272,7 +304,8 @@ function scanComponents(): ComponentManifestEntry[] {
 
       // Extract interface Props { ... }
       const props: ComponentManifestEntry["props"] = [];
-      const propsMatch = /interface\s+Props(?:\s+extends[^{]+)?\s*\{([\s\S]*?)\n\}/.exec(fm);
+      const propsMatch =
+        /interface\s+Props(?:\s+extends[^{]+)?\s*\{([\s\S]*?)\n\}/.exec(fm);
       if (propsMatch) {
         let pendingDoc: string | undefined;
         for (const rawLine of propsMatch[1].split("\n")) {
@@ -315,7 +348,16 @@ function scanComponents(): ComponentManifestEntry[] {
 }
 
 export function buildManifestJson(all: Map<string, TokenLeaf>): string {
-  const semanticTokens: Record<string, { cssVar: string; value: string; type: string; mobile?: string; description?: string }> = {};
+  const semanticTokens: Record<
+    string,
+    {
+      cssVar: string;
+      value: string;
+      type: string;
+      mobile?: string;
+      description?: string;
+    }
+  > = {};
   for (const [path, leaf] of all) {
     if (path.startsWith("primitive.")) continue;
     semanticTokens[path] = {
@@ -328,7 +370,8 @@ export function buildManifestJson(all: Map<string, TokenLeaf>): string {
   }
 
   const manifest = {
-    $generated: "Run `npm run ds:build` after editing tokens.json or src/design-system/**/*.astro.",
+    $generated:
+      "Run `npm run ds:build` after editing tokens.json or src/design-system/**/*.astro.",
     rules: [
       "Zero <style> blocks in any .astro file anywhere in src/.",
       "Zero CSS files outside src/design-system/styles/.",
@@ -372,5 +415,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeIfChanged(TOKENS_CSS, css);
   writeIfChanged(TOKENS_TS, ts);
   writeIfChanged(MANIFEST_JSON, manifest);
-  console.log(`Generated:\n  - ${relative(ROOT, TOKENS_CSS)}\n  - ${relative(ROOT, TOKENS_TS)}\n  - ${relative(ROOT, MANIFEST_JSON)}`);
+  console.log(
+    `Generated:\n  - ${relative(ROOT, TOKENS_CSS)}\n  - ${relative(ROOT, TOKENS_TS)}\n  - ${relative(ROOT, MANIFEST_JSON)}`,
+  );
 }

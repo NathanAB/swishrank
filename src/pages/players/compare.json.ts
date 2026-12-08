@@ -4,4 +4,6 @@ import type { APIRoute } from "astro";
 import { compareDataset } from "../../lib/season.ts";
 
 export const GET: APIRoute = () =>
-  new Response(JSON.stringify(compareDataset()), { headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(compareDataset()), {
+    headers: { "Content-Type": "application/json" },
+  });

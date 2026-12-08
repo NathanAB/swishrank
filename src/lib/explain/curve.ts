@@ -12,7 +12,10 @@ export const GAP_START = 100;
 export const height = (p: number) => (1 - (p - 0.5) / 0.5) * 100;
 
 /** A gap's point on the curve, as percentages of the plot from its left and from its top. */
-export const place = (g: number) => ({ x: (g / GAP_MAX) * 100, y: height(winProb(g)) });
+export const place = (g: number) => ({
+  x: (g / GAP_MAX) * 100,
+  y: height(winProb(g)),
+});
 
 /** What the graphic says at a whole-point gap: the favourite's and the underdog's chances, and the gap in words for the
  * axis and for the slider. */
@@ -28,7 +31,8 @@ export function readout(g: number) {
 
 /** CSS's cubic-bezier(x1, y1, x2, y2): how far along a move is at each moment of it, both from 0 to 1. */
 export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
-  const at = (p1: number, p2: number, s: number) => 3 * p1 * s * (1 - s) ** 2 + 3 * p2 * s * s * (1 - s) + s ** 3;
+  const at = (p1: number, p2: number, s: number) =>
+    3 * p1 * s * (1 - s) ** 2 + 3 * p2 * s * s * (1 - s) + s ** 3;
   return (t: number) => {
     if (t <= 0 || t >= 1) return Math.min(Math.max(t, 0), 1);
     let lo = 0;

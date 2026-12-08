@@ -14,4 +14,11 @@ interface Props extends Omit<HTMLAttributes<"a">, "class" | "style"> {
 const { href, variant = "default", tabular = false, ...rest } = Astro.props;
 ---
 
-<a class:list={["ds-link", { "ds-num": tabular }]} data-variant={variant} href={href} {...rest}><slot /></a>
+<a
+  class:list={["ds-link", { "ds-num": tabular }]}
+  data-variant={variant}
+  href={href}
+  {...rest}
+>
+  <slot />
+</a>

@@ -17,6 +17,13 @@ const { season, day, lead = false } = Astro.props;
 const near = nearDay(day.day, TODAY);
 ---
 
-<GameDay heading={near ?? weekdayDay(day.day)} meta={near ? weekdayDay(day.day) : undefined} label={`Games on ${longDay(day.day)}`} lead={lead}>
-  {day.fixtures.map((f) => <FixtureTile season={season} fixture={f} />)}
+<GameDay
+  heading={near ?? weekdayDay(day.day)}
+  meta={near ? weekdayDay(day.day) : undefined}
+  label={`Games on ${longDay(day.day)}`}
+  lead={lead}
+>
+  {day.fixtures.map((f) => (
+    <FixtureTile season={season} fixture={f} />
+  ))}
 </GameDay>

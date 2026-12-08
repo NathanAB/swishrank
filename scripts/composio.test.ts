@@ -19,8 +19,14 @@ import {
 } from "./composio.ts";
 
 test("parseMcpBody handles both plain JSON and SSE text/event-stream responses", () => {
-  const json = parseMcpBody('{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"COMPOSIO_SEARCH_TOOLS"}]}}', "application/json");
-  assert.deepEqual((json.result as { tools: { name: string }[] }).tools[0].name, "COMPOSIO_SEARCH_TOOLS");
+  const json = parseMcpBody(
+    '{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"COMPOSIO_SEARCH_TOOLS"}]}}',
+    "application/json",
+  );
+  assert.deepEqual(
+    (json.result as { tools: { name: string }[] }).tools[0].name,
+    "COMPOSIO_SEARCH_TOOLS",
+  );
 
   const sse = [
     "event: message",
@@ -47,7 +53,10 @@ test("redactSecrets strips keys, tokens, session/account IDs, Composio URLs, and
   assert.ok(!clean.includes(b64), "base64 key leaked");
   assert.ok(!clean.includes("eyJhbGciOiJIUzI1NiJ9"), "bearer token leaked");
   assert.ok(!clean.includes("sess_999"), "session_id leaked");
-  assert.ok(!clean.includes("connect.composio.dev"), "composio auth URL leaked");
+  assert.ok(
+    !clean.includes("connect.composio.dev"),
+    "composio auth URL leaked",
+  );
   assert.ok(!clean.includes("owner@example.com"), "email leaked");
 });
 
@@ -107,10 +116,16 @@ test("filterSwishRankSites keeps only swishrank.com GSC properties and drops unr
   const sample = {
     data: {
       siteEntry: [
-        { siteUrl: "sc-domain:private-client.com", permissionLevel: "siteOwner" },
+        {
+          siteUrl: "sc-domain:private-client.com",
+          permissionLevel: "siteOwner",
+        },
         { siteUrl: "https://swishrank.com/", permissionLevel: "siteOwner" },
         { siteUrl: "sc-domain:swishrank.com", permissionLevel: "siteOwner" },
-        { siteUrl: "https://evil-swishrank.com/", permissionLevel: "siteOwner" },
+        {
+          siteUrl: "https://evil-swishrank.com/",
+          permissionLevel: "siteOwner",
+        },
       ],
     },
   };
@@ -127,8 +142,16 @@ test("filterSwishRankPostHogProject matches strictly by SwishRank token or name 
   const sample = {
     data: {
       results: [
-        { id: 101, name: "Private SaaS App", api_token: "phc_private_other_123" },
-        { id: 202, name: "Default project", api_token: SWISHRANK_POSTHOG_TOKEN },
+        {
+          id: 101,
+          name: "Private SaaS App",
+          api_token: "phc_private_other_123",
+        },
+        {
+          id: 202,
+          name: "Default project",
+          api_token: SWISHRANK_POSTHOG_TOKEN,
+        },
         { id: 303, name: "Another Private Org", api_token: "phc_other_999" },
       ],
     },
@@ -136,16 +159,35 @@ test("filterSwishRankPostHogProject matches strictly by SwishRank token or name 
   const hit = filterSwishRankPostHogProject(sample);
   assert.deepEqual(hit, { id: "202", matchedBy: "token" });
 
-  const nameOnly = { results: [{ id: 404, name: "SwishRank Prod" }, { id: 505, name: "Secret Project" }] };
-  assert.deepEqual(filterSwishRankPostHogProject(nameOnly), { id: "404", matchedBy: "name" });
-  assert.equal(filterSwishRankPostHogProject({ results: [{ id: 606, name: "Unrelated" }] }), null);
+  const nameOnly = {
+    results: [
+      { id: 404, name: "SwishRank Prod" },
+      { id: 505, name: "Secret Project" },
+    ],
+  };
+  assert.deepEqual(filterSwishRankPostHogProject(nameOnly), {
+    id: "404",
+    matchedBy: "name",
+  });
+  assert.equal(
+    filterSwishRankPostHogProject({
+      results: [{ id: 606, name: "Unrelated" }],
+    }),
+    null,
+  );
 });
 
 test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and extractToolSchemas parse real shapes", () => {
   const hog = extractHogQlTable({
-    data: { columns: ["day", "views", "visitors"], results: [["2026-12-02", 420, 180]] },
+    data: {
+      columns: ["day", "views", "visitors"],
+      results: [["2026-12-02", 420, 180]],
+    },
   });
-  assert.deepEqual(hog, { columns: ["day", "views", "visitors"], results: [["2026-12-02", 420, 180]] });
+  assert.deepEqual(hog, {
+    columns: ["day", "views", "visitors"],
+    results: [["2026-12-02", 420, 180]],
+  });
 
   const redditPayload = [
     {
@@ -170,8 +212,22 @@ test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and
     {
       data: {
         children: [
-          { data: { id: "c1", author: "private_user_name", score: 45, body: "Great analysis on LeBron questionable!" } },
-          { data: { id: "c2", author: "another_user", score: 12, body: "[deleted]" } },
+          {
+            data: {
+              id: "c1",
+              author: "private_user_name",
+              score: 45,
+              body: "Great analysis on LeBron questionable!",
+            },
+          },
+          {
+            data: {
+              id: "c2",
+              author: "another_user",
+              score: 12,
+              body: "[deleted]",
+            },
+          },
         ],
       },
     },
@@ -182,7 +238,13 @@ test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and
   assert.equal(metrics?.removedByCategory, null);
 
   const comments = extractRedditTopComments(redditPayload, 5);
-  assert.deepEqual(comments, [{ thingId: "t1_c1", score: 45, snippet: "Great analysis on LeBron questionable!" }]);
+  assert.deepEqual(comments, [
+    {
+      thingId: "t1_c1",
+      score: 45,
+      snippet: "Great analysis on LeBron questionable!",
+    },
+  ]);
   assert.ok(!JSON.stringify(comments).includes("private_user_name"));
 
   const schemas = extractToolSchemas(
@@ -190,7 +252,13 @@ test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and
       data: {
         tool_schemas: {
           POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID: {
-            input_schema: { required: ["project_id"], properties: { project_id: { type: "string" }, query: { type: "object" } } },
+            input_schema: {
+              required: ["project_id"],
+              properties: {
+                project_id: { type: "string" },
+                query: { type: "object" },
+              },
+            },
           },
         },
       },

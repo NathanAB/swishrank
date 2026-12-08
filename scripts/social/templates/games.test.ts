@@ -1,11 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildGamesCard, compactStatus, formatTipET, type GameCardEntry } from "./games.ts";
+import {
+  buildGamesCard,
+  compactStatus,
+  formatTipET,
+  type GameCardEntry,
+} from "./games.ts";
 
 const sampleGame = (injuries: GameCardEntry["injuries"]): GameCardEntry => ({
   tipLabel: "7:30 PM ET",
-  away: { abbr: "BOS", winPct: 53.7, rank: 3, record: "14–8", paint: { fill: "#1b412a", tint: "#319d60" } },
-  home: { abbr: "DET", winPct: 46.3, rank: 5, record: "14–7", paint: { fill: "#263857", tint: "#5b85d3" } },
+  away: {
+    abbr: "BOS",
+    winPct: 53.7,
+    rank: 3,
+    record: "14–8",
+    paint: { fill: "#1b412a", tint: "#319d60" },
+  },
+  home: {
+    abbr: "DET",
+    winPct: 46.3,
+    rank: 5,
+    record: "14–7",
+    paint: { fill: "#263857", tint: "#5b85d3" },
+  },
   injuries,
 });
 
@@ -22,18 +39,32 @@ test("formatTipET converts UTC ISO tipoff into Eastern Time", () => {
 });
 
 test("buildGamesCard scales height cleanly across 0-injury and multi-game slates", () => {
-  const zeroInj = buildGamesCard({ title: "NBA Games · Dec 5", games: [sampleGame([])] });
+  const zeroInj = buildGamesCard({
+    title: "NBA Games · Dec 5",
+    games: [sampleGame([])],
+  });
   const oneInj = buildGamesCard({
     title: "NBA Games · Dec 5",
-    games: [sampleGame([{ name: "Cade Cunningham", team: "DET", status: "Out", impactPct: 7.6 }])],
+    games: [
+      sampleGame([
+        { name: "Cade Cunningham", team: "DET", status: "Out", impactPct: 7.6 },
+      ]),
+    ],
   });
   const twoGames = buildGamesCard({
     title: "NBA Cup Quarterfinals · Dec 5",
     games: [
-      sampleGame([{ name: "Cade Cunningham", team: "DET", status: "Out", impactPct: 7.6 }]),
+      sampleGame([
+        { name: "Cade Cunningham", team: "DET", status: "Out", impactPct: 7.6 },
+      ]),
       sampleGame([
         { name: "Damian Lillard", team: "POR", status: "Out", impactPct: 6.3 },
-        { name: "Jrue Holiday", team: "POR", status: "Questionable", impactPct: 4.3 },
+        {
+          name: "Jrue Holiday",
+          team: "POR",
+          status: "Questionable",
+          impactPct: 4.3,
+        },
       ]),
     ],
   });

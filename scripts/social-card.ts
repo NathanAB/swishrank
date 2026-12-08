@@ -8,10 +8,23 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { renderCardToFile, REPO_ROOT } from "./social/kit.ts";
-import { buildGamesCard, loadGamesCardInput } from "./social/templates/games.ts";
-import { buildPlayerRankCard, loadPlayerRankCardInput } from "./social/templates/player-rank.ts";
-import { buildRankingsCard, loadRankingsCardInput, type RankingsRightColumn } from "./social/templates/rankings.ts";
-import { buildTeamRotationCard, loadTeamRotationCardInput } from "./social/templates/team-rotation.ts";
+import {
+  buildGamesCard,
+  loadGamesCardInput,
+} from "./social/templates/games.ts";
+import {
+  buildPlayerRankCard,
+  loadPlayerRankCardInput,
+} from "./social/templates/player-rank.ts";
+import {
+  buildRankingsCard,
+  loadRankingsCardInput,
+  type RankingsRightColumn,
+} from "./social/templates/rankings.ts";
+import {
+  buildTeamRotationCard,
+  loadTeamRotationCardInput,
+} from "./social/templates/team-rotation.ts";
 
 const HELP = `Usage: npm run card -- <template> [options]
 
@@ -80,9 +93,20 @@ async function main() {
   }
 
   if (template === "games") {
-    const gamesFilter = values.games ? values.games.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
-    const minImpact = values["min-impact"] !== undefined ? Number(values["min-impact"]) : undefined;
-    const maxInjuries = values["max-injuries"] !== undefined ? Number(values["max-injuries"]) : undefined;
+    const gamesFilter = values.games
+      ? values.games
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+    const minImpact =
+      values["min-impact"] !== undefined
+        ? Number(values["min-impact"])
+        : undefined;
+    const maxInjuries =
+      values["max-injuries"] !== undefined
+        ? Number(values["max-injuries"])
+        : undefined;
     const limit = values.limit !== undefined ? Number(values.limit) : undefined;
 
     const { input, day } = await loadGamesCardInput({
@@ -100,14 +124,22 @@ async function main() {
       : join(REPO_ROOT, ".cache", "cards", `games-${day}.png`);
 
     const bytes = await renderCardToFile(tree, width, height, outPath);
-    console.log(`Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`);
+    console.log(
+      `Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`,
+    );
     return;
   }
 
   if (template === "rankings") {
     const rightVal = values.right ?? "delta";
-    if (rightVal !== "delta" && rightVal !== "spark" && rightVal !== "playoffs") {
-      console.error(`Invalid --right "${rightVal}". Expected: delta | spark | playoffs`);
+    if (
+      rightVal !== "delta" &&
+      rightVal !== "spark" &&
+      rightVal !== "playoffs"
+    ) {
+      console.error(
+        `Invalid --right "${rightVal}". Expected: delta | spark | playoffs`,
+      );
       process.exit(1);
     }
     const { input, day } = await loadRankingsCardInput({
@@ -121,7 +153,9 @@ async function main() {
       : join(REPO_ROOT, ".cache", "cards", `rankings-${day}.png`);
 
     const bytes = await renderCardToFile(tree, width, height, outPath);
-    console.log(`Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`);
+    console.log(
+      `Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`,
+    );
     return;
   }
 
@@ -141,7 +175,9 @@ async function main() {
       : join(REPO_ROOT, ".cache", "cards", `player-rank-${slug}.png`);
 
     const bytes = await renderCardToFile(tree, width, height, outPath);
-    console.log(`Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`);
+    console.log(
+      `Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`,
+    );
     return;
   }
 
@@ -150,8 +186,12 @@ async function main() {
       console.error("team-rotation requires --team <abbr|name>");
       process.exit(1);
     }
-    const minMpg = values["min-mpg"] !== undefined ? Number(values["min-mpg"]) : undefined;
-    const maxPlayers = values["max-players"] !== undefined ? Number(values["max-players"]) : undefined;
+    const minMpg =
+      values["min-mpg"] !== undefined ? Number(values["min-mpg"]) : undefined;
+    const maxPlayers =
+      values["max-players"] !== undefined
+        ? Number(values["max-players"])
+        : undefined;
     const { input, slug } = await loadTeamRotationCardInput({
       team: values.team,
       season: values.season,
@@ -167,11 +207,15 @@ async function main() {
       : join(REPO_ROOT, ".cache", "cards", `team-rotation-${slug}.png`);
 
     const bytes = await renderCardToFile(tree, width, height, outPath);
-    console.log(`Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`);
+    console.log(
+      `Wrote ${outPath} (${width}x${height}, ${(bytes / 1024).toFixed(1)} KB)`,
+    );
     return;
   }
 
-  console.error(`Unknown template "${template}". Available: games, rankings, player-rank, team-rotation`);
+  console.error(
+    `Unknown template "${template}". Available: games, rankings, player-rank, team-rotation`,
+  );
   process.exit(1);
 }
 

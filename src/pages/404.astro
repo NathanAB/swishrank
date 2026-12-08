@@ -9,26 +9,48 @@ import { href, slugify, teamSlug, type Guesses } from "../lib/routes.ts";
 import { allSeasons, currentSeason } from "../lib/season.ts";
 
 const MORE: Record<string, string[]> = {
-  NY: ["NYK"], GS: ["GSW"], SA: ["SAS"], NO: ["NOP"], UTAH: ["UTA"], WSH: ["WAS"], PHI: ["Sixers"], POR: ["Blazers"],
-  MIN: ["Wolves"], LAL: ["LA Lakers"], LAC: ["LA Clippers"], CLE: ["Cavs"], DAL: ["Mavs"], PHX: ["PHO"], BKN: ["BRK"],
+  NY: ["NYK"],
+  GS: ["GSW"],
+  SA: ["SAS"],
+  NO: ["NOP"],
+  UTAH: ["UTA"],
+  WSH: ["WAS"],
+  PHI: ["Sixers"],
+  POR: ["Blazers"],
+  MIN: ["Wolves"],
+  LAL: ["LA Lakers"],
+  LAC: ["LA Clippers"],
+  CLE: ["Cavs"],
+  DAL: ["Mavs"],
+  PHX: ["PHO"],
+  BKN: ["BRK"],
   CHA: ["CHO"],
 };
 const season = currentSeason();
 const aliases = Object.fromEntries(
   Object.entries(season.model.data.teams).flatMap(([abbr, t]) =>
-    [abbr, t.short, t.name, t.short.replace(/\s+/g, ""), ...(MORE[abbr] ?? [])].map((name) => [slugify(name), teamSlug(abbr)]),
+    [
+      abbr,
+      t.short,
+      t.name,
+      t.short.replace(/\s+/g, ""),
+      ...(MORE[abbr] ?? []),
+    ].map((name) => [slugify(name), teamSlug(abbr)]),
   ),
 );
 const guesses: Guesses = {
   current: season.id,
   aliases,
-  months: Object.fromEntries(allSeasons().flatMap((s) => months(s.model).map((m) => [m.key, s.id]))),
+  months: Object.fromEntries(
+    allSeasons().flatMap((s) => months(s.model).map((m) => [m.key, s.id])),
+  ),
 };
 ---
 
 <Base title="Page not found">
   <Fragment slot="lede">
-    There is no page here. Try the <Link href={href({ kind: "home", season })}>ratings</Link>.
+    There is no page here. Try the{" "}
+    <Link href={href({ kind: "home", season })}>ratings</Link>.
   </Fragment>
   <div data-guess={JSON.stringify(guesses)} hidden></div>
 </Base>
@@ -39,7 +61,16 @@ const guesses: Guesses = {
   const el = document.querySelector<HTMLElement>("[data-guess]");
   const base = withBase("");
   if (el && location.pathname.startsWith(base)) {
-    const to = guessPath(location.pathname.slice(base.length) || "/", JSON.parse(el.dataset.guess ?? "{}"));
-    if (to) fetch(withBase(to), { method: "HEAD" }).then((r) => r.ok && location.replace(withBase(to) + location.search + location.hash), () => {});
+    const to = guessPath(
+      location.pathname.slice(base.length) || "/",
+      JSON.parse(el.dataset.guess ?? "{}"),
+    );
+    if (to)
+      fetch(withBase(to), { method: "HEAD" }).then(
+        (r) =>
+          r.ok &&
+          location.replace(withBase(to) + location.search + location.hash),
+        () => {},
+      );
   }
 </script>

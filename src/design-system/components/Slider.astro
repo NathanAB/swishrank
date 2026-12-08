@@ -16,4 +16,12 @@ interface Props {
 const { label, min, max, step = 1, value } = Astro.props;
 ---
 
-<input class="ds-slider" type="range" aria-label={label} min={min} max={max} step={step} value={value} />
+<input
+  class="ds-slider"
+  type="range"
+  aria-label={label}
+  min={min}
+  max={max}
+  step={step}
+  value={value}
+/>

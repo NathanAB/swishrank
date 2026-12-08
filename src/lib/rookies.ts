@@ -10,29 +10,48 @@ import type { Athlete, SeasonPlayers } from "./players.ts";
 
 /** The teams of a season with player lines in fewer than half their final games. */
 function unlined({ data, box }: SeasonPlayers): Set<string> {
-  const games = new Map<string, number>(), lined = new Map<string, number>();
-  for (const { games: day } of finalDays(data)) for (const g of day) for (const abbr of [g.home, g.away]) {
-    games.set(abbr, (games.get(abbr) ?? 0) + 1);
-    if (box.games[g.id]?.[abbr]?.length) lined.set(abbr, (lined.get(abbr) ?? 0) + 1);
-  }
-  return new Set([...games].filter(([abbr, n]) => 2 * (lined.get(abbr) ?? 0) < n).map(([abbr]) => abbr));
+  const games = new Map<string, number>(),
+    lined = new Map<string, number>();
+  for (const { games: day } of finalDays(data))
+    for (const g of day)
+      for (const abbr of [g.home, g.away]) {
+        games.set(abbr, (games.get(abbr) ?? 0) + 1);
+        if (box.games[g.id]?.[abbr]?.length)
+          lined.set(abbr, (lined.get(abbr) ?? 0) + 1);
+      }
+  return new Set(
+    [...games]
+      .filter(([abbr, n]) => 2 * (lined.get(abbr) ?? 0) < n)
+      .map(([abbr]) => abbr),
+  );
 }
 
 /** Each season's rookies, by season id. */
-export function newcomers(seasons: readonly SeasonPlayers[]): Map<string, Set<Athlete>> {
+export function newcomers(
+  seasons: readonly SeasonPlayers[],
+): Map<string, Set<Athlete>> {
   const seen = new Set<Athlete>();
   const out = new Map<string, Set<Athlete>>();
   let dark = new Set<string>();
-  [...seasons].sort((x, y) => x.data.season.localeCompare(y.data.season)).forEach((season, i) => {
-    const firstTeam = new Map<Athlete, string>();
-    for (const { games } of finalDays(season.data)) for (const g of games) {
-      for (const [abbr, lines] of Object.entries(season.box.games[g.id] ?? {})) for (const l of lines ?? []) if (!firstTeam.has(l[0])) firstTeam.set(l[0], abbr);
-    }
-    const rookies = new Set<Athlete>();
-    if (i > 0) for (const [a, abbr] of firstTeam) if (!seen.has(a) && !dark.has(abbr)) rookies.add(a);
-    out.set(season.data.season, rookies);
-    for (const a of firstTeam.keys()) seen.add(a);
-    dark = unlined(season);
-  });
+  [...seasons]
+    .sort((x, y) => x.data.season.localeCompare(y.data.season))
+    .forEach((season, i) => {
+      const firstTeam = new Map<Athlete, string>();
+      for (const { games } of finalDays(season.data))
+        for (const g of games) {
+          for (const [abbr, lines] of Object.entries(
+            season.box.games[g.id] ?? {},
+          ))
+            for (const l of lines ?? [])
+              if (!firstTeam.has(l[0])) firstTeam.set(l[0], abbr);
+        }
+      const rookies = new Set<Athlete>();
+      if (i > 0)
+        for (const [a, abbr] of firstTeam)
+          if (!seen.has(a) && !dark.has(abbr)) rookies.add(a);
+      out.set(season.data.season, rookies);
+      for (const a of firstTeam.keys()) seen.add(a);
+      dark = unlined(season);
+    });
   return out;
 }

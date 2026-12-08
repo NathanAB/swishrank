@@ -1,7 +1,17 @@
 ---
 // Horizontal underline tab bar (used for GamesPage month navigation and interactive matchup selectors).
-export type TabLink = { label: string; ariaLabel?: string; href: string; active: boolean };
-export type TabToggle = { label: string; value: string; active: boolean; dataAttr?: string };
+export type TabLink = {
+  label: string;
+  ariaLabel?: string;
+  href: string;
+  active: boolean;
+};
+export type TabToggle = {
+  label: string;
+  value: string;
+  active: boolean;
+  dataAttr?: string;
+};
 
 interface Props {
   /** Accessible name for the tab bar. */
@@ -11,13 +21,20 @@ interface Props {
 }
 
 const { label, items } = Astro.props;
-const isLinks = (x: Props["items"]): x is readonly TabLink[] => x.every((i) => "href" in i);
+const isLinks = (x: Props["items"]): x is readonly TabLink[] =>
+  x.every((i) => "href" in i);
 ---
 
 {isLinks(items) ? (
   <nav class="ds-tabs" aria-label={label}>
     {items.map((item) => (
-      <a href={item.href} aria-current={item.active ? "page" : undefined} aria-label={item.ariaLabel}>{item.label}</a>
+      <a
+        href={item.href}
+        aria-current={item.active ? "page" : undefined}
+        aria-label={item.ariaLabel}
+      >
+        {item.label}
+      </a>
     ))}
   </nav>
 ) : (
@@ -28,7 +45,9 @@ const isLinks = (x: Props["items"]): x is readonly TabLink[] => x.every((i) => "
         data-pairing={item.dataAttr === "pairing" ? item.value : undefined}
         data-value={item.dataAttr !== "pairing" ? item.value : undefined}
         aria-pressed={String(item.active)}
-      >{item.label}</button>
+      >
+        {item.label}
+      </button>
     ))}
   </div>
 )}

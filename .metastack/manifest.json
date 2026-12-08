@@ -1,0 +1,742 @@
+{
+  "schema": 1,
+  "revision": "0.1.0",
+  "modules": [
+    "core",
+    "commit-gate",
+    "design-system",
+    "quality-gate",
+    "secret-safety",
+    "supply-chain",
+    "worktree"
+  ],
+  "environment": "Adapted Engineering System",
+  "traits": {
+    "repository": {
+      "ci": "github-actions",
+      "remote": "github.com/NathanAB/swishrank",
+      "instructionFiles": [
+        "AGENTS.md",
+        "docs/visual-restraint.md",
+        "GLOSSARY.md"
+      ],
+      "hookRunner": null,
+      "monorepo": null,
+      "defaultBranch": "main",
+      "installCommand": "npm ci",
+      "infrastructure": [],
+      "updateBot": null,
+      "envSecrets": [
+        "scripts/injury-alerts.ts",
+        "scripts/composio.ts",
+        "cron/index.js"
+      ],
+      "rebuildable": [
+        "dist",
+        ".astro"
+      ]
+    },
+    "packages": {
+      ".": {
+        "language": "typescript",
+        "runtime": "node",
+        "packageManager": "npm",
+        "ui": {
+          "framework": "astro",
+          "bundler": "astro",
+          "components": null
+        },
+        "database": null
+      }
+    }
+  },
+  "choices": {
+    "commit-approval": "agent",
+    "merge-approval": "maintainer",
+    "visual-restraint": "off"
+  },
+  "commands": {
+    "design-system": "npm run check",
+    "quality-gate": "npm run check",
+    "supply-chain": "npm install"
+  },
+  "files": {
+    ".env.schema": {
+      "kind": "repo-owned",
+      "module": "core"
+    },
+    ".githooks/pre-commit": {
+      "kind": "managed",
+      "module": "commit-gate",
+      "fingerprint": "sha256:d7cfe32a43fb8c396c5a9c222411bf65d56b6f3124898b504a5d8b2d46de1ccc"
+    },
+    ".githooks/pre-commit.d/commit-gate": {
+      "kind": "repo-owned",
+      "module": "commit-gate"
+    },
+    ".githooks/pre-commit.d/secret-safety": {
+      "kind": "repo-owned",
+      "module": "secret-safety"
+    },
+    ".github/dependabot.yml": {
+      "kind": "repo-owned",
+      "module": "supply-chain"
+    },
+    ".github/workflows/quality-gate.yml": {
+      "kind": "repo-owned",
+      "module": "quality-gate"
+    },
+    ".metastack/worktree-create.mjs": {
+      "kind": "managed",
+      "module": "worktree",
+      "fingerprint": "sha256:78ccac67f9aad068fbdfbaaebd3ae59210f645cd2f47d3f4ff65d2a1c0c9368e"
+    },
+    ".metastack/worktree-teardown.mjs": {
+      "kind": "managed",
+      "module": "worktree",
+      "fingerprint": "sha256:5ceaae713ba7076cb6606ac6d88772c0b78be75e6f101aac7596cb2b9aa22556"
+    },
+    ".npmrc": {
+      "kind": "repo-owned",
+      "module": "core"
+    },
+    ".prettierignore": {
+      "kind": "repo-owned",
+      "module": "core"
+    },
+    ".prettierrc.mjs": {
+      "kind": "repo-owned",
+      "module": "core"
+    },
+    ".secretlintignore": {
+      "kind": "repo-owned",
+      "module": "secret-safety"
+    },
+    ".secretlintrc.json": {
+      "kind": "repo-owned",
+      "module": "secret-safety"
+    },
+    ".worktrees/.gitignore": {
+      "kind": "managed",
+      "module": "worktree",
+      "fingerprint": "sha256:1258f01ca961469acaf439d1144bfacc51b4f361714db98a222b87c1088c52bd"
+    },
+    "AGENTS.md": {
+      "kind": "repo-owned",
+      "module": "core"
+    },
+    "docs/agents/CODING-STANDARDS.md": {
+      "kind": "repo-owned",
+      "module": "core"
+    },
+    "docs/agents/WORKFLOW.md": {
+      "kind": "managed",
+      "module": "core",
+      "fingerprint": "sha256:ce73c5f7da2d145516ee75ecaafba038d9ff44bb97c4fdda7331a421e8930414"
+    },
+    "eslint.config.mjs": {
+      "kind": "repo-owned",
+      "module": "core"
+    },
+    "knip.json": {
+      "kind": "repo-owned",
+      "module": "quality-gate"
+    },
+    "lint-staged.config.mjs": {
+      "kind": "repo-owned",
+      "module": "commit-gate"
+    },
+    "lint-staged.secret-safety.config.mjs": {
+      "kind": "repo-owned",
+      "module": "secret-safety"
+    },
+    "src/design-system/enforce.test.ts": {
+      "kind": "repo-owned",
+      "module": "core"
+    }
+  },
+  "proofs": {
+    "commit-gate": {
+      "revision": "0.1.0",
+      "violations": [
+        {
+          "kind": "format",
+          "file": "src/planted-format.ts",
+          "planted": "export const plantedFormat   =  1;\n",
+          "fix": "Run Prettier with --write to fix",
+          "exitCode": 1,
+          "output": "[warn] src/planted-format.ts\n[warn] Code style issues found in the above file. Run Prettier with --write to fix.\nCommit gate: the staged files named above fail. `npm run format` fixes formatting; fix each lint or type error where it points, then stage the fixes and commit again. If a tool is missing, run `npm install`.\nmetastack: commit refused by the commit-gate check. Fix what it names above, stage the fix, and commit again."
+        },
+        {
+          "kind": "lint",
+          "file": "src/planted-lint.ts",
+          "planted": "export function plantedLint() {\n  debugger;\n}\n",
+          "fix": "eslint(no-debugger)",
+          "exitCode": 1,
+          "output": "  x eslint(no-debugger): `debugger` statement is not allowed\n   ,-[src/planted-lint.ts:2:3]\nFinished in 6ms on 1 file with 95 rules using 8 threads.\nCommit gate: the staged files named above fail. `npm run format` fixes formatting; fix each lint or type error where it points, then stage the fixes and commit again. If a tool is missing, run `npm install`.\nmetastack: commit refused by the commit-gate check. Fix what it names above, stage the fix, and commit again."
+        },
+        {
+          "kind": "types",
+          "file": "src/planted-types.ts",
+          "planted": "export const plantedType: number = \"not a number\";\n",
+          "fix": "Type 'string' is not assignable to type 'number'",
+          "exitCode": 1,
+          "output": "src/planted-types.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.\nCommit gate: the staged files named above fail. `npm run format` fixes formatting; fix each lint or type error where it points, then stage the fixes and commit again. If a tool is missing, run `npm install`.\nmetastack: commit refused by the commit-gate check. Fix what it names above, stage the fix, and commit again."
+        }
+      ]
+    },
+    "design-system": {
+      "revision": "0.1.0",
+      "violations": [
+        {
+          "kind": "hardcoded-color",
+          "file": "src/planted-color.ts",
+          "planted": "export const plantedColor = \"#ff0000\";\n",
+          "fix": "import DS_TOKENS from src/design-system/tokens.generated.ts or use a semantic CSS token",
+          "exitCode": 1,
+          "output": "  +   'src/planted-color.ts: hardcoded color \"#ff0000\" -> import DS_TOKENS from src/design-system/tokens.generated.ts or use a semantic CSS token'\n    actual: [ 'src/planted-color.ts: hardcoded color \"#ff0000\" -> import DS_TOKENS from src/design-system/tokens.generated.ts or use a semantic CSS token' ],\n    diff: 'simple'\n  }\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        },
+        {
+          "kind": "inline-style",
+          "file": "src/planted-style.astro",
+          "planted": "<p style=\"padding: 16px\">Saved</p>\n",
+          "fix": "inline style= is forbidden outside src/design-system/ -> pass typed props to a DS component",
+          "exitCode": 1,
+          "output": "  +   'src/planted-style.astro: inline style= is forbidden outside src/design-system/ -> pass typed props to a DS component'\n    actual: [ 'src/planted-style.astro: inline style= is forbidden outside src/design-system/ -> pass typed props to a DS component' ],\n    diff: 'simple'\n  }\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        },
+        {
+          "kind": "one-off-component",
+          "file": "src/planted-component.astro",
+          "planted": "<button>Save</button>\n",
+          "fix": "raw <button> is forbidden outside src/design-system/ -> use src/design-system/components/Button.astro",
+          "exitCode": 1,
+          "output": "  +   'src/planted-component.astro: raw <button> is forbidden outside src/design-system/ -> use src/design-system/components/Button.astro (or Segmented/Tabs/SortHeader)'\n    actual: [ 'src/planted-component.astro: raw <button> is forbidden outside src/design-system/ -> use src/design-system/components/Button.astro (or Segmented/Tabs/SortHeader)' ],\n    diff: 'simple'\n  }\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        }
+      ],
+      "unavailable": [
+        {
+          "kind": "arbitrary-value",
+          "reason": "pure layered CSS design system without Tailwind or utility classes"
+        }
+      ]
+    },
+    "quality-gate": {
+      "revision": "0.1.0",
+      "violations": [
+        {
+          "kind": "types",
+          "file": "src/planted-types.ts",
+          "planted": "export const plantedType: number = \"not a number\";\n",
+          "fix": "Type 'string' is not assignable to type 'number'",
+          "exitCode": 1,
+          "output": "13:28:27 [types] Generated 42ms\nsrc/planted-types.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        },
+        {
+          "kind": "lint",
+          "file": "src/planted-lint.ts",
+          "planted": "export function plantedLint() {\n  debugger;\n}\n",
+          "fix": "eslint(no-debugger)",
+          "exitCode": 1,
+          "output": "  x eslint(no-debugger): `debugger` statement is not allowed\n   ,-[src/planted-lint.ts:2:3]\nFound 0 warnings and 1 error.\nFinished in 36ms on 326 files with 95 rules using 8 threads.\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        },
+        {
+          "kind": "format",
+          "file": "src/planted-format.ts",
+          "planted": "export const plantedFormat   =  1;\n",
+          "fix": "Run Prettier with --write to fix",
+          "exitCode": 1,
+          "output": "[warn] src/planted-format.ts\n[warn] Code style issues found in the above file. Run Prettier with --write to fix.\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        },
+        {
+          "kind": "dead-code",
+          "file": "src/planted-dead.ts",
+          "planted": "export const plantedDeadCode = 1;\n",
+          "fix": "Unused files",
+          "exitCode": 1,
+          "output": "Unused files (1)\nsrc/planted-dead.ts\nConfiguration hints (1)\n**/planted-!(dead).*  Remove from knip.json → ignore (no matches)\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        },
+        {
+          "kind": "tests",
+          "file": "src/planted-test.test.ts",
+          "planted": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\n\ntest(\"planted\", () => {\n  assert.equal(1, 2);\n});\n",
+          "fix": "Expected values to be strictly equal",
+          "exitCode": 1,
+          "output": "test at src/planted-test.test.ts:4:1\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n      at TestContext.<anonymous> (file:///Users/nate/Documents/repos/swish-rank/src/planted-test.test.ts:5:10)\n    diff: 'simple'\n  }\nQuality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline."
+        }
+      ],
+      "baselines": [
+        {
+          "file": "knip.json",
+          "count": 90,
+          "note": "41 existing unused exports and 49 unused exported types baselined in ignoreIssues"
+        }
+      ]
+    },
+    "secret-safety": {
+      "revision": "0.1.0",
+      "violations": [
+        {
+          "kind": "staged-secret",
+          "file": "planted-secret.txt",
+          "planted": "https://planted:de26c30fabe119abea6eb2dd@example.com/\n",
+          "fix": "found basic auth credential",
+          "exitCode": 1,
+          "output": "✖ secretlint --no-glob --maskSecrets \"/Users/nate/Documents/repos/swish-rank/planted-secret.txt\"\n/Users/nate/Documents/repos/swish-rank/planted-secret.txt\n  1:0  error  [BasicAuth] found basic auth credential: ****************************************************  @secretlint/secretlint-rule-preset-recommend > @secretlint/secretlint-rule-basicauth\n✖ 1 problem (1 error, 0 warnings, 0 infos)\nSecret safety: a staged file named above holds a secret. Unstage it, move the value into .env.local (git ignores it) and declare its name in .env.schema with @sensitive, then read it from the environment. If the value is a real key, rotate it: it may already be in a local commit.\nmetastack: commit refused by the secret-safety check. Fix what it names above, stage the fix, and commit again."
+        }
+      ]
+    },
+    "supply-chain": {
+      "revision": "0.1.0",
+      "violations": [
+        {
+          "kind": "release-age",
+          "file": "planted-release-age/package.json",
+          "planted": "{\"private\":true,\"dependencies\":{\"metastack-planted-fresh\":\"1.0.0\"}}",
+          "fix": "with a date before",
+          "exitCode": 1,
+          "output": "npm error notarget No matching version found for metastack-planted-fresh@1.0.0 with a date before 12/5/2026, 1:31:18 PM.\nnpm error notarget In most cases you or one of your dependencies are requesting a package version that doesn't exist.\nnpm error A complete log of this run can be found in: /Users/nate/Documents/repos/swish-rank/planted-release-age/.home/.npm/_logs/2026-12-08T18_31_18_467Z-debug-0.log"
+        },
+        {
+          "kind": "install-scripts",
+          "file": "planted-install-scripts/package.json",
+          "planted": "{\"private\":true,\"dependencies\":{\"metastack-planted-script\":\"1.0.0\"}}",
+          "fix": "ESTRICTALLOWSCRIPTS",
+          "exitCode": 1,
+          "output": "npm error code ESTRICTALLOWSCRIPTS\nnpm error   metastack-planted-script@1.0.0 (postinstall: touch \"${METASTACK_SCRIPT_RAN:-metastack-install-script-ran}\")\nnpm error Approve them with `npm install-scripts approve`, deny them with `npm install-scripts deny`, or bypass this check with `--dangerously-allow-all-scripts`.\nnpm error A complete log of this run can be found in: /Users/nate/Documents/repos/swish-rank/planted-install-scripts/.home/.npm/_logs/2026-12-08T18_31_20_068Z-debug-0.log"
+        }
+      ],
+      "unavailable": [
+        {
+          "kind": "pinned-actions",
+          "reason": "GitHub setting Require actions to be pinned to a full-length commit SHA is off (workflow files are pinned to 40-char SHAs)"
+        }
+      ]
+    }
+  },
+  "skills": {
+    "folders": "ignored",
+    "agents": [
+      "universal",
+      "claude-code"
+    ],
+    "choice": {
+      "packs": [],
+      "add": [],
+      "drop": []
+    },
+    "installed": [
+      "architect",
+      "arena",
+      "ask-matt",
+      "babysit",
+      "benchmark-checklist",
+      "blast-radius",
+      "codebase-design",
+      "copy-taste",
+      "correct",
+      "create-formal-verification-skill",
+      "create-verification-skill",
+      "deslop",
+      "diagnosing-bugs",
+      "domain-modeling",
+      "figure-it-out",
+      "fix-ci",
+      "fix-merge-conflicts",
+      "frontend-design",
+      "get-pr-comments",
+      "grill-with-docs",
+      "grilling",
+      "how",
+      "improve-codebase-architecture",
+      "in-your-own-words",
+      "interrogate",
+      "ketchup",
+      "maintain-formal-verification-skill",
+      "maintain-verification-skill",
+      "motion-design",
+      "no-comments",
+      "poteto-help",
+      "poteto-mode",
+      "principle-attack-the-premise",
+      "principle-boundary-discipline",
+      "principle-build-the-lever",
+      "principle-encode-lessons-in-structure",
+      "principle-exhaust-the-design-space",
+      "principle-experience-first",
+      "principle-explain-the-number",
+      "principle-fix-root-causes",
+      "principle-foundational-thinking",
+      "principle-guard-the-context-window",
+      "principle-laziness-protocol",
+      "principle-make-operations-idempotent",
+      "principle-migrate-callers-then-delete-legacy-apis",
+      "principle-minimize-reader-load",
+      "principle-model-the-domain",
+      "principle-never-block-on-the-human",
+      "principle-outcome-oriented-execution",
+      "principle-prove-it-works",
+      "principle-redesign-from-first-principles",
+      "principle-separate-before-serializing-shared-state",
+      "principle-sequence-verifiable-units",
+      "principle-subtract-before-you-add",
+      "principle-test-behavior-not-implementation",
+      "principle-type-system-discipline",
+      "prototype",
+      "recall",
+      "reflect",
+      "research",
+      "retro",
+      "security-audit",
+      "setup-matt-pocock-skills",
+      "setup-pstack",
+      "sharp-edges",
+      "show-me-your-work",
+      "statechart",
+      "supply-chain-risk-auditor",
+      "swarm",
+      "tdd",
+      "teach",
+      "technical-writing",
+      "to-questionnaire",
+      "to-spec",
+      "to-tickets",
+      "triage",
+      "typescript-best-practices",
+      "unslop",
+      "variant-analysis",
+      "wayfinder",
+      "why",
+      "writing-for-agents"
+    ],
+    "sources": {
+      "architect": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "arena": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "ask-matt": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "babysit": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "benchmark-checklist": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "blast-radius": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "codebase-design": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "copy-taste": {
+        "source": "Leonxlnx/copy-taste",
+        "commit": "8f1f602e1eedb574c79ac41019f1464545e3d48d"
+      },
+      "correct": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "create-formal-verification-skill": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "create-verification-skill": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "deslop": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "diagnosing-bugs": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "domain-modeling": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "figure-it-out": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "fix-ci": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "fix-merge-conflicts": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "frontend-design": {
+        "source": "anthropics/skills",
+        "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0"
+      },
+      "get-pr-comments": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "grill-with-docs": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "grilling": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "how": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "improve-codebase-architecture": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "in-your-own-words": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "interrogate": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "ketchup": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "maintain-formal-verification-skill": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "maintain-verification-skill": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "motion-design": {
+        "source": "LottieFiles/motion-design-skill",
+        "commit": "d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb"
+      },
+      "no-comments": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "poteto-help": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "poteto-mode": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-attack-the-premise": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-boundary-discipline": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-build-the-lever": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-encode-lessons-in-structure": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-exhaust-the-design-space": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-experience-first": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-explain-the-number": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-fix-root-causes": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-foundational-thinking": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-guard-the-context-window": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-laziness-protocol": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-make-operations-idempotent": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-migrate-callers-then-delete-legacy-apis": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-minimize-reader-load": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-model-the-domain": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-never-block-on-the-human": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-outcome-oriented-execution": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-prove-it-works": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-redesign-from-first-principles": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-separate-before-serializing-shared-state": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-sequence-verifiable-units": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-subtract-before-you-add": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-test-behavior-not-implementation": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "principle-type-system-discipline": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "prototype": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "recall": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "reflect": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "research": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "retro": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "security-audit": {
+        "source": "cloudflare/security-audit-skill",
+        "commit": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8"
+      },
+      "setup-matt-pocock-skills": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "setup-pstack": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "sharp-edges": {
+        "source": "trailofbits/skills",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      "show-me-your-work": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "statechart": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "supply-chain-risk-auditor": {
+        "source": "trailofbits/skills",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      "swarm": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "tdd": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "teach": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "technical-writing": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "to-questionnaire": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "to-spec": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "to-tickets": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "triage": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "typescript-best-practices": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "unslop": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "variant-analysis": {
+        "source": "trailofbits/skills",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      },
+      "wayfinder": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      },
+      "why": {
+        "source": "michael-denyer/pstack-claude",
+        "commit": "12c312016126ccb7243fb2e8103580ffbb1e0dde"
+      },
+      "writing-for-agents": {
+        "source": "mattpocock/skills",
+        "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f"
+      }
+    }
+  }
+}

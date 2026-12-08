@@ -8,7 +8,15 @@ interface Props extends Omit<HTMLAttributes<"p">, "class" | "style"> {
   /** Typography scale token. */
   scale?: "body" | "caption" | "micro";
   /** Semantic ink tone. */
-  tone?: "primary" | "secondary" | "muted" | "accent" | "positive" | "negative" | "warning" | "danger";
+  tone?:
+    | "primary"
+    | "secondary"
+    | "muted"
+    | "accent"
+    | "positive"
+    | "negative"
+    | "warning"
+    | "danger";
   /** Font weight. */
   weight?: "regular" | "medium" | "semibold" | "bold";
   /** Use monospace font (strictly for code, endpoints, or keycaps). */
@@ -35,4 +43,6 @@ const {
   data-weight={weight !== "regular" ? weight : undefined}
   data-mono={mono ? "true" : undefined}
   {...rest}
-><slot /></Tag>
+>
+  <slot />
+</Tag>

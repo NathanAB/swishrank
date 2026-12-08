@@ -5,4 +5,7 @@ import type { APIRoute } from "astro";
 import { linesFile } from "../../lib/player-chart.ts";
 import { playerChart } from "../../lib/season.ts";
 
-export const GET: APIRoute = () => new Response(linesFile(playerChart()), { headers: { "Content-Type": "image/svg+xml" } });
+export const GET: APIRoute = () =>
+  new Response(linesFile(playerChart()), {
+    headers: { "Content-Type": "image/svg+xml" },
+  });

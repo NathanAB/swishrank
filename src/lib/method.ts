@@ -9,9 +9,13 @@ const margin = (o: Outcome) => o.winner.score - o.loser.score;
 
 /** The first game in `list` with the lowest `key`, so the earliest game wins a tie. */
 const lowest = (list: readonly Outcome[], key: (o: Outcome) => number) =>
-  list.reduce<Outcome | undefined>((best, o) => (best === undefined || key(o) < key(best) ? o : best), undefined);
+  list.reduce<Outcome | undefined>(
+    (best, o) => (best === undefined || key(o) < key(best) ? o : best),
+    undefined,
+  );
 
-const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+const mean = (xs: readonly number[]) =>
+  xs.reduce((s, x) => s + x, 0) / xs.length;
 
 /**
  * A favourite's win and an underdog's by the same margin that show what the two earn on the whole: of every such
@@ -20,7 +24,10 @@ const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / xs.lengt
  * the season it came and who sat out, so a pair taken by margin alone can show the reverse, and the widest gap
  * would overstate it (upsetRatio).
  */
-function surprisePair(favourites: readonly Outcome[], underdogs: readonly Outcome[]): [Outcome, Outcome] | undefined {
+function surprisePair(
+  favourites: readonly Outcome[],
+  underdogs: readonly Outcome[],
+): [Outcome, Outcome] | undefined {
   const gain = (o: Outcome) => o.winner.change;
   const usual = { f: mean(favourites.map(gain)), u: mean(underdogs.map(gain)) };
   let best: { pair: [Outcome, Outcome]; off: number } | undefined;
@@ -29,7 +36,8 @@ function surprisePair(favourites: readonly Outcome[], underdogs: readonly Outcom
     for (const f of favourites.filter((o) => margin(o) === m)) {
       for (const u of dogs) {
         const off = Math.abs(gain(f) - usual.f) + Math.abs(gain(u) - usual.u);
-        if (gain(u) > gain(f) && (!best || off < best.off)) best = { pair: [f, u], off };
+        if (gain(u) > gain(f) && (!best || off < best.off))
+          best = { pair: [f, u], off };
       }
     }
   }
@@ -42,9 +50,16 @@ function surprisePair(favourites: readonly Outcome[], underdogs: readonly Outcom
  */
 export function upsetRatio(results: readonly Result[]): number | null {
   const games = results.map(outcome);
-  const gains = (keep: (chance: number) => boolean) => games.filter((o) => keep(o.winner.chance)).map((o) => o.winner.change);
-  const favourites = gains((c) => c > 0.5), underdogs = gains((c) => c < 0.5);
-  if (favourites.length === 0 || underdogs.length === 0 || mean(favourites) <= 0) return null;
+  const gains = (keep: (chance: number) => boolean) =>
+    games.filter((o) => keep(o.winner.chance)).map((o) => o.winner.change);
+  const favourites = gains((c) => c > 0.5),
+    underdogs = gains((c) => c < 0.5);
+  if (
+    favourites.length === 0 ||
+    underdogs.length === 0 ||
+    mean(favourites) <= 0
+  )
+    return null;
   return mean(underdogs) / mean(favourites);
 }
 
@@ -67,6 +82,8 @@ export function examples(results: readonly Result[]) {
   ];
   return {
     opener: games[0] ?? null,
-    contrasts: picks.flatMap(([kind, game]): Contrast[] => (game ? [{ kind, game, margin: margin(game) }] : [])),
+    contrasts: picks.flatMap(([kind, game]): Contrast[] =>
+      game ? [{ kind, game, margin: margin(game) }] : [],
+    ),
   };
 }

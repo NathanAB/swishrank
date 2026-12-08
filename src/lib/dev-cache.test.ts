@@ -1,9 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cachedByKey, fileContentHash, finishedModelFingerprint, modelFingerprint, playedModelFingerprint, resetCacheMemo } from "./dev-cache.ts";
+import {
+  cachedByKey,
+  fileContentHash,
+  finishedModelFingerprint,
+  modelFingerprint,
+  playedModelFingerprint,
+  resetCacheMemo,
+} from "./dev-cache.ts";
 
 test("fileContentHash depends on file contents, never on mtimeMs", () => {
   const dir = mkdtempSync(join(tmpdir(), "dev-cache-hash-"));
@@ -15,10 +28,18 @@ test("fileContentHash depends on file contents, never on mtimeMs", () => {
     const future = new Date(Date.now() + 10_000);
     utimesSync(file, future, future);
     resetCacheMemo();
-    assert.equal(fileContentHash(file), h1, "same bytes with newer mtime must hash identically");
+    assert.equal(
+      fileContentHash(file),
+      h1,
+      "same bytes with newer mtime must hash identically",
+    );
     writeFileSync(file, '{"a":2}');
     resetCacheMemo();
-    assert.notEqual(fileContentHash(file), h1, "different bytes must change hash");
+    assert.notEqual(
+      fileContentHash(file),
+      h1,
+      "different bytes must change hash",
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -31,25 +52,37 @@ test("cachedByKey hits disk across memory resets, invalidates on key change, and
   try {
     resetCacheMemo();
     let calls = 0;
-    const v1 = cachedByKey("item", "k1", () => ({ n: ++calls, data: new Float64Array([1.5, 2.5]) }));
+    const v1 = cachedByKey("item", "k1", () => ({
+      n: ++calls,
+      data: new Float64Array([1.5, 2.5]),
+    }));
     assert.equal(calls, 1);
     assert.equal(v1.n, 1);
 
     // Clear in-memory cache: must hit disk without recomputing.
     resetCacheMemo();
-    const v2 = cachedByKey("item", "k1", () => ({ n: ++calls, data: new Float64Array([9]) }));
+    const v2 = cachedByKey("item", "k1", () => ({
+      n: ++calls,
+      data: new Float64Array([9]),
+    }));
     assert.equal(calls, 1, "must read from disk cache on matching key");
     assert.deepEqual(v2.data, new Float64Array([1.5, 2.5]));
 
     // Changing the key must recompute.
-    const v3 = cachedByKey("item", "k2", () => ({ n: ++calls, data: new Float64Array([3.5]) }));
+    const v3 = cachedByKey("item", "k2", () => ({
+      n: ++calls,
+      data: new Float64Array([3.5]),
+    }));
     assert.equal(calls, 2);
     assert.deepEqual(v3.data, new Float64Array([3.5]));
 
     // Corrupting the disk file must fall back cleanly to recomputing.
     writeFileSync(join(dir, "v8", "item.v8"), "not valid v8 bytes");
     resetCacheMemo();
-    const v4 = cachedByKey("item", "k2", () => ({ n: ++calls, data: new Float64Array([4.5]) }));
+    const v4 = cachedByKey("item", "k2", () => ({
+      n: ++calls,
+      data: new Float64Array([4.5]),
+    }));
     assert.equal(calls, 3);
     assert.deepEqual(v4.data, new Float64Array([4.5]));
   } finally {
@@ -71,8 +104,16 @@ test("finishedModelFingerprint and playedModelFingerprint are deterministic and 
   assert.notEqual(fin, full);
   assert.notEqual(played, full);
   resetCacheMemo();
-  assert.equal(finishedModelFingerprint("2025-26"), fin, "deterministic across cold resets");
-  assert.equal(playedModelFingerprint("2025-26"), played, "playedModelFingerprint deterministic across cold resets");
+  assert.equal(
+    finishedModelFingerprint("2025-26"),
+    fin,
+    "deterministic across cold resets",
+  );
+  assert.equal(
+    playedModelFingerprint("2025-26"),
+    played,
+    "playedModelFingerprint deterministic across cold resets",
+  );
 });
 
 test("SWISHRANK_CACHE_READONLY reads warm entries without writing on cache misses", () => {
@@ -98,7 +139,11 @@ test("SWISHRANK_CACHE_READONLY reads warm entries without writing on cache misse
     const miss = cachedByKey("cold", "k2", () => ({ ok: ++missCalls }));
     assert.equal(missCalls, 1);
     assert.equal(miss.ok, 1);
-    assert.equal(existsSync(join(dir, "v8", "cold.v8")), false, "read-only mode must never write cache files");
+    assert.equal(
+      existsSync(join(dir, "v8", "cold.v8")),
+      false,
+      "read-only mode must never write cache files",
+    );
   } finally {
     if (prevW === undefined) delete process.env.SWISHRANK_CACHE;
     else process.env.SWISHRANK_CACHE = prevW;

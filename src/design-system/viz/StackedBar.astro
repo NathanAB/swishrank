@@ -26,7 +26,13 @@ const { segments, ariaLabel, readout, seed } = Astro.props;
   data-readout={readout}
   data-seed={seed}
 >
-  {segments.filter((s) => s.share >= 0.5).map((s) => (
-    <span class="ds-sbar-seg" data-tone={s.tone} style={`flex: ${s.share} 0 0`} />
-  ))}
+  {segments
+    .filter((s) => s.share >= 0.5)
+    .map((s) => (
+      <span
+        class="ds-sbar-seg"
+        data-tone={s.tone}
+        style={`flex: ${s.share} 0 0`}
+      />
+    ))}
 </span>

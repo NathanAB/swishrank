@@ -20,7 +20,14 @@ import { placeLabel } from "../../../lib/format.ts";
 import { ledger } from "../../../lib/ledger.ts";
 import { teamDescription, teamTitle } from "../../../lib/meta.ts";
 import { href, type Route } from "../../../lib/routes.ts";
-import { playerLink, scheduleStrength, TODAY, team, teamPaths, type SeasonView } from "../../../lib/season.ts";
+import {
+  playerLink,
+  scheduleStrength,
+  TODAY,
+  team,
+  teamPaths,
+  type SeasonView,
+} from "../../../lib/season.ts";
 import { currentOdds } from "../../../lib/season-odds.ts";
 import { nextGames, teamGames } from "../../../lib/teams.ts";
 import { teamPaint } from "../../../lib/tint.ts";
@@ -61,8 +68,15 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
     {projected && (
       <Projections season={season} abbr={abbr} odds={odds}>
         <Stack gap="4">
-          <Heading as="h2" scale="heading">Rating this season</Heading>
-          <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} height={328} />
+          <Heading as="h2" scale="heading">
+            Rating this season
+          </Heading>
+          <RatingChart
+            season={season}
+            focus={[abbr]}
+            paint={{ [abbr]: paint }}
+            height={328}
+          />
         </Stack>
       </Projections>
     )}
@@ -72,15 +86,23 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
         <aside class="ds-split-sticky">
           <Panel title="Coming up">
             {sos && sos.remainingGames > 0 && (
-              <Link slot="aside" variant="muted" href={href({ kind: "schedule" })}>
-                <span class="ds-num">{placeLabel(sos.rank, false)} hardest schedule</span>
+              <Link
+                slot="aside"
+                variant="muted"
+                href={href({ kind: "schedule" })}
+              >
+                <span class="ds-num">
+                  {placeLabel(sos.rank, false)} hardest schedule
+                </span>
               </Link>
             )}
             {ahead.length === 0 ? (
               <EmptyState>No games scheduled.</EmptyState>
             ) : (
               <Stack gap="4">
-                {ahead.map((day) => <FixtureList season={season} day={day} />)}
+                {ahead.map((day) => (
+                  <FixtureList season={season} day={day} />
+                ))}
               </Stack>
             )}
           </Panel>
@@ -89,19 +111,33 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
       <Stack gap="section">
         {!projected && (
           <Panel title="Rating this season">
-            <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} />
+            <RatingChart
+              season={season}
+              focus={[abbr]}
+              paint={{ [abbr]: paint }}
+            />
           </Panel>
         )}
         {m.players[abbr].length > 0 && (
           <Panel title="Players">
-            <Heatmap players={m.players[abbr]} label={`${me.short} players`} teamRating={m.r[abbr]} linkOf={playerLink} />
+            <Heatmap
+              players={m.players[abbr]}
+              label={`${me.short} players`}
+              teamRating={m.r[abbr]}
+              linkOf={playerLink}
+            />
           </Panel>
         )}
         <Panel title="Games & rating log">
           {rows.length === 0 ? (
             <EmptyState />
           ) : (
-            <HistoryList season={season} rows={rows} games={log} aria-label={`Rating changes for the ${me.short}, newest first`} />
+            <HistoryList
+              season={season}
+              rows={rows}
+              games={log}
+              aria-label={`Rating changes for the ${me.short}, newest first`}
+            />
           )}
         </Panel>
       </Stack>

@@ -20,4 +20,6 @@ const { ratio, align = "start", solo = false, ...rest } = Astro.props;
   data-align={align === "stretch" ? "stretch" : undefined}
   data-solo={solo ? "true" : undefined}
   {...rest}
-><slot /></div>
+>
+  <slot />
+</div>

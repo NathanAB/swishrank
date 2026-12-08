@@ -12,7 +12,13 @@ import { allSeasons } from "../lib/season.ts";
 
 const rows = allSeasons().map((s) => {
   const top = s.model.results.length ? s.model.order[0] : null;
-  return { s, top: top && { name: s.model.data.teams[top].short, rating: rating(s.model.r[top]) } };
+  return {
+    s,
+    top: top && {
+      name: s.model.data.teams[top].short,
+      rating: rating(s.model.r[top]),
+    },
+  };
 });
 ---
 
@@ -28,15 +34,29 @@ const rows = allSeasons().map((s) => {
         <thead>
           <tr>
             <th scope="col">Season</th>
-            <th scope="col"><span class="ds-hide-sm">Top-rated team</span><span class="ds-only-sm">Top team</span></th>
-            <th scope="col" class="ds-cell-r">Rating</th>
-            <th scope="col" class="ds-cell-r"><VisuallyHidden>Status</VisuallyHidden></th>
+            <th scope="col">
+              <span class="ds-hide-sm">Top-rated team</span>
+              <span class="ds-only-sm">Top team</span>
+            </th>
+            <th scope="col" class="ds-cell-r">
+              Rating
+            </th>
+            <th scope="col" class="ds-cell-r">
+              <VisuallyHidden>Status</VisuallyHidden>
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map(({ s, top }) => (
             <tr>
-              <td><a class="ds-row-anchor ds-num" href={href({ kind: "home", season: s })}>{s.label}</a></td>
+              <td>
+                <a
+                  class="ds-row-anchor ds-num"
+                  href={href({ kind: "home", season: s })}
+                >
+                  {s.label}
+                </a>
+              </td>
               <td class="ds-strong">{top?.name ?? "No games yet"}</td>
               <td class="ds-cell-r ds-num ds-strong">{top?.rating}</td>
               <td class="ds-cell-r ds-muted">{s.current && "In progress"}</td>

@@ -16,6 +16,11 @@ const { rows } = Astro.props;
 
 <ol class="ds-board" data-board>
   {rows.map((row) => (
-    <li data-p={row.id} class:list={{ out: row.out }} style={`--tint: ${row.tint}`} set:html={row.row} />
+    <li
+      data-p={row.id}
+      class:list={{ out: row.out }}
+      style={`--tint: ${row.tint}`}
+      set:html={row.row}
+    />
   ))}
 </ol>

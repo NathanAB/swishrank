@@ -3,7 +3,9 @@
 import DataTable from "../design-system/components/DataTable.astro";
 import EmptyState from "../design-system/components/EmptyState.astro";
 import Panel from "../design-system/components/Panel.astro";
-import StatStrip, { type StatItem } from "../design-system/components/StatStrip.astro";
+import StatStrip, {
+  type StatItem,
+} from "../design-system/components/StatStrip.astro";
 import Grid from "../design-system/primitives/Grid.astro";
 import Link from "../design-system/primitives/Link.astro";
 import Note from "../design-system/primitives/Note.astro";
@@ -17,10 +19,26 @@ import SeasonMenu from "./SeasonMenu.astro";
 import { dayKey } from "../lib/elo.ts";
 import { UPSET } from "../lib/facts.ts";
 import { dayWithYear, int, pctTenth } from "../lib/format.ts";
-import { RECORD_TITLE, recordDescription, seasonRecordDescription, seasonRecordTitle } from "../lib/meta.ts";
-import { BAND_WIDTH, recordView, type Summary, type UpsetGame } from "../lib/record.ts";
+import {
+  RECORD_TITLE,
+  recordDescription,
+  seasonRecordDescription,
+  seasonRecordTitle,
+} from "../lib/meta.ts";
+import {
+  BAND_WIDTH,
+  recordView,
+  type Summary,
+  type UpsetGame,
+} from "../lib/record.ts";
 import { href, type Route } from "../lib/routes.ts";
-import { allSeasons, allTrackRecord, currentSeason, vegasChances, type SeasonView } from "../lib/season.ts";
+import {
+  allSeasons,
+  allTrackRecord,
+  currentSeason,
+  vegasChances,
+  type SeasonView,
+} from "../lib/season.ts";
 import { cupStage, stage } from "../lib/teams.ts";
 
 interface Props {
@@ -32,7 +50,9 @@ const seasons = allSeasons();
 const seasonById = Object.fromEntries(seasons.map((s) => [s.id, s]));
 const current = currentSeason();
 const t = allTrackRecord();
-const view = season ? recordView([{ ...season, vegas: vegasChances(season.id) }]) : t;
+const view = season
+  ? recordView([{ ...season, vegas: vegasChances(season.id) }])
+  : t;
 
 const route: Route = season ? { kind: "record", season } : { kind: "record" };
 const title = season ? `${season.label} track record` : "Track record";
@@ -45,17 +65,25 @@ const won = (b: { won: number; games: number }) => b.won / b.games;
 const hasGames = view.all.games > 0;
 const { model, vegas } = view.same;
 const hasVegas = model.games > 0;
-const favWins = hasGames ? Math.round(view.all.favouriteWon * view.all.games) : 0;
+const favWins = hasGames
+  ? Math.round(view.all.favouriteWon * view.all.games)
+  : 0;
 
 const modelByLo = new Map(view.bands.map((b) => [b.lo, b]));
 const vegasByLo = new Map(view.vegasBands.map((b) => [b.lo, b]));
-const bandLos = [...new Set([...view.bands.map((b) => b.lo), ...view.vegasBands.map((b) => b.lo)])].sort((a, b) => a - b);
+const bandLos = [
+  ...new Set([
+    ...view.bands.map((b) => b.lo),
+    ...view.vegasBands.map((b) => b.lo),
+  ]),
+].sort((a, b) => a - b);
 
 const sameRows = [
   { name: "This model", s: model },
   { name: "Vegas", s: vegas },
 ];
-const gap = (a: Summary, b: Summary) => Math.abs(a.logLoss - b.logLoss).toFixed(4);
+const gap = (a: Summary, b: Summary) =>
+  Math.abs(a.logLoss - b.logLoss).toFixed(4);
 const llDelta = !hasVegas
   ? "lower is better"
   : vegas.logLoss < model.logLoss
@@ -66,7 +94,9 @@ const llDelta = !hasVegas
 
 const upsetMeta = (u: UpsetGame) => {
   const day = dayWithYear(dayKey(u.outcome.result.game.t));
-  const kind = cupStage(u.outcome.result.game.note) ? null : stage(u.outcome.result.game.note).label;
+  const kind = cupStage(u.outcome.result.game.note)
+    ? null
+    : stage(u.outcome.result.game.note).label;
   return kind ? `${day} · ${kind}` : day;
 };
 
@@ -75,9 +105,14 @@ const description = season
       season.label,
       int(view.all.games),
       hasGames ? pctTenth(view.all.favouriteWon) : undefined,
-      hasVegas ? { model: fixed4(model.logLoss), vegas: fixed4(vegas.logLoss) } : undefined,
+      hasVegas
+        ? { model: fixed4(model.logLoss), vegas: fixed4(vegas.logLoss) }
+        : undefined,
     )
-  : recordDescription(t.since, int(t.all.games), pctTenth(t.all.favouriteWon), { model: fixed4(model.logLoss), vegas: fixed4(vegas.logLoss) });
+  : recordDescription(t.since, int(t.all.games), pctTenth(t.all.favouriteWon), {
+      model: fixed4(model.logLoss),
+      vegas: fixed4(vegas.logLoss),
+    });
 
 const plotAria = hasGames
   ? `Calibration plot${season ? ` for ${season.label}` : ` since ${t.since}`}: model favorite win rate across ${view.bands.length} five-point chance bands${view.vegasBands.length ? ", plotted beside Vegas" : ""}.`
@@ -85,20 +120,54 @@ const plotAria = hasGames
 
 const summaryItems: StatItem[] = hasGames
   ? [
-      { label: "Games scored", value: int(view.all.games), sub: season ? (season.current ? `${season.label} so far` : season.label) : `since ${t.since}` },
-      { label: "Favorite won", value: pctTenth(view.all.favouriteWon), sub: `${int(favWins)} of ${int(view.all.games)}` },
+      {
+        label: "Games scored",
+        value: int(view.all.games),
+        sub: season
+          ? season.current
+            ? `${season.label} so far`
+            : season.label
+          : `since ${t.since}`,
+      },
+      {
+        label: "Favorite won",
+        value: pctTenth(view.all.favouriteWon),
+        sub: `${int(favWins)} of ${int(view.all.games)}`,
+      },
       { label: "Log loss", value: fixed4(view.all.logLoss), sub: llDelta },
-      { label: "Upsets", value: int(view.all.upsets), sub: `${pctTenth(view.all.upsets / view.all.games)} of games (under ${UPSET}%)` },
+      {
+        label: "Upsets",
+        value: int(view.all.upsets),
+        sub: `${pctTenth(view.all.upsets / view.all.games)} of games (under ${UPSET}%)`,
+      },
     ]
   : [];
 ---
 
-<Base title={title} docTitle={docTitle} description={description} route={route} ownHeading>
+<Base
+  title={title}
+  docTitle={docTitle}
+  description={description}
+  route={route}
+  ownHeading
+>
   <Stack gap="section">
     <Panel level={1} title={title} meta={season?.note ?? undefined}>
-      <SeasonMenu slot="aside" route={route} all={{ label: "All seasons", href: href({ kind: "record" }), active: !season }} />
+      <SeasonMenu
+        slot="aside"
+        route={route}
+        all={{
+          label: "All seasons",
+          href: href({ kind: "record" }),
+          active: !season,
+        }}
+      />
       {hasGames ? (
-        <StatStrip label="Track record summary" layout="grid" items={summaryItems} />
+        <StatStrip
+          label="Track record summary"
+          layout="grid"
+          items={summaryItems}
+        />
       ) : (
         <EmptyState>No games scored in {season?.label} yet.</EmptyState>
       )}
@@ -106,7 +175,11 @@ const summaryItems: StatItem[] = hasGames
 
     <Panel title="Calibration" data-cal={hasGames ? "" : undefined}>
       {hasGames ? (
-        <CalibrationPlot bands={view.bands} vegasBands={view.vegasBands} ariaLabel={plotAria} />
+        <CalibrationPlot
+          bands={view.bands}
+          vegasBands={view.vegasBands}
+          ariaLabel={plotAria}
+        />
       ) : (
         <EmptyState>No games scored yet this season.</EmptyState>
       )}
@@ -115,10 +188,24 @@ const summaryItems: StatItem[] = hasGames
           <DataTable hover>
             <thead>
               <tr>
-                <th scope="col"><span class="ds-hide-sm">Pre-game chance</span><span class="ds-only-sm">Chance</span></th>
-                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Model games</span><span class="ds-only-sm">Games</span></th>
-                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Model win %</span><span class="ds-only-sm">Model</span></th>
-                {view.vegasBands.length > 0 && <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Vegas win %</span><span class="ds-only-sm">Vegas</span></th>}
+                <th scope="col">
+                  <span class="ds-hide-sm">Pre-game chance</span>
+                  <span class="ds-only-sm">Chance</span>
+                </th>
+                <th scope="col" class="ds-cell-r">
+                  <span class="ds-hide-sm">Model games</span>
+                  <span class="ds-only-sm">Games</span>
+                </th>
+                <th scope="col" class="ds-cell-r">
+                  <span class="ds-hide-sm">Model win %</span>
+                  <span class="ds-only-sm">Model</span>
+                </th>
+                {view.vegasBands.length > 0 && (
+                  <th scope="col" class="ds-cell-r">
+                    <span class="ds-hide-sm">Vegas win %</span>
+                    <span class="ds-only-sm">Vegas</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -129,8 +216,14 @@ const summaryItems: StatItem[] = hasGames
                   <tr data-cal-row data-band={bLo} tabindex="0">
                     <th scope="row">{bandName(bLo)}</th>
                     <td class="ds-cell-r ds-num">{mb ? int(mb.games) : "–"}</td>
-                    <td class="ds-cell-r ds-num ds-strong">{mb ? pctTenth(won(mb)) : "–"}</td>
-                    {view.vegasBands.length > 0 && <td class="ds-cell-r ds-num">{vb ? pctTenth(won(vb)) : "–"}</td>}
+                    <td class="ds-cell-r ds-num ds-strong">
+                      {mb ? pctTenth(won(mb)) : "–"}
+                    </td>
+                    {view.vegasBands.length > 0 && (
+                      <td class="ds-cell-r ds-num">
+                        {vb ? pctTenth(won(vb)) : "–"}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -138,7 +231,8 @@ const summaryItems: StatItem[] = hasGames
           </DataTable>
           {hasVegas && model.games < view.all.games && (
             <Note>
-              Both series cover the {int(model.games)} games with Vegas lines ({int(view.all.games - model.games)} without lines excluded).
+              Both series cover the {int(model.games)} games with Vegas lines (
+              {int(view.all.games - model.games)} without lines excluded).
             </Note>
           )}
         </div>
@@ -152,10 +246,20 @@ const summaryItems: StatItem[] = hasGames
             <thead>
               <tr>
                 <th scope="col">Source</th>
-                <th scope="col" class="ds-cell-r">Games</th>
-                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Favorite won</span><span class="ds-only-sm">Fav</span></th>
-                <th scope="col" class="ds-cell-r">Log loss</th>
-                <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Brier score</span><span class="ds-only-sm">Brier</span></th>
+                <th scope="col" class="ds-cell-r">
+                  Games
+                </th>
+                <th scope="col" class="ds-cell-r">
+                  <span class="ds-hide-sm">Favorite won</span>
+                  <span class="ds-only-sm">Fav</span>
+                </th>
+                <th scope="col" class="ds-cell-r">
+                  Log loss
+                </th>
+                <th scope="col" class="ds-cell-r">
+                  <span class="ds-hide-sm">Brier score</span>
+                  <span class="ds-only-sm">Brier</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -164,13 +268,18 @@ const summaryItems: StatItem[] = hasGames
                   <th scope="row">{r.name}</th>
                   <td class="ds-cell-r ds-num">{int(r.s.games)}</td>
                   <td class="ds-cell-r ds-num">{pctTenth(r.s.favouriteWon)}</td>
-                  <td class="ds-cell-r ds-num ds-strong">{fixed4(r.s.logLoss)}</td>
+                  <td class="ds-cell-r ds-num ds-strong">
+                    {fixed4(r.s.logLoss)}
+                  </td>
                   <td class="ds-cell-r ds-num">{fixed4(r.s.brier)}</td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
-          <Note>Lower log loss and Brier score are better (0.693 / 0.250 = coin flip).</Note>
+          <Note>
+            Lower log loss and Brier score are better (0.693 / 0.250 = coin
+            flip).
+          </Note>
         </>
       ) : (
         <EmptyState>No betting lines on file for this season yet.</EmptyState>
@@ -181,11 +290,17 @@ const summaryItems: StatItem[] = hasGames
       {view.upsets.length > 0 ? (
         <Grid as="ol" cols="3" gap="3">
           {view.upsets.map((u) => (
-            <ResultTile season={seasonById[u.seasonId]} outcome={u.outcome} meta={upsetMeta(u)} />
+            <ResultTile
+              season={seasonById[u.seasonId]}
+              outcome={u.outcome}
+              meta={upsetMeta(u)}
+            />
           ))}
         </Grid>
       ) : (
-        <EmptyState>No upsets under {UPSET}% yet{season ? " this season" : ""}.</EmptyState>
+        <EmptyState>
+          No upsets under {UPSET}% yet{season ? " this season" : ""}.
+        </EmptyState>
       )}
     </Panel>
 
@@ -194,22 +309,43 @@ const summaryItems: StatItem[] = hasGames
         <thead>
           <tr>
             <th scope="col">Season</th>
-            <th scope="col" class="ds-cell-r">Games</th>
-            <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Favorite won</span><span class="ds-only-sm">Fav</span></th>
-            <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Model log loss</span><span class="ds-only-sm">Model</span></th>
-            <th scope="col" class="ds-cell-r"><span class="ds-hide-sm">Vegas log loss</span><span class="ds-only-sm">Vegas</span></th>
-            <th scope="col" class="ds-cell-r ds-hide-sm"><VisuallyHidden>Status</VisuallyHidden></th>
+            <th scope="col" class="ds-cell-r">
+              Games
+            </th>
+            <th scope="col" class="ds-cell-r">
+              <span class="ds-hide-sm">Favorite won</span>
+              <span class="ds-only-sm">Fav</span>
+            </th>
+            <th scope="col" class="ds-cell-r">
+              <span class="ds-hide-sm">Model log loss</span>
+              <span class="ds-only-sm">Model</span>
+            </th>
+            <th scope="col" class="ds-cell-r">
+              <span class="ds-hide-sm">Vegas log loss</span>
+              <span class="ds-only-sm">Vegas</span>
+            </th>
+            <th scope="col" class="ds-cell-r ds-hide-sm">
+              <VisuallyHidden>Status</VisuallyHidden>
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr class:list={["ds-row-cut", { "ds-row-active": !season }]}>
             <th scope="row">
-              <a class="ds-row-anchor" href={href({ kind: "record" })} aria-current={!season ? "page" : undefined}>All seasons</a>
+              <a
+                class="ds-row-anchor"
+                href={href({ kind: "record" })}
+                aria-current={!season ? "page" : undefined}
+              >
+                All seasons
+              </a>
             </th>
             <td class="ds-cell-r ds-num">{int(t.all.games)}</td>
             <td class="ds-cell-r ds-num">{pctTenth(t.all.favouriteWon)}</td>
             <td class="ds-cell-r ds-num ds-strong">{fixed4(t.all.logLoss)}</td>
-            <td class="ds-cell-r ds-num">{t.same.vegas.games ? fixed4(t.same.vegas.logLoss) : "–"}</td>
+            <td class="ds-cell-r ds-num">
+              {t.same.vegas.games ? fixed4(t.same.vegas.logLoss) : "–"}
+            </td>
             <td class="ds-cell-r ds-hide-sm">since {t.since}</td>
           </tr>
           {t.seasons.map((s) => {
@@ -217,13 +353,27 @@ const summaryItems: StatItem[] = hasGames
             return (
               <tr class:list={[{ "ds-row-active": active }]}>
                 <th scope="row">
-                  <a class="ds-row-anchor" href={href({ kind: "record", season: s })} aria-current={active ? "page" : undefined}>{s.label}</a>
+                  <a
+                    class="ds-row-anchor"
+                    href={href({ kind: "record", season: s })}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    {s.label}
+                  </a>
                 </th>
                 <td class="ds-cell-r ds-num">{int(s.games)}</td>
-                <td class="ds-cell-r ds-num">{s.games ? pctTenth(s.favouriteWon) : "–"}</td>
-                <td class="ds-cell-r ds-num ds-strong">{s.games ? fixed4(s.logLoss) : "–"}</td>
-                <td class="ds-cell-r ds-num">{s.same.vegas.games ? fixed4(s.same.vegas.logLoss) : "–"}</td>
-                <td class="ds-cell-r ds-hide-sm">{s.current && "scored as it is played"}</td>
+                <td class="ds-cell-r ds-num">
+                  {s.games ? pctTenth(s.favouriteWon) : "–"}
+                </td>
+                <td class="ds-cell-r ds-num ds-strong">
+                  {s.games ? fixed4(s.logLoss) : "–"}
+                </td>
+                <td class="ds-cell-r ds-num">
+                  {s.same.vegas.games ? fixed4(s.same.vegas.logLoss) : "–"}
+                </td>
+                <td class="ds-cell-r ds-hide-sm">
+                  {s.current && "scored as it is played"}
+                </td>
               </tr>
             );
           })}
@@ -233,10 +383,28 @@ const summaryItems: StatItem[] = hasGames
 
     <Panel title="Fine print">
       <div class="ds-prose">
-        <p>A pre-game chance here is the chance the model gives a game from what was known before tip-off: the results of earlier games, and who was expected to play.</p>
-        <p>For a finished season these are the chances today's model gives each game, worked out again with today's settings, not chances the site published at the time. Those settings were chosen on every finished season, 2015–16 to 2025–26. Every finished season on this page was therefore seen while the model was built, so its scores flatter it.</p>
-        <p>{current.label} is scored as it is played. When the model changes, this season's earlier games are worked out again too, so its figures also come from today's model. The model has also been changed during this season, with its games already seen, so this season is not a clean test either.</p>
-        <p><Link href={href({ kind: "about" })}>How the ratings work</Link>.</p>
+        <p>
+          A pre-game chance here is the chance the model gives a game from what
+          was known before tip-off: the results of earlier games, and who was
+          expected to play.
+        </p>
+        <p>
+          For a finished season these are the chances today's model gives each
+          game, worked out again with today's settings, not chances the site
+          published at the time. Those settings were chosen on every finished
+          season, 2015–16 to 2025–26. Every finished season on this page was
+          therefore seen while the model was built, so its scores flatter it.
+        </p>
+        <p>
+          {current.label} is scored as it is played. When the model changes,
+          this season's earlier games are worked out again too, so its figures
+          also come from today's model. The model has also been changed during
+          this season, with its games already seen, so this season is not a
+          clean test either.
+        </p>
+        <p>
+          <Link href={href({ kind: "about" })}>How the ratings work</Link>.
+        </p>
       </div>
     </Panel>
   </Stack>
@@ -255,9 +423,14 @@ const summaryItems: StatItem[] = hasGames
     const dataNode = root.querySelector<HTMLScriptElement>("[data-cal-data]");
     if (!wrap || !tip || !dataNode) continue;
 
-    const bands = JSON.parse(dataNode.textContent ?? "{}") as Record<string, TipBand>;
+    const bands = JSON.parse(dataNode.textContent ?? "{}") as Record<
+      string,
+      TipBand
+    >;
     const pts = [...root.querySelectorAll<SVGGElement>("[data-cal-pt]")];
-    const rows = [...root.querySelectorAll<HTMLTableRowElement>("tr[data-cal-row]")];
+    const rows = [
+      ...root.querySelectorAll<HTMLTableRowElement>("tr[data-cal-row]"),
+    ];
     let activeBand: string | null = null;
 
     function renderTip(band: string, at: Pointer) {
@@ -265,7 +438,13 @@ const summaryItems: StatItem[] = hasGames
       if (!d || !tip || !wrap) return;
       const lines: HTMLElement[] = [createEl("span", DS_CLASS.tipWho, d.label)];
       if (d.model) {
-        lines.push(createTipRow(d.model.pct, `Model won (${d.model.wins} of ${d.model.games})`, "var(--accent-default)"));
+        lines.push(
+          createTipRow(
+            d.model.pct,
+            `Model won (${d.model.wins} of ${d.model.games})`,
+            "var(--accent-default)",
+          ),
+        );
       }
       if (d.vegas) {
         lines.push(
@@ -284,19 +463,25 @@ const summaryItems: StatItem[] = hasGames
 
     function anchorFor(band: string): Pointer | null {
       const target =
-        pts.find((p) => p.dataset.band === band && p.dataset.series === "model") ??
-        pts.find((p) => p.dataset.band === band);
+        pts.find(
+          (p) => p.dataset.band === band && p.dataset.series === "model",
+        ) ?? pts.find((p) => p.dataset.band === band);
       const dot = target?.querySelector(".dot");
       if (!dot) return null;
       const box = dot.getBoundingClientRect();
-      return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+      return {
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      };
     }
 
     function activate(band: string, at?: Pointer) {
       activeBand = band;
       root.setAttribute("data-active", band);
-      for (const p of pts) p.classList.toggle("active", p.dataset.band === band);
-      for (const r of rows) r.classList.toggle("ds-row-active", r.dataset.band === band);
+      for (const p of pts)
+        p.classList.toggle("active", p.dataset.band === band);
+      for (const r of rows)
+        r.classList.toggle("ds-row-active", r.dataset.band === band);
       const point = at ?? anchorFor(band);
       if (point) renderTip(band, point);
     }
@@ -313,8 +498,12 @@ const summaryItems: StatItem[] = hasGames
     for (const p of pts) {
       const band = p.dataset.band;
       if (!band) continue;
-      p.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") activate(band, e); });
-      p.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") activate(band, e); });
+      p.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "touch") activate(band, e);
+      });
+      p.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "touch") activate(band, e);
+      });
       p.addEventListener("pointerdown", (e) => {
         if (e.pointerType === "touch") {
           e.stopPropagation();
@@ -322,34 +511,57 @@ const summaryItems: StatItem[] = hasGames
           activate(band, a ? { ...a, pointerType: "touch" } : e);
         }
       });
-      p.addEventListener("click", (e) => { e.stopPropagation(); activate(band); });
-      p.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") clear(); });
+      p.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activate(band);
+      });
+      p.addEventListener("pointerleave", (e) => {
+        if (e.pointerType !== "touch") clear();
+      });
       p.addEventListener("focus", () => activate(band));
-      p.addEventListener("blur", () => { requestAnimationFrame(() => { if (!root.contains(document.activeElement)) clear(); }); });
+      p.addEventListener("blur", () => {
+        requestAnimationFrame(() => {
+          if (!root.contains(document.activeElement)) clear();
+        });
+      });
     }
 
     for (const r of rows) {
       const band = r.dataset.band;
       if (!band) continue;
-      r.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") activate(band); });
-      r.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") clear(); });
+      r.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "touch") activate(band);
+      });
+      r.addEventListener("pointerleave", (e) => {
+        if (e.pointerType !== "touch") clear();
+      });
       r.addEventListener("click", (e) => {
         e.stopPropagation();
         if (window.matchMedia("(max-width: 1024px)").matches) {
           activeBand = band;
           root.setAttribute("data-active", band);
-          for (const p of pts) p.classList.toggle("active", p.dataset.band === band);
-          for (const row of rows) row.classList.toggle("ds-row-active", row.dataset.band === band);
+          for (const p of pts)
+            p.classList.toggle("active", p.dataset.band === band);
+          for (const row of rows)
+            row.classList.toggle("ds-row-active", row.dataset.band === band);
           if (tip) tip.hidden = true;
         } else {
           activate(band);
         }
       });
       r.addEventListener("focus", () => activate(band));
-      r.addEventListener("blur", () => { requestAnimationFrame(() => { if (!root.contains(document.activeElement)) clear(); }); });
+      r.addEventListener("blur", () => {
+        requestAnimationFrame(() => {
+          if (!root.contains(document.activeElement)) clear();
+        });
+      });
     }
 
-    document.addEventListener("pointerdown", (e) => { if (!(e.target instanceof Element && root.contains(e.target))) clear(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") clear(); });
+    document.addEventListener("pointerdown", (e) => {
+      if (!(e.target instanceof Element && root.contains(e.target))) clear();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") clear();
+    });
   }
 </script>

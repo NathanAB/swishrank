@@ -1,6 +1,6 @@
 # Visual restraint: UI, charts, and infographics
 
-LLM defaults optimize for *addition*—filling blank canvas with borders, badges, subtitles, glows, and explanatory captions until a layout looks busy. Human editorial design optimizes for *subtraction*: every word and mark must carry a unique fact, or be removed.
+LLM defaults optimize for _addition_—filling blank canvas with borders, badges, subtitles, glows, and explanatory captions until a layout looks busy. Human editorial design optimizes for _subtraction_: every word and mark must carry a unique fact, or be removed.
 
 This standard governs every visual artifact in this repository: Astro pages and components, `src/pages/share/` cards, social charts, infographics, and banners.
 
@@ -15,12 +15,14 @@ If the answer is no, delete it. Empty space is breathing room, not a defect to f
 ## Hard rules
 
 ### 1. One fact, once
+
 - Never repeat the title in a subtitle. Omit subtitles by default; add one only for a required qualifier (sample floor, date span, methodology) that cannot fit in the title or surrounding post.
 - Never add floating captions that narrate what the line or bars already show (for example, writing `"468 straight games · 0 threes"` over a line already sitting on `0` from 2019 to 2026).
 - Never stack KPI summary strips or recap boxes that duplicate values already plotted on the chart.
 - Never put two brand marks on one graphic. Use either the `SWISHRANK` lockup or `swishrank.com` in one corner, never both.
 
 ### 2. Flat canvas, zero decorative chrome
+
 - **Zero decorative effects:** no glowing halos, translucent aura rings around dots, radial glows, ambient blobs, background gradients, or drop shadows.
 - **Zero AI-SaaS filler:** no status-dot pills (`● live`, `● swishrank.com`), marketing badges (`100% FREE`, `NO LOGIN`, `REAL-TIME`), eyebrow tags, sparkle/rocket/checkmark icons, or greeting blurbs.
 - **Zero nested boxes:** place charts, tables, and lists directly on the canvas surface using spacing and alignment. Do not wrap a single chart inside a bordered card, and never nest bordered cards inside bordered cards.
@@ -28,7 +30,9 @@ If the answer is no, delete it. Empty space is breathing room, not a defect to f
 - **Restrained color:** ground + muted ink + one primary data color (two only for a real contrast or team tints). Never color text, dots, or numbers orange purely for visual flair.
 
 ### 3. Element budget for charts & infographics
+
 Default ceilings for any standalone graphic (exceed only when the data strictly requires it):
+
 - **Title:** 1 short, plain factual line.
 - **Subtitle:** 0 lines by default (1 max, strictly for a necessary qualifier).
 - **Direct annotations:** 0 to 2 max, borderless plain text only. If the shape speaks for itself, use 0.
@@ -37,6 +41,7 @@ Default ceilings for any standalone graphic (exceed only when the data strictly 
 - **Summary cards / sidebars / legend boxes:** 0. Label series directly when possible.
 
 ### 4. Restraint in site UI
+
 - Do not add unrequested intro paragraphs, "How it works" callouts, summary stat tiles, helper captions, or decorative icons to pages or components.
 - Match the bare editorial restraint of `src/pages/share/[image].png.ts` (`seasonOrTeamCard`): brand lockup, heading, one factual line, and the bare plot directly on the surface.
 

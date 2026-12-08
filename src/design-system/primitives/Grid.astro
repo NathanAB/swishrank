@@ -13,7 +13,21 @@ interface Props extends Omit<HTMLAttributes<"div">, "class" | "style"> {
   as?: "div" | "ul" | "ol";
 }
 
-const { cols, gap = "3", collapse = "sm", as: Tag = "div", ...rest } = Astro.props;
+const {
+  cols,
+  gap = "3",
+  collapse = "sm",
+  as: Tag = "div",
+  ...rest
+} = Astro.props;
 ---
 
-<Tag class="ds-grid" data-cols={cols} data-gap={gap} data-collapse={collapse} {...rest}><slot /></Tag>
+<Tag
+  class="ds-grid"
+  data-cols={cols}
+  data-gap={gap}
+  data-collapse={collapse}
+  {...rest}
+>
+  <slot />
+</Tag>

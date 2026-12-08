@@ -9,7 +9,8 @@ const FIXED = /^\/(\d{4}-\d{2}|about|seasons)\//;
  * a date Google finds untrue it stops reading (https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap),
  * so those carry none.
  */
-export const lastmod = (pathname: string, builtAt: Date): string | undefined => (FIXED.test(pathname) ? undefined : builtAt.toISOString());
+export const lastmod = (pathname: string, builtAt: Date): string | undefined =>
+  FIXED.test(pathname) ? undefined : builtAt.toISOString();
 
 // Finished seasons' individual box-score game pages (13,000+ URLs) stay live and reachable from team
 // histories, but leaving them out of the XML sitemap stops alphabetical sitemap crawls from exhausting

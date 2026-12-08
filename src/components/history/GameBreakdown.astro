@@ -32,7 +32,9 @@ const sides = [game.away, game.home].flatMap((abbr) => {
         <b>{team(season, sides[0].abbr).short}</b>
         <span class="ds-num ds-strong">{signed(sides[0].row.change)}</span>
       </p>
-      <Heading as="h2" scale="heading" id="h-moved">How the ratings moved</Heading>
+      <Heading as="h2" scale="heading" id="h-moved">
+        How the ratings moved
+      </Heading>
       <p class="ds-bilateral-side" data-side="home">
         <b>{team(season, sides[1].abbr).short}</b>
         <span class="ds-num ds-strong">{signed(sides[1].row.change)}</span>

@@ -1,51 +1,40 @@
-## Development
+# SwishRank
 
-When starting the dev server, use background mode:
+Ratings and game chances for NBA teams, built from game results and player performance (`https://swishrank.com/`).
 
-```
-astro dev --background
-```
+## Metastack setup
 
-Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
+Metastack's setup here is fitted to TypeScript on Node, npm, Astro UI, and GitHub Actions. Metastack has not run this stack end to end, so each guardrail turned on is proven in this repository instead.
 
-## Design system
+## Where things are
 
-All UI across the site comes from one closed design system in `src/design-system/`. See `docs/adr/0003-design-system.md`.
+- [Workflow guide](docs/agents/WORKFLOW.md): read it before you start any change. Building starts in poteto mode; the guide says how much ceremony a change gets, which skill wins where two overlap, when to suggest a skill only the maintainer can start, and who approves what. Metastack replaces it on each update, so change this file or the coding standards instead.
+- [Coding standards](docs/agents/CODING-STANDARDS.md): the judgment calls a reviewer checks on every change.
+- [Glossary](GLOSSARY.md): read before exploring, naming domain concepts, or writing user-facing copy.
+- [Architecture decision records](docs/adr/): read any ADR touching the area you are about to change (`0001` betting lines, `0002` judging model versions, `0003` closed design system).
+- [Design system catalog](src/design-system/manifest.json) and `src/design-system/` (token source `src/design-system/tokens.json`, layered CSS `src/design-system/styles/`, shared components `src/design-system/{primitives,components,viz}/`, or `/design-system/` in dev): read before adding or editing any page or component.
+- [Visual restraint](docs/visual-restraint.md): read before creating or editing any chart, infographic, social graphic, share card, or UI layout.
 
-- **Read the catalog first:** before adding or editing any page or component, inspect `src/design-system/manifest.json` (generated inventory of every semantic token, primitive, component, and viz module with props and slots) or open `/design-system/` in the dev server (dev-only route, never emitted in production builds).
-- **Zero custom UI outside `src/design-system/`:** never write `<style>` blocks in any `.astro` file, never create CSS files outside `src/design-system/styles/`, never use raw HTML UI tags (`<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`, `<dialog>`, `<details>`, `<hr>`) outside `src/design-system/`, never hardcode `#hex` / `rgb()` / `hsl()` / `oklch()` colors outside `src/design-system/tokens.json` and `src/lib/tint.ts`, and never add inline `style=` attributes outside `src/design-system/`.
-- **Closed component APIs:** design system components expose typed union props (`variant`, `tone`, `size`, `gap`, `paint`), never arbitrary `class` or `style` escape hatches. Client scripts in `src/scripts/` import shared tokens and class helpers from `src/design-system/client.ts`.
-- **Adding or changing tokens/primitives:** edit `src/design-system/tokens.json` (3-tier W3C DTCG: `primitive` → `semantic` → `component`) or add a typed component inside `src/design-system/{primitives,components,viz}/` and its layered CSS in `src/design-system/styles/`. Run `npm run ds:build` to regenerate `tokens.css`, `tokens.generated.ts`, and `manifest.json`.
-- **Typography floor & roles:** `--type-body` (`18px`) is mandatory for all primary data rows (tables, rosters, pricing/stakes, Top 10, game lists) and nav links; `--type-caption` (`16px`) is for column headers, controls, and secondary metadata; `--type-micro` (`14px`) is strictly for SVG chart ticks, compact badges, and `<kbd>` chips. Never shrink primary rows below `--type-body`.
-- **Gate:** `npm run ds:check` enforces every rule above in ~100ms and runs inside `npm test` (gating every deploy). Every failure names the exact token or component to use instead.
+## Agent skills
 
-## Visuals, charts & UI restraint
+### Issue tracker
 
-Counteract the default instinct to fill space with extra text and graphics. Every UI addition, share card, chart, banner, and infographic follows subtraction over addition. Read `docs/visual-restraint.md` before creating or editing any chart, infographic, social graphic, share card, or UI layout.
+Issues and specs are tracked as GitHub issues in `NathanAB/swishrank` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
-- **One fact, once:** omit subtitles by default; never restate the title, narrate what the plotted line/bars already show, add redundant KPI summary strips, or put two brand marks (`SWISHRANK` + `swishrank.com`) on the same graphic.
-- **Zero filler text:** leave empty space empty. Never invent explanatory captions, eyebrow labels, marketing badges (`100% FREE`, `NO LOGIN`), helper blurbs, or unrequested "how it works" copy.
-- **Flat canvas, zero decorative chrome:** place charts directly on the canvas surface without outer card borders or nested boxes. Never add glowing halos/aura rings around dots, gradients, drop shadows, status-dot pills, decorative icons/arrows, bordered callout boxes, or accent-colored axis ticks.
-- **Mandatory subtraction pass:** after rendering any graphic or UI view, inspect the actual rendered image and cut every text string and non-data graphic element whose removal loses zero required facts. Re-render before showing the user.
+### Triage labels
 
-## Proactive skills
+Default five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
-Read and apply the matching installed global skill (`~/.agents/skills/<name>/SKILL.md`) before starting work in any of these branches. Repo rules (`src/design-system/` and `docs/visual-restraint.md`) take precedence over generic styles or extra chrome.
+### Domain docs
 
-- **UI layout, redesign, or polish:** `design-taste-frontend` (plus `minimalist-ui` / `high-end-visual-design` for editorial layout exploration); `image-to-code` when recreating a screenshot or mockup; `imagegen-frontend-web` / `imagegen-frontend-mobile` for design comps.
-- **Website, page, or product copy:** `copy-taste` (and `social` / `unslop` for X and Reddit posts).
-- **Charts, infographics, and brand visuals:** `data-visualization` for statistical charts, `baoyu-infographic` for structured infographics, `brandkit` for identity assets, and `npm run card -- <template>` (`scripts/social-card.ts`) for recurring SwishRank social graphics.
-- **Motion clips and audio:** `cinetic` (or `remotion`) for animated clips and walkthroughs; `earshot` / `real-sound` for sound design or audio checks.
-- **Substantial multi-part or reference-matching runs:** `unlazy` for upfront acceptance gates; `cook` for long autonomous visual iteration loops.
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
 
 ## Checking a change
 
-A full `npm run build` writes about 15,000 pages and takes over 40 minutes. Don't run it to check a change; the deploy runs it on every push to `main`.
+- **One page in the dev server:** start `astro dev --background`, then fetch or open the page. Manage with `astro dev stop`, `astro dev status`, and `astro dev logs`.
+- **One page in a real build (~1 minute):** build a scratch copy that holds only the pages you changed to catch data that loads in dev and not in a bundle:
 
-- **One page in the dev server:** start `astro dev --background`, then fetch or open the page.
-- **One page in a real build, about a minute:** build a scratch copy that holds only the pages you changed. This catches data that loads in the dev server and not in a bundle.
-
-  ```
+  ```sh
   git worktree add --detach <scratch> HEAD
   ln -s "$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/node_modules" <scratch>/node_modules
   cd <scratch>
@@ -53,42 +42,29 @@ A full `npm run build` writes about 15,000 pages and takes over 40 minutes. Don'
   npx astro build
   ```
 
-  Keep any of those directories that holds a page you changed. One that keeps `src/pages/[...season]/teams/` takes over 4 minutes, so run it in the background. Read `dist/<page>/index.html`, then run `git worktree remove --force <scratch>`.
-- **Tests:** `node --test <file>` for the file you changed, and `npm test` (about three minutes) once before the pull request. The deploy waits on `npm test`, so a test on real data must stay green as the season in progress gains games: bound a finished season, or assert a count that only grows.
-- **Types:** `npm run typecheck`, about a second. It runs `astro sync`, then `tsc --noEmit` over every `.ts` file and `astro.config.mjs`. It is the only type gate: `astro build` strips types without checking them. `.astro` files go unchecked, since `astro check` needs `@astrojs/check`, which supports TypeScript only up to 6 (the repo runs 7); without it `astro check` waits on an install prompt until it times out, so don't run it.
-- **Deploys:** each push to `main` starts a deploy of about 9 minutes, and each score refresh one of 2 to 4, nearly all of it `npm run build`. Deploys queue. Land related changes in one pull request.
-- **Shipping to production:** whenever the user says "ship", do not stop at local edits or a feature branch. Commit the changes, land and push them on `main`, wait for the `Refresh scores and deploy` workflow (`deploy.yml`) to complete green, and verify the live page on `https://swishrank.com` serves the updated change before declaring done.
-- **Pull requests:** no workflow runs on a pull request, so `gh pr checks` reports none and a CI watch only times out. The local `npm test` and `npm run typecheck` are the gate before merge; the deploy reruns only `npm test` on `main`.
+  Keep any directory that holds a page you changed (`src/pages/[...season]/teams/` takes over 4 minutes, so run it in the background). Read `dist/<page>/index.html`, then run `git worktree remove --force <scratch>`.
 
-## Scoring a model change
+- **Tests:** `node --test <file>` for a single test file, and `npm test` (~3 minutes) or `npm run check` before a pull request.
+- **Types:** `npm run typecheck` (~1 second; runs `astro sync && tsc --noEmit` over `.ts` files and `astro.config.mjs`).
+- **Design system:** `npm run ds:build` regenerates `tokens.css`, `tokens.generated.ts`, and `manifest.json`; `npm run ds:check` runs the structural checks (~100ms).
+- **Deploys:** each push to `main` starts a deploy of about 9 minutes, and each score refresh takes 2 to 4 minutes.
 
-A change to the model is a candidate: one file in `scripts/candidates/` whose default export is a `Candidate` (`scripts/past-seasons.ts`; `scripts/candidates/v4.ts` is the example). `docs/adr/0002` is the rule it is judged by.
+## Scoring and changing the model
+
+A model change is a candidate in `scripts/candidates/` whose default export is a `Candidate` (`scripts/past-seasons.ts`; `scripts/candidates/v4.ts` is the example).
 
 - **One candidate, printed only:** `npm run backtest:v5 -- <file name without .ts>`.
-- **Every candidate, and the results part of `docs/model-v5.md` rewritten:** `npm run backtest:v5`. Version 4 alone takes about a minute, the candidates that run version 5's search (`v5`, `v5-roster`, `v5-daily`) about 12 more, `v5-bpm` about 14, `v6` about 34, and `v7` about 40. `v7` is the site's: `V7` in `src/lib/v7.ts` must match what it chooses. Its results go in `docs/model-v7.md` by hand; the full run still rewrites only `docs/model-v5.md`.
-- **A candidate against a second baseline:** export `against`, a list of candidate file names, from its file (`scripts/candidates/v5-roster.ts` is the example).
-- **A candidate and its control:** score them in one run, `npm run backtest:v5 -- <candidate> <control>`. The run loads each candidate file once, so a control scored `against` the candidate reuses its search instead of fitting it again; two separate runs fit it twice, about 15 more minutes. The run prints nothing until it ends.
-- **After a change to what the players ranking reads (the model's player values, or the ranking itself):** `npm run expert-check`, about two minutes. It sets each season's ranking beside All-NBA and MVP votes and The Ringer's Top 100 (`scripts/expert-lists/`) and prints the players the two sides rank far apart. Experts are a sanity check, never a target: read each flagged player for a bug or a real disagreement, and don't tune anything to the lists.
-- **After a change to roster-based lineups (`src/lib/roster-lineups.ts`):** `npm run roster-check`, about 30 seconds. It prints the learned rates and the lineup measures to hold beside the port's column in `docs/model-v5.md` (The lineups' port against the prototype).
-
-## Changing the site's model
-
-`SITE` in `src/lib/site.ts` names the version the site runs. A script that means the site's model builds its inputs with `siteInputs` (`src/lib/inputs.ts`), then calls `compute`. A script that means a frozen version reads that version's record, such as `V4` in `src/lib/v4.ts`, and prices with its SIGMA.
-
-After a change to `SITE`, or to anything the site's ratings read:
-
-- Rebuild every finished season's title race with `npm run odds -- --all` (about 20 seconds a season) and commit `src/data/odds/`. No workflow rebuilds these files and no test compares them with the model.
-- Reread `src/pages/about.astro` and the fine print of `src/pages/record.astro` against the new settings, then update the string that `src/lib/model-copy.test.ts` pins.
-
-## Play-by-play record
-
-`scripts/stints/<season>.json` is written by code, never by hand. After a change to the rebuild in `src/lib/stints.ts`, run `npm run stints -- --cache <dir>` and commit the files it rewrites with the change. It takes 2 to 14 minutes from ESPN, and under 2 minutes once `<dir>` holds the summaries. The format is in `src/lib/stints.ts` (`Stint`).
+- **Every candidate (rewrites `docs/model-v5.md` results):** `npm run backtest:v5` (`v4` ~1 min, `v5` variants ~12 min, `v5-bpm` ~14 min, `v6` ~34 min, `v7` ~40 min).
+- **Second baseline:** export `against`, a list of candidate file names (`scripts/candidates/v5-roster.ts` is the example).
+- **Candidate and control together:** `npm run backtest:v5 -- <candidate> <control>` (prints nothing until it ends).
+- **Player ranking sanity check:** `npm run expert-check` (~2 min) compares each season's ranking beside All-NBA, MVP votes, and The Ringer's Top 100 (`scripts/expert-lists/`).
+- **Roster lineups check:** `npm run roster-check` (~30s) prints learned rates and lineup measures beside `docs/model-v5.md`.
+- **Site model:** `SITE` in `src/lib/site.ts` names the active version; scripts targeting the site's model build inputs with `siteInputs` (`src/lib/inputs.ts`) and call `compute`, while frozen versions read their own record (such as `V4` in `src/lib/v4.ts`) and price with their `SIGMA`.
+- **Play-by-play stints:** `npm run stints -- --cache <dir>` rebuilds `scripts/stints/<season>.json` from ESPN summaries (2 to 14 min from ESPN, under 2 min cached); format is `Stint` in `src/lib/stints.ts`.
 
 ## Documentation
 
-Full documentation: https://docs.astro.build
-
-Consult these guides before working on related tasks:
+Full Astro documentation: https://docs.astro.build
 
 - [Adding pages, dynamic routes, or middleware](https://docs.astro.build/en/guides/routing/)
 - [Working with Astro components](https://docs.astro.build/en/basics/astro-components/)
@@ -97,8 +73,24 @@ Consult these guides before working on related tasks:
 - [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
 - [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
 
-## Text
+## Rules and what enforces them
 
-Never force text to wrap. Text runs the full width of its container. Don't shorten lines with `max-width` on paragraphs, headings or captions (in `ch`, `em`, `px` or `%`), don't use `text-wrap: balance` or `text-wrap: pretty`, and don't put manual line breaks (`<br>`) inside sentences. This holds for every page, component, chart label and prototype, at every screen size.
+A rule a tool enforces names that tool. A rule nothing enforces yet says so.
 
-Never use the word "Elo" in user-facing copy, UI, metadata, charts, or social graphics — use "rating" / "RTG" or "power rankings" (see `GLOSSARY.md`).
+| Rule                                                                                                                                                                                                                                                                  | What enforces it                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A file Metastack manages changes only through a Metastack update                                                                                                                                                                                                      | Metastack's install script stops an update on any file it manages that was edited since it was recorded, and shows the difference                                                                                                       |
+| Commits and merges wait for the approval the workflow guide names                                                                                                                                                                                                     | Nothing yet: the workflow guide states it                                                                                                                                                                                               |
+| A commit's staged files pass format and lint, and the type check when it is on                                                                                                                                                                                        | The commit gate: once a clone's dependencies are installed, the pre-commit hook runs `.githooks/pre-commit`, which refuses the commit; the quality gate in CI catches what a clone without them lets through                            |
+| UI code outside the shared components uses no Tailwind palette or arbitrary color, no string that is only a color, no inline `style`, no arbitrary value, and no raw element or same-named copy of a shared component                                                 | The closed design system's check, `npm run check`. It doesn't catch a color inside a longer string or a named color, a role given to a plain element, or a copy under a new name                                                        |
+| Types, lint, format, tests and dead code pass before a change merges                                                                                                                                                                                                  | The quality gate, `npm run check`, run the same locally and in CI                                                                                                                                                                       |
+| No commit holds a credential or the value of a variable `.env.schema` marks sensitive                                                                                                                                                                                 | Secret safety: once a clone's dependencies are installed, the pre-commit hook runs secretlint and `varlock scan --staged` on the staged files and refuses the commit                                                                    |
+| Agents inspect the environment with `bunx varlock load --agent` and never read env files                                                                                                                                                                              | Nothing yet: the workflow guide states it                                                                                                                                                                                               |
+| A dependency version published less than the waiting period ago is never installed                                                                                                                                                                                    | Supply-chain defaults: the package manager's waiting period refuses it                                                                                                                                                                  |
+| A dependency's install script runs only once the repository approves that package                                                                                                                                                                                     | Supply-chain defaults: the package manager's install-script setting                                                                                                                                                                     |
+| Dependency update pull requests wait out a cooldown after each release                                                                                                                                                                                                | Supply-chain defaults: the update bot's cooldown setting                                                                                                                                                                                |
+| Make each change in its own worktree: `node .metastack/worktree-create.mjs <name>`                                                                                                                                                                                    | Nothing yet: the workflow guide states it                                                                                                                                                                                               |
+| Remove finished worktrees with `node .metastack/worktree-teardown.mjs --apply`                                                                                                                                                                                        | The teardown script removes only a clean worktree whose work is in the default branch with no process inside it, and lists why it keeps the rest                                                                                        |
+| Generated design-system outputs (`tokens.css`, `tokens.generated.ts`, `manifest.json`) match `tokens.json`, CSS stays inside `src/design-system/styles/` with zero `<style>` blocks in `.astro` files, and DS components expose no arbitrary `class` or `style` props | `npm run ds:check` (`src/design-system/enforce.test.ts`, run inside `npm run check` and `npm test`)                                                                                                                                     |
+| Never force text to wrap: no `max-width` on paragraphs, headings, or captions in `ch`/`em`/`px`/`%`, no `text-wrap: balance` or `pretty`, and no manual `<br>` inside sentences across pages, components, chart labels, and prototypes                                | Enforced in part by `npm run ds:check` (`src/design-system/enforce.test.ts`), which checks `max-width`/`max-inline-size` in `ch`, `text-wrap: balance`/`pretty`, and `<br>` in `src/` (does not check `em`/`px`/`%` caps or `scripts/`) |
+| Model copy in `src/pages/about.astro` and `src/pages/record.astro` stays matched to `SITE` settings                                                                                                                                                                   | Enforced in part by `src/lib/model-copy.test.ts` (run inside `npm test` and `npm run check`), which pins the model copy string against `SITE`                                                                                           |
