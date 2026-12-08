@@ -10,8 +10,7 @@ import SeedHistogram from "../design-system/viz/SeedHistogram.astro";
 import type { Abbr } from "../lib/elo.ts";
 import { record } from "../lib/format.ts";
 import type { SeasonOdds } from "../lib/odds.ts";
-import { moveWords, oddsPct } from "../lib/race.ts";
-import { standingsRecord } from "../lib/teams.ts";
+import { oddsPct } from "../lib/race.ts";
 import { team, type SeasonView } from "../lib/season.ts";
 
 interface Props {
@@ -24,30 +23,14 @@ const { season, abbr, odds } = Astro.props;
 const o = odds.teams[abbr];
 const me = team(season, abbr);
 const wins = Math.round(o.wins);
-const move = (key: "title" | "playoffs") => moveWords(odds.history, abbr, key);
 const pick = o.firstPick > o.title;
 const whose = me.short.endsWith("s") ? `${me.short}'` : `${me.short}'s`;
-const toTone = (sign: number): StatItem["subTone"] => (sign > 0 ? "positive" : sign < 0 ? "negative" : "default");
-const playoffMove = move("playoffs");
-const titleMove = move("title");
 const figures: StatItem[] = [
-  {
-    label: "Projected record",
-    value: record(wins, 82 - wins),
-    sub: `Now ${record(...standingsRecord(season.model, abbr))} · Likely ${o.winsLow}–${o.winsHigh} wins`,
-  },
-  {
-    label: "Make the playoffs",
-    value: oddsPct(o.playoffs),
-    ...(playoffMove ? { sub: playoffMove.text, subTone: toTone(playoffMove.sign) } : {}),
-  },
+  { label: "Projected record", value: record(wins, 82 - wins) },
+  { label: "Make the playoffs", value: oddsPct(o.playoffs) },
   pick
-    ? { label: "No. 1 draft pick", value: oddsPct(o.firstPick), sub: `Top-4 pick ${oddsPct(o.top4Pick)}` }
-    : {
-        label: "Win the championship",
-        value: oddsPct(o.title),
-        ...(titleMove ? { sub: titleMove.text, subTone: toTone(titleMove.sign) } : {}),
-      },
+    ? { label: "No. 1 draft pick", value: oddsPct(o.firstPick) }
+    : { label: "Win the championship", value: oddsPct(o.title) },
 ];
 const lottery = Math.max(0, Math.round((100 - o.playoffs) * 10) / 10);
 const rounds = pick
