@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitAxis, seasonSpans, teamLabels } from "./player-plot.ts";
+import { careerTimeline, fitAxis, GAP_BREAK, nearestIndex, SUMMER_GAP, teamLabels } from "./player-plot.ts";
 import { textWidth } from "./text-width.ts";
 
 test("the rating axis fits his line closely, on round ticks", () => {
@@ -18,28 +18,38 @@ test("a team's name sits after its start, is left out where it would run into th
   assert.deepEqual(teamLabels([{ x: 34, text: "Pistons" }], 34, 60, 11), [null], "a name wider than the plot is left out");
 });
 
-test("seasonSpans splits a career into contiguous spans meeting at each next season's start", () => {
+test("careerTimeline scales seasons by calendar days and preserves missed seasons in between", () => {
   const seasons = [
-    { label: "2020–21", from: "2020-12-22", to: "2021-07-20" },
-    { label: "2021–22", from: "2021-10-19", to: "2022-06-16" },
-    { label: "2022–23", from: "2022-10-18", to: "2023-06-12" },
-    { label: "2023–24", from: "2023-10-24", to: "2024-06-17" },
+    { label: "2023–24", from: "2023-10-20", to: "2024-06-16" }, // 240 days
+    { label: "2024–25", from: "2024-10-20", to: "2025-06-17" }, // 240 days (missed)
+    { label: "2025–26", from: "2025-10-20", to: "2025-12-08" }, // 49 days (current, daily)
   ];
-  assert.deepEqual(
-    seasonSpans(
-      ["2020-12-23", "2021-03-01", "2021-10-20", "2022-01-15", "2023-11-01", "2024-02-01"],
-      seasons,
-    ),
-    [
-      { label: "2020–21", from: 0, to: 2 },
-      { label: "2021–22", from: 2, to: 4 },
-      { label: "2023–24", from: 4, to: 5 },
-    ],
-    "a skipped season keeps the remaining spans flush and adjacent",
+  const tl = careerTimeline(
+    ["2023-10-27", "2024-06-16", "2025-10-20", "2025-10-21", "2025-12-08"],
+    seasons,
+    "career",
   );
-  assert.deepEqual(
-    seasonSpans(["2023-11-01", "2024-01-10"], seasons),
-    [{ label: "2023–24", from: 0, to: 1 }],
-  );
-  assert.deepEqual(seasonSpans([], seasons), []);
+  // First sample sits 7 days into 2023–24, so lo starts at 7 (no dead space on the left).
+  assert.equal(tl.lo, 7);
+  // 2023–24 ends at 240, +10 summer = 250; 2024–25 runs 250..490, +10 summer = 500; 2025–26 runs 500..549.
+  assert.deepEqual(tl.at, [7, 240, 500, 501, 549]);
+  assert.equal(tl.span, 542);
+  assert.ok(tl.at[2] - tl.at[1] > GAP_BREAK, "missing a full season exceeds the line-break threshold");
+  assert.deepEqual(tl.seasons, [
+    { label: "2023–24", from: 7, to: 250 },
+    { label: "2024–25", from: 250, to: 500 },
+    { label: "2025–26", from: 500, to: 549 },
+  ]);
+  // The 49-day current season takes 49/542 (~9%), even with daily samples, not 3/5 (60%).
+  const currentShare = (tl.seasons[2].to - tl.seasons[2].from) / tl.span;
+  assert.ok(currentShare < 0.1, `current 49-day season share should stay proportional (got ${currentShare})`);
+  assert.equal(SUMMER_GAP, 10);
+});
+
+test("careerTimeline in season mode uses real days with no season bands, and nearestIndex snaps across gaps", () => {
+  const seasons = [{ label: "2026–27", from: "2026-10-19", to: "2026-12-07" }];
+  const tl = careerTimeline(["2026-10-19", "2026-10-21", "2026-10-28"], seasons, "season");
+  assert.deepEqual(tl, { at: [0, 2, 9], lo: 0, span: 9, seasons: [] });
+  assert.equal(nearestIndex([0, 240, 500, 549], 360), 1);
+  assert.equal(nearestIndex([0, 240, 500, 549], 380), 2);
 });

@@ -6,7 +6,15 @@ import { textWidth } from "./text-width.ts";
 /** A rating axis: its floor and ceiling, and a tick every `step` between them. */
 export type Axis = { lo: number; hi: number; step: number; ticks: number[] };
 
-type SeasonSpan = { label: string; from: number; to: number };
+/** Days left between consecutive seasons on a player's career chart, matching lib/player-chart.ts. */
+export const SUMMER_GAP = 10;
+/** Timeline gap, in days, across which a player's rating line breaks rather than bridging an absence. */
+export const GAP_BREAK = 28;
+
+const epochDay = (day: string) => Date.parse(day) / 86_400_000;
+
+type SeasonBand = { label: string; from: number; to: number };
+type Timeline = { at: number[]; lo: number; span: number; seasons: SeasonBand[] };
 
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200];
 /** The most gaps between ticks an axis has. */
@@ -41,18 +49,62 @@ export function teamLabels(marks: readonly { x: number; text: string }[], left: 
   });
 }
 
-/** Each season present in `days` in order, spanning from its first sample to the next season's start (or the last sample). */
-export function seasonSpans(
+/**
+ * Places `days` on a calendar-day scale so weekly finished seasons and daily current-season samples share one pace:
+ * seasons sit end to end with SUMMER_GAP days between them, keeping missed seasons in place between first and last.
+ */
+export function careerTimeline(
   days: readonly string[],
   seasons: readonly { label: string; from: string; to: string }[],
-): SeasonSpan[] {
-  const spans: SeasonSpan[] = [];
-  for (let i = 0; i < days.length; i++) {
-    const day = days[i];
-    const s = seasons.find((season) => day >= season.from && day <= season.to);
-    if (!s || spans.at(-1)?.label === s.label) continue;
-    if (spans.length) spans.at(-1)!.to = i;
-    spans.push({ label: s.label, from: i, to: days.length - 1 });
+  mode: "season" | "career",
+): Timeline {
+  if (!days.length) return { at: [], lo: 0, span: 1, seasons: [] };
+  if (mode === "season") {
+    const start = epochDay(days[0]);
+    const at = days.map((d) => epochDay(d) - start);
+    return { at, lo: 0, span: Math.max(1, at.at(-1)!), seasons: [] };
   }
-  return spans;
+  const firstIdx = seasons.findIndex((s) => days[0] >= s.from && days[0] <= s.to);
+  const lastDay = days.at(-1)!;
+  const lastIdx = seasons.findIndex((s) => lastDay >= s.from && lastDay <= s.to);
+  if (firstIdx < 0 || lastIdx < firstIdx) {
+    const start = epochDay(days[0]);
+    const at = days.map((d) => epochDay(d) - start);
+    return { at, lo: 0, span: Math.max(1, at.at(-1)!), seasons: [] };
+  }
+  const active = seasons.slice(firstIdx, lastIdx + 1);
+  const layout: { label: string; from: string; to: string; origin: number; start: number; end: number }[] = [];
+  let offset = 0;
+  for (const s of active) {
+    const origin = epochDay(s.from);
+    const dur = Math.max(0, epochDay(s.to) - origin);
+    layout.push({ label: s.label, from: s.from, to: s.to, origin, start: offset, end: offset + dur });
+    offset += dur + SUMMER_GAP;
+  }
+  const at = days.map((day) => {
+    const s = layout.find((b) => day >= b.from && day <= b.to) ?? layout.at(-1)!;
+    return s.start + (epochDay(day) - s.origin);
+  });
+  const lo = at[0];
+  const hi = at.at(-1)!;
+  const bands: SeasonBand[] = layout.map((s, k) => ({
+    label: s.label,
+    from: Math.max(lo, s.start),
+    to: Math.min(hi, k + 1 < layout.length ? layout[k + 1].start : hi),
+  }));
+  return { at, lo, span: Math.max(1, hi - lo), seasons: bands };
+}
+
+/** Index of the position in `at` nearest `target`. */
+export function nearestIndex(at: readonly number[], target: number): number {
+  let best = 0;
+  let dist = Infinity;
+  for (let i = 0; i < at.length; i++) {
+    const d = Math.abs(at[i] - target);
+    if (d < dist) {
+      dist = d;
+      best = i;
+    }
+  }
+  return best;
 }
