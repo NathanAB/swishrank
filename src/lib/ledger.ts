@@ -1,7 +1,7 @@
 // Every move of a team's shown rating split into its parts, so each row adds up exactly to the change shown.
 // Mirrors compute() in elo.ts day by day, with each player's on-court part held where his last game left it until the
 // day's last step, the on-court update, brings it up to the day (fitSeasonSteps).
-import { cached } from "./dev-cache.ts";
+import { cached, cachedPlayed, readRepoJson } from "./dev-cache.ts";
 import { ELO_PER_SIGMA, PARAMS, START, addDays, counted, dayKey, expected, fitSeasonSteps, fitSeasonStepsAll, gapValue, playerPart, restValue, seasonRule, shownChange, shownLineups, type Abbr, type Fit, type FitSteps } from "./elo.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,10 +10,10 @@ import { shortDay } from "./format.ts";
 import { parseArchive, type Injury } from "./injuries.ts";
 import { playerName } from "./names.ts";
 import type { Lineup } from "./players.ts";
-import { seasonInputs, team, type SeasonView } from "./season.ts";
+import { MAX_FINISHED, seasonInputs, team, type SeasonView } from "./season.ts";
 import { readsStints, SITE } from "./site.ts";
 
-const INJURY_FILES = import.meta.glob<unknown>("../data/injuries/*.json", { eager: true, import: "default" });
+const injuryFile = (id: string) => readRepoJson(`src/data/injuries/${id}.json`);
 
 /**
  * A player whose counted minutes changed that day, and what the change did at the values after the day, credited
@@ -129,16 +129,22 @@ export function ledgerGameRow(season: SeasonView, abbr: Abbr, gameId: string): L
  * per team) and populates both the in-memory map and disk cache for finished seasons.
  */
 function populateAllLedgers(season: SeasonView): void {
-  const data = season.model.data;
-  const inputs = seasonInputs(season.id) ?? {};
-  const allSteps = fitSeasonStepsAll(data, seasonRule(inputs), inputs);
-  const key = season.end !== null && CACHE ? cacheKey(season.id) : null;
+  const computeAll = (): Record<Abbr, LedgerRow[]> => {
+    const data = season.model.data;
+    const inputs = seasonInputs(season.id) ?? {};
+    const allSteps = fitSeasonStepsAll(data, seasonRule(inputs), inputs);
+    return Object.fromEntries(season.model.abbrs.map((abbr) => [abbr, buildTeamLedger(season, abbr, allSteps.get(abbr)!)]));
+  };
+  const all = season.end === null
+    ? cachedPlayed(`season-ledgers-${season.id}`, MAX_FINISHED, computeAll)
+    : computeAll();
+  const key = season.end !== null && CACHE && CACHE_WRITABLE ? cacheKey(season.id) : null;
   for (const abbr of season.model.abbrs) {
     const k = `${season.id} ${abbr}`;
     if (ledgers.has(k)) continue;
-    const rows = buildTeamLedger(season, abbr, allSteps.get(abbr)!);
+    const rows = all[abbr]!;
     ledgers.set(k, rows);
-    if (key && CACHE) {
+    if (key && CACHE && CACHE_WRITABLE) {
       try {
         mkdirSync(join(CACHE, season.id), { recursive: true });
         writeFileSync(join(CACHE, season.id, `${abbr}.json`), JSON.stringify({ key, rows }));
@@ -204,7 +210,9 @@ const nameOf = (athlete: number) => playerName(athlete) ?? `#${athlete}`;
  * deploy sets it and restores the directory from its last run, so a day's build works out only the season in progress:
  * the rows were about nine tenths of a build. Tests and the dev server leave it unset and always work rows out.
  */
-const CACHE = process.env.SWISHRANK_CACHE ? join(process.env.SWISHRANK_CACHE, "ledger") : null;
+const CACHE_ROOT = process.env.SWISHRANK_CACHE ?? process.env.SWISHRANK_CACHE_READONLY ?? null;
+const CACHE = CACHE_ROOT ? join(CACHE_ROOT, "ledger") : null;
+const CACHE_WRITABLE = Boolean(process.env.SWISHRANK_CACHE);
 
 /** Every file under `dir`, sorted, recursively. */
 const filesUnder = (dir: string): string[] =>
@@ -262,7 +270,7 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
   const data = season.model.data;
   const inputs = seasonInputs(season.id) ?? {};
   const name = nameOf;
-  const rawInjuries = INJURY_FILES[`../data/injuries/${season.id}.json`];
+  const rawInjuries = injuryFile(season.id);
   const injuries = rawInjuries ? parseArchive(rawInjuries, season.id) : null;
   const scale = ELO_PER_SIGMA / PARAMS.sigma;
   /** Each game's pre-game chance for its home side. */
@@ -562,7 +570,11 @@ function partLines(items: WalkItem[], whole: number): WalkLine[] {
  * on-court update as one line for the whole rotation. The whole points are split again from
  * those raw parts by the largest-remainder rule, so they still add up to the change.
  */
+const walkCache = new WeakMap<LedgerRow, Walk>();
+
 export function walk(season: SeasonView, row: LedgerRow): Walk {
+  const hit = walkCache.get(row);
+  if (hit) return hit;
   const whole = apportion(row.raw, row.change);
 
   const byAthlete = new Map<number, { name: string; box: number; former: number; court: number; move?: PlayerMove }>();
@@ -592,8 +604,10 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
     .filter((key) => whole[key] !== 0 || (key === "result" && row.game !== null))
     .map((key): WalkPart => ({ key, label: LABELS[key], whole: whole[key], lines: partLines(items[key], whole[key]) }));
   const real = row.after - row.before;
-  return {
+  const built: Walk = {
     from: Math.round(row.before), to: Math.round(row.after), whole, parts,
     tipped: Math.abs(real - row.change) >= 0.5 && Math.abs(real) < 1,
   };
+  walkCache.set(row, built);
+  return built;
 }

@@ -26,25 +26,51 @@ const EXTENDED_MODEL_LIB = new Set([
 /** Root cache directory, or null when caching is disabled (e.g. unit tests without SWISHRANK_CACHE). */
 export function cacheDir(subdir = "v8"): string | null {
   if (process.env.SWISHRANK_CACHE) return join(process.env.SWISHRANK_CACHE, subdir);
+  if (process.env.SWISHRANK_CACHE_READONLY) return join(process.env.SWISHRANK_CACHE_READONLY, subdir);
   const isDev = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
   return isDev ? join(process.cwd(), ".cache", subdir === "v8" ? "dev" : subdir) : null;
 }
 
+/** True when cache reads are enabled via SWISHRANK_CACHE_READONLY without write permission. */
+export const isCacheReadOnly = (): boolean => Boolean(!process.env.SWISHRANK_CACHE && process.env.SWISHRANK_CACHE_READONLY);
+
 type FileMemo = { size: number; mtimeMs: number; sha: string };
+type JsonMemo = { size: number; mtimeMs: number; value: unknown };
 type GlobalMemo = {
   fp?: { value: string; at: number };
+  playedFp: Map<string, { value: string; at: number }>;
   finishedFp: Map<string, { value: string; at: number }>;
   files: Map<string, FileMemo>;
+  json: Map<string, JsonMemo>;
   mem: Map<string, { key: string; value: unknown }>;
 };
 
 const globalMemo = (): GlobalMemo => {
   const g = globalThis as { __swishrankMemo?: GlobalMemo };
-  if (!g.__swishrankMemo) g.__swishrankMemo = { finishedFp: new Map(), files: new Map(), mem: new Map() };
+  if (!g.__swishrankMemo) g.__swishrankMemo = { playedFp: new Map(), finishedFp: new Map(), files: new Map(), json: new Map(), mem: new Map() };
+  g.__swishrankMemo.playedFp ??= new Map();
   g.__swishrankMemo.finishedFp ??= new Map();
   g.__swishrankMemo.files ??= new Map();
+  g.__swishrankMemo.json ??= new Map();
   return g.__swishrankMemo;
 };
+
+/**
+ * Reads and parses a JSON file relative to the repo root, memoized in-process by `(size, mtimeMs)`
+ * so dev reloads pick up edits while builds and tests parse each file at most once without Vite glob overhead.
+ */
+export function readRepoJson(relPath: string): unknown {
+  const fullPath = join(process.cwd(), relPath);
+  if (!existsSync(fullPath)) return undefined;
+  const st = statSync(fullPath);
+  const mtimeMs = Math.trunc(st.mtimeMs);
+  const cache = globalMemo().json;
+  const hit = cache.get(fullPath);
+  if (hit && hit.size === st.size && hit.mtimeMs === mtimeMs) return hit.value;
+  const value = JSON.parse(readFileSync(fullPath, "utf8")) as unknown;
+  cache.set(fullPath, { size: st.size, mtimeMs, value });
+  return value;
+}
 
 /** Content SHA-256 of one file, memoized in-process by (size, mtimeMs) so repeated checks cost <1ms without putting mtime in any cache key. */
 export function fileContentHash(fullPath: string): string {
@@ -91,6 +117,58 @@ export function modelFingerprint(): string {
 
   const value = hash.digest("hex").slice(0, 24);
   memo.fp = { value, at: now };
+  return value;
+}
+
+/**
+ * Content-addressed fingerprint of all model data and math files EXCLUDING upcoming games' NBA injury
+ * reports (for seasons after `maxFinishedId`). Remains 100% stable across 30-minute NBA injury-report
+ * commits, which only attach reports to non-final games, while immediately invalidating whenever a new
+ * game becomes final (daily score refresh), box scores/stints/ESPN injuries update, or model math changes.
+ */
+export function playedModelFingerprint(maxFinishedId = ""): string {
+  const memo = globalMemo();
+  const now = Date.now();
+  const hit = memo.playedFp.get(maxFinishedId);
+  if (hit && now - hit.at < 2_000) return hit.value;
+
+  const root = process.cwd();
+  const hash = createHash("sha256");
+  hash.update(`v2-played:${maxFinishedId}\n`);
+  const nbaDir = join(root, "src", "data", "nba-reports");
+  walkContent(join(root, "src", "data"), root, hash, (name, full) => {
+    if (!full.startsWith(nbaDir)) return true;
+    const m = /^(\d{4}-\d{2})\.json$/.exec(name);
+    return m === null || (maxFinishedId !== "" && m[1] <= maxFinishedId);
+  });
+  // For the season(s) in progress, hash only nba-reports entries whose games are already final.
+  if (existsSync(nbaDir)) {
+    for (const entry of readdirSync(nbaDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const m = /^(\d{4}-\d{2})\.json$/.exec(entry.name);
+      if (!m || (maxFinishedId !== "" && m[1] <= maxFinishedId)) continue;
+      const seasonId = m[1];
+      const gamesPath = join(root, "src", "data", "games", `${seasonId}.json`);
+      const nbaPath = join(nbaDir, entry.name);
+      if (!existsSync(gamesPath)) {
+        hash.update(`${nbaPath.slice(root.length)}:${fileContentHash(nbaPath)}\n`);
+        continue;
+      }
+      const gamesRaw = JSON.parse(readFileSync(gamesPath, "utf8")) as { games?: { id: string; final: boolean }[] };
+      const finalIds = new Set((gamesRaw.games ?? []).filter((g) => g.final).map((g) => g.id));
+      const nbaRaw = JSON.parse(readFileSync(nbaPath, "utf8")) as { games?: Record<string, unknown> };
+      const finalReports: [string, unknown][] = [];
+      for (const id of Object.keys(nbaRaw.games ?? {}).sort()) {
+        if (finalIds.has(id)) finalReports.push([id, nbaRaw.games![id]]);
+      }
+      hash.update(`nba-final:${seasonId}:${JSON.stringify(finalReports)}\n`);
+    }
+  }
+  walkContent(join(root, "scripts", "stints"), root, hash);
+  walkContent(join(root, "scripts", "vegas"), root, hash);
+  walkContent(join(root, "src", "lib"), root, hash, (n) => EXTENDED_MODEL_LIB.has(n));
+
+  const value = hash.digest("hex").slice(0, 24);
+  memo.playedFp.set(maxFinishedId, { value, at: now });
   return value;
 }
 
@@ -150,13 +228,15 @@ export function cachedByKey<T>(name: string, key: string, compute: () => T): T {
   const value = compute();
   const record = { key, value };
   memo.mem.set(name, record);
-  try {
-    mkdirSync(dir, { recursive: true });
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(tmp, serialize(record));
-    renameSync(tmp, file);
-  } catch {
-    // Non-fatal if cache dir is read-only.
+  if (!isCacheReadOnly()) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+      writeFileSync(tmp, serialize(record));
+      renameSync(tmp, file);
+    } catch {
+      // Non-fatal if cache dir is read-only.
+    }
   }
   return value;
 }
@@ -173,10 +253,23 @@ export function cached<T>(name: string, compute: () => T, extraKey = ""): T {
   return cachedByKey(name, key, compute);
 }
 
+/**
+ * Like `cached()`, but keyed by `playedModelFingerprint(maxFinishedId)` so 30-minute NBA injury-report
+ * updates to upcoming games stay a 100% cache hit.
+ */
+export function cachedPlayed<T>(name: string, maxFinishedId: string | undefined, compute: () => T, extraKey = ""): T {
+  const dir = cacheDir("v8");
+  if (!dir) return compute();
+  const fp = playedModelFingerprint(maxFinishedId ?? "");
+  const key = extraKey ? `${fp}:${extraKey}` : fp;
+  return cachedByKey(name, key, compute);
+}
+
 /** Clears in-process memoization (used by tests to exercise cold disk hits). */
 export function resetCacheMemo(): void {
   const memo = globalMemo();
   memo.fp = undefined;
+  memo.playedFp.clear();
   memo.finishedFp.clear();
   memo.files.clear();
   memo.mem.clear();

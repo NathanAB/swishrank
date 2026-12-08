@@ -2,7 +2,7 @@
 // Daily Elo rating chart across a season (whole league or focused team(s) over grey league lines).
 import EmptyState from "../components/EmptyState.astro";
 import Tooltip from "../components/Tooltip.astro";
-import { dateTicks, leagueLinesTransform, PLOT, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
+import { dateTicks, leagueLinesTransform, PLOT, runAndTrail, seasonEndMark, seasonPlot, seriesDayIndex, seriesDays } from "../../lib/chart.ts";
 import type { Abbr } from "../../lib/elo.ts";
 import { shortDay } from "../../lib/format.ts";
 import { scaleAttr } from "../../lib/readout.ts";
@@ -43,7 +43,7 @@ const tint = { ...tintStyles(m.data.teams), ...paint };
 const drawOrder = [...teams].reverse();
 const own = focus.length === 1 ? focus[0] : undefined;
 
-const marked = mark ? ser.findIndex((d) => d.day === mark.day) : -1;
+const marked = mark ? seriesDayIndex(m, mark.day) : -1;
 const marker = mark ? (marked >= 0 ? { i: marked, label: mark.label } : null) : seasonEndMark(m);
 
 const PITCH = focused ? 17 : 8.5, GAP = 22, COL = 10 + 9 * Math.max(...m.abbrs.map((a) => a.length));
@@ -51,7 +51,7 @@ const LANE = focused ? GAP + 4 + 8 * Math.max(...focus.map((a) => m.data.teams[a
 const LANE_PHONE = focused ? GAP + 4 + 9 * Math.max(...focus.map((a) => a.length)) : LANE;
 const DAY_LABEL = 40, TICK_LANE = 48;
 const narrowestPlot = (screen: number, pad: number, cardPad: number, lane: number) => screen - 2 * pad - 2 * cardPad - TICK_LANE - lane;
-const xDays = ser.map((d) => d.day);
+const xDays = seriesDays(m);
 const xLabels = [
   { phone: false, list: dateTicks(xDays, DAY_LABEL / narrowestPlot(641, 24, 20, LANE)) },
   { phone: true, list: dateTicks(xDays, DAY_LABEL / narrowestPlot(360, 16, 16, LANE_PHONE)) },

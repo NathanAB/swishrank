@@ -40,14 +40,41 @@ export function ratingTicks(min: number, max: number): { lo: number; hi: number;
   throw new Error("unreachable: the last step always returns");
 }
 
+const endMarkCache = new WeakMap<Season, { i: number; label: string } | null>();
+const dayIndexCache = new WeakMap<Season, Map<string, number>>();
+const xDaysCache = new WeakMap<Season, string[]>();
+
+/** O(1) index of `day` inside `model.series`, or -1 when absent. */
+export function seriesDayIndex(model: Season, day: string): number {
+  let map = dayIndexCache.get(model);
+  if (!map) {
+    map = new Map(model.series.map((d, i) => [d.day, i]));
+    dayIndexCache.set(model, map);
+  }
+  return map.get(day) ?? -1;
+}
+
+/** Cached array of `model.series` day keys. */
+export function seriesDays(model: Season): readonly string[] {
+  let days = xDaysCache.get(model);
+  if (!days) {
+    days = model.series.map((d) => d.day);
+    xDaysCache.set(model, days);
+  }
+  return days;
+}
+
 /**
  * The regular season's last day, as an index into the daily series, with its label; null until the postseason
  * has a game. The lines of the teams it ended stop at this mark.
  */
 export function seasonEndMark(model: Season): { i: number; label: string } | null {
+  if (endMarkCache.has(model)) return endMarkCache.get(model)!;
   const day = regularSeasonEnd(model);
-  const i = day ? model.series.findIndex((d) => d.day === day) : -1;
-  return day && i >= 0 ? { i, label: `Regular season ends ${shortDay(day)}` } : null;
+  const i = day ? seriesDayIndex(model, day) : -1;
+  const out = day && i >= 0 ? { i, label: `Regular season ends ${shortDay(day)}` } : null;
+  endMarkCache.set(model, out);
+  return out;
 }
 
 /**
@@ -71,19 +98,33 @@ export function clearOfMark<T extends { i: number }>(ticks: readonly T[], n: num
  * the run's last point so the two meet. No trail while the team still plays, or played on the latest day.
  */
 const endIdxCache = new WeakMap<Season, Map<Abbr, number>>();
+const splitCache = new WeakMap<Season, WeakMap<string[], Map<Abbr, { run: string; trail: string | null }>>>();
 
 export function runAndTrail(model: Season): (a: Abbr, pts: string[]) => { run: string; trail: string | null } {
   let byTeam = endIdxCache.get(model);
   if (!byTeam) {
     const ends = runEnds(model);
-    const dayIdx = new Map(model.series.map((d, i) => [d.day, i]));
-    byTeam = new Map(model.abbrs.map((a) => [a, ends[a] ? (dayIdx.get(ends[a]!) ?? -1) : -1]));
+    byTeam = new Map(model.abbrs.map((a) => [a, ends[a] ? seriesDayIndex(model, ends[a]!) : -1]));
     endIdxCache.set(model, byTeam);
+  }
+  let byPts = splitCache.get(model);
+  if (!byPts) {
+    byPts = new WeakMap();
+    splitCache.set(model, byPts);
   }
   const last = model.series.length - 1;
   return (a, pts) => {
+    let byAbbr = byPts!.get(pts);
+    const cached = byAbbr?.get(a);
+    if (cached) return cached;
     const end = byTeam!.get(a) ?? -1;
-    return end > 0 && end < last ? { run: pts.slice(0, end + 1).join(" "), trail: pts.slice(end).join(" ") } : { run: pts.join(" "), trail: null };
+    const res = end > 0 && end < last ? { run: pts.slice(0, end + 1).join(" "), trail: pts.slice(end).join(" ") } : { run: pts.join(" "), trail: null };
+    if (!byAbbr) {
+      byAbbr = new Map();
+      byPts!.set(pts, byAbbr);
+    }
+    byAbbr.set(a, res);
+    return res;
   };
 }
 

@@ -5,7 +5,7 @@ import { addDays, dayKey, ranksOf, type Abbr, type Game, type Result, type Seaso
 import { outcome, upset, type Line } from "./facts.ts";
 import { fixture } from "./fixtures.ts";
 import { placeLabel } from "./format.ts";
-import { RECENT, recordOf, stage, teamGames, tied, type Stage, type TeamGame } from "./teams.ts";
+import { RECENT, stage, teamGames, tied, type Stage, type TeamGame } from "./teams.ts";
 
 export type GameSide = {
   abbr: Abbr;
@@ -100,7 +100,25 @@ export function gameView(model: Season, game: Game): GameView {
   const side = (abbr: Abbr, s: GameSide["side"]): GameSide => {
     const games = teamGames(model, abbr);
     const line = o ? (s === "home" ? o.home : o.away) : null;
-    const inScope = (g: TeamGame) => (postseason ? g.stage.phase !== "regular" : g.stage.standings);
+    let wAll = 0, lAll = 0, wBefore = 0, lBefore = 0;
+    const prev: TeamGame[] = [];
+    for (let i = 0; i < games.length; i++) {
+      const g = games[i];
+      const gd = g.result.day;
+      if (gd > day) continue;
+      const inScope = postseason ? g.stage.phase !== "regular" : g.stage.standings;
+      if (inScope) {
+        if (g.us.won) wAll++;
+        else lAll++;
+      }
+      if (gd < day) {
+        if (inScope) {
+          if (g.us.won) wBefore++;
+          else lBefore++;
+        }
+        prev.push(g);
+      }
+    }
     return {
       abbr,
       side: s,
@@ -112,9 +130,9 @@ export function gameView(model: Season, game: Game): GameView {
       place: placeLabel(ranks[abbr], tied(ranks, abbr)),
       placeBefore: ranksBefore ? placeLabel(ranksBefore[abbr], tied(ranksBefore, abbr)) : null,
       rankChange: ranksBefore ? ranksBefore[abbr] - ranks[abbr] : null,
-      record: recordOf(games.filter((g) => g.result.day <= day && inScope(g))),
-      recordBefore: o ? recordOf(games.filter((g) => g.result.day < day && inScope(g))) : null,
-      previous: games.filter((g) => g.result.day < day).slice(-RECENT),
+      record: [wAll, lAll],
+      recordBefore: o ? [wBefore, lBefore] : null,
+      previous: prev.length > RECENT ? prev.slice(prev.length - RECENT) : prev,
     };
   };
 

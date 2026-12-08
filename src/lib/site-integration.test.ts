@@ -1,26 +1,14 @@
-import { after, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "vite";
 import players from "../data/players.json" with { type: "json" };
-import type { SeasonView } from "./season.ts";
+import { counted, EARLY, phi, PARAMS } from "./elo.ts";
+import { ledger, minuteRows, seasonLedgers, walk } from "./ledger.ts";
+import { matchupPreview } from "./matchup.ts";
+import { allSeasons, currentSeason, seasonInputs, type SeasonView } from "./season.ts";
+import { currentOdds, oddsHistory } from "./season-odds.ts";
 
-// Consolidated Vite integration test sharing one server and one allSeasons() computation across
+// Consolidated integration test sharing one in-process allSeasons() computation across
 // current-season odds, finished-season odds files, matchup previews, and team rating ledgers.
-const server = await createServer({
-  root: new URL("../..", import.meta.url).pathname,
-  configFile: false,
-  logLevel: "error",
-  server: { middlewareMode: true, hmr: false, watch: null },
-  appType: "custom",
-  optimizeDeps: { noDiscovery: true, include: [] },
-});
-after(() => server.close());
-
-const { allSeasons, currentSeason, seasonInputs } = (await server.ssrLoadModule("/src/lib/season.ts")) as typeof import("./season.ts");
-const { currentOdds, oddsHistory } = (await server.ssrLoadModule("/src/lib/season-odds.ts")) as typeof import("./season-odds.ts");
-const { ledger, minuteRows, seasonLedgers, walk } = (await server.ssrLoadModule("/src/lib/ledger.ts")) as typeof import("./ledger.ts");
-const { counted, EARLY, phi, PARAMS } = (await server.ssrLoadModule("/src/lib/elo.ts")) as typeof import("./elo.ts");
-const { matchupPreview } = (await server.ssrLoadModule("/src/lib/matchup.ts")) as typeof import("./matchup.ts");
 
 /** Names ESPN gives more than one athlete id, which can rightly show twice in a walk. */
 const SHARED = new Set(Object.values(players).filter((n, i, all) => all.indexOf(n) !== i));

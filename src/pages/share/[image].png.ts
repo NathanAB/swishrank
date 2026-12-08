@@ -4,7 +4,7 @@
 // - Bespoke matchup cards for active current-season games (last 2 days + next 4 days)
 // - Bespoke career-curve cards for the top 50 currently ranked NBA players
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { APIRoute } from "astro";
 import { experimental_getFontFileURL, fontData } from "astro:assets";
@@ -13,13 +13,14 @@ import sharp from "sharp";
 import mark from "../../../public/favicon.svg?raw";
 import { DS_TOKENS } from "../../design-system/tokens.generated.ts";
 import { dateTicks, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
-import { cacheDir, fileContentHash, finishedModelFingerprint } from "../../lib/dev-cache.ts";
+import { cacheDir, isCacheReadOnly } from "../../lib/dev-cache.ts";
 import type { Abbr, Game } from "../../lib/elo.ts";
 import { dayWithYear, figure, int, pct, pctTenth, rating, record, shortDay, signed } from "../../lib/format.ts";
 import { gameView } from "../../lib/game.ts";
 import { share } from "../../lib/injury-record.ts";
 import { reportClock } from "../../lib/matchup.ts";
 import { homeHeading, leaders, SHARE_SIZE } from "../../lib/meta.ts";
+import { recordUsedShareHash } from "../../lib/page-cache.ts";
 import { oddsPct } from "../../lib/race.ts";
 import { shareImage, shareName, type Route, type ShareImage } from "../../lib/routes.ts";
 import {
@@ -28,7 +29,6 @@ import {
   allTrackRecord,
   currentSeason,
   injuryRecord,
-  MAX_FINISHED,
   playerDirectory,
   playerViewById,
   scheduleStrength,
@@ -109,22 +109,31 @@ function token(name: string, own: Record<string, string> = {}): string {
 const WEIGHTS: readonly FontWeight[] = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 const isWeight = (n: number): n is FontWeight => WEIGHTS.some((w) => w === n);
 
+async function loadFontBuffer(srcUrl: string, requestUrl: URL): Promise<ArrayBuffer> {
+  const local = join(process.cwd(), "dist", srcUrl.replace(/^\/+/, ""));
+  if (existsSync(local)) {
+    const buf = readFileSync(local);
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  }
+  return fetch(experimental_getFontFileURL(srcUrl, requestUrl)).then((res) => res.arrayBuffer());
+}
+
 let faces: Promise<Font[]> | undefined;
-/** The share entries' woff faces in astro.config.mjs, fetched once per build. */
+/** The share entries' woff faces in astro.config.mjs, loaded once per build. */
 const loadFaces = (requestUrl: URL) =>
   (faces ??= Promise.all([
     ...fontData["--font-ibm-plex-sans-share"].map(async (face) => {
       const src = face.src.find((s) => s.format === "woff");
       const weight = Number(face.weight);
       if (!src || !isWeight(weight)) throw new Error(`IBM Plex Sans ${face.weight} has no woff file for Satori`);
-      const data = await fetch(experimental_getFontFileURL(src.url, requestUrl)).then((res) => res.arrayBuffer());
+      const data = await loadFontBuffer(src.url, requestUrl);
       return { name: "IBM Plex Sans", data, weight, style: "normal" as const };
     }),
     ...fontData["--font-space-grotesk-share"].map(async (face) => {
       const src = face.src.find((s) => s.format === "woff");
       const weight = Number(face.weight);
       if (!src || !isWeight(weight)) throw new Error(`Space Grotesk ${face.weight} has no woff file for Satori`);
-      const data = await fetch(experimental_getFontFileURL(src.url, requestUrl)).then((res) => res.arrayBuffer());
+      const data = await loadFontBuffer(src.url, requestUrl);
       return { name: "Space Grotesk", data, weight, style: "normal" as const };
     }),
   ]));
@@ -669,62 +678,46 @@ function renderCard(props: Props): El {
   }
 }
 
-let shareCacheKeyMemo: string | undefined;
-function finishedShareKey(): string | null {
-  if (!MAX_FINISHED) return null;
-  if (shareCacheKeyMemo) return shareCacheKeyMemo;
-  const root = process.cwd();
-  const hash = createHash("sha256");
-  hash.update(`share-v1:${finishedModelFingerprint(MAX_FINISHED)}\n`);
-  for (const rel of [
-    "src/pages/share/[image].png.ts",
-    "src/design-system/tokens.generated.ts",
-    "public/favicon.svg",
-    "src/lib/chart.ts",
-    "src/lib/meta.ts",
-    "src/lib/tint.ts",
-    "src/lib/format.ts",
-    "src/lib/teams.ts",
-  ]) {
-    const abs = join(root, rel);
-    if (existsSync(abs)) hash.update(`${rel}:${fileContentHash(abs)}\n`);
-  }
-  return (shareCacheKeyMemo = hash.digest("hex").slice(0, 16));
-}
+// Content-addressed VDOM hash cache for EVERY share PNG (finished, current, singleton, game, player).
+// Hashing the rendered El tree + font list + dimensions takes <0.1ms per card and skips Satori + sharp
+// for any card whose pixels did not change (430+ of 458 on injury reports, 458/458 on unrelated UI edits).
+const SHARE_FONT_SIG = JSON.stringify({
+  size: SHARE_SIZE,
+  ibm: fontData["--font-ibm-plex-sans-share"].map((f) => [f.weight, f.src.find((s) => s.format === "woff")?.url]),
+  sg: fontData["--font-space-grotesk-share"].map((f) => [f.weight, f.src.find((s) => s.format === "woff")?.url]),
+});
 
-let sharePruned = false;
-function ensureShareKeyDir(baseDir: string, key: string): void {
-  if (!sharePruned) {
-    sharePruned = true;
-    if (existsSync(baseDir)) {
-      for (const entry of readdirSync(baseDir)) {
-        if (entry !== key) {
-          try {
-            rmSync(join(baseDir, entry), { recursive: true, force: true });
-          } catch {
-            // Non-fatal.
-          }
-        }
-      }
+let shareDirReady = false;
+
+export const GET: APIRoute<Props> = async ({ props, url }) => {
+  const tree = renderCard(props);
+  const dir = cacheDir("share");
+  let cachedFile: string | null = null;
+  if (dir) {
+    const hash = createHash("sha256")
+      .update("share-vdom-v2\n")
+      .update(SHARE_FONT_SIG)
+      .update("\n")
+      .update(JSON.stringify(tree))
+      .digest("hex")
+      .slice(0, 20);
+    recordUsedShareHash(hash);
+    cachedFile = join(dir, `${hash}.png`);
+    if (existsSync(cachedFile)) {
+      return new Response(new Uint8Array(readFileSync(cachedFile)), { headers: { "Content-Type": "image/png" } });
     }
   }
-  mkdirSync(join(baseDir, key), { recursive: true });
-}
-
-export const GET: APIRoute<Props> = async ({ props, params, url }) => {
-  const isFinishedStatic = !props.season.current && (props.image.kind === "season" || props.image.kind === "team");
-  const dir = isFinishedStatic ? cacheDir("share") : null;
-  const key = dir ? finishedShareKey() : null;
-  const cachedFile = dir && key && params.image ? join(dir, key, `${params.image}.png`) : null;
-  if (cachedFile && existsSync(cachedFile)) {
-    return new Response(new Uint8Array(readFileSync(cachedFile)), { headers: { "Content-Type": "image/png" } });
-  }
-  const svg = await satori(renderCard(props), { ...SHARE_SIZE, fonts: await loadFaces(url) });
+  const svg = await satori(tree, { ...SHARE_SIZE, fonts: await loadFaces(url) });
   const png = await sharp(Buffer.from(svg)).png().toBuffer();
-  if (cachedFile) {
+  if (cachedFile && dir && !isCacheReadOnly()) {
     try {
-      ensureShareKeyDir(dir!, key!);
-      writeFileSync(cachedFile, png);
+      if (!shareDirReady) {
+        mkdirSync(dir, { recursive: true });
+        shareDirReady = true;
+      }
+      const tmp = `${cachedFile}.${process.pid}.${Date.now()}.tmp`;
+      writeFileSync(tmp, png);
+      renameSync(tmp, cachedFile);
     } catch {
       // Non-fatal if cache is read-only.
     }

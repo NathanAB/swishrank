@@ -1,9 +1,9 @@
-# Builds the site and deploys it to Cloudflare with Cloudflare's own action
-# (https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/), plus a daily run that pulls the
+# Builds the site and deploys it to Cloudflare Workers Static Assets, plus a daily run that pulls the
 # night's scores from ESPN and commits them before building. The NBA report's workflow (nba-report.yml) also starts it
 # after each report it saves, as often as every half hour on game days, since each game's lineup reads that report.
-# It passes `source: report`, and those runs skip the ESPN fetch, which the daily run makes. They still run the tests:
-# a newer run in the deploy group replaces one still waiting, so a report run can be the one that deploys a push.
+# It passes `source: report`, and both push and report runs skip the ESPN fetch (cron + schedule handle daily scores).
+# Tests and typecheck still run on every deploy: a newer run in the deploy group replaces one still waiting, so a
+# report run can be the one that deploys a push.
 name: Refresh scores and deploy
 
 on:
@@ -38,32 +38,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
       - name: Restore node_modules
         id: node-modules
         uses: actions/cache@v5
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json') }}
-      # The tests load the History ledger through Vite, so the packages go in before them.
       - if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
-      # The tests and typecheck run beside the fetch and the build, in a worktree of the commit as pushed, so neither
-      # the fetch's new files nor astro build's .astro/ writes race with them. The deploy waits for them below.
-      - name: Start tests and typecheck
-        env:
-          ASTRO_TELEMETRY_DISABLED: "1"
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/tests" HEAD
-          ln -s "$PWD/node_modules" "$RUNNER_TEMP/tests/node_modules"
-          (set +e; cd "$RUNNER_TEMP/tests" && npm run typecheck > "$RUNNER_TEMP/tests.log" 2>&1 && npm test >> "$RUNNER_TEMP/tests.log" 2>&1; echo $? > "$RUNNER_TEMP/tests.exit") &
       # A failed fetch never holds back the deploy, so an outage at ESPN never holds back a change to the site. The
       # build reads what is on disk: the scores already committed, or a games file the fetch wrote before it failed
-      # later, which the commit step skips. The fetch-failed job below then turns the run red. A skipped fetch skips
-      # both commit steps too.
+      # later, which the commit step skips. The fetch-failed job below then turns the run red. Code pushes and
+      # 30-minute injury reports skip the ESPN fetch (daily cron + schedule + manual dispatch pull new scores).
       - name: Fetch this season's games, box scores, injury report and schedule from ESPN
         id: fetch
-        if: inputs.source != 'report'
+        if: github.event_name != 'push' && inputs.source != 'report'
         continue-on-error: true
         # A day's fetch takes minutes; ESPN failing with many names to look up could retry for hours and hold every
         # deploy behind it, so a slow run fails here and the injury report is committed alone.
@@ -90,19 +79,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/data/injuries
           git diff --cached --quiet || { git commit -m "Update the injury report" && git pull --rebase --autostash && git push; }
-      # Finished seasons' rendered game/team pages and share PNGs only change when site templates, styles, scripts, or
-      # finished-season inputs change. Keying them separately gives daily score and 30-minute injury-report deploys an
-      # exact cache hit with zero re-upload at the end of the job.
-      - name: Restore finished-season pages and share images
-        uses: actions/cache@v5
-        with:
-          path: |
-            .cache/pages
-            .cache/share
-          key: finished-assets-v1-${{ hashFiles('src/pages/**', 'src/components/**', 'src/layouts/**', 'src/design-system/**', 'src/scripts/**', 'src/lib/**', 'src/data/seasons.json', 'src/data/draft.json', 'astro.config.mjs', 'public/favicon.svg') }}
-          restore-keys: finished-assets-v1-
-      # Model checkpoints (finished-season RAPM/timeline prefixes, ledgers, daily odds) stay warm across runs so each
-      # daily or report build recomputes only the season in progress.
+      # Model checkpoints (finished-season RAPM/timeline prefixes, played-games core, ledgers, daily odds) stay warm
+      # across runs. Keyed on played-game inputs (excluding upcoming nba-reports) so 30-minute injury reports get an
+      # exact cache hit with zero re-upload and tests can read warm model checkpoints via SWISHRANK_CACHE_READONLY.
       - name: Restore model and daily caches
         uses: actions/cache@v5
         with:
@@ -110,22 +89,45 @@ jobs:
             .cache/v8
             .cache/ledger
             .cache/odds
-          key: model-cache-v1-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/nba-reports/*.json', 'src/data/injuries/*.json', 'src/data/seasons.json', 'src/lib/*.ts') }}
-          restore-keys: model-cache-v1-
-      - run: npm run build
+          key: model-cache-v2-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/injuries/*.json', 'src/data/schedule/*.json', 'src/data/seasons.json', 'src/data/draft.json', 'src/lib/*.ts', '!src/lib/*.test.ts') }}
+          restore-keys: model-cache-v2-
+      # Finished seasons' manifest-indexed page caches stay warm across scores, injury reports, CSS-only edits
+      # (stable _astro/site.css), test edits, and edits to current-season/tool pages.
+      - name: Restore finished-season page cache
+        uses: actions/cache@v5
+        with:
+          path: .cache/pages
+          key: finished-pages-v2-${{ hashFiles('src/pages/[...season]/games/[day]/[matchup].astro', 'src/pages/[...season]/games/[month].astro', 'src/pages/[...season]/teams/[team].astro', 'src/components/**', '!src/components/MatchupPreview.astro', '!src/components/Projections.astro', '!src/components/FixtureList.astro', 'src/layouts/Base.astro', 'src/design-system/components/**', 'src/design-system/primitives/**', 'src/design-system/viz/**', 'src/design-system/tokens.generated.ts', 'src/design-system/client.ts', 'src/scripts/**', 'src/lib/*.ts', '!src/lib/*.test.ts', '!src/lib/today.ts', '!src/lib/project.ts', '!src/lib/lottery.ts', '!src/lib/sos.ts', '!src/lib/returns.ts', '!src/lib/schedule.ts', '!src/lib/record.ts', '!src/lib/injury-record.ts', '!src/lib/player-compare.ts', '!src/lib/player-directory.ts', 'src/data/seasons.json', 'src/data/draft.json', 'astro.config.mjs', 'public/favicon.svg') }}
+          restore-keys: finished-pages-v2-
+      # Current-season played game pages, player pages (2 binary packs), and VDOM-hashed share PNGs stay warm across
+      # 30-minute injury reports and CSS-only edits with zero re-upload at the end of the job.
+      - name: Restore daily page packs and share images
+        uses: actions/cache@v5
+        with:
+          path: |
+            .cache/daily-pages
+            .cache/share
+          key: daily-assets-v2-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/injuries/*.json', 'src/data/seasons.json', 'src/pages/players/[player].astro', 'src/pages/[...season]/games/[day]/[matchup].astro', 'src/pages/share/[image].png.ts', 'src/layouts/Base.astro', 'src/components/**', 'src/design-system/components/**', 'src/design-system/primitives/**', 'src/design-system/viz/**', 'src/design-system/tokens.generated.ts', 'src/scripts/**', 'src/lib/*.ts', '!src/lib/*.test.ts', 'astro.config.mjs', 'public/favicon.svg') }}
+          restore-keys: daily-assets-v2-
+      # Run npm test in the background alongside astro build using read-only model caches (safe against concurrent
+      # atomic writes from astro build; any math/code change misses the content hash and runs fresh math).
+      - name: Build site, test, and typecheck
         env:
           SWISHRANK_CACHE: .cache
           ASTRO_TELEMETRY_DISABLED: "1"
-      - name: Wait for tests and typecheck
-        timeout-minutes: 10
         run: |
-          until [ -f "$RUNNER_TEMP/tests.exit" ]; do sleep 1; done
+          (set +e; SWISHRANK_CACHE= SWISHRANK_CACHE_READONLY="$PWD/.cache" npm test > "$RUNNER_TEMP/tests.log" 2>&1; echo $? > "$RUNNER_TEMP/tests.exit") &
+          npm run build
+          # astro build already ran astro sync and generated .astro/ types.
+          ./node_modules/.bin/tsc --noEmit
+          until [ -f "$RUNNER_TEMP/tests.exit" ]; do sleep 0.5; done
           cat "$RUNNER_TEMP/tests.log"
           exit "$(cat "$RUNNER_TEMP/tests.exit")"
       - name: Deploy to Cloudflare
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: ./node_modules/.bin/wrangler deploy
       # Notifies Bing, ChatGPT search, and DuckDuckGo of updated ratings, daily predictions, and injury reports.
       - name: Ping IndexNow
         continue-on-error: true

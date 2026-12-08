@@ -173,13 +173,26 @@ function withLongAbsences(data: SeasonData, rotation: SeasonRotations, away: Lon
   return out;
 }
 
-/** Optional site-build hook for caching the finished-seasons prefix of v7BoxRatings + onCourtRatings outside the pure model. */
-export type PrefixCache = { finishedThrough: string; load: <T>(compute: () => T) => T };
+/** Optional site-build hook for caching the finished-seasons prefix and played-games ratings outside the pure model. */
+export type PrefixCache = {
+  finishedThrough: string;
+  load: <T>(compute: () => T) => T;
+  /** Optional played-games cache (invariant across 30-minute NBA injury reports on upcoming games). */
+  loadPlayed?: <T>(compute: () => T) => T;
+};
 
 type FinishedRatingsPrefix = {
   boxPrefix: V7BoxPrefix;
   residuals: Map<string, BoxRatings>;
   onCourtState: OnCourtState;
+};
+
+type PlayedModelCore = {
+  boxBy: Map<string, BoxRatings>;
+  residuals: Map<string, BoxRatings> | undefined;
+  lineupsBySeason: Map<string, Lineups>;
+  rotations: Map<string, SeasonRotations>;
+  homes: Map<string, { value: number }>;
 };
 
 /**
@@ -193,44 +206,56 @@ type FinishedRatingsPrefix = {
  * v7BoxRatings + onCourtRatings is cached by finished-season content hash so daily/report builds compute only the
  * season in progress.
  */
-export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox, rookie?: RookieRule, prefixCache?: PrefixCache): Map<string, ModelInputs> {
+export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox, rookie?: RookieRule, prefixCache?: PrefixCache, loadStints?: (id: string) => unknown): Map<string, ModelInputs> {
   const walked = [...seasons]
     .sort((x, y) => x.data.season.localeCompare(y.data.season))
     .map((s) => ({ ...s, box: s.box === undefined ? { season: s.data.season, games: {} } : parseBox(s.box, s.data.season) }));
   const rookies = newcomers(walked);
-  const parsed = onCourt || box ? walked.map((s) => ({ data: s.data, box: s.box, stints: s.stints === undefined ? undefined : parseStints(s.stints, s.data.season) })) : [];
-
-  let boxBy: Map<string, BoxRatings>;
-  let residuals: Map<string, BoxRatings> | undefined;
-  const splitIdx = prefixCache && box?.v7 && onCourt ? parsed.findIndex((s) => s.data.season > prefixCache.finishedThrough) : -1;
-  if (splitIdx > 0 && splitIdx === parsed.length - 1 && box?.v7 && onCourt && prefixCache) {
-    const finParsed = parsed.slice(0, splitIdx);
-    const curParsed = parsed[splitIdx];
-    const prefix = prefixCache.load<FinishedRatingsPrefix>(() => {
+  const stintsFor = (s: (typeof walked)[number]) => {
+    const raw = s.stints !== undefined ? s.stints : loadStints?.(s.data.season);
+    return raw === undefined ? undefined : parseStints(raw, s.data.season);
+  };
+  const computeCore = (): PlayedModelCore => {
+    let boxBy: Map<string, BoxRatings>;
+    let residuals: Map<string, BoxRatings> | undefined;
+    const splitIdx = prefixCache && box?.v7 && onCourt ? walked.findIndex((s) => s.data.season > prefixCache.finishedThrough) : -1;
+    if (splitIdx > 0 && splitIdx === walked.length - 1 && box?.v7 && onCourt && prefixCache) {
+      const finWalked = walked.slice(0, splitIdx);
+      const curWalked = walked[splitIdx];
+      const prefix = prefixCache.load<FinishedRatingsPrefix>(() => {
+        const finParsed = finWalked.map((s) => ({ data: s.data, box: s.box, stints: stintsFor(s) }));
         const boxPrefix = v7BoxRatingsPrefix(finParsed, draft, box.v7);
         const walk = onCourtWalk(onCourt);
         const res = new Map<string, BoxRatings>();
         for (const s of finParsed) res.set(s.data.season, walk.next(s, boxPrefix.ratings.get(s.data.season)!));
         return { boxPrefix, residuals: res, onCourtState: walk.snapshot() };
-      },
-    );
-    const curBox = v7BoxRatingsContinue(prefix.boxPrefix, curParsed, rookies.get(curParsed.data.season), draft, box.v7);
-    boxBy = new Map(prefix.boxPrefix.ratings);
-    boxBy.set(curParsed.data.season, curBox);
-    const curRes = onCourtWalk(onCourt, prefix.onCourtState).next(curParsed, curBox);
-    residuals = new Map(prefix.residuals);
-    residuals.set(curParsed.data.season, curRes);
-  } else {
-    boxBy = box ? (box.v7 ? v7BoxRatings(parsed, draft, box.v7) : learnedBoxRatings(parsed, draft)) : boxRatings(walked, PARAMS.players.halfLife, topThreeStart(walked, rookies, draft));
-    residuals = onCourt ? onCourtRatings(parsed, boxBy, onCourt) : undefined;
-  }
+      });
+      const curParsed = { data: curWalked.data, box: curWalked.box, stints: stintsFor(curWalked) };
+      const curBox = v7BoxRatingsContinue(prefix.boxPrefix, curParsed, rookies.get(curParsed.data.season), draft, box.v7);
+      boxBy = new Map(prefix.boxPrefix.ratings);
+      boxBy.set(curParsed.data.season, curBox);
+      const curRes = onCourtWalk(onCourt, prefix.onCourtState).next(curParsed, curBox);
+      residuals = new Map(prefix.residuals);
+      residuals.set(curParsed.data.season, curRes);
+    } else {
+      const parsed = onCourt || box ? walked.map((s) => ({ data: s.data, box: s.box, stints: stintsFor(s) })) : [];
+      boxBy = box ? (box.v7 ? v7BoxRatings(parsed, draft, box.v7) : learnedBoxRatings(parsed, draft)) : boxRatings(walked, PARAMS.players.halfLife, topThreeStart(walked, rookies, draft));
+      residuals = onCourt ? onCourtRatings(parsed, boxBy, onCourt) : undefined;
+    }
+    return {
+      boxBy,
+      residuals,
+      lineupsBySeason: lineups(walked, V4.recent),
+      rotations: usualRotations(walked),
+      homes: trailingHomeEdges(walked.map((s) => s.data), PARAMS),
+    };
+  };
+
+  const { boxBy, residuals, lineupsBySeason, rotations, homes } = prefixCache?.loadPlayed ? prefixCache.loadPlayed(computeCore) : computeCore();
   const ratingsOf = (season: string) => {
     const own = boxBy.get(season)!;
     return onCourt || box ? mixed(own, residuals?.get(season), box?.a ?? PARAMS.players.a, onCourt?.weight ?? 0) : { ratings: own };
   };
-  const lineupsBySeason = lineups(walked, V4.recent);
-  const rotations = usualRotations(walked);
-  const homes = trailingHomeEdges(walked.map((s) => s.data), PARAMS);
   const espn = new Map(walked.flatMap((s) => (s.injuries === undefined ? [] : [[s.data.season, parseArchive(s.injuries, s.data.season)] as const])));
   const nba = new Map(walked.flatMap((s) => (s.nbaReports === undefined ? [] : [[s.data.season, parseNbaArchive(s.nbaReports, s.data.season)] as const])));
   const dataOf = (season: string) => walked.find((s) => s.data.season === season)!.data;
@@ -283,6 +308,9 @@ const stintsOnFile = (id: string): unknown => {
  * version's ratings by leaving the play-by-play record out. It throws when the working directory has no scripts/stints/.
  */
 export function siteInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile>, prefixCache?: PrefixCache): Map<string, ModelInputs> {
-  const files = readsStints(SITE) ? seasons.map((s) => ({ ...s, stints: s.stints ?? stintsOnFile(s.data.season) })) : seasons;
-  return modelInputs(files, draft, SITE.onCourt, SITE.roster, SITE.box, SITE.rookie, prefixCache);
+  if (readsStints(SITE)) {
+    const dir = join(process.cwd(), "scripts", "stints");
+    if (!existsSync(dir)) throw new Error(`siteInputs: no scripts/stints/ under ${process.cwd()}, so the on-court rating has no play-by-play record to read. Run from the repository root.`);
+  }
+  return modelInputs(seasons, draft, SITE.onCourt, SITE.roster, SITE.box, SITE.rookie, prefixCache, readsStints(SITE) ? stintsOnFile : undefined);
 }

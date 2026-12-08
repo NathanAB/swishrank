@@ -1,28 +1,65 @@
-// Content-addressed HTML page cache for finished seasons' game and team pages during `astro build`.
-// Finished seasons (2015-16 through MAX_FINISHED) account for ~14,500 of the ~16,270 static HTML pages
-// and are 100% deterministic across daily score refreshes and NBA injury-report deploys.
+// Content-addressed HTML page hardlink cache with manifest indexing for deterministic static routes during `astro build`.
+// Five independent buckets avoid rebuilding and re-uploading unchanged pages:
+//   - finished-games (~14,168 pages)       -> .cache/pages/       (stable across scores, reports, CSS, unrelated edits)
+//   - finished-teams (~330 pages)          -> .cache/pages/       (stable across scores, reports, CSS, unrelated edits)
+//   - finished-months (~110 pages)         -> .cache/pages/       (stable across scores, reports, CSS, unrelated edits)
+//   - current-played-games (~336-1,230)    -> .cache/daily-pages/ (stable across 30-min injury reports & CSS edits)
+//   - players (~1,134 pages)               -> .cache/daily-pages/ (stable across 30-min injury reports & CSS edits)
 //
-// Activated only by the Astro integration in astro.config.mjs when SWISHRANK_CACHE is set. Dev servers
-// and tests never call initBuildPageCache(), so this module is completely inert outside `astro build`.
+// Each bucket stores its files plus a `manifest.json` file list under `<tier>/<bucket>/<key>/`.
+// Restoring reads `manifest.json` (zero directory walks) and hardlinks every file into `dist/` (zero bytes copied).
+// Activated only by astro.config.mjs when SWISHRANK_CACHE is set.
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { copyFile, link, mkdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { cacheDir, fileContentHash, finishedModelFingerprint } from "./dev-cache.ts";
+import { dirname, join, normalize } from "node:path";
+import { cacheDir, fileContentHash, finishedModelFingerprint, isCacheReadOnly, playedModelFingerprint } from "./dev-cache.ts";
 
-export type CachedPageKind = "games" | "teams";
+export type PageBucket =
+  | "finished-games"
+  | "finished-teams"
+  | "finished-months"
+  | "current-played-games"
+  | "players";
+
+type BucketTier = "pages" | "daily-pages";
+
+const BUCKET_TIER: Record<PageBucket, BucketTier> = {
+  "finished-games": "pages",
+  "finished-teams": "pages",
+  "finished-months": "pages",
+  "current-played-games": "daily-pages",
+  players: "daily-pages",
+};
+
+/** Buckets whose restored URLs should be passed to `@astrojs/sitemap` (finished-games are excluded by sitemap.ts). */
+const SITEMAP_BUCKETS = new Set<PageBucket>([
+  "finished-teams",
+  "finished-months",
+  "current-played-games",
+  "players",
+]);
+
+type BucketPlan = {
+  bucket: PageBucket;
+  key: string;
+  bucketDir: string;
+  keyDir: string;
+  hit: boolean;
+  /** Exact relative HTML file paths (`.../index.html`) this bucket covers. */
+  expectedFiles: string[];
+};
 
 type BuildPageCacheState = {
   outDir: string;
-  key: string | null;
-  hit: boolean;
-  finishedSeasons: string[];
-  kinds: Set<CachedPageKind>;
+  site: string;
+  buckets: Map<PageBucket, BucketPlan>;
+  usedShareHashes: Set<string>;
 };
 
 const SYM = Symbol.for("swishrank.pageCache");
-const DATE_DIR = /^\d{4}-\d{2}-\d{2}$/;
-const CONCURRENCY = 64;
+const CONCURRENCY = 128;
+const IMPORT_RE = /(?:import|from)\s+["'](\.\.?\/[^"']+)["']/g;
 
 const getGlobalState = (): BuildPageCacheState | undefined =>
   (globalThis as Record<symbol, BuildPageCacheState | undefined>)[SYM];
@@ -32,136 +69,192 @@ const setGlobalState = (state: BuildPageCacheState | undefined) => {
 };
 
 /** Called by astro.config.mjs in `astro:build:start` when SWISHRANK_CACHE is set. */
-export function initBuildPageCache(outDir: string): void {
+export function initBuildPageCache(outDir: string, site = "https://swishrank.com"): void {
   if (!process.env.SWISHRANK_CACHE) return;
-  setGlobalState({ outDir, key: null, hit: false, finishedSeasons: [], kinds: new Set() });
+  setGlobalState({ outDir, site: site.replace(/\/$/, ""), buckets: new Map(), usedShareHashes: new Set() });
 }
 
-function walkNonTestFiles(root: string, relDir: string, out: string[]): void {
-  const abs = join(root, relDir);
-  if (!existsSync(abs)) return;
-  const entries = readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-  for (const e of entries) {
-    const rel = join(relDir, e.name);
-    if (e.isDirectory()) walkNonTestFiles(root, rel, out);
-    else if (!e.name.endsWith(".test.ts")) out.push(rel);
+/** Records a share PNG hash used during the current build so stale PNGs can be pruned after a full build. */
+export function recordUsedShareHash(hash: string): void {
+  getGlobalState()?.usedShareHashes.add(hash);
+}
+
+/** Traces transitive relative source imports from `entry`, skipping `.css` (emitted to stable `_astro/site.css`) and `skip`. */
+export function traceTemplateDeps(root: string, entry: string, skip: ReadonlySet<string>): string[] {
+  const seen = new Set<string>();
+  const stack = [normalize(entry)];
+  while (stack.length) {
+    const rel = stack.pop()!;
+    if (seen.has(rel) || skip.has(rel)) continue;
+    const abs = join(root, rel);
+    if (!existsSync(abs) || !statSync(abs).isFile()) continue;
+    seen.add(rel);
+    const txt = readFileSync(abs, "utf8");
+    IMPORT_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = IMPORT_RE.exec(txt)) !== null) {
+      const spec = m[1];
+      if (spec.endsWith(".css")) continue;
+      const target = normalize(join(dirname(rel), spec));
+      if (!seen.has(target) && !skip.has(target)) stack.push(target);
+    }
   }
+  return [...seen].sort();
 }
 
-export type PageCacheKeyInputs = {
+const BUCKET_TEMPLATE: Record<PageBucket, { entry: string; skip: ReadonlySet<string> }> = {
+  "finished-games": {
+    entry: "src/pages/[...season]/games/[day]/[matchup].astro",
+    skip: new Set([
+      "src/lib/season.ts",
+      "src/lib/season-odds.ts",
+      "src/components/MatchupPreview.astro",
+    ]),
+  },
+  "finished-teams": {
+    entry: "src/pages/[...season]/teams/[team].astro",
+    skip: new Set([
+      "src/lib/season.ts",
+      "src/lib/season-odds.ts",
+      "src/components/Projections.astro",
+      "src/components/FixtureList.astro",
+    ]),
+  },
+  "finished-months": {
+    entry: "src/pages/[...season]/games/[month].astro",
+    skip: new Set([
+      "src/lib/season.ts",
+      "src/lib/season-odds.ts",
+    ]),
+  },
+  "current-played-games": {
+    entry: "src/pages/[...season]/games/[day]/[matchup].astro",
+    skip: new Set([
+      "src/lib/season.ts",
+      "src/lib/season-odds.ts",
+      "src/components/MatchupPreview.astro",
+    ]),
+  },
+  players: {
+    entry: "src/pages/players/[player].astro",
+    skip: new Set([
+      "src/lib/season.ts",
+      "src/lib/season-odds.ts",
+    ]),
+  },
+};
+
+const UNRELATED_ASTRO_PREFIXES = [
+  "404.astro_",
+  "Explain",
+  "OddsPage.astro_",
+  "RecordPage.astro_",
+  "TitleRace.astro_",
+  "compare.astro_",
+  "index.astro_",
+  "injury-report.astro_",
+  "lottery.astro_",
+  "today.astro_",
+];
+
+function relevantAstroAssets(astroDir: string, bucket: PageBucket): string[] {
+  return readdirSync(astroDir)
+    .filter((name) => {
+      if (UNRELATED_ASTRO_PREFIXES.some((p) => name.startsWith(p))) return false;
+      if (bucket !== "players" && name.startsWith("_player_.astro_")) return false;
+      if (bucket !== "finished-teams" && name.startsWith("Heatmap.astro_")) return false;
+      return true;
+    })
+    .sort();
+}
+
+export type BucketKeyInputs = {
+  bucket: PageBucket;
   maxFinished: string;
   outDir: string;
-  /** Current season's franchise colors, which coloursOf() applies to past seasons. */
-  teamColors: Record<string, { color: string; alternateColor: string }>;
-  /** Sorted [athleteId, url] pairs for athletes who appeared in finished seasons and have a player page. */
-  finishedPlayerLinks: readonly [number, string][];
+  /** Extra deterministic state (team colors, player links, active share keys, top share ids). */
+  extra: string;
   root?: string;
 };
 
 /**
- * Deterministic fingerprint covering every input that can change a finished-season game or team page:
- * finished-season model data/code, templates/components/design-system/scripts/lib, built `_astro/` asset
- * filenames (catches any Vite CSS/JS/font hash change), franchise colors, and finished-season player links.
+ * Computes a deterministic content hash for one page bucket covering:
+ * - model fingerprint (`finishedModelFingerprint` for finished buckets, `playedModelFingerprint` for daily buckets)
+ * - exact transitive source dependencies of the bucket's `.astro` template (excluding `.css`, which uses stable `_astro/site.css`)
+ * - relevant built `_astro/` asset filenames (catches any JS chunk or font hash change)
+ * - bucket-specific dynamic links/colors/share-scope metadata.
  */
-export function computeFinishedPagesKey(inputs: PageCacheKeyInputs): string | null {
+export function computeBucketKey(inputs: BucketKeyInputs): string | null {
   const root = inputs.root ?? process.cwd();
   const astroDir = join(inputs.outDir, "_astro");
   if (!existsSync(astroDir)) return null;
 
+  const { bucket, maxFinished, extra } = inputs;
+  const spec = BUCKET_TEMPLATE[bucket];
+  const isFinished = bucket === "finished-games" || bucket === "finished-teams" || bucket === "finished-months";
+  const modelFp = isFinished ? finishedModelFingerprint(maxFinished) : playedModelFingerprint(maxFinished);
+
   const hash = createHash("sha256");
-  hash.update(`pages-v1:${finishedModelFingerprint(inputs.maxFinished)}\n`);
+  hash.update(`manifest-v2:${bucket}:${modelFp}\n`);
 
   for (const rel of ["src/data/seasons.json", "astro.config.mjs", "public/favicon.svg"]) {
     const abs = join(root, rel);
     if (existsSync(abs)) hash.update(`${rel}:${fileContentHash(abs)}\n`);
   }
 
-  const sourceFiles: string[] = [];
-  for (const dir of [
-    "src/design-system",
-    "src/layouts",
-    "src/components",
-    "src/scripts",
-    "src/lib",
-    "src/pages/[...season]",
-  ]) {
-    walkNonTestFiles(root, dir, sourceFiles);
-  }
-  for (const rel of sourceFiles) {
+  for (const rel of traceTemplateDeps(root, spec.entry, spec.skip)) {
     hash.update(`${rel}:${fileContentHash(join(root, rel))}\n`);
   }
 
-  const astroAssets = readdirSync(astroDir).sort();
+  const astroAssets = relevantAstroAssets(astroDir, bucket);
   hash.update(`astro:${astroAssets.join(",")}\n`);
-
-  const colors = Object.keys(inputs.teamColors)
-    .sort()
-    .map((abbr) => `${abbr}:${inputs.teamColors[abbr].color}/${inputs.teamColors[abbr].alternateColor}`);
-  hash.update(`colors:${colors.join(",")}\n`);
-
-  hash.update(`links:${inputs.finishedPlayerLinks.map(([id, url]) => `${id}=${url}`).join(",")}\n`);
+  hash.update(`extra:${extra}\n`);
   return hash.digest("hex").slice(0, 20);
 }
 
 /**
- * Resolves whether finished-season pages for `kind` can be skipped during `getStaticPaths()` and
- * restored from SWISHRANK_CACHE in `astro:build:done`. Always returns false outside `astro build`.
+ * Registers `bucket` for the active build and returns true when its cached manifest exists so
+ * `getStaticPaths()` can skip rendering `expectedFiles` and let `finishBuildPageCache()` hardlink-restore them.
  */
-export function shouldSkipFinishedPages(
-  kind: CachedPageKind,
-  finishedSeasons: readonly string[],
-  buildInputs: () => Omit<PageCacheKeyInputs, "outDir"> | null,
+export function shouldSkipPageBucket(
+  bucket: PageBucket,
+  expectedFiles: string[],
+  buildKey: () => { maxFinished: string; extra: string } | null,
 ): boolean {
   const state = getGlobalState();
-  if (!state || finishedSeasons.length === 0) return false;
-  state.kinds.add(kind);
-  if (state.finishedSeasons.length === 0) state.finishedSeasons = [...finishedSeasons];
+  if (!state || expectedFiles.length === 0) return false;
 
-  if (state.key === null) {
-    const baseDir = cacheDir("pages");
-    const keyInputs = baseDir ? buildInputs() : null;
-    if (!baseDir || !keyInputs) return false;
-    const key = computeFinishedPagesKey({ ...keyInputs, outDir: state.outDir });
-    if (!key) return false;
-    state.key = key;
-    state.hit = existsSync(join(baseDir, key, ".ready"));
-  }
-  return state.hit;
+  const existing = state.buckets.get(bucket);
+  if (existing) return existing.hit;
+
+  const baseDir = cacheDir(BUCKET_TIER[bucket]);
+  const keyMeta = baseDir ? buildKey() : null;
+  if (!baseDir || !keyMeta) return false;
+
+  const key = computeBucketKey({
+    bucket,
+    maxFinished: keyMeta.maxFinished,
+    extra: keyMeta.extra,
+    outDir: state.outDir,
+  });
+  if (!key) return false;
+
+  const bucketDir = join(baseDir, bucket);
+  const keyDir = join(bucketDir, key);
+  const hit = existsSync(join(keyDir, "manifest.json"));
+  state.buckets.set(bucket, { bucket, key, bucketDir, keyDir, hit, expectedFiles });
+  return hit;
 }
 
-/** Collects finished-season game and/or team HTML paths under `root` for `seasons`. */
-export function collectFinishedPageFiles(
-  root: string,
-  seasons: readonly string[],
-  kinds: ReadonlySet<CachedPageKind>,
-): string[] {
-  const out: string[] = [];
-  for (const season of seasons) {
-    if (kinds.has("games")) {
-      const gamesDir = join(root, season, "games");
-      if (existsSync(gamesDir)) {
-        for (const day of readdirSync(gamesDir)) {
-          if (!DATE_DIR.test(day)) continue;
-          const dayDir = join(gamesDir, day);
-          for (const matchup of readdirSync(dayDir)) {
-            const rel = join(season, "games", day, matchup, "index.html");
-            if (existsSync(join(root, rel))) out.push(rel);
-          }
-        }
-      }
+async function runPool<T>(items: readonly T[], concurrency: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      await fn(item);
     }
-    if (kinds.has("teams")) {
-      const teamsDir = join(root, season, "teams");
-      if (existsSync(teamsDir)) {
-        for (const entry of readdirSync(teamsDir, { withFileTypes: true })) {
-          if (!entry.isDirectory()) continue;
-          const rel = join(season, "teams", entry.name, "index.html");
-          if (existsSync(join(root, rel))) out.push(rel);
-        }
-      }
-    }
-  }
-  return out;
+  });
+  await Promise.all(workers);
 }
 
 async function linkOrCopy(src: string, dst: string): Promise<void> {
@@ -182,80 +275,113 @@ async function linkOrCopy(src: string, dst: string): Promise<void> {
 export async function transferFiles(srcRoot: string, dstRoot: string, relFiles: readonly string[]): Promise<void> {
   const dirs = new Set<string>();
   for (const rel of relFiles) dirs.add(dirname(join(dstRoot, rel)));
-  const dirList = [...dirs];
-  for (let i = 0; i < dirList.length; i += CONCURRENCY) {
-    await Promise.all(dirList.slice(i, i + CONCURRENCY).map((d) => mkdir(d, { recursive: true })));
-  }
-  for (let i = 0; i < relFiles.length; i += CONCURRENCY) {
-    await Promise.all(
-      relFiles.slice(i, i + CONCURRENCY).map((rel) => linkOrCopy(join(srcRoot, rel), join(dstRoot, rel))),
-    );
-  }
+  await runPool([...dirs], CONCURRENCY, async (d) => {
+    await mkdir(d, { recursive: true });
+  });
+  await runPool(relFiles, CONCURRENCY, async (rel) => {
+    await linkOrCopy(join(srcRoot, rel), join(dstRoot, rel));
+  });
 }
 
-/**
- * Called by astro.config.mjs in `astro:build:done` BEFORE `@astrojs/sitemap` runs:
- * - On hit: restores all cached finished-season HTML files into `dist/`.
- * - On miss: saves the freshly rendered finished-season HTML files into `SWISHRANK_CACHE/pages/<key>/`
- *   and prunes any stale keys so the cache stays bounded.
- */
-export async function finishBuildPageCache(): Promise<{ mode: "skip" | "restore" | "save"; count: number; ms: number }> {
-  const state = getGlobalState();
-  setGlobalState(undefined);
-  if (!state || !state.key || state.kinds.size === 0) return { mode: "skip", count: 0, ms: 0 };
+async function restoreBucket(keyDir: string, outDir: string): Promise<string[]> {
+  const files = JSON.parse(readFileSync(join(keyDir, "manifest.json"), "utf8")) as string[];
+  await transferFiles(keyDir, outDir, files);
+  return files;
+}
 
-  const baseDir = cacheDir("pages");
-  if (!baseDir) return { mode: "skip", count: 0, ms: 0 };
+async function saveBucket(outDir: string, bucketDir: string, keyDir: string, expectedFiles: readonly string[]): Promise<number> {
+  if (isCacheReadOnly()) return 0;
+  const present = expectedFiles.filter((rel) => existsSync(join(outDir, rel)));
+  // Only persist complete buckets so partial scratch builds never poison the cache.
+  if (present.length !== expectedFiles.length || present.length === 0) return 0;
 
-  const keyDir = join(baseDir, state.key);
-  const t0 = performance.now();
-
-  if (state.hit) {
-    const files = collectFinishedPageFiles(keyDir, state.finishedSeasons, state.kinds);
-    await transferFiles(keyDir, state.outDir, files);
-    return { mode: "restore", count: files.length, ms: performance.now() - t0 };
-  }
-
-  // Only persist a complete cache (both games and teams built) so partial scratch builds never poison it.
-  if (!state.kinds.has("games") || !state.kinds.has("teams")) return { mode: "skip", count: 0, ms: 0 };
-
-  const files = collectFinishedPageFiles(state.outDir, state.finishedSeasons, state.kinds);
-  if (files.length === 0) return { mode: "skip", count: 0, ms: 0 };
-
-  // Prune stale keys first so CI cache stays bounded to a single finished-pages snapshot.
-  if (existsSync(baseDir)) {
-    for (const entry of readdirSync(baseDir)) {
-      if (entry !== state.key) {
-        try {
-          rmSync(join(baseDir, entry), { recursive: true, force: true });
-        } catch {
-          // Non-fatal.
-        }
+  mkdirSync(bucketDir, { recursive: true });
+  // Prune stale keys for this bucket so CI cache holds only one snapshot per bucket.
+  for (const entry of readdirSync(bucketDir)) {
+    const full = join(bucketDir, entry);
+    if (full !== keyDir) {
+      try {
+        rmSync(full, { recursive: true, force: true });
+      } catch {
+        // Non-fatal.
       }
     }
   }
 
-  await mkdir(keyDir, { recursive: true });
-  await transferFiles(state.outDir, keyDir, files);
-  writeFileSync(join(keyDir, ".ready"), `${files.length}\n`);
-  return { mode: "save", count: files.length, ms: performance.now() - t0 };
+  await transferFiles(outDir, keyDir, present);
+  const manifestPath = join(keyDir, "manifest.json");
+  const tmp = `${manifestPath}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmp, JSON.stringify(present));
+  renameSync(tmp, manifestPath);
+  return present.length;
 }
 
-/** Reads finished-season team URLs from seasons.json + games/<id>.json for @astrojs/sitemap customPages. */
-export function finishedTeamUrls(site: string, root = process.cwd()): string[] {
-  const seasonsPath = join(root, "src/data/seasons.json");
-  if (!existsSync(seasonsPath)) return [];
-  const seasons = JSON.parse(readFileSync(seasonsPath, "utf8")) as { id: string; end?: string }[];
-  const base = site.endsWith("/") ? site.slice(0, -1) : site;
-  const urls: string[] = [];
-  for (const s of seasons) {
-    if (!s.end) continue;
-    const gamesPath = join(root, "src/data/games", `${s.id}.json`);
-    if (!existsSync(gamesPath)) continue;
-    const data = JSON.parse(readFileSync(gamesPath, "utf8")) as { teams: Record<string, unknown> };
-    for (const abbr of Object.keys(data.teams).sort()) {
-      urls.push(`${base}/${s.id}/teams/${abbr.toLowerCase()}/`);
+function pruneStaleSharePngs(used: ReadonlySet<string>): number {
+  if (isCacheReadOnly() || used.size < 300) return 0;
+  const dir = cacheDir("share");
+  if (!dir || !existsSync(dir)) return 0;
+  let removed = 0;
+  for (const entry of readdirSync(dir)) {
+    if (entry.endsWith(".png")) {
+      const hash = entry.slice(0, -4);
+      if (used.has(hash)) continue;
+    }
+    try {
+      rmSync(join(dir, entry), { recursive: true, force: true });
+      removed++;
+    } catch {
+      // Non-fatal.
     }
   }
-  return urls;
+  return removed;
+}
+
+export type FinishPageCacheResult = {
+  restored: number;
+  saved: number;
+  restoredUrls: string[];
+  prunedShares: number;
+  ms: number;
+  details: string[];
+};
+
+/**
+ * Called by astro.config.mjs in `astro:build:done` BEFORE `@astrojs/sitemap` runs:
+ * - Hardlink-restores all hit buckets into `dist/` (zero bytes copied) and collects sitemap-eligible URLs.
+ * - Hardlink-saves all missed buckets with `manifest.json` and prunes older keys.
+ * - Prunes unused share PNGs from `.cache/share/` after full builds.
+ */
+export async function finishBuildPageCache(): Promise<FinishPageCacheResult> {
+  const state = getGlobalState();
+  setGlobalState(undefined);
+  if (!state) return { restored: 0, saved: 0, restoredUrls: [], prunedShares: 0, ms: 0, details: [] };
+
+  const t0 = performance.now();
+  let restored = 0;
+  let saved = 0;
+  const restoredUrls: string[] = [];
+  const details: string[] = [];
+
+  for (const plan of state.buckets.values()) {
+    if (plan.hit) {
+      const files = await restoreBucket(plan.keyDir, state.outDir);
+      restored += files.length;
+      details.push(`restored ${files.length} ${plan.bucket}`);
+      if (SITEMAP_BUCKETS.has(plan.bucket)) {
+        for (const rel of files) {
+          const clean = rel.replace(/\\/g, "/").replace(/index\.html$/, "");
+          restoredUrls.push(`${state.site}/${clean}`);
+        }
+      }
+    } else {
+      const count = await saveBucket(state.outDir, plan.bucketDir, plan.keyDir, plan.expectedFiles);
+      if (count > 0) {
+        saved += count;
+        details.push(`cached ${count} ${plan.bucket}`);
+      }
+    }
+  }
+
+  const prunedShares = pruneStaleSharePngs(state.usedShareHashes);
+  return { restored, saved, restoredUrls, prunedShares, ms: performance.now() - t0, details };
 }

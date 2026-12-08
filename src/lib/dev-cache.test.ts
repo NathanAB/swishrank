@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cachedByKey, fileContentHash, finishedModelFingerprint, modelFingerprint, resetCacheMemo } from "./dev-cache.ts";
+import { cachedByKey, fileContentHash, finishedModelFingerprint, modelFingerprint, playedModelFingerprint, resetCacheMemo } from "./dev-cache.ts";
 
 test("fileContentHash depends on file contents, never on mtimeMs", () => {
   const dir = mkdtempSync(join(tmpdir(), "dev-cache-hash-"));
@@ -60,13 +60,51 @@ test("cachedByKey hits disk across memory resets, invalidates on key change, and
   }
 });
 
-test("finishedModelFingerprint is stable and distinct from full modelFingerprint", () => {
+test("finishedModelFingerprint and playedModelFingerprint are deterministic and distinct from full modelFingerprint", () => {
   resetCacheMemo();
   const fin = finishedModelFingerprint("2025-26");
+  const played = playedModelFingerprint("2025-26");
   const full = modelFingerprint();
   assert.equal(fin.length, 24);
+  assert.equal(played.length, 24);
   assert.equal(full.length, 24);
   assert.notEqual(fin, full);
+  assert.notEqual(played, full);
   resetCacheMemo();
   assert.equal(finishedModelFingerprint("2025-26"), fin, "deterministic across cold resets");
+  assert.equal(playedModelFingerprint("2025-26"), played, "playedModelFingerprint deterministic across cold resets");
+});
+
+test("SWISHRANK_CACHE_READONLY reads warm entries without writing on cache misses", () => {
+  const dir = mkdtempSync(join(tmpdir(), "dev-cache-ro-"));
+  const prevW = process.env.SWISHRANK_CACHE;
+  const prevR = process.env.SWISHRANK_CACHE_READONLY;
+  try {
+    process.env.SWISHRANK_CACHE = dir;
+    delete process.env.SWISHRANK_CACHE_READONLY;
+    resetCacheMemo();
+    cachedByKey("warm", "k1", () => ({ ok: 42 }));
+
+    delete process.env.SWISHRANK_CACHE;
+    process.env.SWISHRANK_CACHE_READONLY = dir;
+    resetCacheMemo();
+
+    let warmCalls = 0;
+    const hit = cachedByKey("warm", "k1", () => ({ ok: ++warmCalls }));
+    assert.equal(warmCalls, 0, "read-only mode must hit existing warm entry");
+    assert.equal(hit.ok, 42);
+
+    let missCalls = 0;
+    const miss = cachedByKey("cold", "k2", () => ({ ok: ++missCalls }));
+    assert.equal(missCalls, 1);
+    assert.equal(miss.ok, 1);
+    assert.equal(existsSync(join(dir, "v8", "cold.v8")), false, "read-only mode must never write cache files");
+  } finally {
+    if (prevW === undefined) delete process.env.SWISHRANK_CACHE;
+    else process.env.SWISHRANK_CACHE = prevW;
+    if (prevR === undefined) delete process.env.SWISHRANK_CACHE_READONLY;
+    else process.env.SWISHRANK_CACHE_READONLY = prevR;
+    resetCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

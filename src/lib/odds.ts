@@ -182,7 +182,9 @@ export function parseHistory(raw: unknown, id: string): OddsDay[] | undefined {
  * odds are kept under a key made from the simulation's code and everything the day's setup holds, so a day whose
  * games, ratings or schedule change is played out again. Tests and the dev server leave it unset.
  */
-const CACHE = process.env.SWISHRANK_CACHE ? join(process.env.SWISHRANK_CACHE, "odds") : null;
+const CACHE_ROOT = process.env.SWISHRANK_CACHE ?? process.env.SWISHRANK_CACHE_READONLY ?? null;
+const CACHE = CACHE_ROOT ? join(CACHE_ROOT, "odds") : null;
+const CACHE_WRITABLE = Boolean(process.env.SWISHRANK_CACHE);
 let code: string | undefined;
 const codeHash = () => (code ??= createHash("sha256").update(readFileSync(join(process.cwd(), "src", "lib", "project.ts"))).digest("hex"));
 
@@ -199,11 +201,13 @@ export function historyDay(season: string, setup: Setup, seed: number, runs = HI
     // No file yet, or one this build cannot read: play the day out.
   }
   const day = run();
-  try {
-    mkdirSync(join(CACHE, season), { recursive: true });
-    writeFileSync(file, JSON.stringify({ key, day }));
-  } catch {
-    // A build that cannot write the cache still has its odds.
+  if (CACHE_WRITABLE) {
+    try {
+      mkdirSync(join(CACHE, season), { recursive: true });
+      writeFileSync(file, JSON.stringify({ key, day }));
+    } catch {
+      // A build that cannot write the cache still has its odds.
+    }
   }
   return day;
 }

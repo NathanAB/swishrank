@@ -51,12 +51,18 @@ function primaryShade(team: Pick<Team, "color">) {
   return hex;
 }
 
+const lineColorCache = new Map<string, string>();
 /** The team's line colour on the chart's surface, as "#rrggbb". */
 export function lineColor(team: Pick<Team, "color" | "alternateColor">) {
+  const key = `${team.color}|${team.alternateColor}`;
+  const hit = lineColorCache.get(key);
+  if (hit !== undefined) return hit;
   const shade = primaryShade(team);
   const primary = contrast(shade, SURFACE);
   const pick = primary >= MIN_CONTRAST || contrast(team.alternateColor, SURFACE) <= primary ? shade : team.alternateColor;
-  return `#${pick.toLowerCase()}`;
+  const out = `#${pick.toLowerCase()}`;
+  lineColorCache.set(key, out);
+  return out;
 }
 
 /**
@@ -204,10 +210,26 @@ function gameStyle(hex: string): string {
   return `--fill: oklch(${BLOCK.l} ${Math.min(c, BLOCK.c).toFixed(4)} ${h.toFixed(1)}); --tint: oklch(${Math.max(l, 0.62).toFixed(3)} ${c.toFixed(4)} ${h.toFixed(1)})`;
 }
 
+const teamPaintCache = new Map<string, string>();
 /** A team's style attribute on a page about it alone: of its two colours, the one that darkens least. */
-export const teamPaint = (team: Pick<Team, "color" | "alternateColor">) =>
-  gameStyle([team.color, team.alternateColor].map((hex) => hex.toLowerCase()).sort((a, b) => darkening(a) - darkening(b))[0]);
+export const teamPaint = (team: Pick<Team, "color" | "alternateColor">) => {
+  const key = `${team.color}|${team.alternateColor}`;
+  let hit = teamPaintCache.get(key);
+  if (hit === undefined) {
+    hit = gameStyle([team.color, team.alternateColor].map((hex) => hex.toLowerCase()).sort((a, b) => darkening(a) - darkening(b))[0]);
+    teamPaintCache.set(key, hit);
+  }
+  return hit;
+};
 
+const gamePaintCache = new Map<string, [string, string]>();
 /** Two teams' style attributes for a game page, away then home, in the colours gameColours picks. */
-export const gamePaint = (away: Pick<Team, "color" | "alternateColor">, home: Pick<Team, "color" | "alternateColor">) =>
-  gameColours(away, home).map(gameStyle) as [string, string];
+export const gamePaint = (away: Pick<Team, "color" | "alternateColor">, home: Pick<Team, "color" | "alternateColor">) => {
+  const key = `${away.color}|${away.alternateColor}|${home.color}|${home.alternateColor}`;
+  let hit = gamePaintCache.get(key);
+  if (!hit) {
+    hit = gameColours(away, home).map(gameStyle) as [string, string];
+    gamePaintCache.set(key, hit);
+  }
+  return hit;
+};

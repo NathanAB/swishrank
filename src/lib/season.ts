@@ -6,7 +6,7 @@
 // scripts/stints/ when the site's version reads the on-court rating, from disk at build time, so no page bundles it.
 import draft from "../data/draft.json" with { type: "json" };
 import list from "../data/seasons.json" with { type: "json" };
-import { cached, cachedByKey, finishedModelFingerprint } from "./dev-cache.ts";
+import { cached, cachedByKey, cachedPlayed, finishedModelFingerprint, readRepoJson } from "./dev-cache.ts";
 import type { DraftFile } from "./draft.ts";
 import { addDays, compute, dayKey, type Abbr, type Game, type ModelInputs, type Season, type SeasonData, type Team } from "./elo.ts";
 import { seasonLabel } from "./format.ts";
@@ -14,7 +14,7 @@ import { injuryRecordOf, listingsOf, type InjuryRecord } from "./injury-record.t
 import { siteInputs } from "./inputs.ts";
 import { parseNbaArchive, type GameReport, type NbaArchive } from "./nba-report.ts";
 import { playerName } from "./names.ts";
-import { shouldSkipFinishedPages } from "./page-cache.ts";
+import { shouldSkipPageBucket } from "./page-cache.ts";
 import type { ChartData, TeamLook } from "./player-chart.ts";
 import { buildCompareDataset, type CompareDataset } from "./player-compare.ts";
 import { buildDirectory, buildSearchIndex, type DirectoryRow, type SearchIndex } from "./player-directory.ts";
@@ -47,12 +47,8 @@ export const BUILT_AT = new Date();
 /** The US Eastern day the build ran on. */
 export const TODAY = dayKey(BUILT_AT.toISOString());
 
-const GAME_FILES = import.meta.glob<unknown>("../data/games/*.json", { eager: true, import: "default" });
-const BOX_FILES = import.meta.glob<unknown>("../data/box/*.json", { eager: true, import: "default" });
-const PRESEASON_FILES = import.meta.glob<unknown>("../data/preseason/*.json", { eager: true, import: "default" });
-const INJURY_FILES = import.meta.glob<unknown>("../data/injuries/*.json", { eager: true, import: "default" });
-const NBA_REPORT_FILES = import.meta.glob<unknown>("../data/nba-reports/*.json", { eager: true, import: "default" });
-const SCHEDULE_FILES = import.meta.glob<unknown>("../data/schedule/*.json", { eager: true, import: "default" });
+const dataFile = (dir: string, id: string): unknown => readRepoJson(`src/data/${dir}/${id}.json`);
+const vegasFile = (id: string): unknown => readRepoJson(`scripts/vegas/${id}.json`);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNumOrNull = (v: unknown): v is number | null => v === null || typeof v === "number";
@@ -104,10 +100,8 @@ const ENTRIES = parseList(list);
 export const MAX_FINISHED = ENTRIES.all.find((e) => e.end !== null)?.id;
 const cache = new Map<string, SeasonView>();
 
-/** A season's file from `dir`, or undefined when it has none. */
-const file = (files: Record<string, unknown>, dir: string, id: string): unknown => files[`../data/${dir}/${id}.json`];
 const seasonData = (id: string) => {
-  const raw = file(GAME_FILES, "games", id);
+  const raw = dataFile("games", id);
   if (raw === undefined) throw new Error(`src/data/games/${id}.json is missing for season ${id}`);
   return parseSeasonData(raw, id);
 };
@@ -120,14 +114,15 @@ const allInputs = () =>
   (inputs ??= cached("site-inputs", () =>
     siteInputs(
       ENTRIES.all.map(({ id }) => ({
-        data: seasonData(id), box: file(BOX_FILES, "box", id), preseason: file(PRESEASON_FILES, "preseason", id),
-        injuries: file(INJURY_FILES, "injuries", id), nbaReports: file(NBA_REPORT_FILES, "nba-reports", id),
+        data: seasonData(id), box: dataFile("box", id), preseason: dataFile("preseason", id),
+        injuries: dataFile("injuries", id), nbaReports: dataFile("nba-reports", id),
       })),
       draft as unknown as DraftFile,
       MAX_FINISHED
         ? {
             finishedThrough: MAX_FINISHED,
             load: (fn) => cachedByKey("site-ratings-finished-prefix", finishedModelFingerprint(MAX_FINISHED), fn),
+            loadPlayed: (fn) => cachedPlayed("site-played-core", MAX_FINISHED, fn),
           }
         : undefined,
     ),
@@ -165,6 +160,14 @@ export const allSeasons = (): SeasonView[] => ENTRIES.all.map(load);
 /** The season in progress: the one without "end" in seasons.json. */
 export const currentSeason = (): SeasonView => load(ENTRIES.current);
 
+/** Latest played game's tip-off timestamp in the current season (deterministic across 30-min injury reports). */
+export function latestPlayedAt(): string {
+  const games = currentSeason().model.data.games;
+  let latest = "";
+  for (const g of games) if (g.final && g.t > latest) latest = g.t;
+  return latest || BUILT_AT.toISOString();
+}
+
 /** The URL param for a season in a [...season] route: undefined for the current season, else its id. */
 const seasonParam = (season: SeasonRef) => (season.current ? undefined : season.id);
 
@@ -177,11 +180,23 @@ export const conferencePaths = () =>
     CONFERENCE_ORDER.map((conference) => ({ params: { season: seasonParam(season), conference: conferenceSlug(conference) }, props: { season, conference } })),
   );
 
-/** getStaticPaths for a page per month of games: one per month with a final game, per season. */
-export const monthPaths = () =>
+const allMonthPaths = () =>
   allSeasons().flatMap((season) =>
     months(season.model).map((month) => ({ params: { season: seasonParam(season), month: month.key }, props: { season, month: month.key } })),
   );
+
+/** getStaticPaths for a page per month of games: one per month with a final game, per season. */
+export const monthPaths = () => {
+  const seasons = allSeasons();
+  const finished = seasons.filter((s) => !s.current);
+  const expectedFinished = finished.flatMap((season) =>
+    months(season.model).map((month) => `${season.id}/games/${month.key}/index.html`),
+  );
+  const skipFinished = shouldSkipPageBucket("finished-months", expectedFinished, finishedExtraKey);
+  return (skipFinished ? seasons.filter((s) => s.current) : seasons).flatMap((season) =>
+    months(season.model).map((month) => ({ params: { season: seasonParam(season), month: month.key }, props: { season, month: month.key } })),
+  );
+};
 
 const hadOldPages = (season: SeasonView) => season.current || season.id === "2025-26";
 
@@ -189,9 +204,17 @@ const hadOldPages = (season: SeasonView) => season.current || season.id === "202
 export const movedSeasonPaths = () => seasonPaths().filter((p) => hadOldPages(p.props.season));
 
 /** getStaticPaths for a moved month of results: one redirect per month of a season that had them. */
-export const movedMonthPaths = () => monthPaths().filter((p) => hadOldPages(p.props.season));
+export const movedMonthPaths = () => allMonthPaths().filter((p) => hadOldPages(p.props.season));
 
-function finishedPageCacheInputs() {
+function teamColorsSig(): string {
+  const teams = currentSeason().model.data.teams;
+  return Object.keys(teams)
+    .sort()
+    .map((abbr) => `${abbr}:${teams[abbr].color}/${teams[abbr].alternateColor}`)
+    .join(",");
+}
+
+function finishedExtraKey(): { maxFinished: string; extra: string } | null {
   if (!MAX_FINISHED) return null;
   const finished = allSeasons().filter((s) => !s.current);
   const athleteIds = new Set<Athlete>();
@@ -199,26 +222,46 @@ function finishedPageCacheInputs() {
     const ratings = seasonInputs(s.id)?.players?.ratings;
     if (ratings) for (const a of ratings.athletes) athleteIds.add(a);
   }
-  const finishedPlayerLinks: [number, string][] = [];
+  const links: string[] = [];
   for (const id of [...athleteIds].sort((a, b) => a - b)) {
     const link = playerLink(id);
-    if (link) finishedPlayerLinks.push([id, link]);
+    if (link) links.push(`${id}=${link}`);
   }
+  return { maxFinished: MAX_FINISHED, extra: `colors:${teamColorsSig()}|links:${links.join(",")}` };
+}
+
+function currentPlayedGamesExtraKey(): { maxFinished: string; extra: string } | null {
+  if (!MAX_FINISHED) return null;
+  const cur = currentSeason();
+  const activeFinal = [...activeShareGameKeys()].sort().join(",");
+  const links = [...playerLinks().entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([id, url]) => `${id}=${url}`)
+    .join(",");
   return {
     maxFinished: MAX_FINISHED,
-    teamColors: currentSeason().model.data.teams,
-    finishedPlayerLinks,
+    extra: `cur:${cur.id}|playedAt:${latestPlayedAt()}|active:${activeFinal}|colors:${teamColorsSig()}|links:${links}`,
+  };
+}
+
+function playersExtraKey(): { maxFinished: string; extra: string } | null {
+  if (!MAX_FINISHED) return null;
+  const cur = currentSeason();
+  const top = [...topSharePlayerIds()].sort((a, b) => a - b).join(",");
+  return {
+    maxFinished: MAX_FINISHED,
+    extra: `cur:${cur.id}|playedAt:${latestPlayedAt()}|top:${top}|colors:${teamColorsSig()}`,
   };
 }
 
 /** getStaticPaths for src/pages/[...season]/teams/[team].astro: one page per team per season. */
 export const teamPaths = () => {
   const seasons = allSeasons();
-  const skipFinished = shouldSkipFinishedPages(
-    "teams",
-    seasons.filter((s) => !s.current).map((s) => s.id),
-    finishedPageCacheInputs,
+  const finished = seasons.filter((s) => !s.current);
+  const expectedFinished = finished.flatMap((s) =>
+    s.model.abbrs.map((abbr) => `${s.id}/teams/${teamSlug(abbr)}/index.html`),
   );
+  const skipFinished = shouldSkipPageBucket("finished-teams", expectedFinished, finishedExtraKey);
   return (skipFinished ? seasons.filter((s) => s.current) : seasons).flatMap((season) =>
     season.model.abbrs.map((abbr) => ({ params: { season: seasonParam(season), team: teamSlug(abbr) }, props: { season, abbr } })),
   );
@@ -227,16 +270,32 @@ export const teamPaths = () => {
 /** getStaticPaths for src/pages/[...season]/games/[day]/[matchup].astro: one page per game, played or to come. */
 export const gamePaths = () => {
   const seasons = allSeasons();
-  const skipFinished = shouldSkipFinishedPages(
-    "games",
-    seasons.filter((s) => !s.current).map((s) => s.id),
-    finishedPageCacheInputs,
-  );
-  return (skipFinished ? seasons.filter((s) => s.current) : seasons).flatMap((season) =>
-    season.model.data.games.map((game) => {
-      return { params: { season: seasonParam(season), ...gameSlug(game) }, props: { season, game } };
+  const finished = seasons.filter((s) => !s.current);
+  const current = seasons.find((s) => s.current);
+  const expectedFinished = finished.flatMap((s) =>
+    s.model.data.games.map((g) => {
+      const slug = gameSlug(g);
+      return `${s.id}/games/${slug.day}/${slug.matchup}/index.html`;
     }),
   );
+  const skipFinished = shouldSkipPageBucket("finished-games", expectedFinished, finishedExtraKey);
+
+  const playedCurrentGames = current ? current.model.data.games.filter((g) => g.final) : [];
+  const expectedCurrentPlayed = playedCurrentGames.map((g) => {
+    const slug = gameSlug(g);
+    return `games/${slug.day}/${slug.matchup}/index.html`;
+  });
+  const skipCurrentPlayed = shouldSkipPageBucket("current-played-games", expectedCurrentPlayed, currentPlayedGamesExtraKey);
+
+  const out: { params: { season: string | undefined; day: string; matchup: string }; props: { season: SeasonView; game: Game } }[] = [];
+  for (const season of seasons) {
+    if (!season.current && skipFinished) continue;
+    for (const game of season.model.data.games) {
+      if (season.current && game.final && skipCurrentPlayed) continue;
+      out.push({ params: { season: seasonParam(season), ...gameSlug(game) }, props: { season, game } });
+    }
+  }
+  return out;
 };
 
 /** getStaticPaths for src/pages/record/[season].astro: one track record page per season. */
@@ -259,7 +318,7 @@ export const team = (season: SeasonView, abbr: Abbr): Team => season.model.data.
 let walked: PlayerTimeline | undefined;
 /** The timeline walk with every player in it (lib/player-timeline.ts walkTimeline), walked once per build. */
 const fullTimeline = () =>
-  (walked ??= cached("player-timeline", () => {
+  (walked ??= cachedPlayed("player-timeline", MAX_FINISHED, () => {
     const seasons = allSeasons().map((s) => ({ id: s.id, label: s.label, current: s.current, data: s.model.data, inputs: seasonInputs(s.id) ?? {} }));
     if (!MAX_FINISHED) return walkTimeline(seasons, playerName);
     const finished = seasons.filter((s) => !s.current);
@@ -330,8 +389,12 @@ export type PlayerPageProps = { view: PlayerView; teams: Record<Abbr, TeamLook &
 
 /** getStaticPaths for src/pages/players/[player].astro: one page per player with one (playerLink). */
 export const playerPaths = () => {
-  const w = playerWorld(), looks = teamLooks();
-  return pageIds(w).map((id) => {
+  const w = playerWorld();
+  const ids = pageIds(w);
+  const expectedFiles = ids.map((id) => `players/${playerSlug(id, playerName(id) ?? `Player ${id}`)}/index.html`);
+  if (shouldSkipPageBucket("players", expectedFiles, playersExtraKey)) return [];
+  const looks = teamLooks();
+  return ids.map((id) => {
     const view = playerView(w, id);
     const named = new Set([...view.stints.map(([, a]) => a), ...view.log.flatMap((g) => [g.team, g.opp]), ...(view.worth ? Object.keys(view.worth.league) : [])]);
     const teams = Object.fromEntries([...named].map((a) => [a, looks[a] ?? { name: a, short: a, tint: "var(--viz-line-muted)" }]));
@@ -342,22 +405,18 @@ export const playerPaths = () => {
 let injuries: InjuryRecord | undefined;
 /** How often each status on the NBA's injury report has played, over every season with a report (lib/injury-record.ts). */
 export const injuryRecord = (): InjuryRecord =>
-  (injuries ??= cached("injury-record", () =>
+  (injuries ??= cachedPlayed("injury-record", MAX_FINISHED, () =>
     injuryRecordOf(
       [...ENTRIES.all].reverse().flatMap(({ id }) => {
-        const raw = file(NBA_REPORT_FILES, "nba-reports", id), box = seasonInputs(id)?.players?.box;
+        const raw = dataFile("nba-reports", id), box = seasonInputs(id)?.players?.box;
         return raw === undefined || !box ? [] : listingsOf({ id, games: seasonData(id).games, archive: parseNbaArchive(raw, id), box });
       }),
     ),
   ));
 
-// Read through the bundler rather than scripts/vegas.ts loadVegas: that resolves the file against its own module's
-// URL, which in a built page is the bundle's chunk, so it would find no file and return no lines.
-const VEGAS_FILES = import.meta.glob<unknown>("/scripts/vegas/*.json", { eager: true, import: "default" });
-
 /** Vegas's chance for each of a season's games it priced, game id to the home side's chance (scripts/vegas.ts). */
 export function vegasChances(id: string): Record<string, number> {
-  const raw = VEGAS_FILES[`/scripts/vegas/${id}.json`];
+  const raw = vegasFile(id);
   if (raw === undefined) return {};
   if (!isRecord(raw) || raw.season !== id || !isRecord(raw.chances)) throw new Error(`scripts/vegas/${id}.json: expected { season: "${id}", chances }`);
   const out: Record<string, number> = {};
@@ -371,7 +430,7 @@ export function vegasChances(id: string): Record<string, number> {
 let recordCache: TrackRecord | undefined;
 /** Every season's pre-game chances scored together and by season (lib/record.ts), computed once per build. */
 export const allTrackRecord = (): TrackRecord =>
-  (recordCache ??= cached("track-record", () => trackRecord(allSeasons().map((s) => ({ ...s, vegas: vegasChances(s.id) })))));
+  (recordCache ??= cachedPlayed("track-record", MAX_FINISHED, () => trackRecord(allSeasons().map((s) => ({ ...s, vegas: vegasChances(s.id) })))));
 
 /** What a list of games still to play says when it has none. */
 export const noGamesAhead = (season: SeasonView) =>
@@ -382,7 +441,7 @@ const nbaArchiveCache = new Map<string, NbaArchive | null>();
 export function nbaReportFor(seasonId: string, gameId: string): GameReport | undefined {
   let archive = nbaArchiveCache.get(seasonId);
   if (archive === undefined) {
-    const raw = file(NBA_REPORT_FILES, "nba-reports", seasonId);
+    const raw = dataFile("nba-reports", seasonId);
     archive = raw === undefined ? null : parseNbaArchive(raw, seasonId);
     nbaArchiveCache.set(seasonId, archive);
   }
@@ -405,9 +464,9 @@ let sosCache: ScheduleStrength | undefined;
 /** Remaining and played Strength of Schedule for the current season, built once per build. */
 export const scheduleStrength = (): ScheduleStrength => {
   if (sosCache) return sosCache;
-  return (sosCache = cached("schedule-strength", () => {
+  return (sosCache = cachedPlayed("schedule-strength", MAX_FINISHED, () => {
     const season = currentSeason();
-    const sched = parseSchedule(file(SCHEDULE_FILES, "schedule", season.id), season.id);
+    const sched = parseSchedule(dataFile("schedule", season.id), season.id);
     return scheduleStrengthOf(season.model, sched);
   }, TODAY));
 };

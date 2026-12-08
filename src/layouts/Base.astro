@@ -14,7 +14,7 @@ import PostHog from "../components/PostHog.astro";
 import SearchModal from "../components/SearchModal.astro";
 import { SHARE_SIZE, SITE_NAME, structuredData, type StructuredExtra } from "../lib/meta.ts";
 import { canonicalRoute, href, shareImage, sharePath, withBase, type Route } from "../lib/routes.ts";
-import { BUILT_AT, activeShareGameKeys, currentSeason, routeSeason, topSharePlayerIds, type SeasonView } from "../lib/season.ts";
+import { BUILT_AT, activeShareGameKeys, currentSeason, latestPlayedAt, routeSeason, topSharePlayerIds, type SeasonView } from "../lib/season.ts";
 
 interface Props {
   /** The page's h1, unless it draws its own; and the document title, unless `docTitle` says otherwise. */
@@ -68,6 +68,13 @@ const scope =
       : undefined;
 const image = new URL(withBase(sharePath(shareImage(route, currentSeason(), scope))), Astro.site).href;
 const rss = new URL(withBase("/rss.xml"), Astro.site).href;
+// Player pages and already-final current-season game pages only depend on played games/ratings,
+// never on 30-minute injury reports for upcoming games: stamp them with the latest played game time
+// so unchanged pages stay byte-identical across injury-report deploys.
+const updatedAt =
+  route?.kind === "player" || (route?.kind === "game" && route.game.final)
+    ? latestPlayedAt()
+    : BUILT_AT.toISOString();
 // Synchronous first-paint lock so neither dev reloads nor external CSS fetch ever flash UA dark-mode grey (#121212).
 const criticalCssHref = `data:text/css,${encodeURIComponent(
   `@layer reset,tokens,base,layout,components,viz;@layer base{html,body{background:${DS_TOKENS.color.bgGround};color:${DS_TOKENS.color.textPrimary}}}@layer layout{.ds-bar{background:${DS_TOKENS.color.bgChrome}}}`,
@@ -169,7 +176,7 @@ const devCssHref = import.meta.env.DEV
     <footer class="ds-foot">
       <div class="ds-foot-in">
         <p>
-          {season.current ? <>Updated <LocalTime at={BUILT_AT.toISOString()} kind="stamp" />.</> : <>The {season.label} season is over.</>} Not affiliated with the NBA or its teams.
+          {season.current ? <>Updated <LocalTime at={updatedAt} kind="stamp" />.</> : <>The {season.label} season is over.</>} Not affiliated with the NBA or its teams.
         </p>
         <nav class="ds-foot-links" aria-label="Footer">
           <Link href={href({ kind: "seasons" })}>Every season</Link>
