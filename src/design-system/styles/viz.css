@@ -352,7 +352,7 @@
 
   .ds-hist {
     display: grid;
-    grid-template-columns: repeat(15, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr)) 1px repeat(4, minmax(0, 1fr)) 1px repeat(5, minmax(0, 1fr));
     gap: var(--space-1);
     height: 128px;
     padding-top: var(--space-5);
@@ -380,13 +380,10 @@
     transition: background-color var(--motion-fast) var(--motion-ease);
   }
 
-  .ds-hist-col[data-cut="true"] {
-    padding-right: var(--space-1);
+  .ds-hist-cut {
+    height: 100%;
     border-right: 1px dashed var(--border-strong);
-  }
-
-  .ds-hist-col[data-cut="true"]::before {
-    right: calc(var(--space-1) + 1px);
+    pointer-events: none;
   }
 
   .ds-hist-bar-wrap {
