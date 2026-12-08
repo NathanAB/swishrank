@@ -2,7 +2,9 @@
 // renders the interactive multi-player SVG career curve with hover crosshair, updates the side-by-side
 // stat breakdown table, and wires Copy Link + Save PNG exports.
 import { createColorDot, createEl, createTipRow, DS_CLASS, DS_TOKENS } from "../design-system/client.ts";
+import { monthShort } from "../lib/format.ts";
 import { resolveCompared, searchComparePlayers, type CompareDataset, type ComparePlayer } from "../lib/player-compare.ts";
+import { indexPositions, nearestIndex, plotLineRuns } from "../lib/player-plot.ts";
 import { track } from "./analytics.ts";
 import { sharePage } from "./share-card.ts";
 
@@ -95,15 +97,23 @@ if (root) {
   function renderChart() {
     if (!data) return;
     const { from, to } = rangeBounds();
-    const spanX = Math.max(1, to - from);
+    const u = indexPositions(data.days, data.seasons);
+    const uFrom = u[from] ?? 0;
+    const uTo = u[to] ?? uFrom;
+    const uSpan = Math.max(1, uTo - uFrom);
 
     const seriesList = selected.map((p, idx) => {
-      const pts: { i: number; val: number }[] = [];
-      for (const [i, val] of p.pts) {
+      const pts: { i: number; val: number; out: boolean }[] = [];
+      for (const [i, val, out] of p.pts) {
         if (i < from || i > to) continue;
-        pts.push({ i, val });
+        pts.push({ i, val, out: Boolean(out) });
       }
-      return { player: p, color: colorFor(idx), pts, byDay: new Map(pts.map((x) => [x.i, x.val])) };
+      return {
+        player: p,
+        color: colorFor(idx),
+        pts,
+        byDay: new Map(pts.map((x) => [x.i, x])),
+      };
     });
 
     const allVals = seriesList.flatMap((s) => s.pts.map((pt) => pt.val));
@@ -130,7 +140,8 @@ if (root) {
     const plotH = H - padT - padB;
     const tickFs = narrow ? 13 : 12;
 
-    const xOf = (i: number) => padL + ((i - from) / spanX) * plotW;
+    const xAt = (pos: number) => padL + ((pos - uFrom) / uSpan) * plotW;
+    const xOf = (i: number) => xAt(u[i] ?? uFrom);
     const yOf = (val: number) => padT + (1 - (val - lo) / spanY) * plotH;
 
     const tickStep = spanY > 180 ? 50 : spanY > 90 ? 25 : 20;
@@ -151,6 +162,26 @@ if (root) {
       svg.append(node);
       return node;
     };
+
+    const visSeasons = data.seasons.filter((s) => s.to >= from && s.from <= to);
+    if (visSeasons.length > 1) {
+      visSeasons.forEach((s, idx) => {
+        if (idx % 2 !== 1) return;
+        const u0 = Math.max(uFrom, u[s.from] ?? uFrom);
+        const u1 = idx + 1 < visSeasons.length ? Math.min(uTo, u[visSeasons[idx + 1].from] ?? uTo) : uTo;
+        const x0 = xAt(u0);
+        const w = xAt(u1) - x0;
+        if (w > 0) {
+          addSvg("rect", {
+            class: "season",
+            x: x0.toFixed(1),
+            y: padT,
+            width: w.toFixed(1),
+            height: plotH,
+          });
+        }
+      });
+    }
 
     for (const t of yTicks) {
       const y = yOf(t);
@@ -176,60 +207,78 @@ if (root) {
       );
     }
 
-    const visSeasons = data.seasons.filter((s) => s.to >= from && s.from <= to);
-    const step = Math.max(1, Math.ceil(visSeasons.length / (narrow ? 4 : 8)));
-    visSeasons.forEach((s, idx) => {
-      const i = Math.max(from, s.from);
-      const x = xOf(i);
-      if (i > from) {
-        addSvg("line", {
-          x1: x.toFixed(1),
-          y1: padT,
-          x2: x.toFixed(1),
-          y2: H - padB,
-          stroke: DS_TOKENS.color.borderSubtle,
-          "stroke-width": 1,
-          "stroke-dasharray": "2 4",
-        });
+    if (visSeasons.length > 1) {
+      let lastX = -Infinity;
+      for (const s of visSeasons) {
+        const xi = xAt(Math.max(uFrom, u[s.from] ?? uFrom));
+        if (xi < W - padR - 24 && xi - lastX >= 28) {
+          lastX = xi;
+          addSvg("line", {
+            class: "tick",
+            x1: xi.toFixed(1),
+            x2: xi.toFixed(1),
+            y1: H - padB,
+            y2: H - padB + 4,
+          });
+          addSvg(
+            "text",
+            {
+              x: (xi + 2).toFixed(1),
+              y: H - 6,
+              fill: DS_TOKENS.color.textMuted,
+              "font-family": DS_TOKENS.font.body,
+              "font-size": tickFs,
+            },
+            `’${s.label.slice(2, 4)}`,
+          );
+        }
       }
-      if (idx % step === 0 || idx === visSeasons.length - 1) {
-        addSvg(
-          "text",
-          {
-            x: Math.min(W - padR - 24, Math.max(padL + 22, x)).toFixed(1),
-            y: H - 6,
-            fill: DS_TOKENS.color.textMuted,
-            "font-family": DS_TOKENS.font.body,
-            "font-size": tickFs,
-            "text-anchor": "middle",
-          },
-          s.label,
-        );
+    } else {
+      let lastMonth = "";
+      let lastX = -Infinity;
+      for (let i = from; i <= to; i++) {
+        const month = data.days[i].slice(0, 7);
+        if (month === lastMonth) continue;
+        lastMonth = month;
+        const xi = xOf(i);
+        if (xi < W - padR - 20 && xi - lastX >= 36) {
+          lastX = xi;
+          addSvg(
+            "text",
+            {
+              x: xi.toFixed(1),
+              y: H - 6,
+              fill: DS_TOKENS.color.textMuted,
+              "font-family": DS_TOKENS.font.body,
+              "font-size": tickFs,
+              "text-anchor": i === from ? "start" : "middle",
+            },
+            monthShort(month),
+          );
+        }
       }
-    });
+    }
 
     for (const s of seriesList) {
-      let seg: string[] = [];
-      const flush = () => {
-        if (seg.length >= 2) {
-          addSvg("polyline", {
-            points: seg.join(" "),
-            fill: "none",
-            stroke: s.color,
-            "stroke-width": 2.6,
-            "stroke-linejoin": "round",
-            "stroke-linecap": "round",
-          });
-        }
-        seg = [];
-      };
-      let prevI = -999;
-      for (const pt of s.pts) {
-        if (pt.i - prevI > 10) flush();
-        seg.push(`${xOf(pt.i).toFixed(1)},${yOf(pt.val).toFixed(1)}`);
-        prevI = pt.i;
+      const runs = plotLineRuns(
+        s.pts.map((pt) => ({
+          x: xOf(pt.i),
+          y: yOf(pt.val),
+          at: u[pt.i] ?? uFrom,
+          out: pt.out,
+        })),
+      );
+      for (const run of runs) {
+        addSvg("path", {
+          ...(run.dotted ? { class: "gap" } : {}),
+          d: `M${run.pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join("L")}`,
+          fill: "none",
+          stroke: s.color,
+          "stroke-width": 2.4,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+        });
       }
-      flush();
       const last = s.pts.at(-1);
       if (last) {
         addSvg("circle", {
@@ -265,11 +314,12 @@ if (root) {
       }),
     );
 
+    const uSlice = u.slice(from, to + 1);
     const onMove = (e: PointerEvent) => {
       const rect = svg.getBoundingClientRect();
       const rx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * W;
       const frac = Math.min(1, Math.max(0, (rx - padL) / plotW));
-      const dayIdx = Math.round(from + frac * spanX);
+      const dayIdx = from + nearestIndex(uSlice, uFrom + frac * uSpan);
       const x = xOf(dayIdx);
       cross.setAttribute("x1", x.toFixed(1));
       cross.setAttribute("x2", x.toFixed(1));
@@ -278,12 +328,12 @@ if (root) {
       const lines: HTMLElement[] = [createEl("span", DS_CLASS.tipWho, fmtDate(data!.days[dayIdx] ?? ""))];
 
       seriesList.forEach((s, idx) => {
-        const val = s.byDay.get(dayIdx);
-        if (val !== undefined) {
+        const hit = s.byDay.get(dayIdx);
+        if (hit !== undefined) {
           dots[idx].setAttribute("cx", x.toFixed(1));
-          dots[idx].setAttribute("cy", yOf(val).toFixed(1));
+          dots[idx].setAttribute("cy", yOf(hit.val).toFixed(1));
           dots[idx].setAttribute("visibility", "visible");
-          lines.push(createTipRow(fmtVal(val), s.player.name, s.color));
+          lines.push(createTipRow(fmtVal(hit.val), hit.out ? `${s.player.name} · Out` : s.player.name, s.color));
         } else {
           dots[idx].setAttribute("visibility", "hidden");
         }
@@ -319,8 +369,8 @@ if (root) {
       { label: "Rank", values: selected.map((p) => p.rank), format: (p) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
       { label: "Rating", values: selected.map((p) => p.total), format: (p) => fmtVal(p.total) },
       { label: "Minutes baseline", values: selected.map((p) => p.base), format: (p) => fmtVal(p.base) },
-      { label: "Box score", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
-      { label: "Plus-minus", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
+      { label: "Box-score rating", values: selected.map((p) => p.box), format: (p) => fmtSigned(p.box) },
+      { label: "Plus-minus rating", values: selected.map((p) => p.onCourt), format: (p) => fmtSigned(p.onCourt) },
       { label: "Team results", values: selected.map((p) => p.games), format: (p) => fmtSigned(p.games) },
       { label: "Career high", values: selected.map((p) => p.peakTotal), format: (p) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${fmtDate(p.peakTotalDay)}` : ""}` : "—") },
       { label: "Min / game", values: selected.map((p) => p.minutes), format: (p) => (p.minutes !== null ? `${p.minutes} min` : "—") },

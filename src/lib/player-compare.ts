@@ -7,8 +7,8 @@ import { latestScale, partsOf, standings, worthOf, type PlayerWorld } from "./pl
 import type { Athlete } from "./players.ts";
 import { playerSlug } from "./routes.ts";
 
-/** One sample point for a player: [dayIndex, ratingRounded]. */
-export type ComparePoint = [i: number, r: number];
+/** One sample point for a player: [dayIndex, ratingRounded, out?]. */
+export type ComparePoint = [i: number, r: number, out?: 1];
 
 export type ComparePlayer = {
   id: Athlete;
@@ -82,7 +82,7 @@ export function buildCompareDataset(
     for (let i = 0; i < p.total.length; i++) {
       const t = p.total[i];
       if (t === null) continue;
-      pts.push([i, Math.round(t)]);
+      pts.push(isOut(p, i) ? [i, Math.round(t), 1] : [i, Math.round(t)]);
       if (peakTotal === null || t > peakTotal) {
         peakTotal = t;
         peakTotalDay = full.days[i];

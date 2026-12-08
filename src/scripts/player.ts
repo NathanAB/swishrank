@@ -3,7 +3,7 @@
 // his stretches at No. 1 shaded, and a readout of any sample under the pointer, a finger or the arrow keys.
 import { dayWithYear, figure, monthShort, placeLabel } from "../lib/format.ts";
 import type { Sample } from "../lib/player-page.ts";
-import { careerTimeline, fitAxis, GAP_BREAK, nearestIndex, teamLabels } from "../lib/player-plot.ts";
+import { careerTimeline, fitAxis, GAP_BREAK, nearestIndex, plotLineRuns, teamLabels } from "../lib/player-plot.ts";
 import { placeTip } from "./tip.ts";
 
 /** What the page hands the chart: his samples, his teams by day, each season's first day and the teams' looks. */
@@ -104,22 +104,19 @@ function start(root: HTMLElement) {
       }
     }
     const stints: { team: string | undefined; i: number }[] = [];
-    const paths: { team: string | undefined; gap?: boolean; p: [number, number][] }[] = [];
-    pts.forEach(([day, v], i) => {
+    pts.forEach(([day], i) => {
       const team = teamOn(day);
-      const pt: [number, number] = [x(i), y(v)];
-      const gap = i > 0 && tl.at[i] - tl.at[i - 1] > GAP_BREAK;
       if (!stints.length || stints.at(-1)!.team !== team) stints.push({ team, i });
-      if (gap) {
-        const prev = paths.at(-1)!;
-        paths.push({ team: prev.team, gap: true, p: [prev.p.at(-1)!, pt] });
-        paths.push({ team, p: [pt] });
-        return;
-      }
-      if (!paths.length || paths.at(-1)!.team !== team)
-        paths.push({ team, p: paths.length ? [paths.at(-1)!.p.at(-1)!] : [] });
-      paths.at(-1)!.p.push(pt);
     });
+    const runs = plotLineRuns(
+      pts.map(([day, v, , out], i) => ({
+        x: x(i),
+        y: y(v),
+        at: tl.at[i],
+        team: teamOn(day),
+        out: Boolean(out),
+      })),
+    );
     if (stints.length > 1) {
       const at = teamLabels(stints.map((s, k) => ({ x: k === 0 ? PAD.left : x(s.i), text: look(s.team).short })), PAD.left, W - PAD.right, LABEL);
       stints.forEach((s, k) => {
@@ -127,7 +124,7 @@ function start(root: HTMLElement) {
         if (at[k] !== null) g += `<text class="team" x="${at[k]}" y="${top - 8}">${look(s.team).short}</text>`;
       });
     }
-    const lines = paths.map((s) => `<path${s.gap ? ' class="gap"' : ""} d="M${s.p.map((q) => q.map((n) => n.toFixed(1)).join(",")).join("L")}" stroke="${look(s.team).tint}"/>`).join("");
+    const lines = runs.map((s) => `<path${s.dotted ? ' class="gap"' : ""} d="M${s.pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join("L")}" stroke="${look(s.team).tint}"/>`).join("");
     const label = `${d.name}'s rating${pts.length > 1 ? `, from ${num(pts[0][1])} on ${dayWithYear(pts[0][0])} to ${num(pts.at(-1)![1])} on ${dayWithYear(pts.at(-1)![0])}` : ""}. Use the arrow keys to read each day.`;
     area.querySelector("svg")?.remove();
     area.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="${label}">${g}<g class="line">${lines}</g><circle class="end" cx="${x(pts.length - 1)}" cy="${y(pts.at(-1)![1])}" r="4" fill="${look(stints.at(-1)!.team).tint}"/><line class="cross" y1="${top}" y2="${H - PAD.bottom}" opacity="0"/><circle class="dot" r="4" opacity="0"/><rect class="hit" x="${PAD.left}" y="0" width="${W - PAD.left - PAD.right}" height="${H}"/></svg>`);
@@ -135,14 +132,14 @@ function start(root: HTMLElement) {
     let cur = pts.length - 1;
     const show = (i: number, at?: PointerEvent) => {
       cur = i;
-      const [day, v, rank] = pts[i];
+      const [day, v, rank, out] = pts[i];
       cross.setAttribute("x1", String(x(i)));
       cross.setAttribute("x2", String(x(i)));
       cross.setAttribute("opacity", "1");
       dot.setAttribute("cx", String(x(i)));
       dot.setAttribute("cy", String(y(v)));
       dot.setAttribute("opacity", "1");
-      const place = rank === null ? "" : placeLabel(rank, false), when = `${dayWithYear(day)}, ${look(teamOn(day)).short}`;
+      const place = rank === null ? "" : placeLabel(rank, false), when = `${dayWithYear(day)}, ${look(teamOn(day)).short}${out ? " · Out" : ""}`;
       tip.innerHTML = `<span><b>${num(v)}</b>${place && `<i>${place}</i>`}</span><span>${when}</span>`;
       tip.hidden = false;
       const box = svg.getBoundingClientRect();

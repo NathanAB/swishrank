@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { careerTimeline, fitAxis, GAP_BREAK, nearestIndex, SUMMER_GAP, teamLabels } from "./player-plot.ts";
+import { careerTimeline, fitAxis, GAP_BREAK, indexPositions, nearestIndex, plotLineRuns, SUMMER_GAP, teamLabels } from "./player-plot.ts";
 import { textWidth } from "./text-width.ts";
 
 test("the rating axis fits his line closely, on round ticks", () => {
@@ -52,4 +52,28 @@ test("careerTimeline in season mode uses real days with no season bands, and nea
   assert.deepEqual(tl, { at: [0, 2, 9], lo: 0, span: 9, seasons: [] });
   assert.equal(nearestIndex([0, 240, 500, 549], 360), 1);
   assert.equal(nearestIndex([0, 240, 500, 549], 380), 2);
+});
+
+test("indexPositions spaces indexed timeline seasons by calendar days with SUMMER_GAP between them", () => {
+  const days = ["2024-10-01", "2024-10-08", "2024-10-15", "2025-10-01", "2025-10-02", "2025-10-08"];
+  const seasons = [{ from: 0, to: 2 }, { from: 3, to: 5 }];
+  assert.deepEqual(indexPositions(days, seasons), [0, 7, 14, 24, 25, 31]);
+});
+
+test("plotLineRuns turns out stretches and long gaps dotted while keeping boundaries seamless", () => {
+  const runs = plotLineRuns([
+    { x: 0, y: 10, at: 0, team: "A", out: false },
+    { x: 10, y: 20, at: 7, team: "A", out: false },
+    { x: 20, y: 20, at: 14, team: "A", out: true },
+    { x: 30, y: 25, at: 21, team: "A", out: false },
+    { x: 100, y: 30, at: 260, team: "B", out: false },
+    { x: 110, y: 35, at: 267, team: "B", out: false },
+  ]);
+  assert.deepEqual(runs, [
+    { team: "A", dotted: false, pts: [[0, 10], [10, 20]] },
+    { team: "A", dotted: true, pts: [[10, 20], [20, 20], [30, 25]] },
+    { team: "A", dotted: false, pts: [[30, 25]] },
+    { team: "A", dotted: true, pts: [[30, 25], [100, 30]] },
+    { team: "B", dotted: false, pts: [[100, 30], [110, 35]] },
+  ]);
 });

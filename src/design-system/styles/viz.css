@@ -1217,7 +1217,7 @@
   .ds-pchart .bg { color: var(--viz-line-muted); opacity: 0.3; }
   .ds-pchart .bg polyline { stroke: currentColor; stroke-width: 1; }
   .ds-pchart .hl { stroke: var(--tint); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-  .ds-pchart .hl.out { stroke-dasharray: 5 4; stroke-linecap: butt; opacity: 0.6; }
+  .ds-pchart .hl.out { stroke-dasharray: var(--ds-chart-line-dash); stroke-linecap: round; opacity: var(--ds-chart-line-faded); }
   .ds-pchart .day { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-primary); opacity: 0.35; pointer-events: none; }
 
   .ds-pchart .dot {
@@ -1502,6 +1502,10 @@
     display: block;
     overflow: visible;
   }
+
+  .ds-compare-chart .season { fill: color-mix(in oklab, var(--text-primary) 3%, transparent); }
+  .ds-compare-chart .tick { stroke: var(--viz-line-muted); }
+  .ds-compare-chart .gap { stroke-dasharray: var(--ds-chart-line-dash); opacity: var(--ds-chart-line-faded); }
 
   /* === Lottery Matrix Cell Wash === */
   .ds-matrix-cell {

@@ -13,12 +13,12 @@ _Avoid_: Elo (internal model shorthand only — never use the word "Elo" in UI, 
 ### Players
 
 **Box rating**:
-A player's rating from his own box-score lines: what he personally scored, rebounded, passed, stole, blocked and gave away.
-_Avoid_: Game Score rating, stats rating
+A player's rating from his own box-score lines: what he personally scored, rebounded, passed, stole, blocked and gave away. Pages call it Box-score rating.
+_Avoid_: Game Score rating, stats rating, bare "Box score" beside a rating number
 
 **Plus-minus rating**:
-A player's rating from the scoreline while he is on the floor, adjusted for the teammates and opponents out there with him. Pages call it plus-minus.
-_Avoid_: on-court rating (his box score happens on the court too), raw plus-minus (which credits a player for his teammates), APM, RAPM
+A player's rating from the scoreline while he is on the floor, adjusted for the teammates and opponents out there with him. Pages call it Plus-minus rating.
+_Avoid_: on-court rating (his box score happens on the court too), raw plus-minus (which credits a player for his teammates), bare "Plus-minus" beside a rating number, APM, RAPM
 
 **Stint**:
 A stretch of a game in which the same ten players are on the floor, with each side's points and three-point shots in it. The plus-minus rating is fitted from every game's stints.
@@ -33,5 +33,5 @@ The single number the model settles on for a player, which his team's rating and
 _Avoid_: Player rating, impact
 
 **Value a game**:
-What the players page ranks by, in rating points, not points scored: a player's value less a replacement-level player's (the median of the 301st to 400th best values), times his minutes a game over his last 20 games, over 48. A player stays ranked while missing up to 24 straight team games this season (marked Out with a dashed line from 5 missed) and drops off after 25 in a row until he plays again; everyone is ranked before his team's first game.
+What the players page ranks by, in rating points, not points scored: a player's value less a replacement-level player's (the median of the 301st to 400th best values), times his minutes a game over his last 20 games, over 48. A player stays ranked while missing up to 24 straight team games this season (marked Out with a dotted line from 5 missed) and drops off after 25 in a row until he plays again; everyone is ranked before his team's first game.
 _Avoid_: points over replacement (readers take it for points scored), total (the code's short name for it), per-48 rating (his value itself)

@@ -4,7 +4,7 @@
 // the season's inputs for what his value is made of and his games.
 import { dayKey, ELO_PER_SIGMA, PARAMS, type Abbr, type Season } from "./elo.ts";
 import { figure, signed } from "./format.ts";
-import { firstFull, ranking } from "./player-chart.ts";
+import { firstFull, isOut, ranking } from "./player-chart.ts";
 import { KEEP_TOP, type PlayerTimeline, type TimelinePlayer } from "./player-timeline.ts";
 import type { Athlete, BoxLine, BoxRatings, SeasonBox } from "./players.ts";
 import type { GameRef } from "./routes.ts";
@@ -21,8 +21,8 @@ export const BOX_SHARE =
     ? ((SITE.box?.a ?? PARAMS.players.a) - SITE.onCourt.weight * (SITE.onCourt.boxPrior - 1)) / (SITE.box?.a ?? PARAMS.players.a)
     : 1;
 
-/** A sample of his rating: its day, his rating, and his place in the league when he was in the top KEEP_TOP. */
-export type Sample = [day: string, rating: number, rank: number | null];
+/** A sample of his rating: its day, his rating, his top-KEEP_TOP place, and 1 when ranked while out. */
+export type Sample = [day: string, rating: number, rank: number | null, out?: 1];
 
 /** His team now, what his rating counts for in its lineup, and its rating with him and with his slot a gap slot. */
 export type Worth = {
@@ -128,7 +128,8 @@ export function seriesOf(p: TimelinePlayer, full: PlayerTimeline, kept: PlayerTi
     const t = shownTotal(p, i);
     if (t === null) return [];
     const place = p.total[i] !== null && ranked && i >= from ? ranking(kept, i).indexOf(ranked) + 1 : 0;
-    return [[day, t, place > 0 && place <= KEEP_TOP ? place : null]];
+    const out = p.total[i] !== null && isOut(p, i);
+    return [out ? [day, t, place > 0 && place <= KEEP_TOP ? place : null, 1] : [day, t, place > 0 && place <= KEEP_TOP ? place : null]];
   });
 }
 
@@ -250,7 +251,7 @@ const MIN_BAR = 0.6;
 /** The breakdown as a waterfall on one scale: each part a step from where the last ended, the rating a bar from zero. */
 export function waterfall(p: Parts): { zero: number; steps: { label: string; v: number; text: string; bar: Bar }[]; total: Bar } {
   let at = 0;
-  const spans = ([["Minutes baseline", p.base], ["Box score", p.box], ["Plus-minus", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
+  const spans = ([["Minutes baseline", p.base], ["Box-score rating", p.box], ["Plus-minus rating", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
     const span = [at, at + v] as const;
     at += v;
     return { label, v, span };

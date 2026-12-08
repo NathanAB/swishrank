@@ -108,3 +108,57 @@ export function nearestIndex(at: readonly number[], target: number): number {
   }
   return best;
 }
+
+/** Places indexed timeline days on a calendar-day scale, seasons end to end SUMMER_GAP apart. */
+export function indexPositions(
+  days: readonly string[],
+  seasons: readonly { from: number; to: number }[],
+): number[] {
+  const u: number[] = [];
+  let offset = 0;
+  for (const s of seasons) {
+    const origin = epochDay(days[s.from]);
+    for (let i = s.from; i <= s.to; i++) u[i] = offset + epochDay(days[i]) - origin;
+    offset = u[s.to] + SUMMER_GAP;
+  }
+  return u;
+}
+
+type PlotPoint = { x: number; y: number; at: number; team?: string; out?: boolean };
+type PlotRun = { team: string | undefined; dotted: boolean; pts: [number, number][] };
+
+/**
+ * Splits a plotted rating series into solid active runs and dotted absence runs:
+ * `out` stretches share boundary points with active stretches, and absences wider than GAP_BREAK
+ * emit a two-point dotted bridge across the gap.
+ */
+export function plotLineRuns(pts: readonly PlotPoint[]): PlotRun[] {
+  const runs: PlotRun[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const cur = pts[i];
+    const dotted = Boolean(cur.out);
+    const pt: [number, number] = [cur.x, cur.y];
+    const prev = i > 0 ? pts[i - 1] : null;
+    const gap = prev !== null && cur.at - prev.at > GAP_BREAK;
+    if (gap) {
+      const last = runs.at(-1)!;
+      runs.push({ team: last.team, dotted: true, pts: [last.pts.at(-1)!, pt] });
+      runs.push({ team: cur.team, dotted, pts: [pt] });
+      continue;
+    }
+    const last = runs.at(-1);
+    if (!last) {
+      runs.push({ team: cur.team, dotted, pts: [pt] });
+    } else if (last.team !== cur.team || last.dotted !== dotted) {
+      if (!last.dotted && dotted) {
+        runs.push({ team: cur.team, dotted: true, pts: [last.pts.at(-1)!, pt] });
+      } else {
+        last.pts.push(pt);
+        runs.push({ team: cur.team, dotted, pts: [pt] });
+      }
+    } else {
+      last.pts.push(pt);
+    }
+  }
+  return runs;
+}
