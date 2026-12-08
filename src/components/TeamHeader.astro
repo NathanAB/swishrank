@@ -8,7 +8,7 @@ import type { Abbr } from "../lib/elo.ts";
 import { rating, record, signed } from "../lib/format.ts";
 import type { Route } from "../lib/routes.ts";
 import { TODAY, team, type SeasonView } from "../lib/season.ts";
-import { place, RECENT, recordOf, standingsRecord, teamGames, weekAgo } from "../lib/teams.ts";
+import { place, recordOf, standingsRecord, teamGames, weekAgo } from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
@@ -23,7 +23,6 @@ const m = season.model;
 const me = team(season, abbr);
 const games = teamGames(m, abbr);
 const postseason = games.filter((g) => g.stage.phase !== "regular");
-const recent = games.slice(-RECENT);
 const then = weekAgo(m, TODAY);
 const weekDelta = then ? Math.round(m.r[abbr]) - Math.round(then.r[abbr]) : null;
 const figures: StatItem[] = [
@@ -31,7 +30,6 @@ const figures: StatItem[] = [
   { label: "Rank", value: place(m, abbr) },
   { label: "Record", value: record(...standingsRecord(m, abbr)) },
   ...(postseason.length ? [{ label: "Postseason", value: record(...recordOf(postseason)) }] : []),
-  ...(recent.length ? [{ label: `Last ${RECENT}`, value: record(...recordOf(recent)) }] : []),
   ...(weekDelta !== null
     ? [{
         label: "7-day rating",
