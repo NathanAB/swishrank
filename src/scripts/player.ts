@@ -3,7 +3,7 @@
 // his stretches at No. 1 shaded, and a readout of any sample under the pointer, a finger or the arrow keys.
 import { dayWithYear, figure, monthShort, placeLabel } from "../lib/format.ts";
 import type { Sample } from "../lib/player-page.ts";
-import { fitAxis, teamLabels } from "../lib/player-plot.ts";
+import { fitAxis, seasonSpans, teamLabels } from "../lib/player-plot.ts";
 import { placeTip } from "./tip.ts";
 
 /** What the page hands the chart: his samples, his teams by day, each season's first day and the teams' looks. */
@@ -53,6 +53,15 @@ function start(root: HTMLElement) {
     const x = (i: number) => PAD.left + (i / Math.max(1, pts.length - 1)) * (W - PAD.left - PAD.right);
     const y = (v: number) => top + (1 - (v - axis.lo) / (axis.hi - axis.lo)) * (H - top - PAD.bottom);
     let g = "";
+    const spans = range === "career" ? seasonSpans(pts.map(([day]) => day), d.seasons) : [];
+    if (spans.length > 1) {
+      spans.forEach((s, k) => {
+        if (k % 2 === 1) {
+          const x0 = x(s.from), w = x(s.to) - x0;
+          if (w > 0) g += `<rect class="season" x="${x0}" y="${top}" width="${w}" height="${H - top - PAD.bottom}"/>`;
+        }
+      });
+    }
     for (const v of axis.ticks) g += `<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? "zero" : "grid"}"/><text x="${PAD.left - 8}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
     let from: number | null = null;
     pts.forEach(([, , rank], i) => {
@@ -66,8 +75,8 @@ function start(root: HTMLElement) {
     });
     let last = "";
     let lastX = -Infinity;
-    pts.forEach(([day], i) => {
-      if (range === "season") {
+    if (range === "season") {
+      pts.forEach(([day], i) => {
         const month = day.slice(0, 7);
         if (month !== last) {
           last = month;
@@ -77,18 +86,16 @@ function start(root: HTMLElement) {
             g += `<text x="${xi}" y="${H - 6}" text-anchor="${i === 0 ? "start" : "middle"}">${monthShort(month)}</text>`;
           }
         }
-      } else {
-        const s = d.seasons.find((s) => day >= s.from && day <= s.to);
-        if (s && s.label !== last) {
-          last = s.label;
-          const xi = x(i);
-          if (xi < W - 30 && xi - lastX >= 28) {
-            lastX = xi;
-            g += `<line class="tick" x1="${xi}" x2="${xi}" y1="${H - PAD.bottom}" y2="${H - PAD.bottom + 4}"/><text x="${xi + 2}" y="${H - 6}">’${s.label.slice(2, 4)}</text>`;
-          }
+      });
+    } else {
+      for (const s of spans) {
+        const xi = x(s.from);
+        if (xi < W - 30 && xi - lastX >= 28) {
+          lastX = xi;
+          g += `<line class="tick" x1="${xi}" x2="${xi}" y1="${H - PAD.bottom}" y2="${H - PAD.bottom + 4}"/><text x="${xi + 2}" y="${H - 6}">’${s.label.slice(2, 4)}</text>`;
         }
       }
-    });
+    }
     pts.forEach(([day, v], i) => {
       const team = teamOn(day);
       if (!segs.length || segs.at(-1)!.team !== team) segs.push({ team, i, p: segs.length ? [segs.at(-1)!.p.at(-1)!] : [] });

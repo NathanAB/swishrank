@@ -6,6 +6,8 @@ import { textWidth } from "./text-width.ts";
 /** A rating axis: its floor and ceiling, and a tick every `step` between them. */
 export type Axis = { lo: number; hi: number; step: number; ticks: number[] };
 
+type SeasonSpan = { label: string; from: number; to: number };
+
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200];
 /** The most gaps between ticks an axis has. */
 const MOST_GAPS = 5;
@@ -37,4 +39,20 @@ export function teamLabels(marks: readonly { x: number; text: string }[], left: 
     end = x + w;
     return x;
   });
+}
+
+/** Each season present in `days` in order, spanning from its first sample to the next season's start (or the last sample). */
+export function seasonSpans(
+  days: readonly string[],
+  seasons: readonly { label: string; from: string; to: string }[],
+): SeasonSpan[] {
+  const spans: SeasonSpan[] = [];
+  for (let i = 0; i < days.length; i++) {
+    const day = days[i];
+    const s = seasons.find((season) => day >= season.from && day <= season.to);
+    if (!s || spans.at(-1)?.label === s.label) continue;
+    if (spans.length) spans.at(-1)!.to = i;
+    spans.push({ label: s.label, from: i, to: days.length - 1 });
+  }
+  return spans;
 }
