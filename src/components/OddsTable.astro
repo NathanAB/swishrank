@@ -22,22 +22,30 @@ interface Props {
 
 const { season, odds, conference, compact = false, butterfly } = Astro.props;
 const m = season.model;
-const order = [...standings(m, conference).order].sort((a, b) => odds.teams[b].wins - odds.teams[a].wins || odds.teams[b].playoffs - odds.teams[a].playoffs);
+const resultScore = (o: SeasonOdds["teams"][Abbr]) =>
+  o.title * 1e11 + o.finals * 1e7 + o.top6 * 1e3 + o.playIn;
+const order = [...standings(m, conference).order].sort(
+  (a, b) => resultScore(odds.teams[b]) - resultScore(odds.teams[a]) || odds.teams[b].wins - odds.teams[a].wins,
+);
 const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
 const rows = order.map((abbr: Abbr) => {
   const o = odds.teams[abbr];
-  const titleSeg = Math.min(o.title, o.top6 + o.playIn);
-  const top6Rest = Math.max(0, Math.round((o.top6 - titleSeg) * 10) / 10);
-  const playInRest = Math.max(0, Math.round((o.playIn - Math.max(0, titleSeg - o.top6)) * 10) / 10);
+  const finalsCap = Math.min(o.finals, o.top6 + o.playIn);
+  const titleSeg = Math.min(o.title, finalsCap);
+  const finalsRest = Math.max(0, Math.round((finalsCap - titleSeg) * 10) / 10);
+  const top6Rest = Math.max(0, Math.round((o.top6 - finalsCap) * 10) / 10);
+  const playInRest = Math.max(0, Math.round((o.playIn - Math.max(0, finalsCap - o.top6)) * 10) / 10);
   const lottery = Math.max(0, Math.round((100 - o.top6 - o.playIn) * 10) / 10);
   const segments = [
     { share: titleSeg, tone: "title" as const },
+    { share: finalsRest, tone: "finals" as const },
     { share: top6Rest, tone: "top6" as const },
     { share: playInRest, tone: "playin" as const },
     { share: lottery, tone: "lottery" as const },
   ];
-  const summary: [string, string, "title" | "top6" | "playin" | "lottery"][] = [
+  const summary: [string, string, "title" | "finals" | "top6" | "playin" | "lottery"][] = [
     ["Champion", oddsPct(o.title), "title"],
+    ["Finals", oddsPct(o.finals), "finals"],
     ["Top 6", oddsPct(o.top6), "top6"],
     ["Play-in (7–10)", oddsPct(o.playIn), "playin"],
     ["Out", oddsPct(lottery), "lottery"],
@@ -76,8 +84,8 @@ const cuts = conference ? [6, 10] : [];
     <span role="columnheader" class="ds-odds-rank">#</span>
     <span role="columnheader" class="ds-odds-team-col">Team</span>
     <span role="columnheader" class="ds-odds-rec ds-odds-r"><SortHeader label="Record" sortKey="record" /></span>
-    <span role="columnheader" class="ds-odds-proj ds-odds-r"><SortHeader label={compact ? "Proj." : "Projected"} narrowLabel="Proj." sortKey="wins" dir="descending" /></span>
-    <span role="columnheader" class="ds-odds-res"><SortHeader label={compact ? "Season odds" : "Season outcome"} sortKey="result" /></span>
+    <span role="columnheader" class="ds-odds-proj ds-odds-r"><SortHeader label={compact ? "Proj." : "Projected"} narrowLabel="Proj." sortKey="wins" /></span>
+    <span role="columnheader" class="ds-odds-res"><SortHeader label={compact ? "Season odds" : "Season outcome"} sortKey="result" dir="descending" /></span>
   </div>
   {rows.map((r, i) => (
     <div
@@ -86,7 +94,7 @@ const cuts = conference ? [6, 10] : [];
       data-team={r.abbr}
       data-record={r.winPct}
       data-wins={r.o.wins}
-      data-result={r.o.title * 100000 + r.o.top6 * 1000 + r.o.playIn}
+      data-result={resultScore(r.o)}
     >
       <span role="cell" class="ds-odds-rank ds-num" data-rank>{i + 1}</span>
       <a role="cell" class="ds-odds-team" href={r.href}>

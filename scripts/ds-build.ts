@@ -198,6 +198,7 @@ export function buildTokensTs(all: Map<string, TokenLeaf>): string {
       vizLineMuted: r("semantic.color.viz.lineMuted"),
       vizBarMuted: r("semantic.color.viz.barMuted"),
       vizTitle: r("semantic.color.viz.title"),
+      vizFinals: r("semantic.color.viz.finals"),
       vizTop6: r("semantic.color.viz.top6"),
       vizPlayin: r("semantic.color.viz.playin"),
       vizLottery: r("semantic.color.viz.lottery"),

@@ -47,6 +47,7 @@ const lotteryTeams = [...season.model.abbrs]
         <Legend
           items={[
             { label: "Champion", tone: "title" },
+            { label: "Finals", tone: "finals" },
             { label: "Top 6", tone: "top6" },
             { label: "Play-in (7–10)", tone: "playin" },
             { label: "Out", tone: "lottery" },
@@ -142,35 +143,44 @@ const lotteryTeams = [...season.model.abbrs]
 
   const TONE_FILL = {
     title: DS_TOKENS.color.vizTitle,
+    finals: DS_TOKENS.color.vizFinals,
     top6: DS_TOKENS.color.vizTop6,
     playin: DS_TOKENS.color.vizPlayin,
     lottery: DS_TOKENS.color.vizLottery,
   } as const;
 
-  for (const table of document.querySelectorAll<HTMLElement>("[data-odds]")) {
+  const tables = [...document.querySelectorAll<HTMLElement>("[data-odds]")].map((table) => {
     const rows = [...table.querySelectorAll<HTMLElement>(".ds-odds-row:not(.head)")];
     const cuts = rows.map((r, i) => (r.classList.contains("cut") ? i : -1)).filter((i) => i >= 0);
     const buttons = [...table.querySelectorAll<HTMLButtonElement>("button[data-sort]")];
-    const value = (r: HTMLElement, key: string) => Number(r.dataset[key]);
-    let sortKey = "wins";
-    let sortDir: "descending" | "ascending" = "descending";
+    return { table, rows, cuts, buttons };
+  });
+  const value = (r: HTMLElement, key: string) => Number(r.dataset[key]);
+  let sortKey = "result";
+  let sortDir: "descending" | "ascending" = "descending";
+  const applySort = (key: string, dir: "descending" | "ascending") => {
+    const mult = dir === "descending" ? -1 : 1;
+    for (const { table, rows, cuts, buttons } of tables) {
+      const sorted = [...rows].sort((x, y) => (value(x, key) - value(y, key)) * mult || value(y, "wins") - value(x, "wins"));
+      table.append(...sorted);
+      sorted.forEach((r, i) => {
+        const rank = r.querySelector("[data-rank]");
+        if (rank) rank.textContent = String(i + 1);
+        r.classList.toggle("cut", dir === "descending" && cuts.includes(i));
+      });
+      for (const o of buttons) {
+        if (o.dataset.sort === key) o.setAttribute("aria-sort", dir);
+        else o.removeAttribute("aria-sort");
+      }
+    }
+  };
+  for (const { buttons } of tables) {
     for (const b of buttons) {
       b.addEventListener("click", () => {
-        const key = b.dataset.sort ?? "wins";
+        const key = b.dataset.sort ?? "result";
         if (key === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
         else { sortKey = key; sortDir = "descending"; }
-        const mult = sortDir === "descending" ? -1 : 1;
-        const sorted = [...rows].sort((x, y) => (value(x, key) - value(y, key)) * mult || value(y, "wins") - value(x, "wins"));
-        table.append(...sorted);
-        sorted.forEach((r, i) => {
-          const rank = r.querySelector("[data-rank]");
-          if (rank) rank.textContent = String(i + 1);
-          r.classList.toggle("cut", (key === "wins" || key === "record") && sortDir === "descending" && cuts.includes(i));
-        });
-        for (const o of buttons) {
-          if (o === b) o.setAttribute("aria-sort", sortDir);
-          else o.removeAttribute("aria-sort");
-        }
+        applySort(sortKey, sortDir);
       });
     }
   }

@@ -30,6 +30,7 @@
     --primitive-color-orange-450: #ff631a;
     --primitive-color-orange-500: #ff5c1a;
     --primitive-color-orange-600: #e04a0f;
+    --primitive-color-amber-400: #f5c451;
     --primitive-color-slate-400: #8a9bb5;
     --primitive-color-slate-500: #73849e;
     --primitive-color-slate-800: #2e313a;
@@ -140,6 +141,7 @@
     --viz-line-muted: var(--primitive-color-neutral-500);
     --viz-bar-muted: var(--primitive-color-neutral-500);
     --viz-title: var(--primitive-color-neutral-50);
+    --viz-finals: var(--primitive-color-amber-400);
     --viz-top6: var(--primitive-color-orange-500);
     --viz-playin: var(--primitive-color-orange-300);
     --viz-lottery: var(--primitive-color-slate-800);

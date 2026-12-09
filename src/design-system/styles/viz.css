@@ -176,6 +176,7 @@
   .ds-sbar-seg:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
   .ds-sbar-seg:only-child { border-radius: var(--radius-sm); }
   .ds-sbar-seg[data-tone="title"] { background: var(--viz-title); }
+  .ds-sbar-seg[data-tone="finals"] { background: var(--viz-finals); }
   .ds-sbar-seg[data-tone="top6"] { background: var(--viz-top6); }
   .ds-sbar-seg[data-tone="playin"] { background: var(--viz-playin); }
   .ds-sbar-seg[data-tone="lottery"] { background: var(--viz-lottery); }

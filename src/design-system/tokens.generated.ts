@@ -28,6 +28,7 @@ export const DS_TOKENS = {
     "vizLineMuted": "#686873",
     "vizBarMuted": "#686873",
     "vizTitle": "#fafafa",
+    "vizFinals": "#f5c451",
     "vizTop6": "#ff5c1a",
     "vizPlayin": "#ff9c6e",
     "vizLottery": "#2e313a",

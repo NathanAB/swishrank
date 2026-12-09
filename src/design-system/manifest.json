@@ -176,6 +176,12 @@
       "type": "color",
       "description": "Ordinal playoff odds — Win NBA title"
     },
+    "semantic.color.viz.finals": {
+      "cssVar": "--viz-finals",
+      "value": "#f5c451",
+      "type": "color",
+      "description": "Ordinal playoff odds — Make NBA Finals"
+    },
     "semantic.color.viz.top6": {
       "cssVar": "--viz-top6",
       "value": "#ff5c1a",
