@@ -165,7 +165,7 @@ const lotteryTeams = [...season.model.abbrs]
         sorted.forEach((r, i) => {
           const rank = r.querySelector("[data-rank]");
           if (rank) rank.textContent = String(i + 1);
-          r.classList.toggle("cut", key === "wins" && sortDir === "descending" && cuts.includes(i));
+          r.classList.toggle("cut", (key === "wins" || key === "record") && sortDir === "descending" && cuts.includes(i));
         });
         for (const o of buttons) {
           if (o === b) o.setAttribute("aria-sort", sortDir);

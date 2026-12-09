@@ -44,11 +44,13 @@ const rows = order.map((abbr: Abbr) => {
   ];
   const wins = Math.round(o.wins);
   const conf = conferenceOf(abbr);
+  const [recW, recL] = standingsRecord(m, abbr);
+  const winPct = recW + recL > 0 ? recW / (recW + recL) : 0.5;
   const projected = record(wins, 82 - wins);
   const seed = `${ordinal(1 + o.seed.indexOf(Math.max(...o.seed)))}${conf ? ` (${conf})` : ""}`;
   return {
     abbr, name: team(season, abbr).short, href: href({ kind: "team", season, abbr }),
-    record: record(...standingsRecord(m, abbr)), projected, o, segments, summary,
+    record: record(recW, recL), winPct, projected, o, segments, summary,
     seed,
     readout: JSON.stringify({
       who: team(season, abbr).name,
@@ -73,7 +75,7 @@ const cuts = conference ? [6, 10] : [];
   <div class="ds-odds-row head" role="row">
     <span role="columnheader" class="ds-odds-rank">#</span>
     <span role="columnheader" class="ds-odds-team-col">Team</span>
-    <span role="columnheader" class="ds-odds-rec ds-odds-r">Record</span>
+    <span role="columnheader" class="ds-odds-rec ds-odds-r"><SortHeader label="Record" sortKey="record" /></span>
     <span role="columnheader" class="ds-odds-proj ds-odds-r"><SortHeader label={compact ? "Proj." : "Projected"} narrowLabel="Proj." sortKey="wins" dir="descending" /></span>
     <span role="columnheader" class="ds-odds-res"><SortHeader label={compact ? "Season odds" : "Season outcome"} sortKey="result" /></span>
   </div>
@@ -82,6 +84,7 @@ const cuts = conference ? [6, 10] : [];
       class:list={["ds-odds-row", { cut: cuts.includes(i) }]}
       role="row"
       data-team={r.abbr}
+      data-record={r.winPct}
       data-wins={r.o.wins}
       data-result={r.o.title * 100000 + r.o.top6 * 1000 + r.o.playIn}
     >

@@ -196,7 +196,7 @@
   }
 
   .ds-odds[data-compact="true"] .ds-odds-row {
-    grid-template-columns: 24px minmax(126px, 0.85fr) 56px 62px minmax(180px, 2.35fr);
+    grid-template-columns: 24px minmax(126px, 0.85fr) 72px 62px minmax(180px, 2.35fr);
     column-gap: var(--space-3);
   }
 
@@ -227,7 +227,7 @@
     }
 
     .ds-odds[data-butterfly="right"] .ds-odds-row {
-      grid-template-columns: minmax(180px, 2.35fr) 62px 56px minmax(126px, 0.85fr) 24px;
+      grid-template-columns: minmax(180px, 2.35fr) 62px 72px minmax(126px, 0.85fr) 24px;
     }
 
     .ds-odds[data-butterfly="right"] .ds-odds-res {
