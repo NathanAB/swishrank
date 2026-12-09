@@ -20,16 +20,23 @@ export type Place = { rank: number; tied: boolean };
 /** A line's league rank by day as a chart writes it in its data-ranks attribute: "3,3t", tied 3rd on the second day. */
 export const ranksAttr = (days: readonly Place[]) => days.map((d) => `${d.rank}${d.tied ? "t" : ""}`).join(",");
 
-export const parseRanks = (attr: string): Place[] => attr.split(",").map((s) => ({ rank: parseInt(s, 10), tied: s.endsWith("t") }));
+export const parseRanks = (attr: string): Place[] =>
+  attr.split(",").map((s) => ({ rank: parseInt(s, 10), tied: s.endsWith("t") }));
 
 /** The displayed rating at height `y`. A scale whose two heights meet holds one rating, its `hi`. */
-export const ratingAt = (y: number, s: Scale) => Math.round(s.yHi === s.yLo ? s.hi : s.hi + ((y - s.yHi) * (s.lo - s.hi)) / (s.yLo - s.yHi));
+export const ratingAt = (y: number, s: Scale) =>
+  Math.round(s.yHi === s.yLo ? s.hi : s.hi + ((y - s.yHi) * (s.lo - s.hi)) / (s.yLo - s.yHi));
 
 /**
  * `team`'s rating on day `day` and its standard competition rank among the drawn lines: equal ratings share a
  * rank, as in the league table. Null when the team has no line or the line no such day.
  */
-export function readout(lines: readonly PlotLine[], scale: Scale, day: number, team: string): { rating: number; rank: number; tied: boolean } | null {
+export function readout(
+  lines: readonly PlotLine[],
+  scale: Scale,
+  day: number,
+  team: string,
+): { rating: number; rank: number; tied: boolean } | null {
   const mine = lines.find((l) => l.team === team);
   if (!mine || day < 0 || day >= mine.ys.length) return null;
   const rating = ratingAt(mine.ys[day], scale);

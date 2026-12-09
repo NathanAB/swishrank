@@ -14,8 +14,28 @@ test("siteInputs and compute handle a brand-new season with no box scores, prese
   const draft = read("../data/draft.json");
   const abbrs = Object.keys(priorData.teams);
   const newGames: Game[] = [
-    { id: "new-1", t: "2027-10-20T23:00Z", home: abbrs[0], away: abbrs[1], hs: 108, as: 101, final: true, neutral: false, note: null },
-    { id: "new-2", t: "2027-10-22T23:00Z", home: abbrs[2], away: abbrs[0], hs: null, as: null, final: false, neutral: false, note: null },
+    {
+      id: "new-1",
+      t: "2027-10-20T23:00Z",
+      home: abbrs[0],
+      away: abbrs[1],
+      hs: 108,
+      as: 101,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "new-2",
+      t: "2027-10-22T23:00Z",
+      home: abbrs[2],
+      away: abbrs[0],
+      hs: null,
+      as: null,
+      final: false,
+      neutral: false,
+      note: null,
+    },
   ];
   const current: SeasonData = { season: "2027-28", teams: priorData.teams, games: newGames };
   const inputs = siteInputs(

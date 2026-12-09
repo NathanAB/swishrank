@@ -29,13 +29,19 @@ const description = lotteryDescription(season, topTeam);
 <Base title={heading} docTitle={lotteryTitle(season)} description={description} route={{ kind: "lottery" }} ownHeading>
   <Stack gap="section" data-lottery>
     <Panel level={1} title={heading}>
-      <Button slot="aside" data-sim-share>Share</Button>
+      <Button slot="aside" data-sim-share>
+        Share
+      </Button>
 
       <Stack gap="4">
         <Cluster justify="between" align="center" gap="4">
           <Cluster align="center" gap="2">
-            <Button variant="primary" data-sim-one>Simulate lottery</Button>
-            <Button data-sim-reset hidden>Reset</Button>
+            <Button variant="primary" data-sim-one>
+              Simulate lottery
+            </Button>
+            <Button data-sim-reset hidden>
+              Reset
+            </Button>
             <div data-lot-mode>
               <Segmented
                 label="Standings order"
@@ -47,7 +53,9 @@ const description = lotteryDescription(season, topTeam);
             </div>
           </Cluster>
           <Cluster align="baseline" gap="3" aria-live="polite" data-sim-status>
-            <Text as="span" scale="body" data-sim-note>Projected order before the draw.</Text>
+            <Text as="span" scale="body" data-sim-note>
+              Projected order before the draw.
+            </Text>
             <Text as="span" scale="caption" tone="muted" tabular data-sim-count />
           </Cluster>
         </Cluster>
@@ -55,14 +63,28 @@ const description = lotteryDescription(season, topTeam);
         <DataTable hover>
           <thead>
             <tr>
-              <th scope="col" class="ds-cell-c">Pick</th>
-              <th scope="col" class="ds-cell-c">Move</th>
+              <th scope="col" class="ds-cell-c">
+                Pick
+              </th>
+              <th scope="col" class="ds-cell-c">
+                Move
+              </th>
               <th scope="col">Team</th>
-              <th scope="col" class="ds-cell-r ds-hide-sm">Record</th>
-              <th scope="col" class="ds-cell-r ds-hide-sm">Proj. wins</th>
-              <th scope="col" class="ds-cell-r">#1 pick</th>
-              <th scope="col" class="ds-cell-r">Top 4</th>
-              <th scope="col" class="ds-cell-r" data-session-col hidden>Sim #1s</th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">
+                Record
+              </th>
+              <th scope="col" class="ds-cell-r ds-hide-sm">
+                Proj. wins
+              </th>
+              <th scope="col" class="ds-cell-r">
+                #1 pick
+              </th>
+              <th scope="col" class="ds-cell-r">
+                Top 4
+              </th>
+              <th scope="col" class="ds-cell-r" data-session-col hidden>
+                Sim #1s
+              </th>
             </tr>
           </thead>
           <tbody data-lot-body>
@@ -71,13 +93,19 @@ const description = lotteryDescription(season, topTeam);
                 <td class="ds-cell-c ds-num ds-strong">{t.seed}</td>
                 <td class="ds-cell-c ds-num ds-muted">—</td>
                 <th scope="row">
-                  <Link href={t.href} variant="subtle">{t.short}</Link>
+                  <Link href={t.href} variant="subtle">
+                    {t.short}
+                  </Link>
                 </th>
                 <td class="ds-cell-r ds-num ds-hide-sm">{record(t.wins, t.losses)}</td>
-                <td class="ds-cell-r ds-num ds-muted ds-hide-sm">{t.projWins !== null ? t.projWins.toFixed(1) : "—"}</td>
+                <td class="ds-cell-r ds-num ds-muted ds-hide-sm">
+                  {t.projWins !== null ? t.projWins.toFixed(1) : "—"}
+                </td>
                 <td class="ds-cell-r ds-num ds-strong">{t.slotFirstPick.toFixed(1)}%</td>
                 <td class="ds-cell-r ds-num ds-muted">{t.slotTop4Pick.toFixed(1)}%</td>
-                <td class="ds-cell-r ds-num ds-muted" data-session-cell hidden>0</td>
+                <td class="ds-cell-r ds-num ds-muted" data-session-cell hidden>
+                  0
+                </td>
               </tr>
             ))}
           </tbody>
@@ -97,7 +125,10 @@ const description = lotteryDescription(season, topTeam);
   <script
     type="application/json"
     data-lot-data
-    set:html={JSON.stringify({ draftYear, projected: board.projected, current: board.current }).replace(/</g, "\\u003c")}
+    set:html={JSON.stringify({ draftYear, projected: board.projected, current: board.current }).replace(
+      /</g,
+      "\\u003c",
+    )}
   />
 </Base>
 
@@ -169,9 +200,21 @@ const description = lotteryDescription(season, topTeam);
         th.append(a);
 
         const tdRec = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ds-hide-sm`, `${t.wins}–${t.losses}`);
-        const tdProj = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted} ds-hide-sm`, t.projWins !== null ? t.projWins.toFixed(1) : "—");
-        const tdFirst = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.strong}`, `${t.slotFirstPick.toFixed(1)}%`);
-        const tdTop4 = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted}`, `${t.slotTop4Pick.toFixed(1)}%`);
+        const tdProj = createEl(
+          "td",
+          `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted} ds-hide-sm`,
+          t.projWins !== null ? t.projWins.toFixed(1) : "—",
+        );
+        const tdFirst = createEl(
+          "td",
+          `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.strong}`,
+          `${t.slotFirstPick.toFixed(1)}%`,
+        );
+        const tdTop4 = createEl(
+          "td",
+          `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted}`,
+          `${t.slotTop4Pick.toFixed(1)}%`,
+        );
 
         const tdSess = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted}`);
         tdSess.hidden = !showSession;
@@ -224,7 +267,10 @@ const description = lotteryDescription(season, topTeam);
       const top = result[0];
       wins.set(top.entry.abbr, (wins.get(top.entry.abbr) ?? 0) + 1);
       const bigJumper = result.slice(1, 4).sort((a, b) => b.delta - a.delta)[0];
-      const jumpTxt = bigJumper && bigJumper.delta >= 3 ? ` · ${bigJumper.entry.short} jump up ${bigJumper.delta} to #${bigJumper.pick}` : "";
+      const jumpTxt =
+        bigJumper && bigJumper.delta >= 3
+          ? ` · ${bigJumper.entry.short} jump up ${bigJumper.delta} to #${bigJumper.pick}`
+          : "";
       noteEl.textContent = `${top.entry.short} win the No. 1 pick${top.delta > 0 ? ` (up ${top.delta} from #${top.entry.seed})` : ""}${jumpTxt}.`;
       countEl.textContent = `${sims} ${sims === 1 ? "sim" : "sims"}`;
       render();

@@ -10,17 +10,45 @@ import { deserialize, serialize } from "node:v8";
 
 /** Core src/lib modules that affect modelInputs(), compute(), or finished-season ratings. */
 const CORE_MODEL_LIB = new Set([
-  "box-weights.ts", "draft.ts", "elo.ts", "home.ts", "injuries.ts", "inputs.ts",
-  "nba-report.ts", "on-court.ts", "players.ts", "preseason.ts", "report-lineup.ts",
-  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v5.ts", "v6.ts", "v7.ts",
+  "box-weights.ts",
+  "draft.ts",
+  "elo.ts",
+  "home.ts",
+  "injuries.ts",
+  "inputs.ts",
+  "nba-report.ts",
+  "on-court.ts",
+  "players.ts",
+  "preseason.ts",
+  "report-lineup.ts",
+  "rookies.ts",
+  "roster-lineups.ts",
+  "site.ts",
+  "stints.ts",
+  "v4.ts",
+  "v5.ts",
+  "v6.ts",
+  "v7.ts",
 ]);
 
 /** Additional src/lib modules that affect full-model caches (timelines, odds, schedules, track record). */
 const EXTENDED_MODEL_LIB = new Set([
   ...CORE_MODEL_LIB,
-  "injury-record.ts", "ledger.ts", "names.ts", "odds.ts", "player-chart.ts", "player-timeline.ts",
-  "player-total.ts", "project.ts", "record.ts", "returns.ts", "schedule.ts", "season-odds.ts",
-  "season.ts", "sos.ts", "teams.ts",
+  "injury-record.ts",
+  "ledger.ts",
+  "names.ts",
+  "odds.ts",
+  "player-chart.ts",
+  "player-timeline.ts",
+  "player-total.ts",
+  "project.ts",
+  "record.ts",
+  "returns.ts",
+  "schedule.ts",
+  "season-odds.ts",
+  "season.ts",
+  "sos.ts",
+  "teams.ts",
 ]);
 
 /** Root cache directory, or null when caching is disabled (e.g. unit tests without SWISHRANK_CACHE). */
@@ -32,7 +60,8 @@ export function cacheDir(subdir = "v8"): string | null {
 }
 
 /** True when cache reads are enabled via SWISHRANK_CACHE_READONLY without write permission. */
-export const isCacheReadOnly = (): boolean => Boolean(!process.env.SWISHRANK_CACHE && process.env.SWISHRANK_CACHE_READONLY);
+export const isCacheReadOnly = (): boolean =>
+  Boolean(!process.env.SWISHRANK_CACHE && process.env.SWISHRANK_CACHE_READONLY);
 
 type FileMemo = { size: number; mtimeMs: number; sha: string };
 type JsonMemo = { size: number; mtimeMs: number; value: unknown };
@@ -47,7 +76,14 @@ type GlobalMemo = {
 
 const globalMemo = (): GlobalMemo => {
   const g = globalThis as { __swishrankMemo?: GlobalMemo };
-  if (!g.__swishrankMemo) g.__swishrankMemo = { playedFp: new Map(), finishedFp: new Map(), files: new Map(), json: new Map(), mem: new Map() };
+  if (!g.__swishrankMemo)
+    g.__swishrankMemo = {
+      playedFp: new Map(),
+      finishedFp: new Map(),
+      files: new Map(),
+      json: new Map(),
+      mem: new Map(),
+    };
   g.__swishrankMemo.playedFp ??= new Map();
   g.__swishrankMemo.finishedFp ??= new Map();
   g.__swishrankMemo.files ??= new Map();

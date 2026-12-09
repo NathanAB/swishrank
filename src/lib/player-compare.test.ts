@@ -4,7 +4,11 @@ import { resolveCompared, searchComparePlayers, type CompareDataset, type Compar
 
 const mk = (id: number, name: string, team: string, rank: number | null): ComparePlayer => ({
   id,
-  slug: `${name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${id}`,
+  slug: `${name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")}-${id}`,
   name,
   link: `/players/${id}/`,
   team,
@@ -54,5 +58,8 @@ test("searchComparePlayers matches accent-insensitively and excludes already-cho
   assert.equal(hits[0].id, 3112335);
 
   const filtered = searchComparePlayers(dataset.players, "", new Set([3112335]), 2);
-  assert.deepEqual(filtered.map((p) => p.id), [4278073, 3032977]);
+  assert.deepEqual(
+    filtered.map((p) => p.id),
+    [4278073, 3032977],
+  );
 });

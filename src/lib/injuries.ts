@@ -30,7 +30,9 @@ const DESCRIBED = ["type", "location", "detail", "side"] as const;
 /** An entry with the fields the archive keeps, or null when one the model reads is missing or malformed. */
 function injury(fields: Record<string, unknown>): Injury | null {
   const { athlete, returnDate } = fields;
-  const team = text(fields.team), status = text(fields.status), date = text(fields.date);
+  const team = text(fields.team),
+    status = text(fields.status),
+    date = text(fields.date);
   if (typeof athlete !== "number" || !Number.isInteger(athlete) || athlete <= 0) return null;
   if (!team || !status || !date || Number.isNaN(Date.parse(date))) return null;
   if (returnDate !== undefined && !isDay(returnDate)) return null;
@@ -85,11 +87,18 @@ export function parseFeed(raw: unknown): { season: string | undefined; injuries:
 /** `raw` as `id`'s archive, from src/data/injuries/<id>.json. The fetch wrote it, so anything malformed throws. */
 export function parseArchive(raw: unknown, id: string): InjuryArchive {
   const where = `src/data/injuries/${id}.json`;
-  if (!isRecord(raw) || raw.season !== id || !isRecord(raw.days)) throw new Error(`${where}: expected { season: "${id}", days }`);
+  if (!isRecord(raw) || raw.season !== id || !isRecord(raw.days))
+    throw new Error(`${where}: expected { season: "${id}", days }`);
   const days: InjuryArchive["days"] = {};
   for (const [day, report] of Object.entries(raw.days)) {
     const fetched = isRecord(report) ? text(report.fetched) : undefined;
-    if (!isDay(day) || !isRecord(report) || !fetched || Number.isNaN(Date.parse(fetched)) || !Array.isArray(report.injuries)) {
+    if (
+      !isDay(day) ||
+      !isRecord(report) ||
+      !fetched ||
+      Number.isNaN(Date.parse(fetched)) ||
+      !Array.isArray(report.injuries)
+    ) {
       throw new Error(`${where}: ${day} is not a day with the time it was fetched and a list of injuries`);
     }
     days[day] = {
@@ -108,7 +117,12 @@ export function parseArchive(raw: unknown, id: string): InjuryArchive {
 export const withReport = (archive: InjuryArchive, day: string, report: Report): InjuryArchive =>
   day in archive.days
     ? archive
-    : { season: archive.season, days: Object.fromEntries(Object.entries({ ...archive.days, [day]: report }).sort(([x], [y]) => x.localeCompare(y))) };
+    : {
+        season: archive.season,
+        days: Object.fromEntries(
+          Object.entries({ ...archive.days, [day]: report }).sort(([x], [y]) => x.localeCompare(y)),
+        ),
+      };
 
 /**
  * The archive's reports fetched before their day's first tip-off, the only ones that say what was known before
@@ -117,5 +131,10 @@ export const withReport = (archive: InjuryArchive, day: string, report: Report):
 export function beforeTip(archive: InjuryArchive, games: readonly Pick<Game, "t">[]): InjuryArchive {
   const tip = new Map<string, number>();
   for (const { t } of games) tip.set(dayKey(t), Math.min(Date.parse(t), tip.get(dayKey(t)) ?? Infinity));
-  return { season: archive.season, days: Object.fromEntries(Object.entries(archive.days).filter(([day, r]) => Date.parse(r.fetched) < (tip.get(day) ?? Infinity))) };
+  return {
+    season: archive.season,
+    days: Object.fromEntries(
+      Object.entries(archive.days).filter(([day, r]) => Date.parse(r.fetched) < (tip.get(day) ?? Infinity)),
+    ),
+  };
 }

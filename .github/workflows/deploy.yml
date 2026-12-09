@@ -34,13 +34,13 @@ jobs:
     outputs:
       fetch: ${{ steps.fetch.outcome }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Restore node_modules
         id: node-modules
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json') }}
@@ -83,7 +83,7 @@ jobs:
       # across runs. Keyed on played-game inputs (excluding upcoming nba-reports) so 30-minute injury reports get an
       # exact cache hit with zero re-upload and tests can read warm model checkpoints via SWISHRANK_CACHE_READONLY.
       - name: Restore model and daily caches
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             .cache/v8
@@ -94,7 +94,7 @@ jobs:
       # Finished seasons' manifest-indexed page caches stay warm across scores, injury reports, CSS-only edits
       # (stable _astro/site.css), test edits, and edits to current-season/tool pages.
       - name: Restore finished-season page cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .cache/pages
           key: finished-pages-v2-${{ hashFiles('src/pages/[...season]/games/[day]/[matchup].astro', 'src/pages/[...season]/games/[month].astro', 'src/pages/[...season]/teams/[team].astro', 'src/components/**', '!src/components/MatchupPreview.astro', '!src/components/Projections.astro', '!src/components/FixtureList.astro', 'src/layouts/Base.astro', 'src/design-system/components/**', 'src/design-system/primitives/**', 'src/design-system/viz/**', 'src/design-system/tokens.generated.ts', 'src/design-system/client.ts', 'src/scripts/**', 'src/lib/*.ts', '!src/lib/*.test.ts', '!src/lib/today.ts', '!src/lib/project.ts', '!src/lib/lottery.ts', '!src/lib/sos.ts', '!src/lib/returns.ts', '!src/lib/schedule.ts', '!src/lib/record.ts', '!src/lib/injury-record.ts', '!src/lib/player-compare.ts', '!src/lib/player-directory.ts', 'src/data/seasons.json', 'src/data/draft.json', 'astro.config.mjs', 'public/favicon.svg') }}
@@ -102,7 +102,7 @@ jobs:
       # Current-season played game pages, player pages (2 binary packs), and VDOM-hashed share PNGs stay warm across
       # 30-minute injury reports and CSS-only edits with zero re-upload at the end of the job.
       - name: Restore daily page packs and share images
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             .cache/daily-pages

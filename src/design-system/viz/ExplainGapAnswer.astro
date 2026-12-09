@@ -13,8 +13,15 @@ const said = readout(GAP_START);
 
 <div class="ds-explain-answer" id={id} aria-live="polite" aria-atomic="true" style={`--p: ${said.p * 100}%`}>
   <span class="side fav">Favorite</span>
-  <b class="chance fav ds-num" data-chance>{said.chances[0]}</b>
+  <b class="chance fav ds-num" data-chance>
+    {said.chances[0]}
+  </b>
   <span class="side dog">Underdog</span>
-  <b class="chance dog ds-num" data-chance>{said.chances[1]}</b>
-  <div class="split" aria-hidden="true"><i></i><i></i></div>
+  <b class="chance dog ds-num" data-chance>
+    {said.chances[1]}
+  </b>
+  <div class="split" aria-hidden="true">
+    <i></i>
+    <i></i>
+  </div>
 </div>

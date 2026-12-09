@@ -24,8 +24,7 @@ type TokenLeaf = {
 
 type TokenTree = { [k: string]: TokenLeaf | TokenTree | string | undefined };
 
-const isLeaf = (v: unknown): v is TokenLeaf =>
-  typeof v === "object" && v !== null && "$value" in v && "$type" in v;
+const isLeaf = (v: unknown): v is TokenLeaf => typeof v === "object" && v !== null && "$value" in v && "$type" in v;
 
 const camelToKebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
@@ -106,7 +105,9 @@ function validateContrast(all: Map<string, TokenLeaf>) {
     const bg = get(bgPath);
     const ratio = contrastRatio(fg, bg);
     if (ratio < min) {
-      throw new Error(`Contrast check failed: ${fgPath} (${fg}) on ${bgPath} (${bg}) is ${ratio.toFixed(2)}:1 (minimum ${min}:1)`);
+      throw new Error(
+        `Contrast check failed: ${fgPath} (${fg}) on ${bgPath} (${bg}) is ${ratio.toFixed(2)}:1 (minimum ${min}:1)`,
+      );
     }
   }
 }
@@ -255,7 +256,9 @@ function scanComponents(): ComponentManifestEntry[] {
   for (const { dir, tier } of tiers) {
     const absDir = join(DS_DIR, dir);
     if (!existsSync(absDir)) continue;
-    for (const file of readdirSync(absDir).filter((f) => f.endsWith(".astro")).sort()) {
+    for (const file of readdirSync(absDir)
+      .filter((f) => f.endsWith(".astro"))
+      .sort()) {
       const abs = join(absDir, file);
       const src = readFileSync(abs, "utf8");
       const fmMatch = /^---\n([\s\S]*?)\n---/.exec(src);
@@ -315,7 +318,10 @@ function scanComponents(): ComponentManifestEntry[] {
 }
 
 export function buildManifestJson(all: Map<string, TokenLeaf>): string {
-  const semanticTokens: Record<string, { cssVar: string; value: string; type: string; mobile?: string; description?: string }> = {};
+  const semanticTokens: Record<
+    string,
+    { cssVar: string; value: string; type: string; mobile?: string; description?: string }
+  > = {};
   for (const [path, leaf] of all) {
     if (path.startsWith("primitive.")) continue;
     semanticTokens[path] = {
@@ -372,5 +378,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeIfChanged(TOKENS_CSS, css);
   writeIfChanged(TOKENS_TS, ts);
   writeIfChanged(MANIFEST_JSON, manifest);
-  console.log(`Generated:\n  - ${relative(ROOT, TOKENS_CSS)}\n  - ${relative(ROOT, TOKENS_TS)}\n  - ${relative(ROOT, MANIFEST_JSON)}`);
+  console.log(
+    `Generated:\n  - ${relative(ROOT, TOKENS_CSS)}\n  - ${relative(ROOT, TOKENS_TS)}\n  - ${relative(ROOT, MANIFEST_JSON)}`,
+  );
 }

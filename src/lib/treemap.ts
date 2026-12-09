@@ -19,7 +19,7 @@ export function squarify(weights: readonly number[], box: Rect): Rect[] {
   const areas = weights.map((w) => (w / total) * box.w * box.h);
   const out: Rect[] = [];
   let free = { ...box };
-  for (let i = 0; i < areas.length; ) {
+  for (let i = 0; i < areas.length;) {
     const side = Math.min(free.w, free.h);
     let end = i + 1;
     while (end < areas.length && worst(areas.slice(i, end + 1), side) <= worst(areas.slice(i, end), side)) end++;
@@ -43,6 +43,7 @@ export function squarify(weights: readonly number[], box: Rect): Rect[] {
 
 /** `r` shrunk by `by` on every side, down to nothing but never below: a negative width would draw as an automatic one. */
 export const inset = (r: Rect, by: number): Rect => {
-  const dx = Math.min(by, r.w / 2), dy = Math.min(by, r.h / 2);
+  const dx = Math.min(by, r.w / 2),
+    dy = Math.min(by, r.h / 2);
   return { x: r.x + dx, y: r.y + dy, w: r.w - 2 * dx, h: r.h - 2 * dy };
 };

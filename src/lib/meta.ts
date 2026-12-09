@@ -17,7 +17,8 @@ export const SHARE_SIZE = { width: 1200, height: 630 } as const;
 type Shown = Pick<SeasonView, "model" | "current" | "label">;
 
 /** "a", "a and b", "a, b and c" */
-const list = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const list = (items: readonly string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
 /** A season home's document title, led by the words people search for. */
 export const homeTitle = (season: Pick<SeasonView, "label">, conference?: Conference) =>
@@ -35,7 +36,13 @@ export function leaders(season: Shown, conference?: Conference): string {
   const top = order.filter((a) => rank[a] === 1);
   const names = list(top.map((a) => `the ${m.data.teams[a].short}`));
   const where = conference ? ` in the ${conference}` : "";
-  const verb = season.current ? (top.length > 1 ? "share the lead" : "lead") : top.length > 1 ? "finished tied for first" : "finished first";
+  const verb = season.current
+    ? top.length > 1
+      ? "share the lead"
+      : "lead"
+    : top.length > 1
+      ? "finished tied for first"
+      : "finished first";
   return `${names[0].toUpperCase()}${names.slice(1)} ${verb}${where} at ${rating(m.r[top[0]])}.`;
 }
 
@@ -57,7 +64,9 @@ export function oddsDescription(season: Shown, title: Record<Abbr, number>, conf
   const { order } = standings(season.model, conference);
   const best = [...order].sort((a, b) => title[b] - title[a])[0];
   const who = conference ? `Every ${conference}ern Conference team's` : "Every NBA team's";
-  const lead = best ? ` The ${season.model.data.teams[best].short} have the best championship chance${conference ? ` in the ${conference}` : ""}, at ${Math.round(title[best])}%.` : "";
+  const lead = best
+    ? ` The ${season.model.data.teams[best].short} have the best championship chance${conference ? ` in the ${conference}` : ""}, at ${Math.round(title[best])}%.`
+    : "";
   return `${who} projected record and its chances to make the playoffs and win the championship.${lead}`;
 }
 
@@ -93,7 +102,8 @@ export function gameTitle(season: Pick<SeasonView, "model">, view: GameView): st
   const short = (a: Abbr) => season.model.data.teams[a].short;
   const { away, home } = view;
   const when = dayWithYear(view.day);
-  if (away.line && home.line) return `${short(away.abbr)} ${away.line.score}, ${short(home.abbr)} ${home.line.score}, ${when}`;
+  if (away.line && home.line)
+    return `${short(away.abbr)} ${away.line.score}, ${short(home.abbr)} ${home.line.score}, ${when}`;
   return `${short(away.abbr)} vs ${short(home.abbr)} prediction and win probability, ${when}`;
 }
 
@@ -120,16 +130,29 @@ export const ABOUT_TITLE = "How NBA power rankings work";
 export const RECORD_TITLE = "NBA prediction accuracy and track record";
 
 /** One season's track record document title. */
-export const seasonRecordTitle = (season: Pick<SeasonView, "label">) => `${season.label} NBA prediction accuracy and track record`;
+export const seasonRecordTitle = (season: Pick<SeasonView, "label">) =>
+  `${season.label} NBA prediction accuracy and track record`;
 
 /** "How SwishRank's pre-game win chances score on 13,452 NBA games since 2015–16 …", with the figures the page shows. */
-export const recordDescription = (since: string, games: string, won: string, logLoss: { model: string; vegas: string }) =>
+export const recordDescription = (
+  since: string,
+  games: string,
+  won: string,
+  logLoss: { model: string; vegas: string },
+) =>
   `How SwishRank's pre-game win chances score on ${games} NBA games since ${since}: the favorite won ${won}. On the games Vegas priced, the model's log loss is ${logLoss.model} and Vegas's ${logLoss.vegas}, where lower is better.`;
 
 /** One season's track record description, handling young seasons with no games or no Vegas lines yet. */
-export const seasonRecordDescription = (label: string, games: string, won?: string, logLoss?: { model: string; vegas: string }) => {
+export const seasonRecordDescription = (
+  label: string,
+  games: string,
+  won?: string,
+  logLoss?: { model: string; vegas: string },
+) => {
   if (!won) return `How SwishRank's pre-game win chances score in the ${label} NBA season.`;
-  const vegas = logLoss ? ` On the games Vegas priced, the model's log loss is ${logLoss.model} and Vegas's ${logLoss.vegas}, where lower is better.` : "";
+  const vegas = logLoss
+    ? ` On the games Vegas priced, the model's log loss is ${logLoss.model} and Vegas's ${logLoss.vegas}, where lower is better.`
+    : "";
   return `How SwishRank's pre-game win chances scored on ${games} NBA games in ${label}: the favorite won ${won}.${vegas}`;
 };
 
@@ -154,13 +177,15 @@ export const todayTitle = (dayLabel?: string | null) =>
   dayLabel ? `NBA game predictions and win chances · ${dayLabel}` : "NBA game predictions and win chances today";
 
 export const todayDescription = (count: number, dayLabel: string | null, topGame?: string, injuriesCount = 0) => {
-  if (!count || !dayLabel) return "Daily NBA game predictions, lineup-adjusted win chances and injury report updates from SwishRank.";
+  if (!count || !dayLabel)
+    return "Daily NBA game predictions, lineup-adjusted win chances and injury report updates from SwishRank.";
   const inj = injuriesCount > 0 ? ` ${injuriesCount} players listed on tonight's NBA injury report.` : "";
   return `${count} NBA ${count === 1 ? "game" : "games"} on ${dayLabel}: lineup-adjusted win chances and injury report impact${topGame ? `, led by ${topGame}` : ""}.${inj}`;
 };
 
 /** Draft lottery simulator document title and description. */
-export const lotteryTitle = (season: Pick<SeasonView, "label">) => `NBA Draft Lottery simulator and odds ${season.label}`;
+export const lotteryTitle = (season: Pick<SeasonView, "label">) =>
+  `NBA Draft Lottery simulator and odds ${season.label}`;
 
 export const lotteryDescription = (season: Pick<SeasonView, "label">, topTeam?: string) =>
   `Run the ${season.label} NBA Draft Lottery with official ping-pong ball odds and 1–14 pick probabilities from SwishRank's 20,000-season simulation.${topTeam ? ` The ${topTeam} lead the lottery order.` : ""}`;
@@ -211,7 +236,9 @@ export function structuredData(
 ): object[] {
   if (!route) return [];
   if (route.kind === "home") {
-    return route.season.current && !route.conference ? [{ "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: url(route) }] : [];
+    return route.season.current && !route.conference
+      ? [{ "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: url(route) }]
+      : [];
   }
   const trail: { name: string; route: Route }[] =
     route.kind === "team"
@@ -271,7 +298,9 @@ export function structuredData(
       name: extra.player.name,
       jobTitle: "NBA Basketball Player",
       url: url(route),
-      ...(extra.player.teamName ? { affiliation: { "@type": "SportsTeam", name: extra.player.teamName, sport: "Basketball" } } : {}),
+      ...(extra.player.teamName
+        ? { affiliation: { "@type": "SportsTeam", name: extra.player.teamName, sport: "Basketball" } }
+        : {}),
     });
   }
 

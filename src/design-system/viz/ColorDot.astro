@@ -12,10 +12,4 @@ interface Props {
 const { paint, tone, ring = false } = Astro.props;
 ---
 
-<i
-  class="ds-dot"
-  data-tone={tone}
-  data-ring={ring ? "true" : undefined}
-  style={paint}
-  aria-hidden="true"
-/>
+<i class="ds-dot" data-tone={tone} data-ring={ring ? "true" : undefined} style={paint} aria-hidden="true" />

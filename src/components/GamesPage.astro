@@ -37,10 +37,27 @@ const ahead = month === undefined && season.current ? nextDays(m, TODAY, WEEK).s
 const split = Boolean(ahead?.length) && days.length > 0;
 
 const title = `${season.label} games`;
-const label = (key: string) => (all.some((x) => x.key !== key && x.key.slice(5) === key.slice(5)) ? `${monthShort(key)} ${key.slice(0, 4)}` : monthShort(key));
+const label = (key: string) =>
+  all.some((x) => x.key !== key && x.key.slice(5) === key.slice(5))
+    ? `${monthShort(key)} ${key.slice(0, 4)}`
+    : monthShort(key);
 const switcher = [
-  ...(season.current ? [{ label: `Last ${WEEK} days`, ariaLabel: `Last ${WEEK} days`, href: href({ kind: "games", season }), active: shown === null }] : []),
-  ...all.map((x) => ({ label: label(x.key), ariaLabel: monthName(x.key), href: href(monthRoute(season, x.key)), active: x === shown })),
+  ...(season.current
+    ? [
+        {
+          label: `Last ${WEEK} days`,
+          ariaLabel: `Last ${WEEK} days`,
+          href: href({ kind: "games", season }),
+          active: shown === null,
+        },
+      ]
+    : []),
+  ...all.map((x) => ({
+    label: label(x.key),
+    ariaLabel: monthName(x.key),
+    href: href(monthRoute(season, x.key)),
+    active: x === shown,
+  })),
 ];
 ---
 
@@ -49,13 +66,19 @@ const switcher = [
   docTitle={month ? `${title}, ${monthName(month)}` : title}
   route={route}
   ownHeading
-  description={month
-    ? `Scores and rating changes for every ${season.label} NBA game played in ${monthName(month)}.`
-    : `Scores and rating changes for every ${season.label} NBA game${season.current ? ", and the next few days' games with win chances" : ""}.`}
+  description={
+    month
+      ? `Scores and rating changes for every ${season.label} NBA game played in ${monthName(month)}.`
+      : `Scores and rating changes for every ${season.label} NBA game${season.current ? ", and the next few days' games with win chances" : ""}.`
+  }
 >
   <Panel level={1} variant="plain" title={title}>
     <Fragment slot="aside">
-      {season.current && !ahead && <Link href={href({ kind: "today" })} variant="accent">Today's games →</Link>}
+      {season.current && !ahead && (
+        <Link href={href({ kind: "today" })} variant="accent">
+          Today's games →
+        </Link>
+      )}
       <SeasonMenu route={route} />
     </Fragment>
 
@@ -63,9 +86,15 @@ const switcher = [
       {ahead && (
         <Stack as="section" gap="4" aria-labelledby="upcoming">
           <SectionHeader id="upcoming" title="Upcoming">
-            <Link slot="aside" href={href({ kind: "today" })} variant="accent">Today's games →</Link>
+            <Link slot="aside" href={href({ kind: "today" })} variant="accent">
+              Today's games →
+            </Link>
           </SectionHeader>
-          {ahead.length === 0 ? <EmptyState>{noGamesAhead(season)}</EmptyState> : ahead.map((d) => <FixtureList season={season} day={d} />)}
+          {ahead.length === 0 ? (
+            <EmptyState>{noGamesAhead(season)}</EmptyState>
+          ) : (
+            ahead.map((d) => <FixtureList season={season} day={d} />)
+          )}
         </Stack>
       )}
 

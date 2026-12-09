@@ -26,8 +26,14 @@ test("traceTemplateDeps isolates finished-games from unrelated pages and CSS", (
   );
   assert.ok(gameDeps.includes("src/layouts/Base.astro"));
   assert.ok(gameDeps.includes("src/design-system/viz/RatingChart.astro"));
-  assert.ok(!gameDeps.some((f) => f.endsWith(".css")), "CSS files must not invalidate HTML cache when site.css is stable");
-  assert.ok(!gameDeps.includes("src/components/MatchupPreview.astro"), "upcoming-only component excluded from played games");
+  assert.ok(
+    !gameDeps.some((f) => f.endsWith(".css")),
+    "CSS files must not invalidate HTML cache when site.css is stable",
+  );
+  assert.ok(
+    !gameDeps.includes("src/components/MatchupPreview.astro"),
+    "upcoming-only component excluded from played games",
+  );
   assert.ok(!gameDeps.includes("src/pages/today.astro"));
   assert.ok(!gameDeps.includes("src/design-system/viz/HistoryList.astro"));
 });
@@ -81,14 +87,11 @@ test("hardlink manifest page cache saves on miss, restores byte-for-byte on hit,
     assert.equal(readFileSync(join(dist2, monthRel), "utf8"), "<html>month-oct</html>");
     assert.equal(readFileSync(join(dist2, teamRel), "utf8"), "<html>team-bos</html>");
     assert.equal(readFileSync(join(dist2, playerRel), "utf8"), "<html>player-1</html>");
-    assert.deepEqual(
-      restored.restoredUrls.sort(),
-      [
-        "https://swishrank.com/2025-26/games/2025-10/",
-        "https://swishrank.com/2025-26/teams/bos/",
-        "https://swishrank.com/players/p-1/",
-      ],
-    );
+    assert.deepEqual(restored.restoredUrls.sort(), [
+      "https://swishrank.com/2025-26/games/2025-10/",
+      "https://swishrank.com/2025-26/teams/bos/",
+      "https://swishrank.com/players/p-1/",
+    ]);
 
     // Build 3: unrelated page JS bundle (today.astro_...) must not invalidate finished-games, while shared Base JS must.
     const dist3 = makeTempDist(join(root, "b3"), ["site.css", "Base.abc123.js", "today.astro_abc.js"]);

@@ -61,7 +61,9 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
     {projected && (
       <Projections season={season} abbr={abbr} odds={odds}>
         <Stack gap="4">
-          <Heading as="h2" scale="heading">Rating this season</Heading>
+          <Heading as="h2" scale="heading">
+            Rating this season
+          </Heading>
           <RatingChart season={season} focus={[abbr]} paint={{ [abbr]: paint }} height={328} />
         </Stack>
       </Projections>
@@ -80,7 +82,9 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
               <EmptyState>No games scheduled.</EmptyState>
             ) : (
               <Stack gap="4">
-                {ahead.map((day) => <FixtureList season={season} day={day} />)}
+                {ahead.map((day) => (
+                  <FixtureList season={season} day={day} />
+                ))}
               </Stack>
             )}
           </Panel>
@@ -94,14 +98,24 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
         )}
         {m.players[abbr].length > 0 && (
           <Panel title="Players">
-            <Heatmap players={m.players[abbr]} label={`${me.short} players`} teamRating={m.r[abbr]} linkOf={playerLink} />
+            <Heatmap
+              players={m.players[abbr]}
+              label={`${me.short} players`}
+              teamRating={m.r[abbr]}
+              linkOf={playerLink}
+            />
           </Panel>
         )}
         <Panel title="Games & rating log">
           {rows.length === 0 ? (
             <EmptyState />
           ) : (
-            <HistoryList season={season} rows={rows} games={log} aria-label={`Rating changes for the ${me.short}, newest first`} />
+            <HistoryList
+              season={season}
+              rows={rows}
+              games={log}
+              aria-label={`Rating changes for the ${me.short}, newest first`}
+            />
           )}
         </Panel>
       </Stack>

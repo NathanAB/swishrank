@@ -1,12 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONFERENCES } from "./teams.ts";
-import { DIVISIONS, generator, LOTTERY, meanWins, seriesChance, simulate, winsAt, type Played, type Setup } from "./project.ts";
+import {
+  DIVISIONS,
+  generator,
+  LOTTERY,
+  meanWins,
+  seriesChance,
+  simulate,
+  winsAt,
+  type Played,
+  type Setup,
+} from "./project.ts";
 
 const abbrs = [...CONFERENCES.East, ...CONFERENCES.West];
 const flat = (rating = 1000) => Object.fromEntries(abbrs.map((a) => [a, [{ day: "2026-11-01", rating }]]));
 const setup = (over: Partial<Setup> = {}): Setup => ({
-  abbrs, played: [], fixtures: [], outlook: flat(), home: 45, format: "play-in", today: "2026-11-01", drift: { tau: 0, walk: 0 }, ...over,
+  abbrs,
+  played: [],
+  fixtures: [],
+  outlook: flat(),
+  home: 45,
+  format: "play-in",
+  today: "2026-11-01",
+  drift: { tau: 0, walk: 0 },
+  ...over,
 });
 
 test("the divisions hold every team once, five to a division, inside one conference", () => {
@@ -27,12 +45,18 @@ test("a series between level teams on neutral ground is even, and home court is 
 });
 
 test("the generator repeats itself from a seed and its normals have mean 0 and spread 1", () => {
-  const a = generator(7), b = generator(7);
+  const a = generator(7),
+    b = generator(7);
   for (let i = 0; i < 5; i++) assert.equal(a.next(), b.next());
   const g = generator(11);
-  let s = 0, s2 = 0;
+  let s = 0,
+    s2 = 0;
   const n = 200_000;
-  for (let i = 0; i < n; i++) { const z = g.normal(); s += z; s2 += z * z; }
+  for (let i = 0; i < n; i++) {
+    const z = g.normal();
+    s += z;
+    s2 += z * z;
+  }
   assert.ok(Math.abs(s / n) < 0.01);
   assert.ok(Math.abs(s2 / n - 1) < 0.01);
 });
@@ -41,9 +65,11 @@ test("a finished season seeds by record and sends the 14 teams left out to the l
   // Inside each conference every team plays every other once, and the team earlier in the list wins.
   const east = [...CONFERENCES.East];
   const played: Played[] = [];
-  for (let i = 0; i < east.length; i++) for (let j = i + 1; j < east.length; j++) played.push({ home: east[i], away: east[j], homeWon: true });
+  for (let i = 0; i < east.length; i++)
+    for (let j = i + 1; j < east.length; j++) played.push({ home: east[i], away: east[j], homeWon: true });
   const west = [...CONFERENCES.West];
-  for (let i = 0; i < west.length; i++) for (let j = i + 1; j < west.length; j++) played.push({ home: west[i], away: west[j], homeWon: true });
+  for (let i = 0; i < west.length; i++)
+    for (let j = i + 1; j < west.length; j++) played.push({ home: west[i], away: west[j], homeWon: true });
   const p = simulate(setup({ played }), 200);
   for (const [k, a] of east.entries()) assert.equal(p.teams[a].seed[k], 200, `${a} seed ${k + 1}`);
   for (const a of abbrs) {
@@ -54,15 +80,25 @@ test("a finished season seeds by record and sends the 14 teams left out to the l
   // The last team in the East shares the worst record with the last in the West, so it holds the lottery's first
   // or second slot and picks no lower than 6th.
   const worst = p.teams[east.at(-1)!];
-  assert.equal(worst.pick.slice(6).reduce((s, x) => s + x, 0), 0);
+  assert.equal(
+    worst.pick.slice(6).reduce((s, x) => s + x, 0),
+    0,
+  );
 });
 
 test("the lottery's combinations add up to 1000", () => {
-  assert.equal(LOTTERY.reduce((s, x) => s + x, 0), 1000);
+  assert.equal(
+    LOTTERY.reduce((s, x) => s + x, 0),
+    1000,
+  );
 });
 
 test("level teams split their chances, and a far better team nearly always wins the title", () => {
-  const fixtures = abbrs.flatMap((h, i) => abbrs.filter((_, j) => j !== i && (i + j) % 3 === 0).map((a, k) => ({ id: `${h}-${a}-${k}`, day: "2026-12-01", home: h, away: a, edge: 45 })));
+  const fixtures = abbrs.flatMap((h, i) =>
+    abbrs
+      .filter((_, j) => j !== i && (i + j) % 3 === 0)
+      .map((a, k) => ({ id: `${h}-${a}-${k}`, day: "2026-12-01", home: h, away: a, edge: 45 })),
+  );
   const even = simulate(setup({ fixtures }), 3000);
   const titles = abbrs.map((a) => even.teams[a].title / even.runs);
   assert.ok(Math.max(...titles) < 0.08, `no level team should stand out: ${Math.max(...titles)}`);
@@ -73,7 +109,11 @@ test("level teams split their chances, and a far better team nearly always wins 
 });
 
 test("drift widens a team's spread of final wins without moving its middle", () => {
-  const fixtures = abbrs.flatMap((h, i) => abbrs.filter((_, j) => j !== i && (i + j) % 2 === 0).map((a, k) => ({ id: `${h}-${a}-${k}`, day: "2027-02-01", home: h, away: a, edge: 0 })));
+  const fixtures = abbrs.flatMap((h, i) =>
+    abbrs
+      .filter((_, j) => j !== i && (i + j) % 2 === 0)
+      .map((a, k) => ({ id: `${h}-${a}-${k}`, day: "2027-02-01", home: h, away: a, edge: 0 })),
+  );
   const still = simulate(setup({ fixtures }), 3000, 1);
   const moving = simulate(setup({ fixtures, drift: { tau: 60, walk: 20 } }), 3000, 1);
   const spread = (w: number[]) => winsAt(w, 0.9) - winsAt(w, 0.1);
@@ -97,7 +137,11 @@ test("cross-division tiebreakers put head-to-head first in two-team ties and div
     ...win("ATL", "CHA", 4),
   ];
   const p2 = simulate(setup({ played: twoTeamH2h }), 50, 1);
-  assert.equal(p2.teams.TOR.seed[2], 50, "2-team cross-division tie: TOR (2-0 H2H) seeds 3rd over Southeast leader ATL");
+  assert.equal(
+    p2.teams.TOR.seed[2],
+    50,
+    "2-team cross-division tie: TOR (2-0 H2H) seeds 3rd over Southeast leader ATL",
+  );
   assert.equal(p2.teams.ATL.seed[3], 50, "2-team cross-division tie: ATL seeds 4th");
 
   // When 2-team H2H is split (1-1), division leader ATL seeds ahead of non-leader TOR.

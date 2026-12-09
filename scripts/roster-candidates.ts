@@ -20,7 +20,10 @@ export const withRoster = (settings: string, roster: RosterRule) =>
   `${settings}; roster lineups at fill ${roster.fill}${roster.regularMissedMax && roster.regularMissedMax !== 1 ? ` (regulars missed <= ${roster.regularMissedMax})` : ""}`;
 
 /** The calls of a fit with these inputs, pricing the season after `earlier`. */
-export const pricedWith = (earlier: readonly Season[], run: { settings: string; onCourt?: OnCourt; roster?: RosterRule; sigma: number; widen: number }): Chosen => ({
+export const pricedWith = (
+  earlier: readonly Season[],
+  run: { settings: string; onCourt?: OnCourt; roster?: RosterRule; sigma: number; widen: number },
+): Chosen => ({
   settings: run.settings,
   price: (season) => {
     const inputs = modelInputs([...earlier, season], draft, run.onCourt, run.roster).get(season.data.season)!;
@@ -30,10 +33,16 @@ export const pricedWith = (earlier: readonly Season[], run: { settings: string; 
 
 /** Version 4's ratings, SIGMA and early widening with roster-based lineups under `roster`, pricing the season after `earlier`. */
 export const version4With = (earlier: readonly Season[], roster: RosterRule): Chosen =>
-  pricedWith(earlier, { settings: withRoster(`version 4's: SIGMA ${V4.sigma}, early widening ${V4.widen}`, roster), roster, sigma: V4.sigma, widen: V4.widen });
+  pricedWith(earlier, {
+    settings: withRoster(`version 4's: SIGMA ${V4.sigma}, early widening ${V4.widen}`, roster),
+    roster,
+    sigma: V4.sigma,
+    widen: V4.widen,
+  });
 
 /** Whether `earlier[i]` is priced from roster lineups: some season before it has an NBA report archive. */
-const rosterPriced = (earlier: readonly Season[], i: number) => earlier.slice(0, i).some((s) => s.nbaReports !== undefined);
+const rosterPriced = (earlier: readonly Season[], i: number) =>
+  earlier.slice(0, i).some((s) => s.nbaReports !== undefined);
 
 /**
  * The fill with the lowest log loss over the roster-priced seasons of `earlier`, each priced with version 4's ratings,
@@ -46,16 +55,40 @@ export function fillChooserFor(regularMissedMax?: number): (earlier: readonly Se
     if (!earlier.every((s, i) => i >= kept.seasons.length || s === kept.seasons[i])) kept = { seasons: [], rows: [] };
     if (kept.seasons.length < earlier.length) {
       const fresh = earlier.map((_, i) => i).filter((i) => i >= kept.seasons.length && rosterPriced(earlier, i));
-      const inputs = fresh.length ? FILLS.map((fill) => modelInputs(earlier, draft, undefined, regularMissedMax === undefined ? { fill } : { fill, regularMissedMax })) : [];
+      const inputs = fresh.length
+        ? FILLS.map((fill) =>
+            modelInputs(
+              earlier,
+              draft,
+              undefined,
+              regularMissedMax === undefined ? { fill } : { fill, regularMissedMax },
+            ),
+          )
+        : [];
       for (let i = kept.seasons.length; i < earlier.length; i++) {
         const { data } = earlier[i];
-        kept.rows.push(fresh.includes(i) ? inputs.map((byFill) => { const own = byFill.get(data.season)!; return modelRows(data, seasonRule(own), own); }) : []);
+        kept.rows.push(
+          fresh.includes(i)
+            ? inputs.map((byFill) => {
+                const own = byFill.get(data.season)!;
+                return modelRows(data, seasonRule(own), own);
+              })
+            : [],
+        );
         kept.seasons.push(earlier[i]);
       }
     }
     const rows = kept.rows.slice(0, earlier.length);
     if (!rows.some((r) => r.length)) return V4.fill;
-    const losses = FILLS.map((_, f) => logLoss(price(rows.flatMap((r) => r[f] ?? []), V4.sigma, V4.widen)));
+    const losses = FILLS.map((_, f) =>
+      logLoss(
+        price(
+          rows.flatMap((r) => r[f] ?? []),
+          V4.sigma,
+          V4.widen,
+        ),
+      ),
+    );
     return FILLS[losses.indexOf(Math.min(...losses))];
   };
 }

@@ -2,7 +2,26 @@
 // Mirrors compute() in elo.ts day by day, with each player's on-court part held where his last game left it until the
 // day's last step, the on-court update, brings it up to the day (fitSeasonSteps).
 import { cached, cachedPlayed, readRepoJson } from "./dev-cache.ts";
-import { ELO_PER_SIGMA, PARAMS, START, addDays, counted, dayKey, expected, fitSeasonSteps, fitSeasonStepsAll, gapValue, playerPart, restValue, seasonRule, shownChange, shownLineups, type Abbr, type Fit, type FitSteps } from "./elo.ts";
+import {
+  ELO_PER_SIGMA,
+  PARAMS,
+  START,
+  addDays,
+  counted,
+  dayKey,
+  expected,
+  fitSeasonSteps,
+  fitSeasonStepsAll,
+  gapValue,
+  playerPart,
+  restValue,
+  seasonRule,
+  shownChange,
+  shownLineups,
+  type Abbr,
+  type Fit,
+  type FitSteps,
+} from "./elo.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -99,11 +118,14 @@ export function apportion<K extends string>(raw: Record<K, number>, total: numbe
   if (!keys.length) return {} as Record<K, number>;
   const floor = Object.fromEntries(keys.map((k) => [k, Math.floor(raw[k])])) as Record<K, number>;
   let left = total - keys.reduce((s, k) => s + floor[k], 0);
-  const order = [...keys].sort((a, b) => (raw[b] - floor[b]) - (raw[a] - floor[a]));
+  const order = [...keys].sort((a, b) => raw[b] - floor[b] - (raw[a] - floor[a]));
   const out = { ...floor };
   for (let i = 0; left !== 0; i = (i + 1) % order.length) {
     const step = Math.sign(left);
-    if (step < 0) { const k = [...order].reverse()[i]; out[k] -= 1; } else out[order[i]] += 1;
+    if (step < 0) {
+      const k = [...order].reverse()[i];
+      out[k] -= 1;
+    } else out[order[i]] += 1;
     left -= step;
   }
   return out;
@@ -133,11 +155,12 @@ function populateAllLedgers(season: SeasonView): void {
     const data = season.model.data;
     const inputs = seasonInputs(season.id) ?? {};
     const allSteps = fitSeasonStepsAll(data, seasonRule(inputs), inputs);
-    return Object.fromEntries(season.model.abbrs.map((abbr) => [abbr, buildTeamLedger(season, abbr, allSteps.get(abbr)!)]));
+    return Object.fromEntries(
+      season.model.abbrs.map((abbr) => [abbr, buildTeamLedger(season, abbr, allSteps.get(abbr)!)]),
+    );
   };
-  const all = season.end === null
-    ? cachedPlayed(`season-ledgers-${season.id}`, MAX_FINISHED, computeAll)
-    : computeAll();
+  const all =
+    season.end === null ? cachedPlayed(`season-ledgers-${season.id}`, MAX_FINISHED, computeAll) : computeAll();
   const key = season.end !== null && CACHE && CACHE_WRITABLE ? cacheKey(season.id) : null;
   for (const abbr of season.model.abbrs) {
     const k = `${season.id} ${abbr}`;
@@ -216,13 +239,33 @@ const CACHE_WRITABLE = Boolean(process.env.SWISHRANK_CACHE);
 
 /** Every file under `dir`, sorted, recursively. */
 const filesUnder = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)])).sort();
+  readdirSync(dir, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)]))
+    .sort();
 
 /** Only the src/lib modules that actually affect model ratings or ledger rows (UI/copy helpers never invalidate ledgers). */
 const LEDGER_MODEL_FILES = [
-  "box-weights.ts", "draft.ts", "elo.ts", "format.ts", "home.ts", "injuries.ts", "inputs.ts",
-  "ledger.ts", "nba-report.ts", "on-court.ts", "players.ts", "preseason.ts", "report-lineup.ts",
-  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v5.ts", "v6.ts", "v7.ts",
+  "box-weights.ts",
+  "draft.ts",
+  "elo.ts",
+  "format.ts",
+  "home.ts",
+  "injuries.ts",
+  "inputs.ts",
+  "ledger.ts",
+  "nba-report.ts",
+  "on-court.ts",
+  "players.ts",
+  "preseason.ts",
+  "report-lineup.ts",
+  "rookies.ts",
+  "roster-lineups.ts",
+  "site.ts",
+  "stints.ts",
+  "v4.ts",
+  "v5.ts",
+  "v6.ts",
+  "v7.ts",
 ];
 
 const cacheKeys = new Map<string, string>();
@@ -237,9 +280,13 @@ function cacheKey(seasonId: string): string {
   const root = process.cwd();
   const hash = createHash("sha256");
   const lib = LEDGER_MODEL_FILES.map((f) => join(root, "src", "lib", f));
-  const dirs = [...["games", "box", "preseason", "injuries", "nba-reports"].map((dir) => join(root, "src", "data", dir)), ...(readsStints(SITE) ? [join(root, "scripts", "stints")] : [])];
+  const dirs = [
+    ...["games", "box", "preseason", "injuries", "nba-reports"].map((dir) => join(root, "src", "data", dir)),
+    ...(readsStints(SITE) ? [join(root, "scripts", "stints")] : []),
+  ];
   const data = dirs.flatMap(filesUnder).filter((f) => (/(\d{4}-\d{2})\.json$/.exec(f)?.[1] ?? "9999") <= seasonId);
-  for (const f of [...lib, join(root, "src", "data", "seasons.json"), join(root, "src", "data", "draft.json"), ...data]) hash.update(f.slice(root.length)).update("\0").update(readFileSync(f)).update("\0");
+  for (const f of [...lib, join(root, "src", "data", "seasons.json"), join(root, "src", "data", "draft.json"), ...data])
+    hash.update(f.slice(root.length)).update("\0").update(readFileSync(f)).update("\0");
   cacheKeys.set(seasonId, (key = hash.digest("hex")));
   return key;
 }
@@ -252,7 +299,13 @@ function readCachedLedger(season: SeasonView, abbr: Abbr): LedgerRow[] | undefin
   try {
     const kept = JSON.parse(readFileSync(file, "utf8")) as { key: string; rows: LedgerRow[] };
     if (kept.key === key) {
-      return kept.rows.map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, name: nameOf(p.athlete) })), box: r.box.map((p) => ({ ...p, name: nameOf(p.athlete) })), former: r.former.map((p) => ({ ...p, name: nameOf(p.athlete) })), courtBy: r.courtBy.map((p) => ({ ...p, name: nameOf(p.athlete) })) }));
+      return kept.rows.map((r) => ({
+        ...r,
+        players: r.players.map((p) => ({ ...p, name: nameOf(p.athlete) })),
+        box: r.box.map((p) => ({ ...p, name: nameOf(p.athlete) })),
+        former: r.former.map((p) => ({ ...p, name: nameOf(p.athlete) })),
+        courtBy: r.courtBy.map((p) => ({ ...p, name: nameOf(p.athlete) })),
+      }));
     }
   } catch {
     // No file yet, or one this build cannot read.
@@ -279,7 +332,12 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
   const shown = shownLineups(data, pl?.rotation);
   const box = pl?.box.games ?? {};
   const rate = (fit: Fit, lineup: Lineup) => START + (fit.r[abbr] + playerPart(fit, lineup)) * scale;
-  const lastDay = [...data.games].filter((g) => g.home === abbr || g.away === abbr).map((g) => dayKey(g.t)).sort().at(-1) ?? "";
+  const lastDay =
+    [...data.games]
+      .filter((g) => g.home === abbr || g.away === abbr)
+      .map((g) => dayKey(g.t))
+      .sort()
+      .at(-1) ?? "";
   /** Everyone with minutes in a game on an earlier day this season. */
   const seen = new Set<number>();
 
@@ -299,22 +357,32 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
     const g = pg?.game;
     const value = (fit: Fit, athlete: number) => (fit.v.get(athlete) ?? 0) * scale;
     const boxed: BoxPlayer[] = own
-      ? was.filter((p) => p.athlete > 0).map((p) => ({ athlete: p.athlete, name: name(p.athlete), points: (value(own.fit, p.athlete) - value(own.result, p.athlete)) * p.share }))
+      ? was
+          .filter((p) => p.athlete > 0)
+          .map((p) => ({
+            athlete: p.athlete,
+            name: name(p.athlete),
+            points: (value(own.fit, p.athlete) - value(own.result, p.athlete)) * p.share,
+          }))
       : [];
     // The rotation changes once the team's own game is in, so the day's other games are read on the new one: a
     // player gone to another team leaves at his value before his first game there.
     const mid = own?.fit ?? priors;
-    const former: BoxPlayer[] = usual[abbr].filter((p) => p.athlete > 0).flatMap((p) => {
-      const points = (value(others, p.athlete) - value(mid, p.athlete)) * p.share;
-      return Math.abs(points) >= 0.005 ? [{ athlete: p.athlete, name: name(p.athlete), points }] : [];
-    });
+    const former: BoxPlayer[] = usual[abbr]
+      .filter((p) => p.athlete > 0)
+      .flatMap((p) => {
+        const points = (value(others, p.athlete) - value(mid, p.athlete)) * p.share;
+        return Math.abs(points) >= 0.005 ? [{ athlete: p.athlete, name: name(p.athlete), points }] : [];
+      });
     const formerPoints = former.reduce((s, p) => s + p.points, 0);
     const seed = rate(priors, was) - rate(before, was) + rate(unrefit, usual[abbr]) - rate(others, usual[abbr]);
     const court = rate(after, usual[abbr]) - rate(unrefit, usual[abbr]);
-    const courtBy: BoxPlayer[] = usual[abbr].filter((p) => p.athlete > 0).flatMap((p) => {
-      const points = (value(after, p.athlete) - value(unrefit, p.athlete)) * p.share;
-      return Math.abs(points) >= 0.005 ? [{ athlete: p.athlete, name: name(p.athlete), points }] : [];
-    });
+    const courtBy: BoxPlayer[] = usual[abbr]
+      .filter((p) => p.athlete > 0)
+      .flatMap((p) => {
+        const points = (value(after, p.athlete) - value(unrefit, p.athlete)) * p.share;
+        return Math.abs(points) >= 0.005 ? [{ athlete: p.athlete, name: name(p.athlete), points }] : [];
+      });
     const minutes = rate(mid, usual[abbr]) - rate(mid, was);
     const boxPoints = boxed.reduce((s, p) => s + p.points, 0);
     // The team part's own tie to the other games, through the same past games, and the gap slots' worth.
@@ -326,7 +394,8 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
           players: boxPoints + minutes + formerPoints + court,
         };
     const residual = shownNow - prevShown - (raw.result + raw.players);
-    if (Math.abs(residual) > 1e-6) throw new Error(`ledger ${season.id} ${abbr} ${day}: parts miss the move by ${residual}`);
+    if (Math.abs(residual) > 1e-6)
+      throw new Error(`ledger ${season.id} ${abbr} ${day}: parts miss the move by ${residual}`);
     const change = shownChange(prevShown, shownNow);
     let game: LedgerGame | null = null;
     if (pg && g) {
@@ -335,7 +404,8 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
       // The score against the margin the chances priced, both in counted points for the home side.
       const surprise = counted(g.hs - g.as, PARAMS.margin) - expected(before, pg);
       game = {
-        id: g.id, opp,
+        id: g.id,
+        opp,
         venue: g.neutral ? "neutral" : home ? "home" : "away",
         won: home === g.hs > g.as,
         favored: favoredSide(homeChance.get(g.id), home),
@@ -348,43 +418,80 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
     // A player out for weeks is two slots, his own and the gap on his minutes (his id negated): see minuteRows.
     const shareOf = (lineup: Lineup, athlete: number) => lineup.find((p) => p.athlete === athlete)?.share ?? 0;
     const ids = [...new Set([...was, ...usual[abbr]].map((p) => Math.abs(p.athlete)))];
-    const restBefore = restValue(mid, was), restAfter = restValue(mid, usual[abbr]);
-    const playedIn = (athlete: number) => { const line = lines?.find((l) => l[0] === athlete); return g ? (lines ? (line ? line[1] : null) : undefined) : undefined; };
-    const credited = minuteRows(ids.map((athlete) => ({
-      athlete,
-      before: shareOf(was, athlete), after: shareOf(usual[abbr], athlete), value: value(mid, athlete),
-      gap: (shareOf(usual[abbr], -athlete) * gapValue(mid, athlete, restAfter) - shareOf(was, -athlete) * gapValue(mid, athlete, restBefore)) * scale,
-      sat: playedIn(athlete) === null,
-    })));
-    const players: PlayerMove[] = held ? [] : ids.flatMap((athlete) => {
-      const { points, backups } = credited.get(athlete)!;
-      if (Math.abs(points) < 0.05) return [];
-      const s0 = shareOf(was, athlete), s1 = shareOf(usual[abbr], athlete);
-      return [{
-        athlete, name: name(athlete), before: s0 * 48, points,
-        played: playedIn(athlete),
-        status: s0 === s1 ? "out" : s0 === 0 ? "joined" : s1 === 0 ? "left" : s1 > s0 ? "more" : "fewer",
-        ...(backups ? { backups } : {}),
-        debut: !seen.has(athlete),
-        injury: report.find((i) => i.athlete === athlete),
-      } satisfies PlayerMove];
-    }).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
+    const restBefore = restValue(mid, was),
+      restAfter = restValue(mid, usual[abbr]);
+    const playedIn = (athlete: number) => {
+      const line = lines?.find((l) => l[0] === athlete);
+      return g ? (lines ? (line ? line[1] : null) : undefined) : undefined;
+    };
+    const credited = minuteRows(
+      ids.map((athlete) => ({
+        athlete,
+        before: shareOf(was, athlete),
+        after: shareOf(usual[abbr], athlete),
+        value: value(mid, athlete),
+        gap:
+          (shareOf(usual[abbr], -athlete) * gapValue(mid, athlete, restAfter) -
+            shareOf(was, -athlete) * gapValue(mid, athlete, restBefore)) *
+          scale,
+        sat: playedIn(athlete) === null,
+      })),
+    );
+    const players: PlayerMove[] = held
+      ? []
+      : ids
+          .flatMap((athlete) => {
+            const { points, backups } = credited.get(athlete)!;
+            if (Math.abs(points) < 0.05) return [];
+            const s0 = shareOf(was, athlete),
+              s1 = shareOf(usual[abbr], athlete);
+            return [
+              {
+                athlete,
+                name: name(athlete),
+                before: s0 * 48,
+                points,
+                played: playedIn(athlete),
+                status: s0 === s1 ? "out" : s0 === 0 ? "joined" : s1 === 0 ? "left" : s1 > s0 ? "more" : "fewer",
+                ...(backups ? { backups } : {}),
+                debut: !seen.has(athlete),
+                injury: report.find((i) => i.athlete === athlete),
+              } satisfies PlayerMove,
+            ];
+          })
+          .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
     if (g || change !== 0) {
       rows.push({
-        day, before: prevShown, after: shownNow, change, game, raw, players, seed, court,
+        day,
+        before: prevShown,
+        after: shownNow,
+        change,
+        game,
+        raw,
+        players,
+        seed,
+        court,
         box: held ? [] : boxed,
         former: held ? [] : former,
         courtBy: held ? [] : courtBy,
       });
     }
-    for (const { game: dg } of games) for (const side of Object.values(box[dg.id] ?? {})) for (const l of side ?? []) if (l[1] > 0) seen.add(l[0]);
+    for (const { game: dg } of games)
+      for (const side of Object.values(box[dg.id] ?? {})) for (const l of side ?? []) if (l[1] > 0) seen.add(l[0]);
     prevShown = shownNow;
   }
   return rows;
 }
 
 /** One player's day in the rotation, for minuteRows: his share of 48 before and after, his value, and the gap's change on his minutes. */
-export type RotationChange = { athlete: number; before: number; after: number; value: number; gap: number; sat: boolean };
+export type RotationChange = {
+  athlete: number;
+  before: number;
+  after: number;
+  value: number;
+  gap: number;
+  sat: boolean;
+};
 
 /**
  * What each player's change in counted minutes did, in rating points, credited to whoever caused it. The rotation
@@ -406,26 +513,44 @@ export type RotationChange = { athlete: number; before: number; after: number; v
 export function minuteRows(changes: readonly RotationChange[]): Map<number, { points: number; backups: number }> {
   const out = new Map(changes.map((c) => [c.athlete, { points: 0, backups: 0 }]));
   const delta = (c: RotationChange) => c.after - c.before;
-  const gave = changes.filter((c) => delta(c) < 0), took = changes.filter((c) => delta(c) > 0);
-  const given = gave.reduce((s, c) => s - delta(c), 0), taken = took.reduce((s, c) => s + delta(c), 0);
+  const gave = changes.filter((c) => delta(c) < 0),
+    took = changes.filter((c) => delta(c) > 0);
+  const given = gave.reduce((s, c) => s - delta(c), 0),
+    taken = took.reduce((s, c) => s + delta(c), 0);
   const playing = took.filter((j) => !j.sat);
   const playingTook = playing.reduce((s, j) => s + delta(j), 0);
   if (given > 0 && Math.abs(given - taken) < 1e-9) {
-    for (const i of gave) for (const j of took) {
-      const worth = ((-delta(i) * delta(j)) / taken) * (j.value - i.value);
-      // An absence answers for what it cost and a return for what it brought; the rest of either goes to the other end.
-      const iOut = i.after === 0 || i.sat, jOut = j.sat, jBack = j.before === 0 && !j.sat;
-      // A gain between two players who both sat goes to the teammates who played, in proportion to what each took.
-      if (worth > 0 && iOut && jOut && playingTook > 0) {
-        for (const k of playing) out.get(k.athlete)!.points += (worth * delta(k)) / playingTook;
-        continue;
+    for (const i of gave)
+      for (const j of took) {
+        const worth = ((-delta(i) * delta(j)) / taken) * (j.value - i.value);
+        // An absence answers for what it cost and a return for what it brought; the rest of either goes to the other end.
+        const iOut = i.after === 0 || i.sat,
+          jOut = j.sat,
+          jBack = j.before === 0 && !j.sat;
+        // A gain between two players who both sat goes to the teammates who played, in proportion to what each took.
+        if (worth > 0 && iOut && jOut && playingTook > 0) {
+          for (const k of playing) out.get(k.athlete)!.points += (worth * delta(k)) / playingTook;
+          continue;
+        }
+        const toGiver =
+          worth < 0
+            ? iOut && !jOut
+              ? 1
+              : jOut && !iOut
+                ? 0
+                : jBack
+                  ? 1
+                  : 0.5
+            : jOut && !iOut
+              ? 1
+              : iOut && !jOut
+                ? 0
+                : jBack
+                  ? 0
+                  : 0.5;
+        out.get(i.athlete)!.points += worth * toGiver;
+        out.get(j.athlete)!.points += worth * (1 - toGiver);
       }
-      const toGiver = worth < 0
-        ? (iOut && !jOut ? 1 : jOut && !iOut ? 0 : jBack ? 1 : 0.5)
-        : (jOut && !iOut ? 1 : iOut && !jOut ? 0 : jBack ? 0 : 0.5);
-      out.get(i.athlete)!.points += worth * toGiver;
-      out.get(j.athlete)!.points += worth * (1 - toGiver);
-    }
   } else for (const c of changes) out.get(c.athlete)!.points += delta(c) * c.value;
   for (const c of changes) {
     if (!c.gap) continue;
@@ -447,7 +572,13 @@ export function minuteRows(changes: readonly RotationChange[]): Map<number, { po
 export type WalkKey = "result" | "players";
 
 /** One cause the walk steps through, at its true effect in rating points, with the few words that explain it. */
-export type WalkItem = { kind: "team" | "player" | "seed" | "court"; name: string; points: number; phrase: string; athlete?: number };
+export type WalkItem = {
+  kind: "team" | "player" | "seed" | "court";
+  name: string;
+  points: number;
+  phrase: string;
+  athlete?: number;
+};
 
 /** A line of the walk at its whole-point share: one item, or every item under a point folded into one closing line. */
 export type WalkLine =
@@ -503,8 +634,13 @@ function playerPhrase(value: number, move: PlayerMove | undefined): string {
   const until = move?.injury?.returnDate ? ` until ${shortDay(move.injury.returnDate)}` : "";
   if (move?.status === "out") return `Still out${until}`;
   if (move?.backups && move.status === "joined") {
-    if (move.played == null) return move.injury?.returnDate ? `Expected back ${shortDay(move.injury.returnDate)}` : "Expected back";
-    return value >= 0.1 ? "Back from injury, and played well" : value <= -0.1 ? "Back from injury, but played poorly" : "Back from injury";
+    if (move.played == null)
+      return move.injury?.returnDate ? `Expected back ${shortDay(move.injury.returnDate)}` : "Expected back";
+    return value >= 0.1
+      ? "Back from injury, and played well"
+      : value <= -0.1
+        ? "Back from injury, but played poorly"
+        : "Back from injury";
   }
   // On a day off only the injury report or a player leaving moves the rotation.
   if (move && move.played === undefined) {
@@ -517,17 +653,22 @@ function playerPhrase(value: number, move: PlayerMove | undefined): string {
   const larger = Math.max(Math.abs(value), Math.abs(minutes));
   const named = (x: number) => Math.abs(x) >= 0.1 && Math.abs(x) >= 0.25 * larger;
   const how = named(value) ? (value > 0 ? "well" : "poorly") : "";
-  if (move?.status === "joined" && move.debut) return how ? `Played ${how} in his first minutes of the season` : "First minutes of the season";
+  if (move?.status === "joined" && move.debut)
+    return how ? `Played ${how} in his first minutes of the season` : "First minutes of the season";
   const gap = move?.played != null ? move.played - move.before : 0;
   const long = Math.abs(gap) <= 2 ? "" : gap > 0 ? "longer" : "shorter";
   const more = move?.status === "more" || move?.status === "joined";
-  const counted = !move || !named(minutes) ? ""
-    : long && (long === "longer") === more ? `with ${long === "longer" ? "more" : "fewer"} minutes than usual`
-    : `taking a ${more ? "larger" : "smaller"} share of recent minutes`;
+  const counted =
+    !move || !named(minutes)
+      ? ""
+      : long && (long === "longer") === more
+        ? `with ${long === "longer" ? "more" : "fewer"} minutes than usual`
+        : `taking a ${more ? "larger" : "smaller"} share of recent minutes`;
   const join = Math.sign(value) === Math.sign(minutes) ? "and" : "but";
   if (how && counted) return `Played ${how} ${join} ${counted}`;
   if (how) return `Played ${how}`;
-  if (counted) return counted.startsWith("with") ? `Played ${counted}` : `${more ? "Larger" : "Smaller"} share of recent rotation`;
+  if (counted)
+    return counted.startsWith("with") ? `Played ${counted}` : `${more ? "Larger" : "Smaller"} share of recent rotation`;
   return "About as expected";
 }
 
@@ -553,13 +694,25 @@ function groupPhrase(items: WalkItem[], all: number): string {
 function partLines(items: WalkItem[], whole: number): WalkLine[] {
   // Judged at the tenth the drawer prints, so nothing in a line "under a point" reads as 1.0.
   // The team's own result leads its part, even on a day the seed's fading moves it more.
-  const big = items.filter((x) => x.kind === "team" || Math.abs(x.points) >= 0.95).sort((a, b) => Number(b.kind === "team") - Number(a.kind === "team") || byMagnitude(a, b));
+  const big = items
+    .filter((x) => x.kind === "team" || Math.abs(x.points) >= 0.95)
+    .sort((a, b) => Number(b.kind === "team") - Number(a.kind === "team") || byMagnitude(a, b));
   const rest = items.filter((x) => !big.includes(x));
   const restPoints = rest.reduce((s, x) => s + x.points, 0);
-  const shares = apportion(Object.fromEntries([...big.map((x, i) => [String(i), x.points]), ["rest", restPoints]]), whole);
+  const shares = apportion(
+    Object.fromEntries([...big.map((x, i) => [String(i), x.points]), ["rest", restPoints]]),
+    whole,
+  );
   const lines: WalkLine[] = big.map((x, i) => ({ ...x, whole: shares[String(i)] }));
   const listed = rest.filter((x) => Math.abs(x.points) >= 0.05).sort(byMagnitude);
-  if (listed.length || shares.rest !== 0) lines.push({ kind: "group", whole: shares.rest, points: restPoints, phrase: groupPhrase(listed, rest.length), items: listed });
+  if (listed.length || shares.rest !== 0)
+    lines.push({
+      kind: "group",
+      whole: shares.rest,
+      points: restPoints,
+      phrase: groupPhrase(listed, rest.length),
+      items: listed,
+    });
   return lines;
 }
 
@@ -578,7 +731,8 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
   const whole = apportion(row.raw, row.change);
 
   const byAthlete = new Map<number, { name: string; box: number; former: number; court: number; move?: PlayerMove }>();
-  const entry = (athlete: number, name: string) => byAthlete.get(athlete) ?? byAthlete.set(athlete, { name, box: 0, former: 0, court: 0 }).get(athlete)!;
+  const entry = (athlete: number, name: string) =>
+    byAthlete.get(athlete) ?? byAthlete.set(athlete, { name, box: 0, former: 0, court: 0 }).get(athlete)!;
   for (const p of row.box) entry(p.athlete, p.name).box = p.points;
   for (const p of row.former) entry(p.athlete, p.name).former = p.points;
   for (const p of row.courtBy) entry(p.athlete, p.name).court = p.points;
@@ -586,18 +740,48 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
   const players = [...byAthlete].map(([athlete, { name, box, former, court, move }]): WalkItem => {
     const own = box + (move?.points ?? 0);
     // The phrase names the largest of the three: his own game and minutes, his old team's game, his plus-minus.
-    const phrase = Math.abs(court) > Math.max(Math.abs(own), Math.abs(former)) ? `His on-court plus-minus ${court > 0 ? "raised" : "lowered"} his rating`
-      : Math.abs(former) > Math.abs(own) ? "Former teammates played, slightly adjusting his baseline" : playerPhrase(box, move);
+    const phrase =
+      Math.abs(court) > Math.max(Math.abs(own), Math.abs(former))
+        ? `His on-court plus-minus ${court > 0 ? "raised" : "lowered"} his rating`
+        : Math.abs(former) > Math.abs(own)
+          ? "Former teammates played, slightly adjusting his baseline"
+          : playerPhrase(box, move);
     return { kind: "player", name, points: own + former + court, phrase, athlete };
   });
   // What the refit did to the team part and the minutes of players out for weeks.
   const rest = row.court - row.courtBy.reduce((s, p) => s + p.points, 0);
   const items: Record<WalkKey, WalkItem[]> = {
     result: [
-      ...(row.game ? [{ kind: "team" as const, name: "Game result", points: row.raw.result - row.seed, phrase: resultPhrase(season, row.game) }] : []),
-      { kind: "seed", name: "Preseason estimate", points: row.seed, phrase: "Less weight on preseason odds as more games are played" },
+      ...(row.game
+        ? [
+            {
+              kind: "team" as const,
+              name: "Game result",
+              points: row.raw.result - row.seed,
+              phrase: resultPhrase(season, row.game),
+            },
+          ]
+        : []),
+      {
+        kind: "seed",
+        name: "Preseason estimate",
+        points: row.seed,
+        phrase: "Less weight on preseason odds as more games are played",
+      },
     ],
-    players: [...players, ...(Math.abs(rest) >= 1e-9 ? [{ kind: "court" as const, name: "Team adjustment", points: rest, phrase: "Updated team strength beyond individual players" }] : [])],
+    players: [
+      ...players,
+      ...(Math.abs(rest) >= 1e-9
+        ? [
+            {
+              kind: "court" as const,
+              name: "Team adjustment",
+              points: rest,
+              phrase: "Updated team strength beyond individual players",
+            },
+          ]
+        : []),
+    ],
   };
 
   const parts = (Object.keys(LABELS) as WalkKey[])
@@ -605,7 +789,10 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
     .map((key): WalkPart => ({ key, label: LABELS[key], whole: whole[key], lines: partLines(items[key], whole[key]) }));
   const real = row.after - row.before;
   const built: Walk = {
-    from: Math.round(row.before), to: Math.round(row.after), whole, parts,
+    from: Math.round(row.before),
+    to: Math.round(row.after),
+    whole,
+    parts,
     tipped: Math.abs(real - row.change) >= 0.5 && Math.abs(real) < 1,
   };
   walkCache.set(row, built);

@@ -12,7 +12,13 @@ test("a team counts no players while none of its last 10 games has a box score",
   const games: Game[] = Array.from({ length: 12 }, (_, i) => ({
     id: `g${i}`,
     t: `2026-10-${String(10 + i).padStart(2, "0")}T23:00Z`,
-    home: "A", away: "B", hs: 105, as: 100, final: true, neutral: false, note: null,
+    home: "A",
+    away: "B",
+    hs: 105,
+    as: 100,
+    final: true,
+    neutral: false,
+    note: null,
   }));
   // Only game 0 has a box score; by game 10 (index 10), none of A's last 10 games (g1..g10) has one.
   const box: SeasonBox = { season: "2026-27", games: { g0: { A: [line(1, 240)], B: [line(2, 240)] } } };
@@ -26,9 +32,39 @@ test("a team counts no players while none of its last 10 games has a box score",
 test("a traded player never counts for two teams on the same day", () => {
   const teams = { A: team("A"), B: team("B"), C: team("C"), D: team("D") };
   const games: Game[] = [
-    { id: "g1", t: "2026-10-20T23:00Z", home: "A", away: "C", hs: 110, as: 100, final: true, neutral: false, note: null },
-    { id: "g1b", t: "2026-10-20T23:30Z", home: "B", away: "D", hs: 102, as: 99, final: true, neutral: false, note: null },
-    { id: "g2", t: "2026-10-22T23:00Z", home: "B", away: "C", hs: 108, as: 100, final: true, neutral: false, note: null },
+    {
+      id: "g1",
+      t: "2026-10-20T23:00Z",
+      home: "A",
+      away: "C",
+      hs: 110,
+      as: 100,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "g1b",
+      t: "2026-10-20T23:30Z",
+      home: "B",
+      away: "D",
+      hs: 102,
+      as: 99,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "g2",
+      t: "2026-10-22T23:00Z",
+      home: "B",
+      away: "C",
+      hs: 108,
+      as: 100,
+      final: true,
+      neutral: false,
+      note: null,
+    },
   ];
   // Player 7 plays for A on Oct 20 (while B opens without him), then is traded and plays for B on Oct 22.
   const box: SeasonBox = {
@@ -56,9 +92,39 @@ test("a traded player never counts for two teams on the same day", () => {
 test("after a team's last game of the season, its rating holds flat while other teams keep playing", () => {
   const teams = { A: team("A"), B: team("B"), C: team("C") };
   const games: Game[] = [
-    { id: "g1", t: "2026-10-20T23:00Z", home: "A", away: "B", hs: 115, as: 100, final: true, neutral: false, note: null },
-    { id: "g2", t: "2026-10-22T23:00Z", home: "B", away: "C", hs: 120, as: 95, final: true, neutral: false, note: null },
-    { id: "g3", t: "2026-10-24T23:00Z", home: "C", away: "B", hs: 118, as: 90, final: true, neutral: false, note: null },
+    {
+      id: "g1",
+      t: "2026-10-20T23:00Z",
+      home: "A",
+      away: "B",
+      hs: 115,
+      as: 100,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "g2",
+      t: "2026-10-22T23:00Z",
+      home: "B",
+      away: "C",
+      hs: 120,
+      as: 95,
+      final: true,
+      neutral: false,
+      note: null,
+    },
+    {
+      id: "g3",
+      t: "2026-10-24T23:00Z",
+      home: "C",
+      away: "B",
+      hs: 118,
+      as: 90,
+      final: true,
+      neutral: false,
+      note: null,
+    },
   ];
   const model = compute({ season: "2026-27", teams, games });
   const aLast = dayKey(games[0].t);

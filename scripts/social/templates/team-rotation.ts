@@ -146,11 +146,7 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
             },
             input.title,
           ),
-          h(
-            "div",
-            { style: { display: "flex", fontSize: 19, color: COLORS.textMuted } },
-            input.subtitle,
-          ),
+          h("div", { style: { display: "flex", fontSize: 19, color: COLORS.textMuted } }, input.subtitle),
         ),
         brandLockup(25, 20),
       ),
@@ -169,7 +165,13 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
         },
         h(
           "div",
-          { style: { display: "flex", flexDirection: "column", margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px` } },
+          {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px`,
+            },
+          },
           // Column headers
           h(
             "div",
@@ -189,8 +191,20 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
             h("div", { style: { display: "flex", width: MPG_W } }, "MIN"),
             h(
               "div",
-              { style: { position: "relative", display: "flex", width: PLOT_W, height: COL_HDR_H, alignItems: "center" } },
-              h("div", { style: { position: "absolute", left: zeroX - 10, display: "flex", color: COLORS.textSecondary } }, "0%"),
+              {
+                style: {
+                  position: "relative",
+                  display: "flex",
+                  width: PLOT_W,
+                  height: COL_HDR_H,
+                  alignItems: "center",
+                },
+              },
+              h(
+                "div",
+                { style: { position: "absolute", left: zeroX - 10, display: "flex", color: COLORS.textSecondary } },
+                "0%",
+              ),
             ),
           ),
 
@@ -216,9 +230,7 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
               const barW = Math.max(4, Math.abs(px - zeroX));
               const hi = Boolean(p.highlighted);
               const barCol = hi ? ACCENT : pos ? input.teamTint : NEG_BAR;
-              const labelStyle = pos
-                ? { left: px + 10 }
-                : { left: px - 72, width: 62, justifyContent: "flex-end" };
+              const labelStyle = pos ? { left: px + 10 } : { left: px - 72, width: 62, justifyContent: "flex-end" };
               return h(
                 "div",
                 {
@@ -257,7 +269,15 @@ export function buildTeamRotationCard(input: TeamRotationCardInput): TeamRotatio
                 ),
                 h(
                   "div",
-                  { style: { position: "relative", display: "flex", alignItems: "center", width: PLOT_W, height: ROW_H } },
+                  {
+                    style: {
+                      position: "relative",
+                      display: "flex",
+                      alignItems: "center",
+                      width: PLOT_W,
+                      height: ROW_H,
+                    },
+                  },
                   h("div", {
                     style: {
                       position: "absolute",
@@ -346,12 +366,7 @@ export async function loadTeamRotationCardInput(
   const hiLower = highlight.trim().toLowerCase();
   const players: RotationPlayerRow[] = filtered.map((p, idx) => ({
     ...p,
-    highlighted:
-      hiLower === "none"
-        ? false
-        : hiLower === "top"
-          ? idx === 0
-          : p.name.toLowerCase().includes(hiLower),
+    highlighted: hiLower === "none" ? false : hiLower === "top" ? idx === 0 : p.name.toLowerCase().includes(hiLower),
   }));
 
   const seasonLabel = season.replace("-", "–");

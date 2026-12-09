@@ -24,7 +24,8 @@ const MOST_GAPS = 5;
 export function fitAxis(min: number, max: number): Axis {
   const pad = Math.max(1, (max - min) * 0.08);
   const step = STEPS.find((s) => (max - min + 2 * pad) / s <= MOST_GAPS) ?? STEPS.at(-1)!;
-  const lo = Math.floor((min - pad) / step) * step, hi = Math.ceil((max + pad) / step) * step;
+  const lo = Math.floor((min - pad) / step) * step,
+    hi = Math.ceil((max + pad) / step) * step;
   const ticks: number[] = [];
   for (let v = lo; v <= hi; v += step) ticks.push(v);
   return { lo, hi, step, ticks };
@@ -38,7 +39,12 @@ const AIR = 8;
  * `right`: just right of the start, the first at the plot's left, each pulled left to end inside the plot and left
  * out (null) where it would run into the name before it.
  */
-export function teamLabels(marks: readonly { x: number; text: string }[], left: number, right: number, size: number): (number | null)[] {
+export function teamLabels(
+  marks: readonly { x: number; text: string }[],
+  left: number,
+  right: number,
+  size: number,
+): (number | null)[] {
   let end = -Infinity;
   return marks.map((m, k) => {
     const w = textWidth(m.text) * size;
@@ -110,10 +116,7 @@ export function nearestIndex(at: readonly number[], target: number): number {
 }
 
 /** Places indexed timeline days on a calendar-day scale, seasons end to end SUMMER_GAP apart. */
-export function indexPositions(
-  days: readonly string[],
-  seasons: readonly { from: number; to: number }[],
-): number[] {
+export function indexPositions(days: readonly string[], seasons: readonly { from: number; to: number }[]): number[] {
   const u: number[] = [];
   let offset = 0;
   for (const s of seasons) {

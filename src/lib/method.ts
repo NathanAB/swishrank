@@ -42,8 +42,10 @@ function surprisePair(favourites: readonly Outcome[], underdogs: readonly Outcom
  */
 export function upsetRatio(results: readonly Result[]): number | null {
   const games = results.map(outcome);
-  const gains = (keep: (chance: number) => boolean) => games.filter((o) => keep(o.winner.chance)).map((o) => o.winner.change);
-  const favourites = gains((c) => c > 0.5), underdogs = gains((c) => c < 0.5);
+  const gains = (keep: (chance: number) => boolean) =>
+    games.filter((o) => keep(o.winner.chance)).map((o) => o.winner.change);
+  const favourites = gains((c) => c > 0.5),
+    underdogs = gains((c) => c < 0.5);
   if (favourites.length === 0 || underdogs.length === 0 || mean(favourites) <= 0) return null;
   return mean(underdogs) / mean(favourites);
 }

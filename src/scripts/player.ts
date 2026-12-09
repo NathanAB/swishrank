@@ -45,9 +45,14 @@ function start(root: HTMLElement) {
   function draw() {
     const pts = range === "season" && d.seasonFrom ? d.series.filter(([day]) => day >= d.seasonFrom!) : d.series;
     if (!pts.length) return;
-    const W = area.clientWidth, H = area.clientHeight;
+    const W = area.clientWidth,
+      H = area.clientHeight;
     const vs = pts.map((p) => p[1]);
-    const tl = careerTimeline(pts.map(([day]) => day), d.seasons, range);
+    const tl = careerTimeline(
+      pts.map(([day]) => day),
+      d.seasons,
+      range,
+    );
     const top = new Set(pts.map(([day]) => teamOn(day))).size > 1 ? PAD.named : PAD.top;
     const axis = fitAxis(Math.min(...vs), Math.max(...vs));
     const xAt = (u: number) => PAD.left + ((u - tl.lo) / tl.span) * (W - PAD.left - PAD.right);
@@ -57,12 +62,14 @@ function start(root: HTMLElement) {
     if (tl.seasons.length > 1) {
       tl.seasons.forEach((s, k) => {
         if (k % 2 === 1) {
-          const x0 = xAt(s.from), w = xAt(s.to) - x0;
+          const x0 = xAt(s.from),
+            w = xAt(s.to) - x0;
           if (w > 0) g += `<rect class="season" x="${x0}" y="${top}" width="${w}" height="${H - top - PAD.bottom}"/>`;
         }
       });
     }
-    for (const v of axis.ticks) g += `<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? "zero" : "grid"}"/><text x="${PAD.left - 8}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+    for (const v of axis.ticks)
+      g += `<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? "zero" : "grid"}"/><text x="${PAD.left - 8}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
     let from: number | null = null;
     const emitOne = (start: number, end: number) => {
       g += `<rect class="one" x="${x(start)}" y="${top}" width="${Math.max(2, x(end) - x(start))}" height="${H - top - PAD.bottom}"/><line class="one-edge" x1="${x(start)}" x2="${x(end)}" y1="${top}" y2="${top}"/>`;
@@ -118,17 +125,32 @@ function start(root: HTMLElement) {
       })),
     );
     if (stints.length > 1) {
-      const at = teamLabels(stints.map((s, k) => ({ x: k === 0 ? PAD.left : x(s.i), text: look(s.team).short })), PAD.left, W - PAD.right, LABEL);
+      const at = teamLabels(
+        stints.map((s, k) => ({ x: k === 0 ? PAD.left : x(s.i), text: look(s.team).short })),
+        PAD.left,
+        W - PAD.right,
+        LABEL,
+      );
       stints.forEach((s, k) => {
         if (k > 0) g += `<line class="trade" x1="${x(s.i)}" x2="${x(s.i)}" y1="${top - 4}" y2="${H - PAD.bottom}"/>`;
         if (at[k] !== null) g += `<text class="team" x="${at[k]}" y="${top - 8}">${look(s.team).short}</text>`;
       });
     }
-    const lines = runs.map((s) => `<path${s.dotted ? ' class="gap"' : ""} d="M${s.pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join("L")}" stroke="${look(s.team).tint}"/>`).join("");
+    const lines = runs
+      .map(
+        (s) =>
+          `<path${s.dotted ? ' class="gap"' : ""} d="M${s.pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join("L")}" stroke="${look(s.team).tint}"/>`,
+      )
+      .join("");
     const label = `${d.name}'s rating${pts.length > 1 ? `, from ${num(pts[0][1])} on ${dayWithYear(pts[0][0])} to ${num(pts.at(-1)![1])} on ${dayWithYear(pts.at(-1)![0])}` : ""}. Use the arrow keys to read each day.`;
     area.querySelector("svg")?.remove();
-    area.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="${label}">${g}<g class="line">${lines}</g><circle class="end" cx="${x(pts.length - 1)}" cy="${y(pts.at(-1)![1])}" r="4" fill="${look(stints.at(-1)!.team).tint}"/><line class="cross" y1="${top}" y2="${H - PAD.bottom}" opacity="0"/><circle class="dot" r="4" opacity="0"/><rect class="hit" x="${PAD.left}" y="0" width="${W - PAD.left - PAD.right}" height="${H}"/></svg>`);
-    const svg = area.querySelector("svg")!, cross = svg.querySelector(".cross")!, dot = svg.querySelector(".dot")!;
+    area.insertAdjacentHTML(
+      "afterbegin",
+      `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="${label}">${g}<g class="line">${lines}</g><circle class="end" cx="${x(pts.length - 1)}" cy="${y(pts.at(-1)![1])}" r="4" fill="${look(stints.at(-1)!.team).tint}"/><line class="cross" y1="${top}" y2="${H - PAD.bottom}" opacity="0"/><circle class="dot" r="4" opacity="0"/><rect class="hit" x="${PAD.left}" y="0" width="${W - PAD.left - PAD.right}" height="${H}"/></svg>`,
+    );
+    const svg = area.querySelector("svg")!,
+      cross = svg.querySelector(".cross")!,
+      dot = svg.querySelector(".dot")!;
     let cur = pts.length - 1;
     const show = (i: number, at?: PointerEvent) => {
       cur = i;
@@ -139,7 +161,8 @@ function start(root: HTMLElement) {
       dot.setAttribute("cx", String(x(i)));
       dot.setAttribute("cy", String(y(v)));
       dot.setAttribute("opacity", "1");
-      const place = rank === null ? "" : placeLabel(rank, false), when = `${dayWithYear(day)}, ${look(teamOn(day)).short}${out ? " · Out" : ""}`;
+      const place = rank === null ? "" : placeLabel(rank, false),
+        when = `${dayWithYear(day)}, ${look(teamOn(day)).short}${out ? " · Out" : ""}`;
       tip.innerHTML = `<span><b>${num(v)}</b>${place && `<i>${place}</i>`}</span><span>${when}</span>`;
       tip.hidden = false;
       const box = svg.getBoundingClientRect();

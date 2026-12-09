@@ -18,13 +18,17 @@ const isLinks = (o: Props["options"]): o is readonly SegmentedLink[] => o.every(
 {isLinks(options) ? (
   <nav class="ds-seg" aria-label={label}>
     {options.map((o) => (
-      <a href={o.href} aria-current={o.current ? "page" : undefined}>{o.label}</a>
+      <a href={o.href} aria-current={o.current ? "page" : undefined}>
+        {o.label}
+      </a>
     ))}
   </nav>
 ) : (
   <div class="ds-seg" role="group" aria-label={label}>
     {options.map((o) => (
-      <button type="button" data-value={o.value} aria-pressed={String(o.pressed)}>{o.label}</button>
+      <button type="button" data-value={o.value} aria-pressed={String(o.pressed)}>
+        {o.label}
+      </button>
     ))}
   </div>
 )}

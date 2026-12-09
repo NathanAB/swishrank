@@ -184,7 +184,8 @@ if (dialog && triggers.length) {
     }
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || dialog.open) return;
     const t = e.target;
-    if (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+    if (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)))
+      return;
     e.preventDefault();
     open("shortcut");
   });

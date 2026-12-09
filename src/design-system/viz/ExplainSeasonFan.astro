@@ -23,69 +23,121 @@ const CHAR = 7;
 const DATE = 40;
 const n = m.series.length;
 
-const fan = n > 1 && (() => {
-  const plot = seasonPlot(m, { h: H });
-  const split = runAndTrail(m);
-  const tint = tintStyles(m.data.teams);
-  const name = (a: Abbr) => team(season, a).short;
-  const top = m.order[0];
-  const bottom = m.order[m.order.length - 1];
-  const line = (a: Abbr, named: boolean) => ({ abbr: a, name: name(a), tint: tint[a], named, ...split(a, plot.pts(a)) });
-  const end = (a: Abbr) => ({ abbr: a, tint: tint[a], text: `${name(a)} ${rating(m.r[a])}`, y: plot.y(Math.round(m.r[a])) });
-  const ends = [end(top), end(bottom)];
-  const [topLy, bottomLy] = spread(ends[0].y, ends[1].y, 16);
-  const lane = 10 + CHAR * Math.max(...ends.map((e) => e.text.length));
-  const days = m.series.map((d) => d.day);
-  const beside = ((1024 - 2 * 24 - 2 * 20 - 56) * 3) / 5;
-  const phone = 360 - 2 * 16 - 2 * 16;
-  const dates = [
-    { phone: false, list: dateTicks(days, DATE / (beside - TICK_LANE - lane)) },
-    { phone: true, list: dateTicks(days, DATE / (phone - TICK_LANE - lane)) },
-  ];
-  return {
-    ticks: plot.ticks.map((t) => ({ t, y: plot.y(t) })),
-    scale: scaleAttr({ hi: plot.hi, yHi: plot.y(plot.hi), lo: plot.lo, yLo: plot.y(plot.lo) }),
-    drawn: [...m.order.slice(1, -1).map((a) => line(a, false)), line(top, true), line(bottom, true)],
-    ends: [{ ...ends[0], ly: topLy }, { ...ends[1], ly: bottomLy }],
-    lane,
-    dates,
-    at: (i: number) => `${((plot.x(i) / W) * 100).toFixed(2)}%`,
-    label: `Every team's rating each day from opening night, ${shortDay(days[1])}.`,
-  };
-})();
+const fan =
+  n > 1 &&
+  (() => {
+    const plot = seasonPlot(m, { h: H });
+    const split = runAndTrail(m);
+    const tint = tintStyles(m.data.teams);
+    const name = (a: Abbr) => team(season, a).short;
+    const top = m.order[0];
+    const bottom = m.order[m.order.length - 1];
+    const line = (a: Abbr, named: boolean) => ({
+      abbr: a,
+      name: name(a),
+      tint: tint[a],
+      named,
+      ...split(a, plot.pts(a)),
+    });
+    const end = (a: Abbr) => ({
+      abbr: a,
+      tint: tint[a],
+      text: `${name(a)} ${rating(m.r[a])}`,
+      y: plot.y(Math.round(m.r[a])),
+    });
+    const ends = [end(top), end(bottom)];
+    const [topLy, bottomLy] = spread(ends[0].y, ends[1].y, 16);
+    const lane = 10 + CHAR * Math.max(...ends.map((e) => e.text.length));
+    const days = m.series.map((d) => d.day);
+    const beside = ((1024 - 2 * 24 - 2 * 20 - 56) * 3) / 5;
+    const phone = 360 - 2 * 16 - 2 * 16;
+    const dates = [
+      { phone: false, list: dateTicks(days, DATE / (beside - TICK_LANE - lane)) },
+      { phone: true, list: dateTicks(days, DATE / (phone - TICK_LANE - lane)) },
+    ];
+    return {
+      ticks: plot.ticks.map((t) => ({ t, y: plot.y(t) })),
+      scale: scaleAttr({ hi: plot.hi, yHi: plot.y(plot.hi), lo: plot.lo, yLo: plot.y(plot.lo) }),
+      drawn: [...m.order.slice(1, -1).map((a) => line(a, false)), line(top, true), line(bottom, true)],
+      ends: [
+        { ...ends[0], ly: topLy },
+        { ...ends[1], ly: bottomLy },
+      ],
+      lane,
+      dates,
+      at: (i: number) => `${((plot.x(i) / W) * 100).toFixed(2)}%`,
+      label: `Every team's rating each day from opening night, ${shortDay(days[1])}.`,
+    };
+  })();
 ---
 
 {fan && (
-  <div class="ds-explain-fan" data-fan data-from={m.series[0].day} style={`--h: ${H}px; --ticks: ${TICK_LANE}px; --lane: ${fan.lane}px`}>
+  <div
+    class="ds-explain-fan"
+    data-fan
+    data-from={m.series[0].day}
+    style={`--h: ${H}px; --ticks: ${TICK_LANE}px; --lane: ${fan.lane}px`}
+  >
     <div class="draw" role="img" aria-label={fan.label}>
       <div class="ticks">
-        {fan.ticks.map((t) => <span class:list={{ ref: t.t === START }} style={`top: ${t.y}px`}>{t.t}</span>)}
+        {fan.ticks.map((t) => (
+          <span class:list={{ ref: t.t === START }} style={`top: ${t.y}px`}>
+            {t.t}
+          </span>
+        ))}
       </div>
       <div class="field" data-field>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-          {fan.ticks.map((t) => <path class:list={["rule", { ref: t.t === START }]} d={`M0,${t.y}H${W}`} />)}
+          {fan.ticks.map((t) => (
+            <path class:list={["rule", { ref: t.t === START }]} d={`M0,${t.y}H${W}`} />
+          ))}
           <path class="cursor" data-cursor d={`M0,0V${H}`} />
         </svg>
         <svg class="lines" data-lines data-scale={fan.scale} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
           <g>
             {fan.drawn.map((l) => (
-              <polyline class:list={["line", l.named ? "named" : "other"]} data-abbr={l.abbr} data-name={l.name} style={l.tint} points={l.run} />
+              <polyline
+                class:list={["line", l.named ? "named" : "other"]}
+                data-abbr={l.abbr}
+                data-name={l.name}
+                style={l.tint}
+                points={l.run}
+              />
             ))}
-            {fan.drawn.map((l) => l.trail && (
-              <polyline class:list={["line", "trail", l.named ? "named" : "other"]} data-abbr={l.abbr} data-trail style={l.tint} points={l.trail} />
-            ))}
+            {fan.drawn.map(
+              (l) =>
+                l.trail && (
+                  <polyline
+                    class:list={["line", "trail", l.named ? "named" : "other"]}
+                    data-abbr={l.abbr}
+                    data-trail
+                    style={l.tint}
+                    points={l.trail}
+                  />
+                ),
+            )}
           </g>
         </svg>
-        {fan.ends.map((e) => <span class="dot end" data-abbr={e.abbr} style={`${e.tint}; top: ${e.y}px`}></span>)}
+        {fan.ends.map((e) => (
+          <span class="dot end" data-abbr={e.abbr} style={`${e.tint}; top: ${e.y}px`}></span>
+        ))}
         <span class="dot here" data-here hidden></span>
       </div>
       <div class="lane">
-        {fan.ends.map((e) => <span class="label" data-abbr={e.abbr} style={`top: ${e.ly}px`}>{e.text}</span>)}
+        {fan.ends.map((e) => (
+          <span class="label" data-abbr={e.abbr} style={`top: ${e.ly}px`}>
+            {e.text}
+          </span>
+        ))}
       </div>
       <div class="axis">
         {fan.dates.map((set) => (
           <div class:list={["dates", { phone: set.phone }]}>
-            {set.list.map((d) => <span class:list={{ last: d.i === n - 1 }} style={`left: ${fan.at(d.i)}`}>{d.text}</span>)}
+            {set.list.map((d) => (
+              <span class:list={{ last: d.i === n - 1 }} style={`left: ${fan.at(d.i)}`}>
+                {d.text}
+              </span>
+            ))}
           </div>
         ))}
         <span class="when" data-when></span>
@@ -142,7 +194,10 @@ const fan = n > 1 && (() => {
     const lift = (team: string | null) => {
       for (const el of root.querySelectorAll(".lift")) el.classList.remove("lift");
       root.classList.toggle("picking", team !== null);
-      if (team === null) { group.append(...named); return; }
+      if (team === null) {
+        group.append(...named);
+        return;
+      }
       for (const el of root.querySelectorAll(`[data-abbr="${team}"]`)) el.classList.add("lift");
       group.append(...strokes(team));
     };
@@ -207,9 +262,13 @@ const fan = n > 1 && (() => {
 
     field.addEventListener("pointermove", read);
     field.addEventListener("pointerdown", read);
-    field.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") rest(); });
+    field.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "touch") rest();
+    });
     field.addEventListener("pointercancel", rest);
-    document.addEventListener("pointerdown", (e) => { if (!(e.target instanceof Node && field.contains(e.target))) rest(); });
+    document.addEventListener("pointerdown", (e) => {
+      if (!(e.target instanceof Node && field.contains(e.target))) rest();
+    });
 
     async function sweep() {
       if (phase !== "waiting") return;
@@ -228,25 +287,49 @@ const fan = n > 1 && (() => {
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-      try { await a1.finished; } catch { return; }
+      try {
+        await a1.finished;
+      } catch {
+        return;
+      }
       if (phase !== "sweeping") return;
       phase = "rest";
       root.classList.remove("armed", "sweeping");
       for (const a of running) a.cancel();
       running = [];
-      for (const el of root.querySelectorAll(".end")) el.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1 }], FEEDBACK);
-      for (const el of root.querySelectorAll(".label")) el.animate([{ opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1 }], FEEDBACK);
+      for (const el of root.querySelectorAll(".end"))
+        el.animate(
+          [
+            { opacity: 0, scale: 0.4 },
+            { opacity: 1, scale: 1 },
+          ],
+          FEEDBACK,
+        );
+      for (const el of root.querySelectorAll(".label"))
+        el.animate(
+          [
+            { opacity: 0, scale: 0.85 },
+            { opacity: 1, scale: 1 },
+          ],
+          FEEDBACK,
+        );
       for (const el of root.querySelectorAll(".dates")) el.animate([{ opacity: 0 }, { opacity: 1 }], FEEDBACK);
       for (const el of [cursor, when]) el.animate([{ opacity: 1 }, { opacity: 0 }], FEEDBACK);
     }
 
-    if (still) { phase = "rest"; return; }
+    if (still) {
+      phase = "rest";
+      return;
+    }
     root.classList.add("armed");
-    const seen = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.intersectionRatio >= 0.4)) return;
-      seen.disconnect();
-      sweep();
-    }, { threshold: 0.4 });
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.intersectionRatio >= 0.4)) return;
+        seen.disconnect();
+        sweep();
+      },
+      { threshold: 0.4 },
+    );
     seen.observe(root);
   }
 

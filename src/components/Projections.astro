@@ -53,10 +53,14 @@ const rounds = pick
 <Panel aria-label="Projections">
   <div class="ds-proj-top">
     <Stack gap="4">
-      <Heading as="h2" scale="heading">Projections</Heading>
+      <Heading as="h2" scale="heading">
+        Projections
+      </Heading>
       <StatStrip label={`The ${whose} projections`} layout="vertical" items={figures} />
     </Stack>
-    <div><slot /></div>
+    <div>
+      <slot />
+    </div>
   </div>
 
   <div class="ds-proj-detail">
@@ -67,7 +71,9 @@ const rounds = pick
         {rounds.map((r) => (
           <div class="ds-round-row">
             <dt>{r.label}</dt>
-            <dd><ProgressBar pct={r.value} tone="accent" full /></dd>
+            <dd>
+              <ProgressBar pct={r.value} tone="accent" full />
+            </dd>
             <dd class="ds-num">{oddsPct(r.value)}</dd>
           </div>
         ))}

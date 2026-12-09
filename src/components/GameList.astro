@@ -22,5 +22,7 @@ const meta = labels.length && labels.every((l) => l !== null) ? [...new Set(labe
 ---
 
 <GameDay heading={weekdayDay(day.day)} meta={meta} label={`Games on ${longDay(day.day)}`}>
-  {games.map((o) => <ResultTile season={season} outcome={o} />)}
+  {games.map((o) => (
+    <ResultTile season={season} outcome={o} />
+  ))}
 </GameDay>

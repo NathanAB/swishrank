@@ -53,7 +53,10 @@ export function createColorDot(color?: string): HTMLElement {
   return dot;
 }
 
-export function createBadge(text: string, tone: "neutral" | "accent" | "positive" | "warning" | "danger" = "neutral"): HTMLElement {
+export function createBadge(
+  text: string,
+  tone: "neutral" | "accent" | "positive" | "warning" | "danger" = "neutral",
+): HTMLElement {
   const el = createEl("span", DS_CLASS.badge, text);
   el.dataset.tone = tone;
   el.dataset.variant = "outline";

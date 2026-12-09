@@ -18,7 +18,8 @@ const SCALE = ELO_PER_SIGMA / PARAMS.sigma;
  */
 export const BOX_SHARE =
   SITE.onCourt && SITE.onCourt.boxPrior > 1
-    ? ((SITE.box?.a ?? PARAMS.players.a) - SITE.onCourt.weight * (SITE.onCourt.boxPrior - 1)) / (SITE.box?.a ?? PARAMS.players.a)
+    ? ((SITE.box?.a ?? PARAMS.players.a) - SITE.onCourt.weight * (SITE.onCourt.boxPrior - 1)) /
+      (SITE.box?.a ?? PARAMS.players.a)
     : 1;
 
 /** A sample of his rating: its day, his rating, his top-KEEP_TOP place, and 1 when ranked while out. */
@@ -105,7 +106,12 @@ export const standings = memo((t: PlayerTimeline) => {
   const at = t.days.length - 1;
   const ranked = t.players.filter((p) => p.total[at] !== null).sort((a, b) => b.total[at]! - a.total[at]!);
   const out = new Map<Athlete, { rank: number; of: number }>();
-  ranked.forEach((p, k) => out.set(p.id, { rank: k > 0 && ranked[k - 1].total[at] === p.total[at] ? out.get(ranked[k - 1].id)!.rank : k + 1, of: ranked.length }));
+  ranked.forEach((p, k) =>
+    out.set(p.id, {
+      rank: k > 0 && ranked[k - 1].total[at] === p.total[at] ? out.get(ranked[k - 1].id)!.rank : k + 1,
+      of: ranked.length,
+    }),
+  );
   return out;
 });
 
@@ -114,7 +120,9 @@ export const standings = memo((t: PlayerTimeline) => {
  * short of MIN_MINUTES included, so every name the site shows from a lineup or a box score can link to one.
  */
 export const pageIds = (w: Pick<PlayerWorld, "full" | "box">): Athlete[] => {
-  const played = new Set(Object.values(w.box?.games ?? {}).flatMap((g) => Object.values(g).flatMap((lines) => lines!.map((l) => l[0]))));
+  const played = new Set(
+    Object.values(w.box?.games ?? {}).flatMap((g) => Object.values(g).flatMap((lines) => lines!.map((l) => l[0]))),
+  );
   return w.full.players.filter((p) => played.has(p.id) || p.v.some((v) => v !== null)).map((p) => p.id);
 };
 
@@ -129,7 +137,11 @@ export function seriesOf(p: TimelinePlayer, full: PlayerTimeline, kept: PlayerTi
     if (t === null) return [];
     const place = p.total[i] !== null && ranked && i >= from ? ranking(kept, i).indexOf(ranked) + 1 : 0;
     const out = p.total[i] !== null && isOut(p, i);
-    return [out ? [day, t, place > 0 && place <= KEEP_TOP ? place : null, 1] : [day, t, place > 0 && place <= KEEP_TOP ? place : null]];
+    return [
+      out
+        ? [day, t, place > 0 && place <= KEEP_TOP ? place : null, 1]
+        : [day, t, place > 0 && place <= KEEP_TOP ? place : null],
+    ];
   });
 }
 
@@ -161,7 +173,10 @@ export function partsOf(
   if (!ratings) return null;
   const j = ratings.all.athletes.indexOf(id);
   if (j < 0) return null;
-  const day = [...ratings.all.after.keys()].filter((d) => d <= lastDay).sort().at(-1);
+  const day = [...ratings.all.after.keys()]
+    .filter((d) => d <= lastDay)
+    .sort()
+    .at(-1);
   const at = (b: BoxRatings) => (day === undefined ? b.start : b.after.get(day)!)[j];
   const boxShare = opts.boxShare ?? BOX_SHARE;
   const share = (opts.load ?? 48) / 48;
@@ -199,7 +214,14 @@ export function gameLog(m: Season, box: SeasonBox | undefined, full: PlayerTimel
         day,
         game: { t: g.t, home: g.home, away: g.away, neutral: g.neutral },
         note: g.note,
-        team, opp: home ? g.away : g.home, home, neutral: g.neutral, us: home ? g.hs : g.as, them: home ? g.as : g.hs, line, after,
+        team,
+        opp: home ? g.away : g.home,
+        home,
+        neutral: g.neutral,
+        us: home ? g.hs : g.as,
+        them: home ? g.as : g.hs,
+        line,
+        after,
         change: after === null || before === null ? null : Math.round(after) - Math.round(before),
       });
     }
@@ -222,14 +244,24 @@ export function playerView(w: PlayerWorld, id: Athlete): PlayerView {
   const opening = p.total[season.from];
   const log = gameLog(w.model, w.box, w.full, p);
   const rankedSeries = p.total.flatMap((t, i): [string, number][] => (t === null ? [] : [[w.full.days[i], t]]));
-  const best = rankedSeries.reduce<[string, number] | undefined>((b, s) => (b === undefined || s[1] > b[1] ? s : b), undefined);
+  const best = rankedSeries.reduce<[string, number] | undefined>(
+    (b, s) => (b === undefined || s[1] > b[1] ? s : b),
+    undefined,
+  );
   return {
     id,
     name: p.name,
-    now: total === null ? null : { value: total, change: opening === null ? null : Math.round(total) - Math.round(opening) },
+    now:
+      total === null
+        ? null
+        : { value: total, change: opening === null ? null : Math.round(total) - Math.round(opening) },
     provisional,
-    rank: total !== null && place ? { kind: "ranked", total, rank: place.rank, of: place.of } : { kind: "unranked", why: value !== null ? "lately" : log.length ? "minutes" : "season" },
-    last: total === null && rankedSeries.length ? { day: rankedSeries.at(-1)![0], value: rankedSeries.at(-1)![1] } : null,
+    rank:
+      total !== null && place
+        ? { kind: "ranked", total, rank: place.rank, of: place.of }
+        : { kind: "unranked", why: value !== null ? "lately" : log.length ? "minutes" : "season" },
+    last:
+      total === null && rankedSeries.length ? { day: rankedSeries.at(-1)![0], value: rankedSeries.at(-1)![1] } : null,
     peak: best ? { day: best[0], value: best[1] } : null,
     worth: worthOf(w.model, id, log.at(-1)?.team),
     parts: shownNow === null ? null : partsOf(w.ratings, id, shownNow, w.full.days[at], latestScale(w.full, id)),
@@ -249,20 +281,40 @@ export type Bar = { left: number; width: number };
 const MIN_BAR = 0.6;
 
 /** The breakdown as a waterfall on one scale: each part a step from where the last ended, the rating a bar from zero. */
-export function waterfall(p: Parts): { zero: number; steps: { label: string; v: number; text: string; bar: Bar }[]; total: Bar } {
+export function waterfall(p: Parts): {
+  zero: number;
+  steps: { label: string; v: number; text: string; bar: Bar }[];
+  total: Bar;
+} {
   let at = 0;
-  const spans = ([["Minutes baseline", p.base], ["Box-score rating", p.box], ["Plus-minus rating", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
+  const spans = (
+    [
+      ["Minutes baseline", p.base],
+      ["Box-score rating", p.box],
+      ["Plus-minus rating", p.onCourt],
+      ["Team results", p.games],
+    ] as const
+  ).map(([label, v]) => {
     const span = [at, at + v] as const;
     at += v;
     return { label, v, span };
   });
   const ends = [0, p.value, ...spans.flatMap((s) => s.span)];
-  const lo = Math.min(...ends), hi = Math.max(...ends);
+  const lo = Math.min(...ends),
+    hi = Math.max(...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
-  const bar = (a: number, b: number): Bar => ({ left: pos(Math.min(a, b)), width: Math.max(MIN_BAR, Math.abs(pos(b) - pos(a))) });
+  const bar = (a: number, b: number): Bar => ({
+    left: pos(Math.min(a, b)),
+    width: Math.max(MIN_BAR, Math.abs(pos(b) - pos(a))),
+  });
   return {
     zero: pos(0),
-    steps: spans.map((s, k) => ({ label: s.label, v: s.v, text: k ? signed(Math.round(s.v)) : shown(s.v), bar: bar(...s.span) })),
+    steps: spans.map((s, k) => ({
+      label: s.label,
+      v: s.v,
+      text: k ? signed(Math.round(s.v)) : shown(s.v),
+      bar: bar(...s.span),
+    })),
     total: bar(0, p.value),
   };
 }
@@ -273,9 +325,12 @@ export function waterfall(p: Parts): { zero: number; steps: { label: string; v: 
  */
 export function impactStrip(w: Worth) {
   const rating = w.league[w.team];
-  const others = Object.entries(w.league).filter(([a]) => a !== w.team).map(([, r]) => r);
+  const others = Object.entries(w.league)
+    .filter(([a]) => a !== w.team)
+    .map(([, r]) => r);
   const all = [...others, rating, w.without];
-  const lo = Math.min(...all), hi = Math.max(...all);
+  const lo = Math.min(...all),
+    hi = Math.max(...all);
   const pos = (r: number) => 4 + ((r - lo) / (hi - lo || 1)) * 92;
   return {
     gain: signed(Math.round(rating) - Math.round(w.without)),

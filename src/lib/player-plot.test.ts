@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { careerTimeline, fitAxis, GAP_BREAK, indexPositions, nearestIndex, plotLineRuns, SUMMER_GAP, teamLabels } from "./player-plot.ts";
+import {
+  careerTimeline,
+  fitAxis,
+  GAP_BREAK,
+  indexPositions,
+  nearestIndex,
+  plotLineRuns,
+  SUMMER_GAP,
+  teamLabels,
+} from "./player-plot.ts";
 import { textWidth } from "./text-width.ts";
 
 test("the rating axis fits his line closely, on round ticks", () => {
@@ -11,11 +20,20 @@ test("the rating axis fits his line closely, on round ticks", () => {
 });
 
 test("a team's name sits after its start, is left out where it would run into the last, and never runs past the plot", () => {
-  const marks = [{ x: 34, text: "Pistons" }, { x: 40, text: "Clippers" }, { x: 300, text: "Cavaliers" }, { x: 990, text: "Knicks" }];
+  const marks = [
+    { x: 34, text: "Pistons" },
+    { x: 40, text: "Clippers" },
+    { x: 300, text: "Cavaliers" },
+    { x: 990, text: "Knicks" },
+  ];
   const at = teamLabels(marks, 34, 1000, 11);
   assert.deepEqual(at.slice(0, 3), [34, null, 304]);
   assert.ok(Math.abs(at[3]! + textWidth("Knicks") * 11 - 1000) < 1e-9, "the last ends at the plot's right edge");
-  assert.deepEqual(teamLabels([{ x: 34, text: "Pistons" }], 34, 60, 11), [null], "a name wider than the plot is left out");
+  assert.deepEqual(
+    teamLabels([{ x: 34, text: "Pistons" }], 34, 60, 11),
+    [null],
+    "a name wider than the plot is left out",
+  );
 });
 
 test("careerTimeline scales seasons by calendar days and preserves missed seasons in between", () => {
@@ -24,11 +42,7 @@ test("careerTimeline scales seasons by calendar days and preserves missed season
     { label: "2024–25", from: "2024-10-20", to: "2025-06-17" }, // 240 days (missed)
     { label: "2025–26", from: "2025-10-20", to: "2025-12-08" }, // 49 days (current, daily)
   ];
-  const tl = careerTimeline(
-    ["2023-10-27", "2024-06-16", "2025-10-20", "2025-10-21", "2025-12-08"],
-    seasons,
-    "career",
-  );
+  const tl = careerTimeline(["2023-10-27", "2024-06-16", "2025-10-20", "2025-10-21", "2025-12-08"], seasons, "career");
   // First sample sits 7 days into 2023–24, so lo starts at 7 (no dead space on the left).
   assert.equal(tl.lo, 7);
   // 2023–24 ends at 240, +10 summer = 250; 2024–25 runs 250..490, +10 summer = 500; 2025–26 runs 500..549.
@@ -56,7 +70,10 @@ test("careerTimeline in season mode uses real days with no season bands, and nea
 
 test("indexPositions spaces indexed timeline seasons by calendar days with SUMMER_GAP between them", () => {
   const days = ["2024-10-01", "2024-10-08", "2024-10-15", "2025-10-01", "2025-10-02", "2025-10-08"];
-  const seasons = [{ from: 0, to: 2 }, { from: 3, to: 5 }];
+  const seasons = [
+    { from: 0, to: 2 },
+    { from: 3, to: 5 },
+  ];
   assert.deepEqual(indexPositions(days, seasons), [0, 7, 14, 24, 25, 31]);
 });
 
@@ -70,10 +87,39 @@ test("plotLineRuns turns out stretches and long gaps dotted while keeping bounda
     { x: 110, y: 35, at: 267, team: "B", out: false },
   ]);
   assert.deepEqual(runs, [
-    { team: "A", dotted: false, pts: [[0, 10], [10, 20]] },
-    { team: "A", dotted: true, pts: [[10, 20], [20, 20], [30, 25]] },
+    {
+      team: "A",
+      dotted: false,
+      pts: [
+        [0, 10],
+        [10, 20],
+      ],
+    },
+    {
+      team: "A",
+      dotted: true,
+      pts: [
+        [10, 20],
+        [20, 20],
+        [30, 25],
+      ],
+    },
     { team: "A", dotted: false, pts: [[30, 25]] },
-    { team: "A", dotted: true, pts: [[30, 25], [100, 30]] },
-    { team: "B", dotted: false, pts: [[100, 30], [110, 35]] },
+    {
+      team: "A",
+      dotted: true,
+      pts: [
+        [30, 25],
+        [100, 30],
+      ],
+    },
+    {
+      team: "B",
+      dotted: false,
+      pts: [
+        [100, 30],
+        [110, 35],
+      ],
+    },
   ]);
 });

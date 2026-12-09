@@ -9,18 +9,18 @@ import {
 } from "../worker/index.ts";
 
 test("resolvePostHogTarget splits /s/static and /s/array to asset host and events to API host", () => {
-  assert.deepEqual(
-    resolvePostHogTarget(new URL("https://swishrank.com/s/static/array.js?v=1")),
-    { host: POSTHOG_ASSET_HOST, url: `https://${POSTHOG_ASSET_HOST}/static/array.js?v=1` },
-  );
-  assert.deepEqual(
-    resolvePostHogTarget(new URL("https://swishrank.com/s/array/phc_abc/config.js")),
-    { host: POSTHOG_ASSET_HOST, url: `https://${POSTHOG_ASSET_HOST}/array/phc_abc/config.js` },
-  );
-  assert.deepEqual(
-    resolvePostHogTarget(new URL("https://swishrank.com/s/e/?ip=1&ver=1.0")),
-    { host: POSTHOG_API_HOST, url: `https://${POSTHOG_API_HOST}/e/?ip=1&ver=1.0` },
-  );
+  assert.deepEqual(resolvePostHogTarget(new URL("https://swishrank.com/s/static/array.js?v=1")), {
+    host: POSTHOG_ASSET_HOST,
+    url: `https://${POSTHOG_ASSET_HOST}/static/array.js?v=1`,
+  });
+  assert.deepEqual(resolvePostHogTarget(new URL("https://swishrank.com/s/array/phc_abc/config.js")), {
+    host: POSTHOG_ASSET_HOST,
+    url: `https://${POSTHOG_ASSET_HOST}/array/phc_abc/config.js`,
+  });
+  assert.deepEqual(resolvePostHogTarget(new URL("https://swishrank.com/s/e/?ip=1&ver=1.0")), {
+    host: POSTHOG_API_HOST,
+    url: `https://${POSTHOG_API_HOST}/e/?ip=1&ver=1.0`,
+  });
   assert.equal(resolvePostHogTarget(new URL("https://swishrank.com/schedule/")), null);
   assert.equal(resolvePostHogTarget(new URL("https://swishrank.com/search.json")), null);
   assert.equal(resolvePostHogTarget(new URL("https://swishrank.com/s")), null);

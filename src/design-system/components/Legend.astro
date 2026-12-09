@@ -25,7 +25,11 @@ const { title, items, decorative = false } = Astro.props;
 ---
 
 <ul class="ds-legend" aria-hidden={decorative ? "true" : undefined}>
-  {title && <li class="ds-legend-item"><span class="ds-strong">{title}</span></li>}
+  {title && (
+    <li class="ds-legend-item">
+      <span class="ds-strong">{title}</span>
+    </li>
+  )}
   {items.map((item) => (
     <li class="ds-legend-item">
       {(item.tone || item.paint || item.shape) && (

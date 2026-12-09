@@ -29,7 +29,8 @@ const modelByLo = new Map(bands.map((b) => [b.lo, b]));
 const vegasByLo = new Map(vegasBands.map((b) => [b.lo, b]));
 const bandLos = [...new Set([...bands.map((b) => b.lo), ...vegasBands.map((b) => b.lo)])].sort((a, b) => a - b);
 
-const polyline = (bs: readonly Band[]) => bs.map((b) => `${px(b.stated * 100).toFixed(1)},${py(won(b) * 100).toFixed(1)}`).join(" ");
+const polyline = (bs: readonly Band[]) =>
+  bs.map((b) => `${px(b.stated * 100).toFixed(1)},${py(won(b) * 100).toFixed(1)}`).join(" ");
 // Model dots paint their surface separator behind the fill (visible outer radius = r); Vegas dots are hollow rings
 // stroked at 1.75px, so subtracting half the stroke keeps both series' visible outer diameters equal for equal games.
 const VEGAS_STROKE_HALF = 1.75 / 2;
@@ -65,13 +66,21 @@ const tipData = Object.fromEntries(
   />
   <div class="ds-cal-wrap" data-cal-wrap>
     <div class="ds-cal">
-      <p class="ds-cal-ytitle" aria-hidden="true">Actual win rate</p>
+      <p class="ds-cal-ytitle" aria-hidden="true">
+        Actual win rate
+      </p>
       <div class="ds-cal-yticks" aria-hidden="true">
-        {ticks.map((v) => <span class="ds-num" style={`top: ${100 - pctAt(v)}%`}>{v}%</span>)}
+        {ticks.map((v) => (
+          <span class="ds-num" style={`top: ${100 - pctAt(v)}%`}>
+            {v}%
+          </span>
+        ))}
       </div>
       <div class="ds-cal-plot">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ariaLabel} data-cal-svg>
-          {ticks.map((v) => <path class="grid" d={`M0 ${py(v).toFixed(1)} H${SIZE} M${px(v).toFixed(1)} 0 V${SIZE}`} />)}
+          {ticks.map((v) => (
+            <path class="grid" d={`M0 ${py(v).toFixed(1)} H${SIZE} M${px(v).toFixed(1)} 0 V${SIZE}`} />
+          ))}
           <path class="diag" d={`M0 ${SIZE} L${SIZE} 0`} />
           {vegasBands.length > 1 && <polyline class="curve vegas" points={polyline(vegasBands)} />}
           {bands.length > 1 && <polyline class="curve model" points={polyline(bands)} />}
@@ -88,7 +97,12 @@ const tipData = Object.fromEntries(
               >
                 <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
                 <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
-                <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(1.5, r - VEGAS_STROKE_HALF).toFixed(1)} />
+                <circle
+                  class="dot"
+                  cx={x.toFixed(1)}
+                  cy={y.toFixed(1)}
+                  r={Math.max(1.5, r - VEGAS_STROKE_HALF).toFixed(1)}
+                />
               </g>
             ))}
           </g>
@@ -112,9 +126,15 @@ const tipData = Object.fromEntries(
         </svg>
       </div>
       <div class="ds-cal-xticks" aria-hidden="true">
-        {ticks.map((v) => <span class="ds-num" style={`left: ${pctAt(v)}%`}>{v}%</span>)}
+        {ticks.map((v) => (
+          <span class="ds-num" style={`left: ${pctAt(v)}%`}>
+            {v}%
+          </span>
+        ))}
       </div>
-      <p class="ds-cal-xtitle" aria-hidden="true">Pre-game win chance</p>
+      <p class="ds-cal-xtitle" aria-hidden="true">
+        Pre-game win chance
+      </p>
     </div>
     <Tooltip hook="data-cal-tip" />
   </div>

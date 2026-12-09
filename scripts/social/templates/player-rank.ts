@@ -357,7 +357,10 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
     };
   }
 
-  const names = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "players.json"), "utf8")) as Record<string, string>;
+  const names = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "players.json"), "utf8")) as Record<
+    string,
+    string
+  >;
   const draft = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "draft.json"), "utf8"));
   const inputs = siteInputs(seasons, draft);
   const ins = listed.map((l, i) => ({
@@ -377,7 +380,10 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
   const perDaySorted: number[][] = [];
   for (let i = span.from; i <= span.to; i++) {
     days.push(tl.days[i]);
-    const vals = tl.players.map((p) => p.total[i]).filter((v): v is number => v !== null).sort((a, b) => b - a);
+    const vals = tl.players
+      .map((p) => p.total[i])
+      .filter((v): v is number => v !== null)
+      .sort((a, b) => b - a);
     pools.push(vals.length);
     perDaySorted.push(vals);
   }
@@ -446,7 +452,10 @@ export function loadPlayerRankCardInput(opts: LoadPlayerRankOptions): { input: P
   }
 
   const color = match.team && teams[match.team] ? lineColor(teams[match.team]) : COLORS.accent;
-  const slug = match.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slug = match.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
   return {
     slug,

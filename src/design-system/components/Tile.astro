@@ -18,12 +18,7 @@ interface Props extends Omit<HTMLAttributes<"li">, "class" | "style"> {
 const { href, ariaLabel, size = "default", upset = false, as: Tag = "li", ...rest } = Astro.props;
 ---
 
-<Tag
-  class="ds-tile"
-  data-size={size}
-  data-upset={upset ? "true" : undefined}
-  {...rest}
->
+<Tag class="ds-tile" data-size={size} data-upset={upset ? "true" : undefined} {...rest}>
   {href && <a class="ds-cover" href={href} aria-label={ariaLabel}></a>}
   <slot />
 </Tag>

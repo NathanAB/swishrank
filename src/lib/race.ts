@@ -12,17 +12,37 @@ export const oddsPct = (v: number) => (v <= 0 ? "0%" : v < 0.5 ? "<1%" : v >= 99
  * Plain-English playoff or title stake for a game card when the outcome moves a team's season odds enough
  * to care about: e.g. "Suns playoffs: 52% if W · 41% if L".
  */
-export function stakeCallout(
-  stake: GameStake | undefined,
-  awayShort: string,
-  homeShort: string,
-): string | null {
+export function stakeCallout(stake: GameStake | undefined, awayShort: string, homeShort: string): string | null {
   if (!stake) return null;
   const best = [
-    { team: awayShort, kind: "playoffs" as const, win: stake.away.playoffsIfWin, loss: stake.away.playoffsIfLoss, floor: 10 },
-    { team: homeShort, kind: "playoffs" as const, win: stake.home.playoffsIfWin, loss: stake.home.playoffsIfLoss, floor: 10 },
-    { team: awayShort, kind: "championship" as const, win: stake.away.titleIfWin, loss: stake.away.titleIfLoss, floor: 5 },
-    { team: homeShort, kind: "championship" as const, win: stake.home.titleIfWin, loss: stake.home.titleIfLoss, floor: 5 },
+    {
+      team: awayShort,
+      kind: "playoffs" as const,
+      win: stake.away.playoffsIfWin,
+      loss: stake.away.playoffsIfLoss,
+      floor: 10,
+    },
+    {
+      team: homeShort,
+      kind: "playoffs" as const,
+      win: stake.home.playoffsIfWin,
+      loss: stake.home.playoffsIfLoss,
+      floor: 10,
+    },
+    {
+      team: awayShort,
+      kind: "championship" as const,
+      win: stake.away.titleIfWin,
+      loss: stake.away.titleIfLoss,
+      floor: 5,
+    },
+    {
+      team: homeShort,
+      kind: "championship" as const,
+      win: stake.home.titleIfWin,
+      loss: stake.home.titleIfLoss,
+      floor: 5,
+    },
   ]
     .map((x) => ({ ...x, diff: Math.abs(x.win - x.loss) }))
     .filter((x) => x.diff >= x.floor)
@@ -69,14 +89,31 @@ export function weekBefore(history: readonly OddsDay[]): { day: OddsDay; since: 
 }
 
 /** "+3% this week", "−21% since opening night" or "No change this week", for a team's chance of `key`. */
-export function moveWords(history: readonly OddsDay[], abbr: Abbr, key: "title" | "playoffs"): { text: string; sign: number } {
+export function moveWords(
+  history: readonly OddsDay[],
+  abbr: Abbr,
+  key: "title" | "playoffs",
+): { text: string; sign: number } {
   const { day, since } = weekBefore(history);
   const d = Math.round(history[history.length - 1][key][abbr]) - Math.round(day[key][abbr]);
   const when = since === "week" ? "this week" : "since opening night";
   return d === 0 ? { text: `No change ${when}`, sign: 0 } : { text: `${signed(d)}% ${when}`, sign: Math.sign(d) };
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 /** "early December", "mid-January", "late March" */
 const monthPart = (day: string) => {
   const d = Number(day.slice(8));
@@ -84,25 +121,42 @@ const monthPart = (day: string) => {
 };
 
 /** The title race's headline: who leads and who moved this week, or for a finished season how its champion's chances ran. */
-export function raceLead(history: readonly OddsDay[], name: (a: Abbr) => string, label: string, champ: Abbr | null): string {
+export function raceLead(
+  history: readonly OddsDay[],
+  name: (a: Abbr) => string,
+  label: string,
+  champ: Abbr | null,
+): string {
   const last = history[history.length - 1];
   const abbrs = Object.keys(last.title);
   if (champ) {
     const ts = history.map((d) => d.title[champ]);
     const max = Math.max(...ts);
-    const top = abbrs.map((a) => ({ a, days: history.filter((d) => abbrs.every((b) => d.title[b] <= d.title[a])).length })).sort((x, y) => y.days - x.days)[0];
-    const fav = top.a === champ ? `They were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.` : `The ${name(top.a)} were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.`;
+    const top = abbrs
+      .map((a) => ({ a, days: history.filter((d) => abbrs.every((b) => d.title[b] <= d.title[a])).length }))
+      .sort((x, y) => y.days - x.days)[0];
+    const fav =
+      top.a === champ
+        ? `They were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.`
+        : `The ${name(top.a)} were the favorites for ${top.days * 2 > history.length ? "most" : "much"} of the season.`;
     return `The ${name(champ)} won the ${label} championship. They started the season with a ${oddsPct(ts[0])} chance and peaked at ${oddsPct(max)} in ${monthPart(history[ts.indexOf(max)].day)}. ${fav}`;
   }
   const lead = [...abbrs].sort((a, b) => last.title[b] - last.title[a])[0];
   const head = `The ${name(lead)} have the best chance to win the championship, at ${oddsPct(last.title[lead])}.`;
   if (history.length < 2) return head;
   const { day, since } = weekBefore(history);
-  const moves = abbrs.map((a) => ({ a, d: Math.round(last.title[a]) - Math.round(day.title[a]) })).sort((x, y) => y.d - x.d);
-  const up = moves[0], down = moves[moves.length - 1];
+  const moves = abbrs
+    .map((a) => ({ a, d: Math.round(last.title[a]) - Math.round(day.title[a]) }))
+    .sort((x, y) => y.d - x.d);
+  const up = moves[0],
+    down = moves[moves.length - 1];
   if (up.d <= 0 && down.d >= 0) return head;
   const when = since === "week" ? "This week" : "Since opening night";
-  const rose = up.d > 0 ? `the ${name(up.a)} rose the most, from ${oddsPct(day.title[up.a])} to ${oddsPct(last.title[up.a])}` : "";
-  const fell = down.d < 0 ? `the ${name(down.a)} fell the most, from ${oddsPct(day.title[down.a])} to ${oddsPct(last.title[down.a])}` : "";
+  const rose =
+    up.d > 0 ? `the ${name(up.a)} rose the most, from ${oddsPct(day.title[up.a])} to ${oddsPct(last.title[up.a])}` : "";
+  const fell =
+    down.d < 0
+      ? `the ${name(down.a)} fell the most, from ${oddsPct(day.title[down.a])} to ${oddsPct(last.title[down.a])}`
+      : "";
   return `${head} ${when} ${[rose, fell].filter(Boolean).join(", and ")}.`;
 }

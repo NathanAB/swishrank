@@ -42,7 +42,8 @@ function splitRoster(players: readonly SimPlayer[]): { main: SimPlayer[]; bench:
   const bench: SimPlayer[] = [];
   for (let i = 0; i < players.length; i++) {
     const p = players[i];
-    const notableAbsence = (p.status === "Out" || p.status === "Doubtful" || p.status === "Questionable") && p.usual >= 10;
+    const notableAbsence =
+      (p.status === "Out" || p.status === "Doubtful" || p.status === "Questionable") && p.usual >= 10;
     if (p.expected >= 8 || notableAbsence || i < 8) main.push(p);
     else bench.push(p);
   }
@@ -63,10 +64,22 @@ if (stake && stake.maxSwing >= 0.5) {
     const s = stake[side];
     const teamData = sim[side];
     if (Math.abs(Math.round((s.playoffsIfWin - s.playoffsIfLoss) * 10) / 10) >= 0.5) {
-      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Playoffs", ifWin: s.playoffsIfWin, ifLoss: s.playoffsIfLoss });
+      stakeRows.push({
+        abbr: teamData.abbr,
+        short: teamData.short,
+        label: "Playoffs",
+        ifWin: s.playoffsIfWin,
+        ifLoss: s.playoffsIfLoss,
+      });
     }
     if (Math.abs(Math.round((s.titleIfWin - s.titleIfLoss) * 10) / 10) >= 0.5) {
-      stakeRows.push({ abbr: teamData.abbr, short: teamData.short, label: "Champion", ifWin: s.titleIfWin, ifLoss: s.titleIfLoss });
+      stakeRows.push({
+        abbr: teamData.abbr,
+        short: teamData.short,
+        label: "Champion",
+        ifWin: s.titleIfWin,
+        ifLoss: s.titleIfLoss,
+      });
     }
   }
 }
@@ -131,11 +144,24 @@ const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
           return (
             <li class="ds-roster-row" data-out={p.expected < 0.5 ? "true" : undefined}>
               <div class="ds-roster-who">
-                {p.link ? <Link href={p.link} variant="subtle"><span class="ds-roster-name">{p.name}</span></Link> : <span class="ds-roster-name">{p.name}</span>}
-                {pill && <Badge tone={pill.tone} variant="subtle">{pill.text}</Badge>}
+                {p.link ? (
+                  <Link href={p.link} variant="subtle">
+                    <span class="ds-roster-name">{p.name}</span>
+                  </Link>
+                ) : (
+                  <span class="ds-roster-name">{p.name}</span>
+                )}
+                {pill && (
+                  <Badge tone={pill.tone} variant="subtle">
+                    {pill.text}
+                  </Badge>
+                )}
               </div>
               <span class="ds-roster-min ds-num">{Math.round(p.expected)}</span>
-              <span class="ds-roster-val ds-val" data-tone={val !== null && val >= 60 ? "positive" : val !== null && val < 0 ? "negative" : undefined}>
+              <span
+                class="ds-roster-val ds-val"
+                data-tone={val !== null && val >= 60 ? "positive" : val !== null && val < 0 ? "negative" : undefined}
+              >
                 {val === null ? "–" : figure(val)}
               </span>
             </li>
@@ -145,7 +171,11 @@ const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
           <div class="ds-bilateral-col ds-roster-col" data-side={key}>
             <div class="ds-bilateral-head ds-roster-team-head" data-uncovered={!data.covered ? "true" : undefined}>
               <b>{data.short}</b>
-              {!data.covered && <Text as="span" scale="micro" tone="muted">Report not filed</Text>}
+              {!data.covered && (
+                <Text as="span" scale="micro" tone="muted">
+                  Report not filed
+                </Text>
+              )}
             </div>
             <div class="ds-roster-head" aria-hidden="true">
               <span>Player</span>
@@ -155,7 +185,10 @@ const edges = { away: paint[sim.away.abbr], home: paint[sim.home.abbr] };
             <ul class="ds-roster-list">{main.map(renderRow)}</ul>
             {bench.length > 0 && (
               <div class="ds-roster-bench">
-                <Disclosure summary={`Show ${bench.length} more bench ${bench.length === 1 ? "player" : "players"}`} variant="subtle">
+                <Disclosure
+                  summary={`Show ${bench.length} more bench ${bench.length === 1 ? "player" : "players"}`}
+                  variant="subtle"
+                >
                   <ul class="ds-roster-list">{bench.map(renderRow)}</ul>
                 </Disclosure>
               </div>

@@ -46,7 +46,10 @@ export function getStaticPaths() {
   const out: { params: { image: string }; props: Props }[] = [];
 
   for (const season of allSeasons()) {
-    const pages: Route[] = [{ kind: "home", season }, ...season.model.abbrs.map((abbr): Route => ({ kind: "team", season, abbr }))];
+    const pages: Route[] = [
+      { kind: "home", season },
+      ...season.model.abbrs.map((abbr): Route => ({ kind: "team", season, abbr })),
+    ];
     for (const route of pages) {
       const image = shareImage(route, current, scope);
       out.push({ params: { image: shareName(image) }, props: { season, image } });
@@ -139,7 +142,10 @@ const loadFaces = (requestUrl: URL) =>
   ]));
 
 type El = { type: string; props: Record<string, unknown> };
-const h = (type: string, props: Record<string, unknown>, ...children: (El | string)[]): El => ({ type, props: { ...props, children } });
+const h = (type: string, props: Record<string, unknown>, ...children: (El | string)[]): El => ({
+  type,
+  props: { ...props, children },
+});
 
 const { width: W, height: H } = SHARE_SIZE;
 const PAD = 64;
@@ -170,7 +176,16 @@ function brandLockup(iconSize: number, fontSize: number): El {
 function frame(heading: string, sub: string, rightTag: string | null, ...body: El[]): El {
   return h(
     "div",
-    { style: { width: W, height: H, display: "flex", background: token("--surface"), color: token("--text"), fontFamily: "IBM Plex Sans" } },
+    {
+      style: {
+        width: W,
+        height: H,
+        display: "flex",
+        background: token("--surface"),
+        color: token("--text"),
+        fontFamily: "IBM Plex Sans",
+      },
+    },
     h(
       "div",
       { style: { flexGrow: 1, display: "flex", flexDirection: "column", margin: `48px ${PAD}px 40px` } },
@@ -182,8 +197,34 @@ function frame(heading: string, sub: string, rightTag: string | null, ...body: E
           ? [h("div", { style: { display: "flex", fontSize: 22, fontWeight: 500, color: token("--muted") } }, rightTag)]
           : []),
       ),
-      h("div", { style: { display: "flex", marginTop: 26, fontSize: 54, lineHeight: "62px", fontWeight: 700, letterSpacing: "-0.015em" } }, heading),
-      h("div", { style: { display: "flex", marginTop: 6, fontSize: 26, lineHeight: "34px", fontWeight: 500, color: token("--muted") } }, sub),
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            marginTop: 26,
+            fontSize: 54,
+            lineHeight: "62px",
+            fontWeight: 700,
+            letterSpacing: "-0.015em",
+          },
+        },
+        heading,
+      ),
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            marginTop: 6,
+            fontSize: 26,
+            lineHeight: "34px",
+            fontWeight: 500,
+            color: token("--muted"),
+          },
+        },
+        sub,
+      ),
       ...body,
     ),
   );
@@ -208,46 +249,125 @@ function chart(season: SeasonView, own: Abbr | null): El {
   const muted = token("--muted");
 
   const text = (style: Record<string, unknown>, value: string) =>
-    h("div", { style: { position: "absolute", display: "flex", fontSize: 20, lineHeight: "24px", color: muted, ...style } }, value);
+    h(
+      "div",
+      { style: { position: "absolute", display: "flex", fontSize: 20, lineHeight: "24px", color: muted, ...style } },
+      value,
+    );
   const atDay = (i: number) =>
-    i === 0 ? { left: TICKS } : i === n - 1 ? { right: 0 } : { left: TICKS + x(i) - LABEL / 2, width: LABEL, justifyContent: "center" };
+    i === 0
+      ? { left: TICKS }
+      : i === n - 1
+        ? { right: 0 }
+        : { left: TICKS + x(i) - LABEL / 2, width: LABEL, justifyContent: "center" };
 
   return h(
     "div",
-    { style: { position: "relative", display: "flex", width: TICKS + PLOT_W, height: MARK + PLOT_H + 32, marginTop: "auto" } },
-    ...ticks.map((t) => text({ top: MARK + y(t) - 12, left: 0, width: TICKS - 16, justifyContent: "flex-end" }, String(t))),
+    {
+      style: {
+        position: "relative",
+        display: "flex",
+        width: TICKS + PLOT_W,
+        height: MARK + PLOT_H + 32,
+        marginTop: "auto",
+      },
+    },
+    ...ticks.map((t) =>
+      text({ top: MARK + y(t) - 12, left: 0, width: TICKS - 16, justifyContent: "flex-end" }, String(t)),
+    ),
     ...(marker ? [text({ top: 0, right: PLOT_W - x(marker.i) + 4 }, marker.label)] : []),
     h(
       "svg",
-      { width: PLOT_W + 10, height: PLOT_H, viewBox: `0 0 ${PLOT_W + 10} ${PLOT_H}`, style: { position: "absolute", top: MARK, left: TICKS } },
+      {
+        width: PLOT_W + 10,
+        height: PLOT_H,
+        viewBox: `0 0 ${PLOT_W + 10} ${PLOT_H}`,
+        style: { position: "absolute", top: MARK, left: TICKS },
+      },
       ...ticks.map((t) => h("path", { d: `M0,${y(t)}H${PLOT_W}`, stroke: token("--grid"), "stroke-width": 1.5 })),
-      ...(marker ? [h("path", { d: `M${x(marker.i).toFixed(1)},0V${PLOT_H}`, stroke: muted, "stroke-width": 1.5 })] : []),
+      ...(marker
+        ? [h("path", { d: `M${x(marker.i).toFixed(1)},0V${PLOT_H}`, stroke: muted, "stroke-width": 1.5 })]
+        : []),
       ...drawOrder.flatMap((a) => {
         const line = { fill: "none", "stroke-linejoin": "round", ...stroke(a) };
         const { run, trail } = split(a, plot.pts(a));
         const dots = { "stroke-dasharray": `1 ${Number(line["stroke-width"]) * 2.5}`, "stroke-linecap": "round" };
-        return [...(trail ? [h("polyline", { points: trail, ...line, ...dots })] : []), h("polyline", { points: run, ...line })];
+        return [
+          ...(trail ? [h("polyline", { points: trail, ...line, ...dots })] : []),
+          h("polyline", { points: run, ...line }),
+        ];
       }),
-      ...(own ? [h("circle", { cx: PLOT_W, cy: y(ser[n - 1].r[own]), r: 7, fill: token("--tint", tint(own)), stroke: token("--surface"), "stroke-width": 3 })] : []),
+      ...(own
+        ? [
+            h("circle", {
+              cx: PLOT_W,
+              cy: y(ser[n - 1].r[own]),
+              r: 7,
+              fill: token("--tint", tint(own)),
+              stroke: token("--surface"),
+              "stroke-width": 3,
+            }),
+          ]
+        : []),
     ),
-    ...dateTicks(ser.map((d) => d.day), LABEL / PLOT_W).map((d) => text({ top: MARK + PLOT_H + 8, ...atDay(d.i) }, d.text)),
+    ...dateTicks(
+      ser.map((d) => d.day),
+      LABEL / PLOT_W,
+    ).map((d) => text({ top: MARK + PLOT_H + 8, ...atDay(d.i) }, d.text)),
   );
 }
 
 function seasonOrTeamCard(season: SeasonView, own: Abbr | null): El {
   const m = season.model;
   const heading = own ? m.data.teams[own].name : homeHeading(season);
-  const standing = own && `${season.current ? "" : "finished "}${place(m, own)} of ${m.abbrs.length} at ${rating(m.r[own])} · ${season.label}`;
+  const standing =
+    own &&
+    `${season.current ? "" : "finished "}${place(m, own)} of ${m.abbrs.length} at ${rating(m.r[own])} · ${season.label}`;
   const fact = standing ? `${standing[0].toUpperCase()}${standing.slice(1)}` : leaders(season);
   return h(
     "div",
-    { style: { width: W, height: H, display: "flex", background: token("--surface"), color: token("--text"), fontFamily: "IBM Plex Sans" } },
+    {
+      style: {
+        width: W,
+        height: H,
+        display: "flex",
+        background: token("--surface"),
+        color: token("--text"),
+        fontFamily: "IBM Plex Sans",
+      },
+    },
     h(
       "div",
       { style: { flexGrow: 1, display: "flex", flexDirection: "column", margin: `52px ${PAD}px 36px` } },
       brandLockup(36, 28),
-      h("div", { style: { display: "flex", marginTop: 30, fontSize: 60, lineHeight: "68px", fontWeight: 700, letterSpacing: "-0.015em" } }, heading),
-      h("div", { style: { display: "flex", marginTop: 6, fontSize: 32, lineHeight: "40px", fontWeight: 500, color: token("--muted") } }, fact),
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            marginTop: 30,
+            fontSize: 60,
+            lineHeight: "68px",
+            fontWeight: 700,
+            letterSpacing: "-0.015em",
+          },
+        },
+        heading,
+      ),
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            marginTop: 6,
+            fontSize: 32,
+            lineHeight: "40px",
+            fontWeight: 500,
+            color: token("--muted"),
+          },
+        },
+        fact,
+      ),
       ...(m.series.length > 1 ? [chart(season, own)] : []),
     ),
   );
@@ -269,7 +389,20 @@ function statBox(label: string, value: string, sub: string, accent = false, valu
       },
     },
     h("div", { style: { display: "flex", fontSize: 22, color: token("--muted"), fontWeight: 500 } }, label),
-    h("div", { style: { display: "flex", marginTop: 12, fontSize: valueSize, lineHeight: `${valueSize + 6}px`, fontWeight: 700, color: accent ? token("--accent") : token("--text") } }, value),
+    h(
+      "div",
+      {
+        style: {
+          display: "flex",
+          marginTop: 12,
+          fontSize: valueSize,
+          lineHeight: `${valueSize + 6}px`,
+          fontWeight: 700,
+          color: accent ? token("--accent") : token("--text"),
+        },
+      },
+      value,
+    ),
     h("div", { style: { display: "flex", marginTop: 8, fontSize: 20, color: token("--muted") } }, sub),
   );
 }
@@ -309,23 +442,61 @@ function todayCard(): El {
             "div",
             { style: { display: "flex", alignItems: "center", gap: 12, width: 250 } },
             h("div", { style: { width: 14, height: 14, borderRadius: 99, background: g.awayTint, flexShrink: 0 } }),
-            h("div", { style: { display: "flex", fontSize: 25, fontWeight: g.fixture.fav === "a" ? 700 : 500, color: g.fixture.fav === "a" ? token("--text") : token("--muted") } }, `${g.awayShort} ${pct(away.chance)}`),
+            h(
+              "div",
+              {
+                style: {
+                  display: "flex",
+                  fontSize: 25,
+                  fontWeight: g.fixture.fav === "a" ? 700 : 500,
+                  color: g.fixture.fav === "a" ? token("--text") : token("--muted"),
+                },
+              },
+              `${g.awayShort} ${pct(away.chance)}`,
+            ),
           ),
           h(
             "div",
             { style: { display: "flex", flexGrow: 1, height: 10, borderRadius: 6, overflow: "hidden", gap: 4 } },
-            h("div", { style: { width: `${Math.max(4, Math.min(96, Math.round(away.chance * 100)))}%`, height: 10, background: g.awayTint, borderRadius: 4 } }),
+            h("div", {
+              style: {
+                width: `${Math.max(4, Math.min(96, Math.round(away.chance * 100)))}%`,
+                height: 10,
+                background: g.awayTint,
+                borderRadius: 4,
+              },
+            }),
             h("div", { style: { flexGrow: 1, height: 10, background: g.homeTint, borderRadius: 4 } }),
           ),
           h(
             "div",
             { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 12, width: 250 } },
-            h("div", { style: { display: "flex", fontSize: 25, fontWeight: g.fixture.fav === "h" ? 700 : 500, color: g.fixture.fav === "h" ? token("--text") : token("--muted") } }, `${pct(home.chance)} ${g.homeShort}`),
+            h(
+              "div",
+              {
+                style: {
+                  display: "flex",
+                  fontSize: 25,
+                  fontWeight: g.fixture.fav === "h" ? 700 : 500,
+                  color: g.fixture.fav === "h" ? token("--text") : token("--muted"),
+                },
+              },
+              `${pct(home.chance)} ${g.homeShort}`,
+            ),
             h("div", { style: { width: 14, height: 14, borderRadius: 99, background: g.homeTint, flexShrink: 0 } }),
           ),
           h(
             "div",
-            { style: { display: "flex", justifyContent: "flex-end", width: 165, fontSize: 18, fontWeight: 600, color: shiftTxt ? token("--accent") : token("--muted") } },
+            {
+              style: {
+                display: "flex",
+                justifyContent: "flex-end",
+                width: 165,
+                fontSize: 18,
+                fontWeight: 600,
+                color: shiftTxt ? token("--accent") : token("--muted"),
+              },
+            },
             shiftTxt || "—",
           ),
         );
@@ -341,13 +512,21 @@ function oddsCard(season: SeasonView): El {
     ? [...m.abbrs]
         .sort((a, b) => odds.teams[b].title - odds.teams[a].title)
         .slice(0, 6)
-        .map((a) => ({ abbr: a, name: m.data.teams[a].name, tint: lineColor(m.data.teams[a]), title: odds.teams[a].title, wins: odds.teams[a].wins }))
+        .map((a) => ({
+          abbr: a,
+          name: m.data.teams[a].name,
+          tint: lineColor(m.data.teams[a]),
+          title: odds.teams[a].title,
+          wins: odds.teams[a].wins,
+        }))
     : [];
   const top = rows[0];
   const maxVal = Math.max(1, ...rows.map((r) => r.title));
   return frame(
     `${season.label} NBA Playoff and Championship Odds`,
-    top ? `The ${m.data.teams[top.abbr].short} lead the championship race at ${oddsPct(top.title)} across 20,000 simulated seasons.` : "20,000 simulated seasons",
+    top
+      ? `The ${m.data.teams[top.abbr].short} lead the championship race at ${oddsPct(top.title)} across 20,000 simulated seasons.`
+      : "20,000 simulated seasons",
     "swishrank.com/odds",
     h(
       "div",
@@ -360,11 +539,37 @@ function oddsCard(season: SeasonView): El {
           h("div", { style: { display: "flex", width: 340, fontSize: 25, fontWeight: 600 } }, r.name),
           h(
             "div",
-            { style: { display: "flex", flexGrow: 1, height: 16, borderRadius: 6, background: token("--grid"), overflow: "hidden" } },
-            h("div", { style: { width: `${Math.max(4, Math.round((r.title / maxVal) * 100))}%`, height: 16, background: r.tint, borderRadius: 6 } }),
+            {
+              style: {
+                display: "flex",
+                flexGrow: 1,
+                height: 16,
+                borderRadius: 6,
+                background: token("--grid"),
+                overflow: "hidden",
+              },
+            },
+            h("div", {
+              style: {
+                width: `${Math.max(4, Math.round((r.title / maxVal) * 100))}%`,
+                height: 16,
+                background: r.tint,
+                borderRadius: 6,
+              },
+            }),
           ),
-          h("div", { style: { display: "flex", width: 96, justifyContent: "flex-end", fontSize: 25, fontWeight: 700 } }, oddsPct(r.title)),
-          h("div", { style: { display: "flex", width: 112, justifyContent: "flex-end", fontSize: 22, color: token("--muted") } }, `${r.wins.toFixed(1)} W`),
+          h(
+            "div",
+            { style: { display: "flex", width: 96, justifyContent: "flex-end", fontSize: 25, fontWeight: 700 } },
+            oddsPct(r.title),
+          ),
+          h(
+            "div",
+            {
+              style: { display: "flex", width: 112, justifyContent: "flex-end", fontSize: 22, color: token("--muted") },
+            },
+            `${r.wins.toFixed(1)} W`,
+          ),
         ),
       ),
     ),
@@ -377,7 +582,9 @@ function playersCard(): El {
   const maxT = Math.max(1, ...dir.map((p) => p.total));
   return frame(
     "Best NBA Players Right Now",
-    top ? `${top.name} (${top.teamShort}) leads the league with a ${Math.round(top.total)} rating.` : "Ranked by player rating since 2015–16",
+    top
+      ? `${top.name} (${top.teamShort}) leads the league with a ${Math.round(top.total)} rating.`
+      : "Ranked by player rating since 2015–16",
     "swishrank.com/players",
     h(
       "div",
@@ -386,16 +593,48 @@ function playersCard(): El {
         h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 16 } },
-          h("div", { style: { display: "flex", width: 42, fontSize: 24, fontWeight: 700, color: p.rank === 1 ? token("--accent") : token("--muted") } }, `#${p.rank}`),
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                width: 42,
+                fontSize: 24,
+                fontWeight: 700,
+                color: p.rank === 1 ? token("--accent") : token("--muted"),
+              },
+            },
+            `#${p.rank}`,
+          ),
           h("div", { style: { width: 14, height: 14, borderRadius: 99, background: p.tint, flexShrink: 0 } }),
           h("div", { style: { display: "flex", width: 340, fontSize: 26, fontWeight: 600 } }, p.name),
           h("div", { style: { display: "flex", width: 140, fontSize: 22, color: token("--muted") } }, p.teamShort),
           h(
             "div",
-            { style: { display: "flex", flexGrow: 1, height: 14, borderRadius: 6, background: token("--grid"), overflow: "hidden" } },
-            h("div", { style: { width: `${Math.max(8, Math.round((p.total / maxT) * 100))}%`, height: 14, background: p.tint, borderRadius: 6 } }),
+            {
+              style: {
+                display: "flex",
+                flexGrow: 1,
+                height: 14,
+                borderRadius: 6,
+                background: token("--grid"),
+                overflow: "hidden",
+              },
+            },
+            h("div", {
+              style: {
+                width: `${Math.max(8, Math.round((p.total / maxT) * 100))}%`,
+                height: 14,
+                background: p.tint,
+                borderRadius: 6,
+              },
+            }),
           ),
-          h("div", { style: { display: "flex", width: 70, justifyContent: "flex-end", fontSize: 26, fontWeight: 700 } }, String(Math.round(p.total))),
+          h(
+            "div",
+            { style: { display: "flex", width: 70, justifyContent: "flex-end", fontSize: 26, fontWeight: 700 } },
+            String(Math.round(p.total)),
+          ),
         ),
       ),
     ),
@@ -412,13 +651,7 @@ function compareCard(): El {
       "div",
       { style: { display: "flex", gap: 24, marginTop: 40 } },
       ...dir.map((p, idx) =>
-        statBox(
-          `#${p.rank} · ${p.teamShort}`,
-          p.name,
-          `Rating: ${Math.round(p.total)}`,
-          idx === 0,
-          36,
-        ),
+        statBox(`#${p.rank} · ${p.teamShort}`, p.name, `Rating: ${Math.round(p.total)}`, idx === 0, 36),
       ),
     ),
   );
@@ -434,9 +667,22 @@ function injuryCard(): El {
     h(
       "div",
       { style: { display: "flex", gap: 20, marginTop: 48 } },
-      statBox("Probable", played(r.statuses.Probable), `${int(r.statuses.Probable.played)} of ${int(r.statuses.Probable.listed)}`),
-      statBox("Questionable", played(r.statuses.Questionable), `${int(r.statuses.Questionable.played)} of ${int(r.statuses.Questionable.listed)}`, true),
-      statBox("Doubtful", played(r.statuses.Doubtful), `${int(r.statuses.Doubtful.played)} of ${int(r.statuses.Doubtful.listed)}`),
+      statBox(
+        "Probable",
+        played(r.statuses.Probable),
+        `${int(r.statuses.Probable.played)} of ${int(r.statuses.Probable.listed)}`,
+      ),
+      statBox(
+        "Questionable",
+        played(r.statuses.Questionable),
+        `${int(r.statuses.Questionable.played)} of ${int(r.statuses.Questionable.listed)}`,
+        true,
+      ),
+      statBox(
+        "Doubtful",
+        played(r.statuses.Doubtful),
+        `${int(r.statuses.Doubtful.played)} of ${int(r.statuses.Doubtful.listed)}`,
+      ),
       statBox("Out", played(r.statuses.Out), `${int(r.statuses.Out.played)} of ${int(r.statuses.Out.listed)}`),
     ),
   );
@@ -473,16 +719,53 @@ function lotteryCard(season: SeasonView): El {
         h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 16 } },
-          h("div", { style: { display: "flex", width: 42, fontSize: 24, fontWeight: 700, color: token("--muted") } }, `#${t.seed}`),
-          h("div", { style: { width: 14, height: 14, borderRadius: 99, background: t.tint } }),
-          h("div", { style: { display: "flex", width: 320, fontSize: 26, fontWeight: 600 } }, t.name),
-          h("div", { style: { display: "flex", width: 120, fontSize: 22, color: token("--muted") } }, record(t.wins, t.losses)),
           h(
             "div",
-            { style: { display: "flex", flexGrow: 1, height: 14, borderRadius: 6, background: token("--grid"), overflow: "hidden" } },
-            h("div", { style: { width: `${Math.round((t.slotTop4Pick / 53) * 100)}%`, height: 14, background: token("--result-playin"), borderRadius: 6 } }),
+            { style: { display: "flex", width: 42, fontSize: 24, fontWeight: 700, color: token("--muted") } },
+            `#${t.seed}`,
           ),
-          h("div", { style: { display: "flex", width: 130, justifyContent: "flex-end", fontSize: 24, fontWeight: 700, color: token("--accent") } }, `${t.slotFirstPick.toFixed(1)}% #1`),
+          h("div", { style: { width: 14, height: 14, borderRadius: 99, background: t.tint } }),
+          h("div", { style: { display: "flex", width: 320, fontSize: 26, fontWeight: 600 } }, t.name),
+          h(
+            "div",
+            { style: { display: "flex", width: 120, fontSize: 22, color: token("--muted") } },
+            record(t.wins, t.losses),
+          ),
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                flexGrow: 1,
+                height: 14,
+                borderRadius: 6,
+                background: token("--grid"),
+                overflow: "hidden",
+              },
+            },
+            h("div", {
+              style: {
+                width: `${Math.round((t.slotTop4Pick / 53) * 100)}%`,
+                height: 14,
+                background: token("--result-playin"),
+                borderRadius: 6,
+              },
+            }),
+          ),
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                width: 130,
+                justifyContent: "flex-end",
+                fontSize: 24,
+                fontWeight: 700,
+                color: token("--accent"),
+              },
+            },
+            `${t.slotFirstPick.toFixed(1)}% #1`,
+          ),
         ),
       ),
     ),
@@ -497,8 +780,31 @@ function scheduleCard(season: SeasonView): El {
   const col = (heading: string, list: typeof hard, accent: boolean) =>
     h(
       "div",
-      { style: { flexGrow: 1, flexBasis: 0, display: "flex", flexDirection: "column", gap: 12, padding: "20px 24px", borderRadius: 10, background: token("--raised"), border: `1px solid ${token("--border")}` } },
-      h("div", { style: { display: "flex", fontSize: 22, fontWeight: 700, color: accent ? token("--accent") : token("--rise") } }, heading),
+      {
+        style: {
+          flexGrow: 1,
+          flexBasis: 0,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+          padding: "20px 24px",
+          borderRadius: 10,
+          background: token("--raised"),
+          border: `1px solid ${token("--border")}`,
+        },
+      },
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            fontSize: 22,
+            fontWeight: 700,
+            color: accent ? token("--accent") : token("--rise"),
+          },
+        },
+        heading,
+      ),
       ...list.map((r) =>
         h(
           "div",
@@ -506,10 +812,16 @@ function scheduleCard(season: SeasonView): El {
           h(
             "div",
             { style: { display: "flex", alignItems: "center", gap: 12 } },
-            h("div", { style: { width: 12, height: 12, borderRadius: 99, background: lineColor(m.data.teams[r.abbr]) } }),
+            h("div", {
+              style: { width: 12, height: 12, borderRadius: 99, background: lineColor(m.data.teams[r.abbr]) },
+            }),
             h("div", { style: { display: "flex", fontWeight: 600 } }, `#${r.rank} ${m.data.teams[r.abbr].short}`),
           ),
-          h("div", { style: { display: "flex", color: token("--muted"), fontSize: 22 } }, `${r.remainingDifficulty ? rating(r.remainingDifficulty) : "—"}`),
+          h(
+            "div",
+            { style: { display: "flex", color: token("--muted"), fontSize: 22 } },
+            `${r.remainingDifficulty ? rating(r.remainingDifficulty) : "—"}`,
+          ),
         ),
       ),
     );
@@ -518,7 +830,12 @@ function scheduleCard(season: SeasonView): El {
     `${season.label} NBA Strength of Schedule`,
     "Remaining games adjusted for opponent rating, home court and rest.",
     "swishrank.com/schedule",
-    h("div", { style: { display: "flex", gap: 24, marginTop: 32 } }, col("Hardest left", hard, true), col("Easiest left", easy, false)),
+    h(
+      "div",
+      { style: { display: "flex", gap: 24, marginTop: 32 } },
+      col("Hardest left", hard, true),
+      col("Easiest left", easy, false),
+    ),
   );
 }
 
@@ -588,7 +905,14 @@ function gameCard(season: SeasonView, game: Game): El {
       h(
         "div",
         { style: { display: "flex", width: "100%", height: 18, borderRadius: 9, overflow: "hidden", gap: 4 } },
-        h("div", { style: { width: `${Math.round(view.away.chance * 100)}%`, height: 18, background: awayColor, borderRadius: 6 } }),
+        h("div", {
+          style: {
+            width: `${Math.round(view.away.chance * 100)}%`,
+            height: 18,
+            background: awayColor,
+            borderRadius: 6,
+          },
+        }),
         h("div", { style: { flexGrow: 1, height: 18, background: homeColor, borderRadius: 6 } }),
       ),
     ),
@@ -601,7 +925,12 @@ function playerCard(season: SeasonView, id: number): El {
   const team = view.worth ? m.data.teams[view.worth.team] : null;
   const color = team ? lineColor(team) : token("--accent");
   const rankStr = view.rank.kind === "ranked" ? `#${view.rank.rank} of ${view.rank.of}` : "Career";
-  const valStr = view.rank.kind === "ranked" ? figure(Math.round(view.rank.total)) : view.last ? figure(Math.round(view.last.value)) : "—";
+  const valStr =
+    view.rank.kind === "ranked"
+      ? figure(Math.round(view.rank.total))
+      : view.last
+        ? figure(Math.round(view.last.value))
+        : "—";
   const changeStr = view.now?.change !== null && view.now !== null ? signed(view.now.change) : null;
   const peakStr = view.peak ? figure(Math.round(view.peak.value)) : "—";
 
@@ -627,7 +956,12 @@ function playerCard(season: SeasonView, id: number): El {
     h(
       "div",
       { style: { display: "flex", gap: 20, marginTop: 22 } },
-      statBox(view.rank.kind === "ranked" ? "Rating" : "Last rating", valStr, view.rank.kind === "ranked" ? rankStr : view.last ? dayWithYear(view.last.day) : "", true),
+      statBox(
+        view.rank.kind === "ranked" ? "Rating" : "Last rating",
+        valStr,
+        view.rank.kind === "ranked" ? rankStr : view.last ? dayWithYear(view.last.day) : "",
+        true,
+      ),
       ...(changeStr !== null ? [statBox("This season", changeStr, season.label)] : []),
       statBox("Career high", peakStr, view.peak ? dayWithYear(view.peak.day) : ""),
     ),
@@ -640,7 +974,13 @@ function playerCard(season: SeasonView, id: number): El {
               "svg",
               { width: sw, height: sh, viewBox: `0 0 ${sw} ${sh}` },
               h("path", { d: `M0,${sh / 2}H${sw}`, stroke: token("--grid"), "stroke-width": 1.5 }),
-              h("polyline", { points: polyline, fill: "none", stroke: color, "stroke-width": 4, "stroke-linejoin": "round" }),
+              h("polyline", {
+                points: polyline,
+                fill: "none",
+                stroke: color,
+                "stroke-width": 4,
+                "stroke-linejoin": "round",
+              }),
             ),
           ),
         ]

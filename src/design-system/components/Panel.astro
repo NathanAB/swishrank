@@ -22,7 +22,11 @@ interface Props extends Omit<HTMLAttributes<"section">, "title" | "class" | "sty
 
 const { title, level = 2, meta, headingId: hid, variant = "default", ruled = false, edges, ...rest } = Astro.props;
 const headingId = title
-  ? (hid ?? `h-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`)
+  ? (hid ??
+    `h-${title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")}`)
   : hid;
 const Heading = level === 1 ? "h1" : "h2";
 const hasSide = Astro.slots.has("side");
@@ -47,12 +51,26 @@ const hasHead = Boolean(title || meta || Astro.slots.has("aside"));
   {hasHead && (
     <header class="ds-panel-head">
       <div class="ds-panel-title-group">
-        {title && <Heading id={headingId} class="ds-heading" data-scale={level === 1 ? "title" : "heading"}>{title}</Heading>}
+        {title && (
+          <Heading id={headingId} class="ds-heading" data-scale={level === 1 ? "title" : "heading"}>
+            {title}
+          </Heading>
+        )}
         {meta && <p class="ds-panel-meta">{meta}</p>}
       </div>
-      {Astro.slots.has("aside") && <div class="ds-panel-aside"><slot name="aside" /></div>}
+      {Astro.slots.has("aside") && (
+        <div class="ds-panel-aside">
+          <slot name="aside" />
+        </div>
+      )}
     </header>
   )}
-  <div class="ds-panel-body"><slot /></div>
-  {hasSide && <div class="ds-panel-side"><slot name="side" /></div>}
+  <div class="ds-panel-body">
+    <slot />
+  </div>
+  {hasSide && (
+    <div class="ds-panel-side">
+      <slot name="side" />
+    </div>
+  )}
 </section>

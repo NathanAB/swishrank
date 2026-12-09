@@ -77,9 +77,7 @@ export function ledger(initial?: LedgerState): Ledger {
     ? new Map([...initial.recent].map(([k, v]) => [k, v.map((g) => ({ ...g }))]))
     : new Map<Athlete, { day: string; minutes: number }[]>();
   /** Each team's most recent DROP game days this season, oldest first. */
-  const teamDays = initial
-    ? new Map([...initial.teamDays].map(([k, v]) => [k, [...v]]))
-    : new Map<Abbr, string[]>();
+  const teamDays = initial ? new Map([...initial.teamDays].map(([k, v]) => [k, [...v]])) : new Map<Abbr, string[]>();
   const keep = <T>(list: T[], item: T, n: number) => {
     list.push(item);
     if (list.length > n) list.shift();

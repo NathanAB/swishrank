@@ -2,4 +2,5 @@
 import type { APIRoute } from "astro";
 import { searchIndex } from "../lib/season.ts";
 
-export const GET: APIRoute = () => new Response(JSON.stringify(searchIndex()), { headers: { "Content-Type": "application/json" } });
+export const GET: APIRoute = () =>
+  new Response(JSON.stringify(searchIndex()), { headers: { "Content-Type": "application/json" } });

@@ -16,12 +16,17 @@ export type HomeEdge = { value: number; games: number; from: string[] };
  * before it in `all` (ordered by season id), the mean of counted(home margin) less the back-to-back term, which the fit
  * takes out of every margin, so the edge is measured on the fit's footing. A season with none before it gets `fallback`.
  */
-export function trailingHomeEdges(all: readonly SeasonData[], rule: FitRule, trail: HomeTrail = HOME_TRAIL): Map<string, HomeEdge> {
+export function trailingHomeEdges(
+  all: readonly SeasonData[],
+  rule: FitRule,
+  trail: HomeTrail = HOME_TRAIL,
+): Map<string, HomeEdge> {
   const ordered = [...all].sort((x, y) => x.season.localeCompare(y.season));
   // Each season's own sum and count, so a season's edge pools the games of the seasons before it, not their means.
   const totals = ordered.map((data) => {
     const second = secondNights(data);
-    let sum = 0, games = 0;
+    let sum = 0,
+      games = 0;
     for (const g of data.games) {
       if (!g.final || g.neutral || g.hs === null || g.as === null) continue;
       sum += counted(g.hs - g.as, rule.margin) - b2bTerm(rule, second.get(g.id)!);

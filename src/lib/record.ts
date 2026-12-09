@@ -12,11 +12,13 @@ export type Call = { id: string; season: string; p: number; y: 0 | 1 };
 
 /** Each played game's call, from a season's results. */
 export const callsOf = (season: string, results: readonly Result[]): Call[] =>
-  results.flatMap(({ game: g, p }) => (g.hs === null || g.as === null ? [] : [{ id: g.id, season, p, y: g.hs > g.as ? 1 : 0 }]));
+  results.flatMap(({ game: g, p }) =>
+    g.hs === null || g.as === null ? [] : [{ id: g.id, season, p, y: g.hs > g.as ? 1 : 0 }],
+  );
 
 /** The favourite's stated chance. An even game makes the home side the favourite, as `accuracy` counts it. */
 const favourite = (c: Pick<Call, "p">) => Math.max(c.p, 1 - c.p);
-const favouriteWon = (c: Pick<Call, "p" | "y">) => (c.p >= 0.5) === (c.y === 1);
+const favouriteWon = (c: Pick<Call, "p" | "y">) => c.p >= 0.5 === (c.y === 1);
 
 /** Whether the winner's displayed pre-game chance was under UPSET percent, matching `facts.ts upset`. */
 export const isUpsetCall = (c: Pick<Call, "p" | "y">) => percent(c.y === 1 ? c.p : 1 - c.p) < UPSET;
@@ -42,7 +44,9 @@ export function bands(calls: readonly Call[]): Band[] {
     b.sum += f;
     if (favouriteWon(c)) b.won++;
   }
-  return acc.flatMap((b, i) => (b.games ? [{ lo: 50 + i * BAND_WIDTH, games: b.games, won: b.won, stated: b.sum / b.games }] : []));
+  return acc.flatMap((b, i) =>
+    b.games ? [{ lo: 50 + i * BAND_WIDTH, games: b.games, won: b.won, stated: b.sum / b.games }] : [],
+  );
 }
 
 /** A set of calls scored: how many, the share the favourite won, log loss, Brier score and upsets under UPSET%. */
@@ -83,7 +87,9 @@ export type CalibrationScale = { lo: number; step: number; ticks: number[] };
  */
 export function calibrationScale(modelBands: readonly Band[], vegasBands: readonly Band[] = []): CalibrationScale {
   const all = [...modelBands, ...vegasBands];
-  const lowest = all.length ? Math.max(0, Math.min(50, ...all.map((b) => Math.floor((b.won / b.games) * 10) * 10))) : 50;
+  const lowest = all.length
+    ? Math.max(0, Math.min(50, ...all.map((b) => Math.floor((b.won / b.games) * 10) * 10)))
+    : 50;
   const step = 100 - lowest > 60 ? 20 : 10;
   const lo = step === 20 ? Math.floor(lowest / 20) * 20 : lowest;
   const ticks = Array.from({ length: (100 - lo) / step + 1 }, (_, i) => lo + i * step);
@@ -125,7 +131,10 @@ export function biggestUpsets(seasons: readonly Pick<SeasonInput, "id" | "model"
 }
 
 /** What the page reads of a season: the model's results, and Vegas's chances for its games. */
-export type SeasonInput = Pick<SeasonView, "id" | "label" | "current"> & { model: Pick<Season, "results">; vegas: Chances };
+export type SeasonInput = Pick<SeasonView, "id" | "label" | "current"> & {
+  model: Pick<Season, "results">;
+  vegas: Chances;
+};
 
 /** The scored view for either all seasons pooled or one season on its own. */
 export type RecordView = {

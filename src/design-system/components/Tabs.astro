@@ -17,7 +17,9 @@ const isLinks = (x: Props["items"]): x is readonly TabLink[] => x.every((i) => "
 {isLinks(items) ? (
   <nav class="ds-tabs" aria-label={label}>
     {items.map((item) => (
-      <a href={item.href} aria-current={item.active ? "page" : undefined} aria-label={item.ariaLabel}>{item.label}</a>
+      <a href={item.href} aria-current={item.active ? "page" : undefined} aria-label={item.ariaLabel}>
+        {item.label}
+      </a>
     ))}
   </nav>
 ) : (
@@ -28,7 +30,9 @@ const isLinks = (x: Props["items"]): x is readonly TabLink[] => x.every((i) => "
         data-pairing={item.dataAttr === "pairing" ? item.value : undefined}
         data-value={item.dataAttr !== "pairing" ? item.value : undefined}
         aria-pressed={String(item.active)}
-      >{item.label}</button>
+      >
+        {item.label}
+      </button>
     ))}
   </div>
 )}

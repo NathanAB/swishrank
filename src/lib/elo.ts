@@ -62,7 +62,16 @@ export type PlayerRule = { a: number; np: number; halfLife: number; rookieNp?: n
  * counts each side against the other as it stood at the end of the day before, so a past opponent's later results never
  * reach a team.
  */
-export type FitRule = { n0: number; margin: MarginRule; home: HomeRule; seed?: SeedRule; b2b?: number; players?: PlayerRule; idle?: "freeze"; opponents?: "fixed" };
+export type FitRule = {
+  n0: number;
+  margin: MarginRule;
+  home: HomeRule;
+  seed?: SeedRule;
+  b2b?: number;
+  players?: PlayerRule;
+  idle?: "freeze";
+  opponents?: "fixed";
+};
 /** `sigma` turns an expected margin into a win chance: Phi(margin / sigma). */
 export type Params = FitRule & { sigma: number };
 
@@ -76,9 +85,15 @@ export type Params = FitRule & { sigma: number };
  * 3 as `V3` in src/lib/v3.ts, version 2 as `V2` in scripts/evaluate.ts.
  */
 export const PARAMS = {
-  n0: 96, margin: { kind: "power", q: 0.5 }, home: { kind: "fixed", value: 0.622 },
-  seed: { scale: 5, fade: 120, carry: 0.7 }, b2b: 0.4, players: { a: 0.08, np: 320, halfLife: 365, rookieNp: 40 },
-  idle: "freeze", opponents: "fixed", sigma: SITE.sigma,
+  n0: 96,
+  margin: { kind: "power", q: 0.5 },
+  home: { kind: "fixed", value: 0.622 },
+  seed: { scale: 5, fade: 120, carry: 0.7 },
+  b2b: 0.4,
+  players: { a: 0.08, np: 320, halfLife: 365, rookieNp: 40 },
+  idle: "freeze",
+  opponents: "fixed",
+  sigma: SITE.sigma,
 } satisfies Params;
 
 /** Games a team plays before its rating stops being provisional: docs/model-v2.md, table 9. */
@@ -105,7 +120,13 @@ export type FitDay = { day: string; games: Pregame[]; before: Fit; after: Fit };
  */
 export type SeasonInputs = {
   centres?: Record<Abbr, number>;
-  players?: { box: SeasonBox; ratings: BoxRatings; boxRatings?: BoxRatings; lineups: ReadonlyMap<string, Sides<Lineup>>; rookies?: ReadonlySet<Athlete> };
+  players?: {
+    box: SeasonBox;
+    ratings: BoxRatings;
+    boxRatings?: BoxRatings;
+    lineups: ReadonlyMap<string, Sides<Lineup>>;
+    rookies?: ReadonlySet<Athlete>;
+  };
   extra?: ReadonlyMap<string, number>;
 };
 
@@ -135,12 +156,18 @@ export function secondNights(data: SeasonData): Map<string, Sides<boolean>> {
 }
 
 /** The back-to-back term of a game's expected home margin: the home side gains when only its rival is on a second night. */
-export const b2bTerm = (rule: FitRule, second: Sides<boolean>) => (rule.b2b ? rule.b2b * (Number(second.away) - Number(second.home)) : 0);
+export const b2bTerm = (rule: FitRule, second: Sides<boolean>) =>
+  rule.b2b ? rule.b2b * (Number(second.away) - Number(second.home)) : 0;
 
 /** The share-weighted mean value of a lineup's players, leaving out its gap slots. */
 export const restValue = (fit: Fit, lineup: Lineup) => {
-  let sum = 0, shares = 0;
-  for (const p of lineup) if (p.athlete > 0) { sum += p.share * (fit.v.get(p.athlete) ?? 0); shares += p.share; }
+  let sum = 0,
+    shares = 0;
+  for (const p of lineup)
+    if (p.athlete > 0) {
+      sum += p.share * (fit.v.get(p.athlete) ?? 0);
+      shares += p.share;
+    }
   return shares ? sum / shares : 0;
 };
 
@@ -150,12 +177,16 @@ export const restValue = (fit: Fit, lineup: Lineup) => {
  * never raises his team: on the finished seasons, teams fell short of what their ratings credited for the players
  * who took an absent player's minutes, by 20 to 30 Elo points per 48 of those minutes (docs/model-v2.md).
  */
-export const gapValue = (fit: Fit, athlete: Athlete, rest: number) => Math.min(-BACKUP_GAP, (fit.v.get(athlete) ?? 0) - rest);
+export const gapValue = (fit: Fit, athlete: Athlete, rest: number) =>
+  Math.min(-BACKUP_GAP, (fit.v.get(athlete) ?? 0) - rest);
 
 /** A lineup's part of its team's expected margin: its players at their values, and any gap slot at gapValue. */
 export const playerPart = (fit: Fit, lineup: Lineup) => {
-  let part = 0, gaps = false;
-  for (const p of lineup) if (p.athlete > 0) part += p.share * (fit.v.get(p.athlete) ?? 0); else gaps = true;
+  let part = 0,
+    gaps = false;
+  for (const p of lineup)
+    if (p.athlete > 0) part += p.share * (fit.v.get(p.athlete) ?? 0);
+    else gaps = true;
   if (!gaps) return part;
   const rest = restValue(fit, lineup);
   for (const p of lineup) if (p.athlete < 0) part += p.share * gapValue(fit, -p.athlete, rest);
@@ -179,7 +210,16 @@ export type PlayerPart = SlotPart & { weekAgo: number; worth: number };
  */
 export function slotWorth(fit: Fit, lineup: Lineup, scale: number): number[] {
   const whole = playerPart(fit, lineup);
-  return lineup.map((p) => (p.athlete < 0 ? 0 : (whole - playerPart(fit, lineup.map((q) => (q === p ? { ...q, athlete: -q.athlete } : q)))) * scale));
+  return lineup.map((p) =>
+    p.athlete < 0
+      ? 0
+      : (whole -
+          playerPart(
+            fit,
+            lineup.map((q) => (q === p ? { ...q, athlete: -q.athlete } : q)),
+          )) *
+        scale,
+  );
 }
 
 /**
@@ -196,15 +236,28 @@ export function playerParts(fit: Fit, lineup: Lineup, scale: number): SlotPart[]
 
 /** A game's expected home margin under `fit`, played or to come. */
 export const expected = (fit: Fit, { game, b2b, lineup }: Pregame<Game>) =>
-  fit.r[game.home] - fit.r[game.away] + (game.neutral ? 0 : fit.home) + b2b + playerPart(fit, lineup.home) - playerPart(fit, lineup.away);
+  fit.r[game.home] -
+  fit.r[game.away] +
+  (game.neutral ? 0 : fit.home) +
+  b2b +
+  playerPart(fit, lineup.home) -
+  playerPart(fit, lineup.away);
 
 /**
  * Team prior centres, shifted to sum to 0: from each team's preseason win total set for `games` games, or, for a
  * team without one, `carry` times its `last` fitted team part of the season before, and 0 for a team new to the league.
  */
-export function seedCentres(rule: SeedRule, abbrs: Abbr[], from: { preseason: { totals: Record<Abbr, number>; games: number } | null; last: Record<Abbr, number> }): Record<Abbr, number> {
+export function seedCentres(
+  rule: SeedRule,
+  abbrs: Abbr[],
+  from: { preseason: { totals: Record<Abbr, number>; games: number } | null; last: Record<Abbr, number> },
+): Record<Abbr, number> {
   const { preseason, last } = from;
-  const raw = abbrs.map((a) => (preseason && a in preseason.totals ? rule.scale * (preseason.totals[a] / preseason.games - 0.5) : rule.carry * (last[a] ?? 0)));
+  const raw = abbrs.map((a) =>
+    preseason && a in preseason.totals
+      ? rule.scale * (preseason.totals[a] / preseason.games - 0.5)
+      : rule.carry * (last[a] ?? 0),
+  );
   const mean = raw.length ? raw.reduce((s, x) => s + x, 0) / raw.length : 0;
   return Object.fromEntries(abbrs.map((a, i) => [a, raw[i] - mean]));
 }
@@ -246,11 +299,13 @@ const startFit = (abbrs: Abbr[], rule: FitRule, centres?: Record<Abbr, number>):
 const NO_LINEUP: Sides<Lineup> = { home: [], away: [] };
 
 /** Each game's Pregame under `rule`, from the season's `second` nights and `inputs`; lineups count only when the rule has players. */
-export const pregameOf = (rule: FitRule, second: ReadonlyMap<string, Sides<boolean>>, inputs: SeasonInputs) => <G extends Game>(game: G): Pregame<G> => ({
-  game,
-  b2b: b2bTerm(rule, second.get(game.id)!) + (inputs.extra?.get(game.id) ?? 0),
-  lineup: (rule.players && inputs.players?.lineups.get(game.id)) || NO_LINEUP,
-});
+export const pregameOf =
+  (rule: FitRule, second: ReadonlyMap<string, Sides<boolean>>, inputs: SeasonInputs) =>
+  <G extends Game>(game: G): Pregame<G> => ({
+    game,
+    b2b: b2bTerm(rule, second.get(game.id)!) + (inputs.extra?.get(game.id) ?? 0),
+    lineup: (rule.players && inputs.players?.lineups.get(game.id)) || NO_LINEUP,
+  });
 
 /**
  * The season fitted after every game day. Each fit minimises the squared misses on every final game so far,
@@ -265,7 +320,8 @@ export function fitSeason(data: SeasonData, rule: FitRule, inputs: SeasonInputs 
   const second = secondNights(data);
   const days = finalDays(data);
   const first = days.length ? Date.parse(days[0].day) : 0;
-  const strength = (day: string) => (rule.seed ? rule.n0 * Math.exp(-Math.round((Date.parse(day) - first) / 86_400_000) / rule.seed.fade) : rule.n0);
+  const strength = (day: string) =>
+    rule.seed ? rule.n0 * Math.exp(-Math.round((Date.parse(day) - first) / 86_400_000) / rule.seed.fade) : rule.n0;
   const pregame = pregameOf(rule, second, inputs);
   const solver = players ? playerSolver(abbrs, rule, centres, players) : teamSolver(abbrs, rule, centres);
   let fit = solver.start;
@@ -283,7 +339,8 @@ export function fitSeason(data: SeasonData, rule: FitRule, inputs: SeasonInputs 
 /** The teams and players a day's fit may move when the rule freezes idle ones: those in the day's games. */
 type Free = { teams: ReadonlySet<Abbr>; players: ReadonlySet<Athlete> };
 function dayFree(games: readonly FinalGame[], box: SeasonBox | undefined): Free {
-  const teams = new Set<Abbr>(), players = new Set<Athlete>();
+  const teams = new Set<Abbr>(),
+    players = new Set<Athlete>();
   for (const g of games) {
     teams.add(g.home);
     teams.add(g.away);
@@ -314,14 +371,18 @@ export function fitSeasonSteps(data: SeasonData, rule: FitRule, inputs: SeasonIn
   const second = secondNights(data);
   const days = finalDays(data);
   const start = days.length ? Date.parse(days[0].day) : 0;
-  const strength = (day: string) => (rule.seed ? rule.n0 * Math.exp(-Math.round((Date.parse(day) - start) / 86_400_000) / rule.seed.fade) : rule.n0);
+  const strength = (day: string) =>
+    rule.seed ? rule.n0 * Math.exp(-Math.round((Date.parse(day) - start) / 86_400_000) / rule.seed.fade) : rule.n0;
   const pregame = pregameOf(rule, second, inputs);
   const solver = players ? playerSolver(abbrs, rule, inputs.centres, players) : teamSolver(abbrs, rule, inputs.centres);
   const ratings = players?.ratings;
   const boxes = players?.boxRatings;
   const index = new Map(ratings?.athletes.map((a, j) => [a, j]) ?? []);
   /** The rating columns of the players with a line in a game, the ones its day's fit may move. */
-  const columns = (p: Pregame) => Object.values(players?.box.games[p.game.id] ?? {}).flatMap((lines) => (lines ?? []).flatMap((l) => index.get(l[0]) ?? []));
+  const columns = (p: Pregame) =>
+    Object.values(players?.box.games[p.game.id] ?? {}).flatMap((lines) =>
+      (lines ?? []).flatMap((l) => index.get(l[0]) ?? []),
+    );
   // Each player's on-court part as of his last game, and the box ratings of the day before.
   const held = ratings && boxes && ratings.start.map((x, j) => x - boxes.start[j]);
   let previous = boxes ? boxes.start : ratings?.start;
@@ -348,12 +409,19 @@ export function fitSeasonSteps(data: SeasonData, rule: FitRule, inputs: SeasonIn
       bringUp(mine);
       own = { result, fit: solver.fit(day, strength(day), mix, free) };
     }
-    for (const p of pre) if (p !== mine) { solver.add(p); bringUp(p); }
+    for (const p of pre)
+      if (p !== mine) {
+        solver.add(p);
+        bringUp(p);
+      }
     const others = solver.fit(day, strength(day), mix, free);
     const unrefit = box ? solver.fit(day, strength(day), today, free) : undefined;
     fit = solver.fit(day, strength(day), undefined, free);
     out.push({ day, games: pre, before, after: fit, priors, own, others, unrefit: unrefit ?? fit });
-    if (held && box && ratings) { const rating = ratings.after.get(day)!; for (const p of pre) for (const j of columns(p)) held[j] = rating[j] - box[j]; }
+    if (held && box && ratings) {
+      const rating = ratings.after.get(day)!;
+      for (const p of pre) for (const j of columns(p)) held[j] = rating[j] - box[j];
+    }
     previous = box ?? today;
   }
   return out;
@@ -378,13 +446,17 @@ export function fitSeasonStepsAll(data: SeasonData, rule: FitRule, inputs: Seaso
   const second = secondNights(data);
   const days = finalDays(data);
   const start = days.length ? Date.parse(days[0].day) : 0;
-  const strength = (day: string) => (rule.seed ? rule.n0 * Math.exp(-Math.round((Date.parse(day) - start) / 86_400_000) / rule.seed.fade) : rule.n0);
+  const strength = (day: string) =>
+    rule.seed ? rule.n0 * Math.exp(-Math.round((Date.parse(day) - start) / 86_400_000) / rule.seed.fade) : rule.n0;
   const pregame = pregameOf(rule, second, inputs);
   const solver = players ? playerSolver(abbrs, rule, inputs.centres, players) : teamSolver(abbrs, rule, inputs.centres);
   const ratings = players?.ratings;
   const boxes = players?.boxRatings;
   const index = new Map(ratings?.athletes.map((a, j) => [a, j]) ?? []);
-  const columns = (p: Pregame) => Object.values(players?.box.games[p.game.id] ?? {}).flatMap((lines) => (lines ?? []).flatMap((l) => index.get(l[0]) ?? []));
+  const columns = (p: Pregame) =>
+    Object.values(players?.box.games[p.game.id] ?? {}).flatMap((lines) =>
+      (lines ?? []).flatMap((l) => index.get(l[0]) ?? []),
+    );
   const held = ratings && boxes && ratings.start.map((x, j) => x - boxes.start[j]);
   let previous = boxes ? boxes.start : ratings?.start;
   let fit = solver.start;
@@ -421,16 +493,24 @@ export function fitSeasonStepsAll(data: SeasonData, rule: FitRule, inputs: Seaso
     }
 
     restore();
-    for (const p of pre) { solver.add(p); bringUp(p); }
+    for (const p of pre) {
+      solver.add(p);
+      bringUp(p);
+    }
     const others = solver.fit(day, s, mix, free);
     const unrefit = box ? solver.fit(day, s, today, free) : undefined;
     fit = solver.fit(day, s, undefined, free);
 
     const unref = unrefit ?? fit;
     for (const abbr of abbrs) {
-      out.get(abbr)!.push({ day, games: pre, before, after: fit, priors, own: ownByTeam.get(abbr), others, unrefit: unref });
+      out
+        .get(abbr)!
+        .push({ day, games: pre, before, after: fit, priors, own: ownByTeam.get(abbr), others, unrefit: unref });
     }
-    if (held && box && ratings) { const rating = ratings.after.get(day)!; for (const p of pre) for (const j of columns(p)) held[j] = rating[j] - box[j]; }
+    if (held && box && ratings) {
+      const rating = ratings.after.get(day)!;
+      for (const p of pre) for (const j of columns(p)) held[j] = rating[j] - box[j];
+    }
     previous = box ?? today;
   }
   return out;
@@ -445,7 +525,8 @@ function teamSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number> 
   const home = rule.home;
   let last: number[] = [...abbrs.map((a) => centres?.[a] ?? 0), home.kind === "fixed" ? home.value : home.centre];
   // The values at the end of the day before the last day fitted, which a game of that day counts its opponent at.
-  let opened = "", dayStart = last;
+  let opened = "",
+    dayStart = last;
   return {
     start: startFit(abbrs, rule, centres),
     checkpoint() {
@@ -491,15 +572,25 @@ function teamSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number> 
         v[n] += home.weight * home.centre;
       }
       // A frozen team keeps its value: its part moves to the other equations' right side, its own equation pins it.
-      if (free) for (let i = 0; i < n; i++) {
-        if (free.teams.has(abbrs[i])) continue;
-        for (let k = 0; k < size; k++) if (k !== i) { v[k] -= M[k][i] * last[i]; M[k][i] = 0; M[i][k] = 0; }
-        M[i][i] = 1;
-        v[i] = last[i];
-      }
+      if (free)
+        for (let i = 0; i < n; i++) {
+          if (free.teams.has(abbrs[i])) continue;
+          for (let k = 0; k < size; k++)
+            if (k !== i) {
+              v[k] -= M[k][i] * last[i];
+              M[k][i] = 0;
+              M[i][k] = 0;
+            }
+          M[i][i] = 1;
+          v[i] = last[i];
+        }
       const x = solveCholesky(M, v);
       last = x;
-      return { r: Object.fromEntries(abbrs.map((a, i) => [a, x[i]])), home: home.kind === "fixed" ? home.value : x[n], v: NO_PLAYERS };
+      return {
+        r: Object.fromEntries(abbrs.map((a, i) => [a, x[i]])),
+        home: home.kind === "fixed" ? home.value : x[n],
+        v: NO_PLAYERS,
+      };
     },
   };
 }
@@ -508,25 +599,45 @@ function teamSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number> 
  * Teams and players together, several hundred columns wide: conjugate gradients with a diagonal preconditioner,
  * started from the day before's answer, to a relative residual of 1e-12.
  */
-function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number> | undefined, players: NonNullable<SeasonInputs["players"]> & { rule: PlayerRule }): Solver {
+function playerSolver(
+  abbrs: Abbr[],
+  rule: FitRule,
+  centres: Record<Abbr, number> | undefined,
+  players: NonNullable<SeasonInputs["players"]> & { rule: PlayerRule },
+): Solver {
   const n = abbrs.length;
   const home = rule.home;
   const fitted = home.kind === "fitted";
   const p0 = fitted ? n + 1 : n;
   const { athletes } = players.ratings;
   const dim = p0 + athletes.length;
-  const col = new Map<string | Athlete, number>([...abbrs.map((a, i) => [a, i] as const), ...athletes.map((a, j) => [a, p0 + j] as const)]);
+  const col = new Map<string | Athlete, number>([
+    ...abbrs.map((a, i) => [a, i] as const),
+    ...athletes.map((a, j) => [a, p0 + j] as const),
+  ]);
   const centre = new Float64Array(dim);
   const { rookieNp } = players.rule;
-  const hold = Float64Array.from(athletes, (a) => (rookieNp !== undefined && players.rookies?.has(a) ? rookieNp : players.rule.np));
-  const setPlayerCentres = (rating: Float64Array) => { for (let j = 0; j < athletes.length; j++) centre[p0 + j] = players.rule.a * rating[j]; };
+  const hold = Float64Array.from(athletes, (a) =>
+    rookieNp !== undefined && players.rookies?.has(a) ? rookieNp : players.rule.np,
+  );
+  const setPlayerCentres = (rating: Float64Array) => {
+    for (let j = 0; j < athletes.length; j++) centre[p0 + j] = players.rule.a * rating[j];
+  };
   abbrs.forEach((a, i) => (centre[i] = centres?.[a] ?? 0));
   if (fitted) centre[n] = home.centre;
   setPlayerCentres(players.ratings.start);
   const x = centre.slice();
-  const offs = [0], idx: number[] = [], val: number[] = [];
-  const D = new Float64Array(dim), diag = new Float64Array(dim), xty = new Float64Array(dim);
-  const A = new Float64Array(dim), r = new Float64Array(dim), z = new Float64Array(dim), q = new Float64Array(dim), b = new Float64Array(dim);
+  const offs = [0],
+    idx: number[] = [],
+    val: number[] = [];
+  const D = new Float64Array(dim),
+    diag = new Float64Array(dim),
+    xty = new Float64Array(dim);
+  const A = new Float64Array(dim),
+    r = new Float64Array(dim),
+    z = new Float64Array(dim),
+    q = new Float64Array(dim),
+    b = new Float64Array(dim);
   const on = new Uint8Array(dim).fill(1);
   const matvec = (v: Float64Array, out: Float64Array) => {
     for (let i = 0; i < dim; i++) out[i] = D[i] * v[i];
@@ -536,16 +647,27 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
       for (let k = offs[g]; k < offs[g + 1]; k++) out[idx[k]] += d * val[k];
     }
   };
-  const snapshot = (): Fit => ({ r: Object.fromEntries(abbrs.map((a, i) => [a, x[i]])), home: fitted ? x[n] : home.value, v: new Map(athletes.map((a, j) => [a, x[p0 + j]])) });
+  const snapshot = (): Fit => ({
+    r: Object.fromEntries(abbrs.map((a, i) => [a, x[i]])),
+    home: fitted ? x[n] : home.value,
+    v: new Map(athletes.map((a, j) => [a, x[p0 + j]])),
+  });
   const push = (row: Map<number, number>, y: number) => {
-    for (const [c, v] of row) { idx.push(c); val.push(v); diag[c] += v * v; xty[c] += v * y; }
+    for (const [c, v] of row) {
+      idx.push(c);
+      val.push(v);
+      diag[c] += v * v;
+      xty[c] += v * y;
+    }
     offs.push(idx.length);
   };
   // Cumulative season minutes and rookie minutes per team, for rookieTeamSoft (version 7's rookie-aware team prior).
   const rookieSoft = players.rule.rookieTeamSoft ?? 0;
-  const teamMin = new Float64Array(n), teamRookieMin = new Float64Array(n);
+  const teamMin = new Float64Array(n),
+    teamRookieMin = new Float64Array(n);
   // The values at the end of the day before the last day fitted, which a game of that day counts its opponent at.
-  let opened = "", dayStart = x.slice();
+  let opened = "",
+    dayStart = x.slice();
   return {
     start: snapshot(),
     checkpoint() {
@@ -573,7 +695,12 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
     },
     add({ game: g, b2b }) {
       const sides = players.box.games[g.id] ?? {};
-      const [homeRow, awayRow] = ([[g.home, 1], [g.away, -1]] as const).map(([abbr, sign]) => {
+      const [homeRow, awayRow] = (
+        [
+          [g.home, 1],
+          [g.away, -1],
+        ] as const
+      ).map(([abbr, sign]) => {
         const ti = col.get(abbr)!;
         const row = new Map<number, number>([[ti, sign]]);
         for (const l of sides[abbr] ?? []) {
@@ -591,25 +718,46 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
       if (rule.opponents !== "fixed") return push(new Map([...homeRow, ...awayRow]), y);
       // Each side's row holds the other side at its value before the game's day, so later games never reach back.
       const was = dayKey(g.t) === opened ? dayStart : x;
-      const part = (row: Map<number, number>) => { let s = 0; for (const [c, v] of row) s += v * was[c]; return s; };
+      const part = (row: Map<number, number>) => {
+        let s = 0;
+        for (const [c, v] of row) s += v * was[c];
+        return s;
+      };
       push(homeRow, y - part(awayRow));
       push(awayRow, y - part(homeRow));
     },
     fit(day, strength, rating, free) {
-      if (day !== opened) { opened = day; dayStart = x.slice(); }
+      if (day !== opened) {
+        opened = day;
+        dayStart = x.slice();
+      }
       setPlayerCentres(rating ?? players.ratings.after.get(day)!);
       for (let k = 0; k < dim; k++) {
-        D[k] = k < n
-          ? rookieSoft && teamMin[k] > 0 ? strength / (1 + rookieSoft * (teamRookieMin[k] / teamMin[k])) : strength
-          : k < p0 && fitted ? home.weight : hold[k - p0];
+        D[k] =
+          k < n
+            ? rookieSoft && teamMin[k] > 0
+              ? strength / (1 + rookieSoft * (teamRookieMin[k] / teamMin[k]))
+              : strength
+            : k < p0 && fitted
+              ? home.weight
+              : hold[k - p0];
         b[k] = xty[k] + D[k] * centre[k];
       }
       // With `free`, conjugate gradients on the free columns alone, the rest held at the day before's values.
-      if (free) for (let k = 0; k < dim; k++) on[k] = k < n ? Number(free.teams.has(abbrs[k])) : k < p0 ? 1 : Number(free.players.has(athletes[k - p0]));
+      if (free)
+        for (let k = 0; k < dim; k++)
+          on[k] = k < n ? Number(free.teams.has(abbrs[k])) : k < p0 ? 1 : Number(free.players.has(athletes[k - p0]));
       else on.fill(1);
       matvec(x, A);
-      let rz = 0, bb = 0;
-      for (let k = 0; k < dim; k++) { r[k] = on[k] ? b[k] - A[k] : 0; z[k] = r[k] / (diag[k] + D[k]); q[k] = z[k]; rz += r[k] * z[k]; if (on[k]) bb += b[k] * b[k]; }
+      let rz = 0,
+        bb = 0;
+      for (let k = 0; k < dim; k++) {
+        r[k] = on[k] ? b[k] - A[k] : 0;
+        z[k] = r[k] / (diag[k] + D[k]);
+        q[k] = z[k];
+        rz += r[k] * z[k];
+        if (on[k]) bb += b[k] * b[k];
+      }
       for (let it = 0; it < 2000; it++) {
         let rr = 0;
         for (let k = 0; k < dim; k++) rr += r[k] * r[k];
@@ -619,7 +767,12 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
         for (let k = 0; k < dim; k++) qa += q[k] * A[k];
         const alpha = rz / qa;
         let rz2 = 0;
-        for (let k = 0; k < dim; k++) { x[k] += alpha * q[k]; r[k] = on[k] ? r[k] - alpha * A[k] : 0; z[k] = r[k] / (diag[k] + D[k]); rz2 += r[k] * z[k]; }
+        for (let k = 0; k < dim; k++) {
+          x[k] += alpha * q[k];
+          r[k] = on[k] ? r[k] - alpha * A[k] : 0;
+          z[k] = r[k] / (diag[k] + D[k]);
+          rz2 += r[k] * z[k];
+        }
         const beta = rz2 / rz;
         rz = rz2;
         for (let k = 0; k < dim; k++) q[k] = z[k] + beta * q[k];
@@ -637,7 +790,22 @@ export function phi(z: number): number {
   if (z === 0) return 0.5;
   const x = Math.abs(z) / Math.SQRT2;
   const t = 1 / (1 + 0.5 * x);
-  const erfc = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  const erfc =
+    t *
+    Math.exp(
+      -x * x -
+        1.26551223 +
+        t *
+          (1.00002368 +
+            t *
+              (0.37409196 +
+                t *
+                  (0.09678418 +
+                    t *
+                      (-0.18628806 +
+                        t *
+                          (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))),
+    );
   return z >= 0 ? 1 - erfc / 2 : erfc / 2;
 }
 
@@ -655,10 +823,12 @@ export const ELO_PER_SIGMA = (400 / Math.LN10) * 1.702;
 export const EARLY = { games: 5, widen: SITE.widen };
 
 /** The model's win chance for a rating gap in Elo points, when the less experienced side has `played` games. */
-export const winProb = (gap: number, played = Infinity) => phi(gap / (ELO_PER_SIGMA * (played < EARLY.games ? EARLY.widen : 1)));
+export const winProb = (gap: number, played = Infinity) =>
+  phi(gap / (ELO_PER_SIGMA * (played < EARLY.games ? EARLY.widen : 1)));
 
 /** The fewest games either side of `game` had played, by `log`. */
-export const played = (log: Record<Abbr, readonly unknown[]>, game: Game) => Math.min(log[game.home].length, log[game.away].length);
+export const played = (log: Record<Abbr, readonly unknown[]>, game: Game) =>
+  Math.min(log[game.home].length, log[game.away].length);
 
 type Pair = { h: number; a: number };
 /**
@@ -743,7 +913,8 @@ export function ranksOf(ratings: Record<Abbr, number>) {
 const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 /** The US Eastern calendar day a game belongs to, as YYYY-MM-DD. */
 export const dayKey = (iso: string) => dayFmt.format(new Date(iso));
-export const addDays = (key: string, n: number) => new Date(Date.parse(key + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
+export const addDays = (key: string, n: number) =>
+  new Date(Date.parse(key + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 
 /** The lineup each team's shown rating counts on opening night, and after each game day. */
 export type ShownLineups = { opening: Record<Abbr, Lineup>; after: Map<string, Record<Abbr, Lineup>> };
@@ -755,8 +926,11 @@ export type ShownLineups = { opening: Record<Abbr, Lineup>; after: Map<string, R
 export function shownLineups(data: SeasonData, rotation: SeasonRotations | undefined): ShownLineups {
   const days = finalDays(data);
   const first = new Map<Abbr, string>();
-  for (const { day, games } of days) for (const g of games) for (const abbr of [g.home, g.away]) if (!first.has(abbr)) first.set(abbr, day);
-  const opening: Record<Abbr, Lineup> = Object.fromEntries(Object.keys(data.teams).map((abbr) => [abbr, rotation?.get(first.get(abbr) ?? "")?.[abbr] ?? []]));
+  for (const { day, games } of days)
+    for (const g of games) for (const abbr of [g.home, g.away]) if (!first.has(abbr)) first.set(abbr, day);
+  const opening: Record<Abbr, Lineup> = Object.fromEntries(
+    Object.keys(data.teams).map((abbr) => [abbr, rotation?.get(first.get(abbr) ?? "")?.[abbr] ?? []]),
+  );
   const after = new Map<string, Record<Abbr, Lineup>>();
   let usual = opening;
   for (const { day } of days) after.set(day, (usual = Object.assign({}, usual, rotation?.get(day))));
@@ -780,7 +954,8 @@ export function compute(data: SeasonData, inputs: ModelInputs = {}): Season {
   const days = fitModel(data, inputs);
   const shown = shownLineups(data, players?.rotation);
   let usual = shown.opening;
-  const rated = (fit: Fit, lineups: Record<Abbr, Lineup>) => Object.fromEntries(abbrs.map((a) => [a, START + (fit.r[a] + playerPart(fit, lineups[a])) * scale]));
+  const rated = (fit: Fit, lineups: Record<Abbr, Lineup>) =>
+    Object.fromEntries(abbrs.map((a) => [a, START + (fit.r[a] + playerPart(fit, lineups[a])) * scale]));
   const start = days[0]?.before ?? startFit(abbrs, seasonRule(inputs), centres);
   const opening = rated(start, usual);
   let r = opening;
@@ -789,7 +964,8 @@ export function compute(data: SeasonData, inputs: ModelInputs = {}): Season {
   const results: Result[] = [];
   const endOfDay = new Map<string, Record<Abbr, number>>();
   const lastDay = new Map<Abbr, string>();
-  for (const g of data.games) for (const a of [g.home, g.away]) if (dayKey(g.t) > (lastDay.get(a) ?? "")) lastDay.set(a, dayKey(g.t));
+  for (const g of data.games)
+    for (const a of [g.home, g.away]) if (dayKey(g.t) > (lastDay.get(a) ?? "")) lastDay.set(a, dayKey(g.t));
   const held = new Map<Abbr, number>();
 
   for (const { day, games, before, after } of days) {
@@ -807,7 +983,10 @@ export function compute(data: SeasonData, inputs: ModelInputs = {}): Season {
     const prev = r;
     r = now;
     latest = after;
-    for (const { pg: { game }, p } of priced) {
+    for (const {
+      pg: { game },
+      p,
+    } of priced) {
       const side = (ratings: Record<Abbr, number>) => ({ h: ratings[game.home], a: ratings[game.away] });
       const result: Result = { game, day, p, pre: side(prev), post: side(r), shown: side(r) };
       results.push(result);
@@ -852,17 +1031,37 @@ export function compute(data: SeasonData, inputs: ModelInputs = {}): Season {
     const then = day === undefined ? undefined : days.findLast((d) => d.day <= day);
     return { fit: then?.after ?? start, lineup: then ? shown.after.get(then.day)![a] : shown.opening[a] };
   };
-  const parts = Object.fromEntries(abbrs.map((a) => {
-    // A held team's rating, and so its split, is its last game day's.
-    const day = held.has(a) ? lastDay.get(a) : days.at(-1)?.day;
-    const ago = lineupOn(a, day && addDays(day, -7));
-    const before = new Map(playerParts(ago.fit, ago.lineup, scale).map((p) => [p.athlete, p.adds]));
-    const { fit, lineup } = lineupOn(a, day);
-    const worth = slotWorth(fit, lineup, scale);
-    return [a, playerParts(fit, lineup, scale).map((p, k): PlayerPart => ({ ...p, weekAgo: before.get(p.athlete) ?? 0, worth: worth[k] }))];
-  }));
+  const parts = Object.fromEntries(
+    abbrs.map((a) => {
+      // A held team's rating, and so its split, is its last game day's.
+      const day = held.has(a) ? lastDay.get(a) : days.at(-1)?.day;
+      const ago = lineupOn(a, day && addDays(day, -7));
+      const before = new Map(playerParts(ago.fit, ago.lineup, scale).map((p) => [p.athlete, p.adds]));
+      const { fit, lineup } = lineupOn(a, day);
+      const worth = slotWorth(fit, lineup, scale);
+      return [
+        a,
+        playerParts(fit, lineup, scale).map((p, k): PlayerPart => ({
+          ...p,
+          weekAgo: before.get(p.athlete) ?? 0,
+          worth: worth[k],
+        })),
+      ];
+    }),
+  );
   return {
-    data, abbrs, r, gaps, home: latest.home * scale, rank: ranksOf(r), log, results, series, stats, order, upcoming,
+    data,
+    abbrs,
+    r,
+    gaps,
+    home: latest.home * scale,
+    rank: ranksOf(r),
+    log,
+    results,
+    series,
+    stats,
+    order,
+    upcoming,
     b2b: Object.fromEntries(data.games.map((g) => [g.id, b2bTerm(PARAMS, second.get(g.id)!) * scale])),
     players: parts,
     fit: latest,

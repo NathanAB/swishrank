@@ -16,7 +16,8 @@ import { dayAt, nearestLine, type PlotLine } from "../lib/pick.ts";
 import { parseRanks, parseScale, readout, type Place, type Scale } from "../lib/readout.ts";
 import { placeTip } from "./tip.ts";
 
-const closestOf = (t: EventTarget | null, selector: string) => (t instanceof Element ? t.closest<HTMLElement | SVGElement>(selector) : null);
+const closestOf = (t: EventTarget | null, selector: string) =>
+  t instanceof Element ? t.closest<HTMLElement | SVGElement>(selector) : null;
 const chartOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<SVGSVGElement>("svg[data-chart]") : null);
 
 type Chart = {
@@ -46,14 +47,17 @@ const charts = new Map<SVGSVGElement, Chart>(
       return [...Array.from(l.points, (p) => p.y), ...Array.from(trail?.points ?? [], (p) => p.y).slice(1)];
     };
     const lines = polys.map((l) => ({ team: l.dataset.team ?? "", ys: ys(l) }));
-    const by = (key: "name" | "href") => Object.fromEntries(polys.map((l) => [l.dataset.team ?? "", l.dataset[key] ?? ""]));
+    const by = (key: "name" | "href") =>
+      Object.fromEntries(polys.map((l) => [l.dataset.team ?? "", l.dataset[key] ?? ""]));
     return [
       svg,
       {
         lines,
         names: by("name"),
         hrefs: by("href"),
-        ranks: Object.fromEntries(polys.flatMap((l) => (l.dataset.ranks ? [[l.dataset.team ?? "", parseRanks(l.dataset.ranks)]] : []))),
+        ranks: Object.fromEntries(
+          polys.flatMap((l) => (l.dataset.ranks ? [[l.dataset.team ?? "", parseRanks(l.dataset.ranks)]] : [])),
+        ),
         scale: parseScale(svg.dataset.scale ?? ""),
         days: daysOf(svg, lines[0]?.ys.length ?? 0),
         own: svg.dataset.own ?? null,
@@ -67,14 +71,18 @@ const charts = new Map<SVGSVGElement, Chart>(
 
 function placeOn(e: MouseEvent, svg: SVGSVGElement) {
   const box = svg.getBoundingClientRect();
-  return { fx: (e.clientX - box.left) / box.width, y: ((e.clientY - box.top) / box.height) * svg.viewBox.baseVal.height };
+  return {
+    fx: (e.clientX - box.left) / box.width,
+    y: ((e.clientY - box.top) / box.height) * svg.viewBox.baseVal.height,
+  };
 }
 
 let previewed: string | null = null;
 const preview = (team: string | null) => {
   if (team === previewed) return;
   previewed = team;
-  for (const el of document.querySelectorAll<HTMLElement | SVGElement>("[data-team]")) el.classList.toggle("hov", el.dataset.team === team);
+  for (const el of document.querySelectorAll<HTMLElement | SVGElement>("[data-team]"))
+    el.classList.toggle("hov", el.dataset.team === team);
   // Lines are drawn in order, so the previewed one moves last to sit on top.
   for (const el of document.querySelectorAll("[data-raise].hov")) el.parentNode?.appendChild(el);
 };
@@ -90,7 +98,10 @@ function showReadout(e: MouseEvent, svg: SVGSVGElement, c: Chart, team: string |
   const day = dayAt(fx, c.days.length);
   const r = team && c.scale ? readout(c.lines, c.scale, day, team) : null;
   if (!c.cross || !c.tip || !r) return hideReadout(svg);
-  c.cross.setAttribute("transform", `translate(${(day / Math.max(1, c.days.length - 1)) * svg.viewBox.baseVal.width} 0)`);
+  c.cross.setAttribute(
+    "transform",
+    `translate(${(day / Math.max(1, c.days.length - 1)) * svg.viewBox.baseVal.width} 0)`,
+  );
   c.cross.classList.add("on");
 
   const name = document.createElement("b");
@@ -123,7 +134,7 @@ function onChart(e: PointerEvent, svg: SVGSVGElement) {
 const pointed = (e: PointerEvent) => {
   const svg = chartOf(e.target);
   if (svg) return onChart(e, svg);
-  preview(e.pointerType === "touch" ? null : closestOf(e.target, "[data-preview]")?.dataset.team ?? null);
+  preview(e.pointerType === "touch" ? null : (closestOf(e.target, "[data-preview]")?.dataset.team ?? null));
 };
 document.addEventListener("pointerover", pointed);
 
@@ -172,4 +183,6 @@ document.addEventListener("auxclick", (e) => {
 });
 
 document.addEventListener("focusin", (e) => preview(closestOf(e.target, "[data-preview]")?.dataset.team ?? null));
-document.addEventListener("focusout", (e) => preview(closestOf(e.relatedTarget, "[data-preview]")?.dataset.team ?? null));
+document.addEventListener("focusout", (e) =>
+  preview(closestOf(e.relatedTarget, "[data-preview]")?.dataset.team ?? null),
+);

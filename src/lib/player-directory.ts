@@ -76,7 +76,16 @@ export function buildDirectory(
 
 /** Compact JSON types for /search.json. */
 export type SearchTeam = { a: Abbr; n: string; s: string; t: string; r: number; k: number; u: string };
-export type SearchPlayer = { n: string; a: Abbr; s: string; t: string; v: number | null; k: number | null; u: string; o?: 1 };
+export type SearchPlayer = {
+  n: string;
+  a: Abbr;
+  s: string;
+  t: string;
+  v: number | null;
+  k: number | null;
+  u: string;
+  o?: 1;
+};
 export type SearchGame = { l: string; d: string; p: string; u: string };
 export type SearchPage = { n: string; d: string; k: string; u: string };
 export type SearchIndex = { teams: SearchTeam[]; players: SearchPlayer[]; games: SearchGame[]; pages?: SearchPage[] };
@@ -146,13 +155,48 @@ export function buildSearchIndex(
   );
 
   const pages: SearchPage[] = [
-    { n: "Today's games and injuries", d: "Today", k: "today tonight predictions picks win probabilities injury impact", u: href({ kind: "today" }) },
-    { n: "NBA injury report", d: "Injuries", k: "injury report questionable doubtful out probable play rate", u: href({ kind: "injury-report" }) },
-    { n: "Draft lottery simulator", d: "Lottery", k: "draft lottery simulator odds tankathon ping pong pick", u: href({ kind: "lottery" }) },
-    { n: "Strength of schedule", d: "Schedule", k: "strength of schedule sos remaining hardest easiest b2b", u: href({ kind: "schedule" }) },
-    { n: "Compare NBA players", d: "Players", k: "compare players vs head to head career chart", u: href({ kind: "compare" }) },
-    { n: "Playoff and title odds", d: "Odds", k: "playoff odds title finals cutoffs standings", u: href({ kind: "odds", season }) },
-    { n: "Track record vs Vegas", d: "Record", k: "track record accuracy vegas log loss calibration upsets", u: href({ kind: "record" }) },
+    {
+      n: "Today's games and injuries",
+      d: "Today",
+      k: "today tonight predictions picks win probabilities injury impact",
+      u: href({ kind: "today" }),
+    },
+    {
+      n: "NBA injury report",
+      d: "Injuries",
+      k: "injury report questionable doubtful out probable play rate",
+      u: href({ kind: "injury-report" }),
+    },
+    {
+      n: "Draft lottery simulator",
+      d: "Lottery",
+      k: "draft lottery simulator odds tankathon ping pong pick",
+      u: href({ kind: "lottery" }),
+    },
+    {
+      n: "Strength of schedule",
+      d: "Schedule",
+      k: "strength of schedule sos remaining hardest easiest b2b",
+      u: href({ kind: "schedule" }),
+    },
+    {
+      n: "Compare NBA players",
+      d: "Players",
+      k: "compare players vs head to head career chart",
+      u: href({ kind: "compare" }),
+    },
+    {
+      n: "Playoff and title odds",
+      d: "Odds",
+      k: "playoff odds title finals cutoffs standings",
+      u: href({ kind: "odds", season }),
+    },
+    {
+      n: "Track record vs Vegas",
+      d: "Record",
+      k: "track record accuracy vegas log loss calibration upsets",
+      u: href({ kind: "record" }),
+    },
     { n: "Data and feeds", d: "Data", k: "open data api json rss feed llms", u: href({ kind: "data" }) },
   ];
 
@@ -160,7 +204,12 @@ export function buildSearchIndex(
 }
 
 /** Accent-insensitive, lowercased search string. */
-export const normQuery = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+export const normQuery = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 function matchScore(haystack: string, q: string): number {
   if (!q) return 1;
@@ -174,7 +223,11 @@ function matchScore(haystack: string, q: string): number {
 export type SearchHits = { pages: SearchPage[]; teams: SearchTeam[]; games: SearchGame[]; players: SearchPlayer[] };
 
 /** Ranks matching pages, teams, upcoming games and players for a search query. Empty query returns top teams, games and players. */
-export function searchItems(index: SearchIndex, rawQuery: string, limits = { pages: 4, teams: 5, games: 4, players: 8 }): SearchHits {
+export function searchItems(
+  index: SearchIndex,
+  rawQuery: string,
+  limits = { pages: 4, teams: 5, games: 4, players: 8 },
+): SearchHits {
   const q = normQuery(rawQuery);
   if (!q) {
     return {

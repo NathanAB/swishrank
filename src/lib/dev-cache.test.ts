@@ -3,7 +3,14 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cachedByKey, fileContentHash, finishedModelFingerprint, modelFingerprint, playedModelFingerprint, resetCacheMemo } from "./dev-cache.ts";
+import {
+  cachedByKey,
+  fileContentHash,
+  finishedModelFingerprint,
+  modelFingerprint,
+  playedModelFingerprint,
+  resetCacheMemo,
+} from "./dev-cache.ts";
 
 test("fileContentHash depends on file contents, never on mtimeMs", () => {
   const dir = mkdtempSync(join(tmpdir(), "dev-cache-hash-"));

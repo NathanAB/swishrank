@@ -273,7 +273,13 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
         },
         h(
           "div",
-          { style: { display: "flex", flexDirection: "column", margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px` } },
+          {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              margin: `${CARD_PAD_TOP}px ${CARD_PAD_X}px ${CARD_PAD_BOT}px`,
+            },
+          },
           // Column header row (rank-move column intentionally unnamed on the far left)
           h(
             "div",
@@ -295,8 +301,14 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
             h("div", { style: { display: "flex", width: REC_W } }, "W–L"),
             h(
               "div",
-              { style: { position: "relative", display: "flex", width: plotW, height: COL_HDR_H, alignItems: "center" } },
-              h("div", { style: { position: "absolute", left: zeroX - 34, display: "flex", color: COLORS.textSecondary } }, "1000 AVG"),
+              {
+                style: { position: "relative", display: "flex", width: plotW, height: COL_HDR_H, alignItems: "center" },
+              },
+              h(
+                "div",
+                { style: { position: "absolute", left: zeroX - 34, display: "flex", color: COLORS.textSecondary } },
+                "1000 AVG",
+              ),
             ),
             h("div", { style: { display: "flex", width: rightColW, justifyContent: "flex-end" } }, rightLabel),
           ),
@@ -321,9 +333,7 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
               const above = t.rating >= 1000;
               const barLeft = Math.min(zeroX, px);
               const barW = Math.max(4, Math.abs(px - zeroX));
-              const labelStyle = above
-                ? { left: px + 9 }
-                : { left: px - 50, width: 41, justifyContent: "flex-end" };
+              const labelStyle = above ? { left: px + 9 } : { left: px - 50, width: 41, justifyContent: "flex-end" };
               return h(
                 "div",
                 {
@@ -337,7 +347,15 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
                 renderMoveCell(t.rankMove),
                 h(
                   "div",
-                  { style: { display: "flex", width: RK_W, fontFamily: "IBM Plex Mono", fontSize: 15, color: COLORS.textMuted } },
+                  {
+                    style: {
+                      display: "flex",
+                      width: RK_W,
+                      fontFamily: "IBM Plex Mono",
+                      fontSize: 15,
+                      color: COLORS.textMuted,
+                    },
+                  },
                   String(t.rank),
                 ),
                 h(
@@ -355,12 +373,22 @@ export function buildRankingsCard(input: RankingsCardInput): RankingsLayout {
                 ),
                 h(
                   "div",
-                  { style: { display: "flex", width: REC_W, fontFamily: "IBM Plex Mono", fontSize: 14, color: COLORS.textMuted } },
+                  {
+                    style: {
+                      display: "flex",
+                      width: REC_W,
+                      fontFamily: "IBM Plex Mono",
+                      fontSize: 14,
+                      color: COLORS.textMuted,
+                    },
+                  },
                   t.record,
                 ),
                 h(
                   "div",
-                  { style: { position: "relative", display: "flex", alignItems: "center", width: plotW, height: ROW_H } },
+                  {
+                    style: { position: "relative", display: "flex", alignItems: "center", width: plotW, height: ROW_H },
+                  },
                   h("div", {
                     style: {
                       position: "absolute",
@@ -443,7 +471,9 @@ function decodeSparklines(linesSvg: string, teams: readonly ApiRatingsTeam[]): R
       .map((p) => -Number(p.split(",")[1])),
   );
   // Match curves to teams by sorted final position (exact 1-to-1 rank ordering).
-  const byEndDesc = rawPolys.map((curve, idx) => ({ idx, end: curve[curve.length - 1], curve })).sort((a, b) => b.end - a.end);
+  const byEndDesc = rawPolys
+    .map((curve, idx) => ({ idx, end: curve[curve.length - 1], curve }))
+    .sort((a, b) => b.end - a.end);
   const byRatingDesc = [...teams].sort((a, b) => b.rating - a.rating);
   const out: Record<string, number[]> = {};
   for (let i = 0; i < byRatingDesc.length && i < byEndDesc.length; i++) {

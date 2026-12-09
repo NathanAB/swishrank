@@ -12,19 +12,26 @@ interface Props {
 const { answer } = Astro.props;
 const start = place(GAP_START);
 const said = readout(GAP_START);
-const curve = Array.from({ length: GAP_MAX / 5 + 1 }, (_, i) => `${i ? "L" : "M"}${i * 5} ${place(i * 5).y.toFixed(2)}`).join(" ");
+const curve = Array.from(
+  { length: GAP_MAX / 5 + 1 },
+  (_, i) => `${i ? "L" : "M"}${i * 5} ${place(i * 5).y.toFixed(2)}`,
+).join(" ");
 const gapTicks = Array.from({ length: GAP_MAX / 100 + 1 }, (_, i) => i * 100);
 const chanceTicks = [0.5, 0.75, 1];
 ---
 
 <figure class="ds-explain-gap" data-gap-curve data-answer={answer} style={`--x: ${start.x}%; --y: ${start.y}%`}>
-  <p class="axis-title" aria-hidden="true">Chance the higher-rated team wins</p>
+  <p class="axis-title" aria-hidden="true">
+    Chance the higher-rated team wins
+  </p>
   <div class="plot" data-plot aria-hidden="true">
     <div class="draw">
       {chanceTicks.map((p) => (
         <Fragment>
           <span class="grid" style={`top: ${height(p)}%`}></span>
-          <span class="ytick" style={`top: ${height(p)}%`}>{pct(p)}</span>
+          <span class="ytick" style={`top: ${height(p)}%`}>
+            {pct(p)}
+          </span>
         </Fragment>
       ))}
       <span class="guide"></span>
@@ -32,8 +39,14 @@ const chanceTicks = [0.5, 0.75, 1];
         <path d={curve} vector-effect="non-scaling-stroke" />
       </svg>
       <span class="dot"></span>
-      {gapTicks.map((g) => <span class:list={["xtick", { off: Math.abs(g - GAP_START) < 50 }]} style={`left: ${(g / GAP_MAX) * 100}%`}>{int(g)}</span>)}
-      <span class="tag" data-tag>{said.tag}</span>
+      {gapTicks.map((g) => (
+        <span class:list={["xtick", { off: Math.abs(g - GAP_START) < 50 }]} style={`left: ${(g / GAP_MAX) * 100}%`}>
+          {int(g)}
+        </span>
+      ))}
+      <span class="tag" data-tag>
+        {said.tag}
+      </span>
     </div>
   </div>
   <Slider label="Rating gap, in points" min={0} max={GAP_MAX} step={1} value={GAP_START} />
@@ -79,7 +92,14 @@ const chanceTicks = [0.5, 0.75, 1];
     };
 
     const halt = () => cancelAnimationFrame(frame);
-    const move = (from: number, to: number, ms: number, ease: (t: number) => number, each: (g: number) => void, then?: () => void) => {
+    const move = (
+      from: number,
+      to: number,
+      ms: number,
+      ease: (t: number) => number,
+      each: (g: number) => void,
+      then?: () => void,
+    ) => {
       halt();
       const t0 = performance.now();
       const step = (now: number) => {
@@ -117,14 +137,37 @@ const chanceTicks = [0.5, 0.75, 1];
     plot.addEventListener("pointerup", () => quiet(false));
 
     if (!still()) {
-      const seen = new IntersectionObserver((entries) => {
-        if (touched || !entries.some((e) => e.intersectionRatio >= 0.4)) return;
-        seen.disconnect();
-        quiet(true);
-        move(0, 260, 700, SWEEP, (g) => { sayGap(Math.round(g)); moveHandle(g); }, () => {
-          move(260, GAP_START, 500, SETTLE, (g) => { sayGap(Math.round(g)); moveHandle(g); }, () => quiet(false));
-        });
-      }, { threshold: 0.4 });
+      const seen = new IntersectionObserver(
+        (entries) => {
+          if (touched || !entries.some((e) => e.intersectionRatio >= 0.4)) return;
+          seen.disconnect();
+          quiet(true);
+          move(
+            0,
+            260,
+            700,
+            SWEEP,
+            (g) => {
+              sayGap(Math.round(g));
+              moveHandle(g);
+            },
+            () => {
+              move(
+                260,
+                GAP_START,
+                500,
+                SETTLE,
+                (g) => {
+                  sayGap(Math.round(g));
+                  moveHandle(g);
+                },
+                () => quiet(false),
+              );
+            },
+          );
+        },
+        { threshold: 0.4 },
+      );
       seen.observe(root);
     }
   }

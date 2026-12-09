@@ -32,7 +32,9 @@ const newest = [...rows].reverse();
     const cup = g ? cupStage(g.result.game.note) : null;
     const id = `ledger-${i}`;
     const w = walk(season, r);
-    const said = g ? `${venueWord(g.venue)} ${team(season, g.them.abbr).short}, ${g.us.won ? "won" : "lost"} ${record(g.us.score, g.them.score)}` : "no game";
+    const said = g
+      ? `${venueWord(g.venue)} ${team(season, g.them.abbr).short}, ${g.us.won ? "won" : "lost"} ${record(g.us.score, g.them.score)}`
+      : "no game";
     return (
       <li>
         <button
@@ -45,30 +47,61 @@ const newest = [...rows].reverse();
           aria-controls={id}
           aria-label={`${shortDay(r.day)}, ${said}, rating ${signed(r.change)}: where it came from`}
         >
-          <span class="ds-grow-date" title={weekdayDay(r.day)}>{shortDay(r.day)}</span>
+          <span class="ds-grow-date" title={weekdayDay(r.day)}>
+            {shortDay(r.day)}
+          </span>
           <span class="ds-grow-opp">
             {g ? (
               <>
-                <span>{venueWord(g.venue)} {team(season, g.them.abbr).short}</span>
+                <span>
+                  {venueWord(g.venue)} {team(season, g.them.abbr).short}
+                </span>
                 {g.upset && (
-                  <Badge tone="accent" variant="solid" icon="bolt" compact title={`${g.us.won ? "Won" : "Lost"} with a ${pct(g.us.chance)} chance`}>
+                  <Badge
+                    tone="accent"
+                    variant="solid"
+                    icon="bolt"
+                    compact
+                    title={`${g.us.won ? "Won" : "Lost"} with a ${pct(g.us.chance)} chance`}
+                  >
                     Upset
                   </Badge>
                 )}
                 {cup ? (
-                  <Badge tone="neutral" variant="outline" icon="trophy" compact title={cup}>{cup}</Badge>
+                  <Badge tone="neutral" variant="outline" icon="trophy" compact title={cup}>
+                    {cup}
+                  </Badge>
                 ) : (
-                  g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>
+                  g.stage.label && (
+                    <Text as="span" scale="caption" tone="muted">
+                      {g.stage.label}
+                    </Text>
+                  )
                 )}
               </>
             ) : (
-              <Text as="span" scale="caption" tone="muted">Off day (roster/injury)</Text>
+              <Text as="span" scale="caption" tone="muted">
+                Off day (roster/injury)
+              </Text>
             )}
           </span>
-          <span class="ds-grow-score ds-num">{g ? `${g.us.won ? "W" : "L"} ${record(g.us.score, g.them.score)}` : shown(r.after)}</span>
-          <span class="ds-grow-chg ds-num" title={`After: ${shown(r.after)}`}>{signed(r.change)}</span>
+          <span class="ds-grow-score ds-num">
+            {g ? `${g.us.won ? "W" : "L"} ${record(g.us.score, g.them.score)}` : shown(r.after)}
+          </span>
+          <span class="ds-grow-chg ds-num" title={`After: ${shown(r.after)}`}>
+            {signed(r.change)}
+          </span>
           <span class="ds-grow-chev" aria-hidden="true">
-            <svg width="10" height="10" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <svg width="10" height="10" viewBox="0 0 12 12">
+              <path
+                d="M2 4l4 4 4-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </span>
         </button>
         <div class="ds-grow-more" id={id} inert>
@@ -77,7 +110,9 @@ const newest = [...rows].reverse();
               <Walk walk={w} id={`walk-${r.day}`} />
               {g && (
                 <div>
-                  <Button variant="pill" href={href({ kind: "game", season, game: g.result.game })}>See game details →</Button>
+                  <Button variant="pill" href={href({ kind: "game", season, game: g.result.game })}>
+                    See game details →
+                  </Button>
                 </div>
               )}
             </div>

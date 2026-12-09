@@ -1,24 +1,62 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compute, counted, fitSeason, fitSeasonSteps, PARAMS, phi, playerPart, ranksOf, seasonRule, slotWorth, winProb, type Fit, type Game, type SeasonData, type SeasonInputs } from "./elo.ts";
+import {
+  compute,
+  counted,
+  fitSeason,
+  fitSeasonSteps,
+  PARAMS,
+  phi,
+  playerPart,
+  ranksOf,
+  seasonRule,
+  slotWorth,
+  winProb,
+  type Fit,
+  type Game,
+  type SeasonData,
+  type SeasonInputs,
+} from "./elo.ts";
 import type { BoxLine, BoxRatings, Lineup, SeasonBox } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
 const teams = (...abbrs: string[]) => Object.fromEntries(abbrs.map((a) => [a, team(a)]));
-const game = (id: string, t: string, home: string, away: string, hs: number | null, as: number | null, neutral = false): Game => ({
-  id, t, home, away, hs, as, final: hs !== null, neutral, note: null,
+const game = (
+  id: string,
+  t: string,
+  home: string,
+  away: string,
+  hs: number | null,
+  as: number | null,
+  neutral = false,
+): Game => ({
+  id,
+  t,
+  home,
+  away,
+  hs,
+  as,
+  final: hs !== null,
+  neutral,
+  note: null,
 });
-const near = (actual: number, expected: number, what: string) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual}, expected ${expected}`);
+const near = (actual: number, expected: number, what: string) =>
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual}, expected ${expected}`);
 
 test("a two-team toy season fits the least-squares answer, day by day", () => {
   // A wins by 10 at home, then B wins by 4 at home. With n0 = 1 and a home prior of weight 1 at 0, by symmetry
   // A = -B = x. Day one minimises (10 - 2x - h)^2 + 2x^2 + h^2, so x = h = 2.5. Day two adds (4 + 2x - h)^2,
   // so x = 1.2 and h = 14/3.
   const data: SeasonData = {
-    season: "x", teams: teams("A", "B"),
+    season: "x",
+    teams: teams("A", "B"),
     games: [game("1", "2026-10-20T23:00Z", "A", "B", 110, 100), game("2", "2026-10-21T23:00Z", "B", "A", 104, 100)],
   };
-  const [one, two] = fitSeason(data, { n0: 1, margin: { kind: "raw" }, home: { kind: "fitted", centre: 0, weight: 1 } });
+  const [one, two] = fitSeason(data, {
+    n0: 1,
+    margin: { kind: "raw" },
+    home: { kind: "fitted", centre: 0, weight: 1 },
+  });
   near(one.after.r.A, 2.5, "A after day one");
   near(one.after.r.B, -2.5, "B after day one");
   near(one.after.home, 2.5, "home edge after day one");
@@ -31,10 +69,13 @@ test("a two-team toy season fits the least-squares answer, day by day", () => {
 test("a team that does not play keeps its rating, and a past opponent's later results never reach it", () => {
   // A beats B, then B beats or loses to C while A rests, then A beats D. D has a game to come, so nothing is held.
   const world = (bWins: boolean): SeasonData => ({
-    season: "x", teams: teams("A", "B", "C", "D"),
+    season: "x",
+    teams: teams("A", "B", "C", "D"),
     games: [
-      game("1", "2026-10-20T23:00Z", "A", "B", 110, 100, true), game("2", "2026-10-21T23:00Z", "B", "C", bWins ? 110 : 100, bWins ? 100 : 110, true),
-      game("3", "2026-10-23T23:00Z", "A", "D", 105, 100, true), game("4", "2026-10-25T23:00Z", "D", "C", null, null),
+      game("1", "2026-10-20T23:00Z", "A", "B", 110, 100, true),
+      game("2", "2026-10-21T23:00Z", "B", "C", bWins ? 110 : 100, bWins ? 100 : 110, true),
+      game("3", "2026-10-23T23:00Z", "A", "D", 105, 100, true),
+      game("4", "2026-10-25T23:00Z", "D", "C", null, null),
     ],
   });
   const on = (d: SeasonData, day: string) => compute(d).series.find((x) => x.day === day)!.r.A;
@@ -49,8 +90,13 @@ test("a team that does not play keeps its rating, and a past opponent's later re
 test("a game's ratings before and after are the team's ratings at the end of the day before and of its day", () => {
   // B and D have a game to come, so neither season is over and nothing holds a rating.
   const m = compute({
-    season: "x", teams: teams("A", "B", "C", "D"),
-    games: [game("1", "2026-10-20T23:00Z", "A", "B", 120, 100), game("2", "2026-10-21T23:00Z", "C", "A", 101, 100), game("3", "2026-10-23T23:00Z", "D", "B", null, null)],
+    season: "x",
+    teams: teams("A", "B", "C", "D"),
+    games: [
+      game("1", "2026-10-20T23:00Z", "A", "B", 120, 100),
+      game("2", "2026-10-21T23:00Z", "C", "A", 101, 100),
+      game("3", "2026-10-23T23:00Z", "D", "B", null, null),
+    ],
   });
   const second = m.results[1];
   const [, dayOne, dayTwo] = m.series;
@@ -60,8 +106,12 @@ test("a game's ratings before and after are the team's ratings at the end of the
 
 test("home court makes the home side the favourite between level teams, and a neutral site gives no edge", () => {
   const m = compute({
-    season: "x", teams: teams("A", "B", "C", "D"),
-    games: [game("1", "2026-10-20T23:00Z", "A", "B", 110, 100), game("2", "2026-10-20T23:30Z", "C", "D", 110, 100, true)],
+    season: "x",
+    teams: teams("A", "B", "C", "D"),
+    games: [
+      game("1", "2026-10-20T23:00Z", "A", "B", 110, 100),
+      game("2", "2026-10-20T23:30Z", "C", "D", 110, 100, true),
+    ],
   });
   const [home, neutral] = m.results;
   assert.ok(home.p > 0.5, `home side's chance ${home.p}`);
@@ -70,14 +120,23 @@ test("home court makes the home side the favourite between level teams, and a ne
 
 test("the win chance shown for a rating gap is the model's own chance for that game", () => {
   const data: SeasonData = {
-    season: "x", teams: teams("A", "B", "C"),
-    games: [game("1", "2026-10-20T23:00Z", "A", "B", 130, 100), game("2", "2026-10-21T23:00Z", "B", "C", 98, 100), game("next", "2026-10-22T23:00Z", "A", "C", null, null)],
+    season: "x",
+    teams: teams("A", "B", "C"),
+    games: [
+      game("1", "2026-10-20T23:00Z", "A", "B", 130, 100),
+      game("2", "2026-10-21T23:00Z", "B", "C", 98, 100),
+      game("next", "2026-10-22T23:00Z", "A", "C", null, null),
+    ],
   };
   const m = compute(data);
   const fit = fitSeason(data, PARAMS).at(-1)!.after;
   const next = m.upcoming[0];
   // C plays on the 21st, so the 22nd is its second night.
-  near(winProb(m.gaps[next.id]), phi((fit.r.A - fit.r.C + fit.home + PARAMS.b2b) / PARAMS.sigma), "A's chance against C");
+  near(
+    winProb(m.gaps[next.id]),
+    phi((fit.r.A - fit.r.C + fit.home + PARAMS.b2b) / PARAMS.sigma),
+    "A's chance against C",
+  );
 });
 
 /**
@@ -90,21 +149,40 @@ function onCourtSplit(games: Game[], box: SeasonBox, risen: number) {
   const athletes = [1, 2, 3, 5, 6];
   const boxed = (values: number[]) => Float64Array.from(values);
   const boxRatings: BoxRatings = {
-    athletes, start: boxed([8, -3, 1, 0, 2]),
-    after: new Map([["2026-10-20", boxed([10, -5, 3, 0, 2])], ["2026-10-21", boxed([10, -5, 3, 1, 1])], ["2026-10-23", boxed([11, -4, 3, 2, 1])]]),
+    athletes,
+    start: boxed([8, -3, 1, 0, 2]),
+    after: new Map([
+      ["2026-10-20", boxed([10, -5, 3, 0, 2])],
+      ["2026-10-21", boxed([10, -5, 3, 1, 1])],
+      ["2026-10-23", boxed([11, -4, 3, 2, 1])],
+    ]),
   };
   const plus = (rise: number): BoxRatings => {
-    const onCourt = (day: string) => athletes.map((a) => (a === 2 ? 7 : 0) + (a === risen && day >= "2026-10-21" ? rise : 0));
-    return { athletes, start: boxRatings.start.map((x, j) => x + onCourt("")[j]), after: new Map([...boxRatings.after].map(([day, b]) => [day, b.map((x, j) => x + onCourt(day)[j])])) };
+    const onCourt = (day: string) =>
+      athletes.map((a) => (a === 2 ? 7 : 0) + (a === risen && day >= "2026-10-21" ? rise : 0));
+    return {
+      athletes,
+      start: boxRatings.start.map((x, j) => x + onCourt("")[j]),
+      after: new Map([...boxRatings.after].map(([day, b]) => [day, b.map((x, j) => x + onCourt(day)[j])])),
+    };
   };
-  const inputs = (rise: number): SeasonInputs => ({ players: { box, ratings: plus(rise), boxRatings, lineups: new Map() } });
-  const lineup: Lineup = [{ athlete: 1, share: 0.75 }, { athlete: 2, share: 0.625 }];
+  const inputs = (rise: number): SeasonInputs => ({
+    players: { box, ratings: plus(rise), boxRatings, lineups: new Map() },
+  });
+  const lineup: Lineup = [
+    { athlete: 1, share: 0.75 },
+    { athlete: 2, share: 0.625 },
+  ];
   const shown = (fit: Fit) => fit.r.A + playerPart(fit, lineup);
   const steps = fitSeasonSteps(data, PARAMS, inputs(40), "A");
   return {
     update: steps.map((s) => shown(s.after) - shown(s.unrefit)),
-    want: shown(fitSeason(data, PARAMS, inputs(40)).at(-1)!.after) - shown(fitSeason(data, PARAMS, inputs(0)).at(-1)!.after),
-    steps: (["priors", "others", "unrefit"] as const).map((k) => [k, shown(steps.at(-1)![k]), shown(fitSeasonSteps(data, PARAMS, inputs(0), "A").at(-1)![k])] as const),
+    want:
+      shown(fitSeason(data, PARAMS, inputs(40)).at(-1)!.after) -
+      shown(fitSeason(data, PARAMS, inputs(0)).at(-1)!.after),
+    steps: (["priors", "others", "unrefit"] as const).map(
+      (k) => [k, shown(steps.at(-1)![k]), shown(fitSeasonSteps(data, PARAMS, inputs(0), "A").at(-1)![k])] as const,
+    ),
   };
 }
 const line = (athlete: number, minutes: number): BoxLine => [athlete, minutes, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -112,8 +190,19 @@ const line = (athlete: number, minutes: number): BoxLine => [athlete, minutes, 0
 test("the on-court update a refit makes while a team rests lands on its next game day, apart from every other step", () => {
   // A plays on the 20th and 23rd; its player 1 rises on the 21st, while only C and D play.
   const { update, want, steps } = onCourtSplit(
-    [game("1", "2026-10-20T23:00Z", "A", "B", 110, 100), game("2", "2026-10-21T23:00Z", "C", "D", 105, 100), game("3", "2026-10-23T23:00Z", "A", "C", 100, 104)],
-    { season: "x", games: { 1: { A: [line(1, 36), line(2, 30)], B: [line(3, 36)] }, 2: { C: [line(5, 36)], D: [line(6, 36)] }, 3: { A: [line(1, 34), line(2, 32)], C: [line(5, 30)] } } },
+    [
+      game("1", "2026-10-20T23:00Z", "A", "B", 110, 100),
+      game("2", "2026-10-21T23:00Z", "C", "D", 105, 100),
+      game("3", "2026-10-23T23:00Z", "A", "C", 100, 104),
+    ],
+    {
+      season: "x",
+      games: {
+        1: { A: [line(1, 36), line(2, 30)], B: [line(3, 36)] },
+        2: { C: [line(5, 36)], D: [line(6, 36)] },
+        3: { A: [line(1, 34), line(2, 32)], C: [line(5, 30)] },
+      },
+    },
     1,
   );
   assert.ok(Math.abs(want) > 0.1, `the rise moves A by ${want}`);
@@ -125,8 +214,19 @@ test("the on-court update a refit makes while a team rests lands on its next gam
 test("the on-court update of a player who sits out his team's game on a refit day lands on his next game", () => {
   // A plays on the 20th, 21st and 23rd; its player 2 sits on the 21st, the day he rises.
   const { update, want, steps } = onCourtSplit(
-    [game("1", "2026-10-20T23:00Z", "A", "B", 110, 100), game("2", "2026-10-21T23:00Z", "A", "D", 105, 100), game("3", "2026-10-23T23:00Z", "A", "C", 100, 104)],
-    { season: "x", games: { 1: { A: [line(1, 36), line(2, 30)], B: [line(3, 36)] }, 2: { A: [line(1, 38)], D: [line(6, 36)] }, 3: { A: [line(1, 34), line(2, 32)], C: [line(5, 30)] } } },
+    [
+      game("1", "2026-10-20T23:00Z", "A", "B", 110, 100),
+      game("2", "2026-10-21T23:00Z", "A", "D", 105, 100),
+      game("3", "2026-10-23T23:00Z", "A", "C", 100, 104),
+    ],
+    {
+      season: "x",
+      games: {
+        1: { A: [line(1, 36), line(2, 30)], B: [line(3, 36)] },
+        2: { A: [line(1, 38)], D: [line(6, 36)] },
+        3: { A: [line(1, 34), line(2, 32)], C: [line(5, 30)] },
+      },
+    },
     2,
   );
   assert.ok(Math.abs(want) > 0.1, `the rise moves A by ${want}`);
@@ -146,34 +246,78 @@ test("equal displayed ratings share a rank and the next rank skips", () => {
 });
 
 test("a slot is worth the drop when it turns into his gap slot, and a slot already out is worth nothing", () => {
-  const fit: Fit = { r: {}, home: 0, v: new Map([[1, 1], [2, -0.5]]) };
+  const fit: Fit = {
+    r: {},
+    home: 0,
+    v: new Map([
+      [1, 1],
+      [2, -0.5],
+    ]),
+  };
   // Both in: 0.5 * 1 + 0.5 * -0.5 = 0.25. Player 1 out: his gap, BACKUP_GAP below the rest at most, is -0.3, so
   // 0.5 * -0.5 + 0.5 * -0.3 = -0.4. Player 2 out: his gap is -0.5 - 1 = -1.5, so 0.5 * 1 + 0.5 * -1.5 = -0.25.
-  const worth = slotWorth(fit, [{ athlete: 1, share: 0.5 }, { athlete: 2, share: 0.5 }], 10);
+  const worth = slotWorth(
+    fit,
+    [
+      { athlete: 1, share: 0.5 },
+      { athlete: 2, share: 0.5 },
+    ],
+    10,
+  );
   near(worth[0], 6.5, "player 1");
   near(worth[1], 5, "player 2");
   // Player 2 already out: 0.5 * 1 + 0.5 * -1.5 = -0.25; player 1 out as well: 0.5 * -0.3 + 0.5 * -0.5 = -0.4.
-  const out = slotWorth(fit, [{ athlete: 1, share: 0.5 }, { athlete: -2, share: 0.5 }], 10);
+  const out = slotWorth(
+    fit,
+    [
+      { athlete: 1, share: 0.5 },
+      { athlete: -2, share: 0.5 },
+    ],
+    10,
+  );
   near(out[0], 1.5, "player 1 beside an absent player 2");
   assert.equal(out[1], 0);
 });
 
 test("rookieTeamSoft moves a rookie-heavy team's rating faster without distorting its rookie's value", () => {
   // Team A (loaded with rookie 1) loses 10 straight by 15 to veteran team B (player 2), both starting at centre 0.
-  const games = Array.from({ length: 10 }, (_, i) => game(String(i + 1), `2026-10-${String(10 + i).padStart(2, "0")}T23:00Z`, "A", "B", 90, 105));
+  const games = Array.from({ length: 10 }, (_, i) =>
+    game(String(i + 1), `2026-10-${String(10 + i).padStart(2, "0")}T23:00Z`, "A", "B", 90, 105),
+  );
   const data: SeasonData = { season: "x", teams: { A: team("A"), B: team("B") }, games };
-  const box: SeasonBox = { season: "x", games: Object.fromEntries(games.map((g) => [g.id, { A: [line(1, 240)], B: [line(2, 240)] }])) };
-  const ratings: BoxRatings = { athletes: [1, 2], start: new Float64Array([0, 0]), after: new Map(games.map((g) => [g.t.slice(0, 10), new Float64Array([0, 0])])) };
-  const inputs: SeasonInputs = { centres: { A: 0, B: 0 }, players: { box, ratings, lineups: new Map(), rookies: new Set([1]) } };
+  const box: SeasonBox = {
+    season: "x",
+    games: Object.fromEntries(games.map((g) => [g.id, { A: [line(1, 240)], B: [line(2, 240)] }])),
+  };
+  const ratings: BoxRatings = {
+    athletes: [1, 2],
+    start: new Float64Array([0, 0]),
+    after: new Map(games.map((g) => [g.t.slice(0, 10), new Float64Array([0, 0])])),
+  };
+  const inputs: SeasonInputs = {
+    centres: { A: 0, B: 0 },
+    players: { box, ratings, lineups: new Map(), rookies: new Set([1]) },
+  };
   const v6Fit = fitSeason(data, { ...PARAMS, players: { ...PARAMS.players, rookieNp: 40 } }, inputs).at(-1)!.after;
-  const v7Fit = fitSeason(data, { ...PARAMS, players: { ...PARAMS.players, rookieNp: 320, rookieTeamSoft: 6 } }, inputs).at(-1)!.after;
+  const v7Fit = fitSeason(
+    data,
+    { ...PARAMS, players: { ...PARAMS.players, rookieNp: 320, rookieTeamSoft: 6 } },
+    inputs,
+  ).at(-1)!.after;
   // Under V7, rookie 1 absorbs far less team-loss blame, while team A's team part moves much further down.
-  assert.ok(Math.abs(v7Fit.v.get(1)!) < Math.abs(v6Fit.v.get(1)!) * 0.35, `v7 rookie=${v7Fit.v.get(1)} vs v6=${v6Fit.v.get(1)}`);
+  assert.ok(
+    Math.abs(v7Fit.v.get(1)!) < Math.abs(v6Fit.v.get(1)!) * 0.35,
+    `v7 rookie=${v7Fit.v.get(1)} vs v6=${v6Fit.v.get(1)}`,
+  );
   assert.ok(v7Fit.r.A < v6Fit.r.A - 0.5, `v7 teamPart=${v7Fit.r.A} should move further down than v6=${v6Fit.r.A}`);
 });
 
 test("seasonRule applies version rookie settings only when inputs carry them", () => {
   assert.equal(seasonRule({}).players?.rookieNp, 40);
   assert.equal(seasonRule({}).players?.rookieTeamSoft, undefined);
-  assert.deepEqual(seasonRule({ rookie: { rookieNp: 320, rookieTeamSoft: 6 } }).players, { ...PARAMS.players, rookieNp: 320, rookieTeamSoft: 6 });
+  assert.deepEqual(seasonRule({ rookie: { rookieNp: 320, rookieTeamSoft: 6 } }).players, {
+    ...PARAMS.players,
+    rookieNp: 320,
+    rookieTeamSoft: 6,
+  });
 });

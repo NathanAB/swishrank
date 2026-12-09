@@ -19,7 +19,10 @@ import {
 } from "./composio.ts";
 
 test("parseMcpBody handles both plain JSON and SSE text/event-stream responses", () => {
-  const json = parseMcpBody('{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"COMPOSIO_SEARCH_TOOLS"}]}}', "application/json");
+  const json = parseMcpBody(
+    '{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"COMPOSIO_SEARCH_TOOLS"}]}}',
+    "application/json",
+  );
   assert.deepEqual((json.result as { tools: { name: string }[] }).tools[0].name, "COMPOSIO_SEARCH_TOOLS");
 
   const sse = [
@@ -136,7 +139,12 @@ test("filterSwishRankPostHogProject matches strictly by SwishRank token or name 
   const hit = filterSwishRankPostHogProject(sample);
   assert.deepEqual(hit, { id: "202", matchedBy: "token" });
 
-  const nameOnly = { results: [{ id: 404, name: "SwishRank Prod" }, { id: 505, name: "Secret Project" }] };
+  const nameOnly = {
+    results: [
+      { id: 404, name: "SwishRank Prod" },
+      { id: 505, name: "Secret Project" },
+    ],
+  };
   assert.deepEqual(filterSwishRankPostHogProject(nameOnly), { id: "404", matchedBy: "name" });
   assert.equal(filterSwishRankPostHogProject({ results: [{ id: 606, name: "Unrelated" }] }), null);
 });
@@ -170,7 +178,9 @@ test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and
     {
       data: {
         children: [
-          { data: { id: "c1", author: "private_user_name", score: 45, body: "Great analysis on LeBron questionable!" } },
+          {
+            data: { id: "c1", author: "private_user_name", score: 45, body: "Great analysis on LeBron questionable!" },
+          },
           { data: { id: "c2", author: "another_user", score: 12, body: "[deleted]" } },
         ],
       },
@@ -190,7 +200,10 @@ test("extractHogQlTable, extractRedditPostMetrics, extractRedditTopComments, and
       data: {
         tool_schemas: {
           POSTHOG_CREATE_QUERY_IN_PROJECT_BY_ID: {
-            input_schema: { required: ["project_id"], properties: { project_id: { type: "string" }, query: { type: "object" } } },
+            input_schema: {
+              required: ["project_id"],
+              properties: { project_id: { type: "string" }, query: { type: "object" } },
+            },
           },
         },
       },

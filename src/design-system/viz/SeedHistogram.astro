@@ -14,7 +14,7 @@ interface Props {
 const { teamShort, seeds } = Astro.props;
 const maxSeed = Math.max(1, ...seeds);
 const bestSeed = 1 + seeds.indexOf(Math.max(...seeds));
-const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 const seedTone = (s: number): "top6" | "playin" | "lottery" => (s <= 6 ? "top6" : s <= 10 ? "playin" : "lottery");
 const defaultReadout = `Most likely: ${ordinal(bestSeed)} seed (${oddsPct(seeds[bestSeed - 1])})`;
 ---
@@ -25,7 +25,11 @@ const defaultReadout = `Most likely: ${ordinal(bestSeed)} seed (${oddsPct(seeds[
       {defaultReadout}
     </span>
   </SectionHeader>
-  <div class="ds-hist" role="img" aria-label={`Conference seed odds for the ${teamShort}: most likely ${ordinal(bestSeed)} at ${oddsPct(seeds[bestSeed - 1])}`}>
+  <div
+    class="ds-hist"
+    role="img"
+    aria-label={`Conference seed odds for the ${teamShort}: most likely ${ordinal(bestSeed)} at ${oddsPct(seeds[bestSeed - 1])}`}
+  >
     {seeds.map((pctVal, idx) => {
       const s = idx + 1;
       const h = pctVal > 0 ? Math.max(4, (pctVal / maxSeed) * 100) : 0;

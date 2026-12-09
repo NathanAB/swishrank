@@ -11,7 +11,11 @@ test("a game slug reads as away, home and ET date; props and other slugs read as
 test("Polymarket's abbreviations map to ESPN's by team name, and All-Star sides drop out", () => {
   const team = (short: string) => ({ name: `X ${short}`, short, color: "000000", alternateColor: "ffffff" });
   const map = abbrMap(
-    [{ abbreviation: "uta", name: "Jazz" }, { abbreviation: "nop", name: "Pelicans" }, { abbreviation: "world", name: "Team World" }],
+    [
+      { abbreviation: "uta", name: "Jazz" },
+      { abbreviation: "nop", name: "Pelicans" },
+      { abbreviation: "world", name: "Team World" },
+    ],
     { UTAH: team("Jazz"), NO: team("Pelicans"), BOS: team("Celtics") },
   );
   assert.deepEqual(map, { uta: "UTAH", nop: "NO" });
@@ -25,7 +29,11 @@ test("an outcome names a team by its short name, and Twolves or T-Wolves names t
 });
 
 test("the price is the last point at or before the cutoff, never one after it", () => {
-  const history = [{ t: 100, p: 0.6 }, { t: 200, p: 0.62 }, { t: 300, p: 0.9 }];
+  const history = [
+    { t: 100, p: 0.6 },
+    { t: 200, p: 0.62 },
+    { t: 300, p: 0.9 },
+  ];
   assert.deepEqual(lastAtOrBefore(history, 200), { t: 200, p: 0.62 });
   assert.deepEqual(lastAtOrBefore(history, 299), { t: 200, p: 0.62 });
   assert.equal(lastAtOrBefore(history, 99), null);
@@ -42,19 +50,25 @@ test("a game pairs with its own day's event before a neighbour's, then a day off
   ];
   const events = [ev("2025-11-03"), ev("2025-11-05"), ev("2025-10-01"), ev("2026-01-25"), ev("2025-11-05", "DEN MEM")];
   const paired = pairEvents(games, events);
-  assert.deepEqual(
-    Object.fromEntries([...paired].map(([id, e]) => [id, e.date])),
-    { a: "2025-11-03", b: "2025-11-05", c: "2026-01-25", e: "2025-10-01" },
-  );
+  assert.deepEqual(Object.fromEntries([...paired].map(([id, e]) => [id, e.date])), {
+    a: "2025-11-03",
+    b: "2025-11-05",
+    c: "2026-01-25",
+    e: "2025-10-01",
+  });
 });
 
 test("an event later than the game by more than a day is never taken", () => {
-  const paired = pairEvents([{ id: "a", date: "2025-11-01", pair: "BOS NY" }], [{ date: "2025-11-03", pair: "BOS NY" }]);
+  const paired = pairEvents(
+    [{ id: "a", date: "2025-11-01", pair: "BOS NY" }],
+    [{ date: "2025-11-03", pair: "BOS NY" }],
+  );
   assert.equal(paired.size, 0);
 });
 
 test("a market closed within 2 hours of the cutoff is rejected; one closed later is kept", () => {
-  const cutoff = 100_000, last = { t: cutoff - 60, p: 0.55 };
+  const cutoff = 100_000,
+    last = { t: cutoff - 60, p: 0.55 };
   assert.equal(reject(cutoff, cutoff + 7199, last), "closed early");
   assert.equal(reject(cutoff, cutoff + 7200, last), null);
   assert.equal(reject(cutoff, null, last), null);

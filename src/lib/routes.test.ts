@@ -34,13 +34,27 @@ test("a team page shares its team's picture, a season's pages that season's, and
 });
 
 test("the season switch keeps the conference", () => {
-  assert.deepEqual(switchTarget({ kind: "home", season: now, conference: "East" }, past, anyTeam), { kind: "home", season: past, conference: "East" });
+  assert.deepEqual(switchTarget({ kind: "home", season: now, conference: "East" }, past, anyTeam), {
+    kind: "home",
+    season: past,
+    conference: "East",
+  });
 });
 
 test("the season switch keeps the page but not a month, and a team the other season lacks goes to its home", () => {
-  assert.deepEqual(switchTarget({ kind: "team", season: now, abbr: "OKC" }, past, anyTeam), { kind: "team", season: past, abbr: "OKC" });
-  assert.deepEqual(switchTarget({ kind: "games", season: past, month: "2026-06" }, now, anyTeam), { kind: "games", season: now });
-  assert.deepEqual(switchTarget({ kind: "team", season: now, abbr: "SEA" }, past, () => false), { kind: "home", season: past });
+  assert.deepEqual(switchTarget({ kind: "team", season: now, abbr: "OKC" }, past, anyTeam), {
+    kind: "team",
+    season: past,
+    abbr: "OKC",
+  });
+  assert.deepEqual(switchTarget({ kind: "games", season: past, month: "2026-06" }, now, anyTeam), {
+    kind: "games",
+    season: now,
+  });
+  assert.deepEqual(
+    switchTarget({ kind: "team", season: now, abbr: "SEA" }, past, () => false),
+    { kind: "home", season: past },
+  );
 });
 
 test("the players page lives at /players/, shares its bespoke picture, and picking a season from it goes to that season's home", () => {
@@ -50,10 +64,16 @@ test("the players page lives at /players/, shares its bespoke picture, and picki
 });
 
 test("a player's page lives under /players/ at his name and id, shares a dedicated card when top-ranked else players.png", () => {
-  assert.equal(routePath({ kind: "player", id: 4278073, name: "Shai Gilgeous-Alexander" }), "/players/shai-gilgeous-alexander-4278073/");
+  assert.equal(
+    routePath({ kind: "player", id: 4278073, name: "Shai Gilgeous-Alexander" }),
+    "/players/shai-gilgeous-alexander-4278073/",
+  );
   assert.equal(routePath({ kind: "player", id: 1, name: "Nikola Jokić" }), "/players/nikola-jokic-1/");
   assert.equal(sharePath(shareImage({ kind: "player", id: 1, name: "Nikola Jokić" }, now)), "/share/players.png");
-  assert.equal(sharePath(shareImage({ kind: "player", id: 1, name: "Nikola Jokić" }, now, { topPlayers: new Set([1]) })), "/share/player-nikola-jokic-1.png");
+  assert.equal(
+    sharePath(shareImage({ kind: "player", id: 1, name: "Nikola Jokić" }, now, { topPlayers: new Set([1]) })),
+    "/share/player-nikola-jokic-1.png",
+  );
   assert.deepEqual(switchTarget({ kind: "player", id: 1, name: "A" }, past, anyTeam), { kind: "home", season: past });
 });
 
@@ -102,14 +122,16 @@ test("a mistyped path leads to the page it meant: any case, the current season b
 });
 
 test("a month of games goes under the season it belongs to, from any season's address", () => {
-  const guess = (path: string) => guessPath(path, { current: now.id, aliases: {}, months: { "2025-11": "2025-26", "2026-10": "2026-27" } });
+  const guess = (path: string) =>
+    guessPath(path, { current: now.id, aliases: {}, months: { "2025-11": "2025-26", "2026-10": "2026-27" } });
   assert.equal(guess("/games/2025-11/"), "/2025-26/games/2025-11/");
   assert.equal(guess("/2024-25/games/2025-11/"), "/2025-26/games/2025-11/");
   assert.equal(guess("/2025-26/games/2026-10/"), "/games/2026-10/");
 });
 
 test("a path with no better guess, or one that is already its own guess, gets none, so the not-found page never loops", () => {
-  const guess = (path: string) => guessPath(path, { current: now.id, aliases: { knicks: "ny" }, months: { "2025-11": "2025-26" } });
+  const guess = (path: string) =>
+    guessPath(path, { current: now.id, aliases: { knicks: "ny" }, months: { "2025-11": "2025-26" } });
   assert.equal(guess("/teams/nyk/"), null);
   assert.equal(guess("/north/"), null);
   assert.equal(guess("/teams/%E0%A4%A/"), null);
@@ -121,14 +143,19 @@ test("a path with no better guess, or one that is already its own guess, gets no
 test("a game lives under its season's games at its day and its two teams, vs at a neutral site", () => {
   const game = { t: "2026-01-23T23:00Z", home: "OKC", away: "IND", neutral: false };
   assert.equal(routePath({ kind: "game", season: past, game }), "/2025-26/games/2026-01-23/ind-at-okc/");
-  assert.equal(routePath({ kind: "game", season: now, game: { ...game, neutral: true } }), "/games/2026-01-23/ind-vs-okc/");
+  assert.equal(
+    routePath({ kind: "game", season: now, game: { ...game, neutral: true } }),
+    "/games/2026-01-23/ind-vs-okc/",
+  );
 });
 
 test("a game's page shares a bespoke matchup card when active, and its season's picture otherwise", () => {
   const game = { t: "2026-01-24T01:00Z", home: "OKC", away: "IND", neutral: false };
   assert.equal(sharePath(shareImage({ kind: "game", season: past, game }, now)), "/share/2025-26.png");
   assert.equal(
-    sharePath(shareImage({ kind: "game", season: now, game }, now, { activeGames: new Set(["2026-01-23-ind-at-okc"]) })),
+    sharePath(
+      shareImage({ kind: "game", season: now, game }, now, { activeGames: new Set(["2026-01-23-ind-at-okc"]) }),
+    ),
     "/share/game-2026-01-23-ind-at-okc.png",
   );
 });
@@ -142,7 +169,11 @@ test("the odds live at /odds/, a conference's under it, and a finished season's 
   assert.equal(routePath({ kind: "odds", season: now }), "/odds/");
   assert.equal(routePath({ kind: "odds", season: now, conference: "East" }), "/odds/east/");
   assert.equal(sharePath(shareImage({ kind: "odds", season: now }, now)), "/share/odds.png");
-  assert.deepEqual(switchTarget({ kind: "odds", season: now, conference: "West" }, past, anyTeam), { kind: "home", season: past, conference: "West" });
+  assert.deepEqual(switchTarget({ kind: "odds", season: now, conference: "West" }, past, anyTeam), {
+    kind: "home",
+    season: past,
+    conference: "West",
+  });
   assert.deepEqual(switchTarget({ kind: "odds", season: now }, now, anyTeam), { kind: "odds", season: now });
 });
 
@@ -151,6 +182,14 @@ test("a conference's cut of the home or the odds is filed under the whole league
   assert.deepEqual(canonicalRoute({ kind: "home", season: past, conference: "West" }), { kind: "home", season: past });
   assert.deepEqual(canonicalRoute({ kind: "odds", season: now, conference: "East" }), { kind: "odds", season: now });
   assert.deepEqual(canonicalRoute({ kind: "home", season: past }), { kind: "home", season: past });
-  assert.deepEqual(canonicalRoute({ kind: "team", season: past, abbr: "OKC" }), { kind: "team", season: past, abbr: "OKC" });
-  assert.deepEqual(canonicalRoute({ kind: "games", season: now, month: "2026-11" }), { kind: "games", season: now, month: "2026-11" });
+  assert.deepEqual(canonicalRoute({ kind: "team", season: past, abbr: "OKC" }), {
+    kind: "team",
+    season: past,
+    abbr: "OKC",
+  });
+  assert.deepEqual(canonicalRoute({ kind: "games", season: now, month: "2026-11" }), {
+    kind: "games",
+    season: now,
+    month: "2026-11",
+  });
 });

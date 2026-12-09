@@ -1,0 +1,15 @@
+.agents/
+.claude/
+.metastack/
+.worktrees/
+skills-lock.json
+*.md
+*.mdx
+scripts/nba-reports-at-tip/
+scripts/polymarket/
+scripts/stints/
+scripts/vegas/
+src/data/
+src/design-system/manifest.json
+src/design-system/styles/tokens.css
+src/design-system/tokens.generated.ts

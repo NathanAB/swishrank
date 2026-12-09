@@ -13,7 +13,8 @@ export const fetchEvents = async (url: string, waits = RETRY_WAITS, get: typeof 
 /** JSON from `url`, tried again after each of `waits` when ESPN fails or sends no JSON, but not when it has no such page. */
 export async function fetchJson(url: string, waits = RETRY_WAITS, get: typeof fetch = fetch): Promise<unknown> {
   for (let i = 0; ; i++) {
-    let status = 0, failure: string;
+    let status = 0,
+      failure: string;
     try {
       const res = await get(url);
       status = res.status;
@@ -31,7 +32,14 @@ export async function fetchJson(url: string, waits = RETRY_WAITS, get: typeof fe
 type Competitor = {
   homeAway: "home" | "away";
   score?: string;
-  team: { id: string; abbreviation: string; displayName: string; shortDisplayName: string; color: string; alternateColor: string };
+  team: {
+    id: string;
+    abbreviation: string;
+    displayName: string;
+    shortDisplayName: string;
+    color: string;
+    alternateColor: string;
+  };
 };
 
 /** The parts of one ESPN scoreboard event the site reads. */
@@ -98,7 +106,12 @@ export function parse(season: string, events: readonly EspnEvent[], teams: Recor
     if (!comp.competitors.every((c) => isFranchise(c.team))) continue;
     const side: Partial<Record<Competitor["homeAway"], Competitor>> = {};
     for (const c of comp.competitors) {
-      teams[c.team.abbreviation] = { name: c.team.displayName, short: c.team.shortDisplayName, color: c.team.color, alternateColor: c.team.alternateColor };
+      teams[c.team.abbreviation] = {
+        name: c.team.displayName,
+        short: c.team.shortDisplayName,
+        color: c.team.color,
+        alternateColor: c.team.alternateColor,
+      };
       side[c.homeAway] = c;
     }
     const { home, away } = side;
@@ -107,7 +120,8 @@ export function parse(season: string, events: readonly EspnEvent[], teams: Recor
     // A final game without two whole scores is a fault in ESPN's feed: a blank would count as 0 and a missing
     // score would drop the game from the fit, so the fetch stops and the committed scores stay as they were.
     const score = (c: Competitor) => {
-      if (!/^\d+$/.test(c.score ?? "")) throw new Error(`ESPN event ${e.id} is final without a whole score for ${c.team.abbreviation}`);
+      if (!/^\d+$/.test(c.score ?? ""))
+        throw new Error(`ESPN event ${e.id} is final without a whole score for ${c.team.abbreviation}`);
       return Number(c.score);
     };
     const note = comp.notes?.find((n) => n.headline)?.headline;
@@ -138,9 +152,15 @@ export const lostFinals = (before: readonly Game[], after: readonly Game[]): str
 };
 
 /** ESPN's game summary of one event: its box score and play-by-play. */
-export const summaryUrl = (id: string) => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${id}`;
+export const summaryUrl = (id: string) =>
+  `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${id}`;
 
-type SummaryAthlete = { athlete?: { id?: string; displayName?: string }; starter?: boolean; didNotPlay?: boolean; stats?: string[] };
+type SummaryAthlete = {
+  athlete?: { id?: string; displayName?: string };
+  starter?: boolean;
+  didNotPlay?: boolean;
+  stats?: string[];
+};
 type SummaryPlay = {
   period?: { number?: number };
   clock?: { displayValue?: string };
@@ -158,7 +178,12 @@ type SummaryPlay = {
 /** The parts of ESPN's game summary (summaryUrl) the box scores, names and play-by-play record read. */
 export type EspnSummary = {
   header?: { competitions?: { competitors?: { homeAway?: string; score?: string; team?: { id?: string } }[] }[] };
-  boxscore?: { players?: { team: { id?: string; abbreviation: string }; statistics?: { labels?: string[]; athletes?: SummaryAthlete[] }[] }[] };
+  boxscore?: {
+    players?: {
+      team: { id?: string; abbreviation: string };
+      statistics?: { labels?: string[]; athletes?: SummaryAthlete[] }[];
+    }[];
+  };
   plays?: SummaryPlay[];
 };
 
@@ -167,7 +192,10 @@ const whole = (s: string | undefined) => {
   const n = parseInt(String(s ?? "").replace("+", ""), 10);
   return Number.isFinite(n) ? n : 0;
 };
-const madeOf = (s: string | undefined) => String(s ?? "").split("-").map(whole);
+const madeOf = (s: string | undefined) =>
+  String(s ?? "")
+    .split("-")
+    .map(whole);
 
 /**
  * A summary's box lines, by team: [athlete, MIN, PTS, FGM, FGA, FTM, FTA, OREB, DREB, AST, STL, BLK, TO, PF] for
@@ -185,15 +213,43 @@ export function boxLines(summary: EspnSummary): SeasonBox["games"][string] {
       if (i < 0) throw new Error(`ESPN box score for ${team.team.abbreviation} has no ${label} column`);
       return i;
     };
-    const [min, pts, fg, ft, oreb, dreb, ast, stl, blk, to, pf] = ["MIN", "PTS", "FG", "FT", "OREB", "DREB", "AST", "STL", "BLK", "TO", "PF"].map(col);
+    const [min, pts, fg, ft, oreb, dreb, ast, stl, blk, to, pf] = [
+      "MIN",
+      "PTS",
+      "FG",
+      "FT",
+      "OREB",
+      "DREB",
+      "AST",
+      "STL",
+      "BLK",
+      "TO",
+      "PF",
+    ].map(col);
     const lines: BoxLine[] = [];
     for (const { athlete, stats: s = [] } of athletes) {
       const minutes = whole(s[min]);
       if (minutes <= 0) continue;
-      if (!/^\d+$/.test(athlete?.id ?? "")) throw new Error(`ESPN box score for ${team.team.abbreviation} has a player without an id`);
+      if (!/^\d+$/.test(athlete?.id ?? ""))
+        throw new Error(`ESPN box score for ${team.team.abbreviation} has a player without an id`);
       const [fgm = 0, fga = 0] = madeOf(s[fg]);
       const [ftm = 0, fta = 0] = madeOf(s[ft]);
-      lines.push([Number(athlete?.id), minutes, whole(s[pts]), fgm, fga, ftm, fta, whole(s[oreb]), whole(s[dreb]), whole(s[ast]), whole(s[stl]), whole(s[blk]), whole(s[to]), whole(s[pf])]);
+      lines.push([
+        Number(athlete?.id),
+        minutes,
+        whole(s[pts]),
+        fgm,
+        fga,
+        ftm,
+        fta,
+        whole(s[oreb]),
+        whole(s[dreb]),
+        whole(s[ast]),
+        whole(s[stl]),
+        whole(s[blk]),
+        whole(s[to]),
+        whole(s[pf]),
+      ]);
     }
     if (lines.length) out[team.team.abbreviation] = lines;
   }
@@ -205,7 +261,8 @@ export function playerNames(summary: EspnSummary): Record<string, string> {
   const names: Record<string, string> = {};
   for (const team of summary.boxscore?.players ?? []) {
     for (const { athlete } of team.statistics?.flatMap((s) => s.athletes ?? []) ?? []) {
-      const id = athlete?.id, name = athlete?.displayName;
+      const id = athlete?.id,
+        name = athlete?.displayName;
       // A name that isn't text would make src/data/players.json unreadable, and every deploy fail on it.
       if (id && /^\d+$/.test(id) && typeof name === "string" && name) names[id] = name;
     }

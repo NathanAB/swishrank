@@ -30,7 +30,13 @@
     "alerts": "node scripts/injury-alerts.ts",
     "card": "node scripts/social-card.ts",
     "composio": "node scripts/composio.ts",
-    "typecheck": "astro sync && tsc --noEmit"
+    "typecheck": "astro sync && tsc --noEmit",
+    "lint": "oxlint --deny-warnings",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "check:staged": "lint-staged --config lint-staged.config.mjs --no-stash --quiet --continue-on-error",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run ds:check && npx --no-install knip && npm test || (echo 'Quality gate: fix what the failing check above names. `npm run format` fixes formatting; a failing test needs its code or the test fixed; an unused file, export or dependency is deleted or put to use. A new violation never goes into a baseline.' >&2 && exit 1)"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
@@ -39,7 +45,19 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "knip": "^6.54.0",
+    "lint-staged": "^17.7.0",
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-astro": "^1.1.2",
+    "secretlint": "^14.1.0",
     "typescript": "^7.0.2",
+    "varlock": "^1.26.0",
     "wrangler": "^4.155.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true,
+    "workerd@1.20261023.1": true
   }
 }
