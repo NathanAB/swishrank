@@ -3,6 +3,7 @@
 // counts, the games it has next and every day its rating moved.
 import FixtureList from "../../../components/FixtureList.astro";
 import Projections from "../../../components/Projections.astro";
+import TeamGames from "../../../components/TeamGames.astro";
 import TeamHeader from "../../../components/TeamHeader.astro";
 import EmptyState from "../../../design-system/components/EmptyState.astro";
 import Panel from "../../../design-system/components/Panel.astro";
@@ -10,8 +11,8 @@ import Heading from "../../../design-system/primitives/Heading.astro";
 import Link from "../../../design-system/primitives/Link.astro";
 import Split from "../../../design-system/primitives/Split.astro";
 import Stack from "../../../design-system/primitives/Stack.astro";
-import Heatmap from "../../../design-system/viz/Heatmap.astro";
-import HistoryList from "../../../design-system/viz/HistoryList.astro";
+import Heatmap from "../../../components/viz/Heatmap.astro";
+import HistoryList from "../../../components/viz/HistoryList.astro";
 import RatingChart from "../../../design-system/viz/RatingChart.astro";
 import Base from "../../../layouts/Base.astro";
 import type { Abbr } from "../../../lib/elo.ts";
@@ -40,7 +41,7 @@ const m = season.model;
 const me = team(season, abbr);
 const paint = teamPaint(me);
 const log = teamGames(m, abbr).reverse();
-const rows = ledger(season, abbr);
+const rows = season.current ? ledger(season, abbr) : [];
 const ahead = season.current ? fixtureDays(m, nextGames(m, abbr, TODAY)) : null;
 const odds = season.current ? currentOdds() : null;
 const projected = odds && odds.teams[abbr] ? odds : null;
@@ -97,11 +98,17 @@ const sos = season.current ? scheduleStrength().byTeam[abbr] : null;
             <Heatmap players={m.players[abbr]} label={`${me.short} players`} teamRating={m.r[abbr]} linkOf={playerLink} />
           </Panel>
         )}
-        <Panel title="Games & rating log">
-          {rows.length === 0 ? (
+        <Panel title={season.current ? "Games & rating log" : "Games"}>
+          {season.current ? (
+            rows.length === 0 ? (
+              <EmptyState />
+            ) : (
+              <HistoryList season={season} rows={rows} games={log} aria-label={`Rating changes for the ${me.short}, newest first`} />
+            )
+          ) : log.length === 0 ? (
             <EmptyState />
           ) : (
-            <HistoryList season={season} rows={rows} games={log} aria-label={`Rating changes for the ${me.short}, newest first`} />
+            <TeamGames season={season} games={log} aria-label={`Games for the ${me.short}, newest first`} />
           )}
         </Panel>
       </Stack>

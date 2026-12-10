@@ -9,12 +9,12 @@ import Heading from "../design-system/primitives/Heading.astro";
 import Link from "../design-system/primitives/Link.astro";
 import Stack from "../design-system/primitives/Stack.astro";
 import Text from "../design-system/primitives/Text.astro";
-import ExplainGapAnswer from "../design-system/viz/ExplainGapAnswer.astro";
-import ExplainGapCurve from "../design-system/viz/ExplainGapCurve.astro";
-import ExplainMatchup from "../design-system/viz/ExplainMatchup.astro";
-import ExplainSeasonFan from "../design-system/viz/ExplainSeasonFan.astro";
-import ExplainWinPair from "../design-system/viz/ExplainWinPair.astro";
-import ExplainWinValue from "../design-system/viz/ExplainWinValue.astro";
+import ExplainGapAnswer from "../components/viz/ExplainGapAnswer.astro";
+import ExplainGapCurve from "../components/viz/ExplainGapCurve.astro";
+import ExplainMatchup from "../components/viz/ExplainMatchup.astro";
+import ExplainSeasonFan from "../components/viz/ExplainSeasonFan.astro";
+import ExplainWinPair from "../components/viz/ExplainWinPair.astro";
+import ExplainWinValue from "../components/viz/ExplainWinValue.astro";
 import Base from "../layouts/Base.astro";
 import { EARLY, ELO_PER_SIGMA, PARAMS, START, winProb } from "../lib/elo.ts";
 import { UPSET } from "../lib/facts.ts";
@@ -62,7 +62,7 @@ const game = opener && {
 
   <Panel slot="aside" variant="callout" title="In short">
     <ul class="ds-bullets">
-      <li><b>Teams sit around {START}.</b> Higher is better.</li>
+      <li><b>{START} is the league starting baseline.</b> Higher is better.</li>
       <li><b>The gap sets the odds.</b> A team rated 100 points higher wins about {pct(winProb(100))} of the time.</li>
       <li><b>Wins move ratings.</b> Beating a good team, or winning big, counts more.</li>
     </ul>

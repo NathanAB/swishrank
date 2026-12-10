@@ -1,0 +1,122 @@
+---
+// Square SVG calibration scatter/curve plot (Model vs Vegas) with interactive cross-highlighting.
+import Legend from "../../design-system/components/Legend.astro";
+import Tooltip from "../../design-system/components/Tooltip.astro";
+import Stack from "../../design-system/primitives/Stack.astro";
+import { int, pctTenth } from "../../lib/format.ts";
+import { BAND_WIDTH, calibrationScale, dotRadius, type Band } from "../../lib/record.ts";
+
+interface Props {
+  /** Model calibration bands. */
+  bands: readonly Band[];
+  /** Vegas calibration bands (empty if unavailable). */
+  vegasBands: readonly Band[];
+  /** Accessible plot description. */
+  ariaLabel: string;
+}
+
+const { bands, vegasBands, ariaLabel } = Astro.props;
+const SIZE = 360;
+const { lo, ticks } = calibrationScale(bands, vegasBands);
+const pctAt = (v: number) => ((v - lo) / (100 - lo)) * 100;
+const px = (v: number) => ((v - lo) / (100 - lo)) * SIZE;
+const py = (v: number) => SIZE - px(v);
+const won = (b: { won: number; games: number }) => b.won / b.games;
+const bandName = (bLo: number) => `${bLo}–${bLo + BAND_WIDTH}%`;
+const maxGames = Math.max(1, ...bands.map((b) => b.games), ...vegasBands.map((b) => b.games));
+
+const modelByLo = new Map(bands.map((b) => [b.lo, b]));
+const vegasByLo = new Map(vegasBands.map((b) => [b.lo, b]));
+const bandLos = [...new Set([...bands.map((b) => b.lo), ...vegasBands.map((b) => b.lo)])].sort((a, b) => a - b);
+
+const polyline = (bs: readonly Band[]) => bs.map((b) => `${px(b.stated * 100).toFixed(1)},${py(won(b) * 100).toFixed(1)}`).join(" ");
+// Model dots paint their surface separator behind the fill (visible outer radius = r); Vegas dots are hollow rings
+// stroked at 1.75px, so subtracting half the stroke keeps both series' visible outer diameters equal for equal games.
+const VEGAS_STROKE_HALF = 1.75 / 2;
+const pointOf = (b: Band) => ({ b, x: px(b.stated * 100), y: py(won(b) * 100), r: dotRadius(b.games, maxGames) });
+const modelPts = bands.map(pointOf);
+const vegasPts = vegasBands.map(pointOf);
+
+const tipData = Object.fromEntries(
+  bandLos.map((bLo) => {
+    const mb = modelByLo.get(bLo);
+    const vb = vegasByLo.get(bLo);
+    return [
+      String(bLo),
+      {
+        label: `${bandName(bLo)} favorite`,
+        ...(mb && { model: { pct: pctTenth(won(mb)), wins: int(mb.won), games: int(mb.games) } }),
+        ...(vb && { vegas: { pct: pctTenth(won(vb)), wins: int(vb.won), games: int(vb.games) } }),
+      },
+    ];
+  }),
+);
+---
+
+<Stack gap="3">
+  <Legend
+    decorative
+    items={[
+      { label: "This model", tone: "accent", shape: "dot" },
+      ...(vegasBands.length > 0 ? [{ label: "Vegas", shape: "ring" as const }] : []),
+      { label: "Expected", shape: "dashed" },
+      { label: "Larger dot = more games" },
+    ]}
+  />
+  <div class="ds-cal-wrap" data-cal-wrap>
+    <div class="ds-cal">
+      <p class="ds-cal-ytitle" aria-hidden="true">Actual win rate</p>
+      <div class="ds-cal-yticks" aria-hidden="true">
+        {ticks.map((v) => <span class="ds-num" style={`top: ${100 - pctAt(v)}%`}>{v}%</span>)}
+      </div>
+      <div class="ds-cal-plot">
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ariaLabel} data-cal-svg>
+          {ticks.map((v) => <path class="grid" d={`M0 ${py(v).toFixed(1)} H${SIZE} M${px(v).toFixed(1)} 0 V${SIZE}`} />)}
+          <path class="diag" d={`M0 ${SIZE} L${SIZE} 0`} />
+          {vegasBands.length > 1 && <polyline class="curve vegas" points={polyline(vegasBands)} />}
+          {bands.length > 1 && <polyline class="curve model" points={polyline(bands)} />}
+          <g data-cal-layer="vegas">
+            {vegasPts.map(({ b, x, y, r }) => (
+              <g
+                class="pt vegas"
+                data-cal-pt
+                data-series="vegas"
+                data-band={b.lo}
+                tabindex="0"
+                role="button"
+                aria-label={`Vegas ${bandName(b.lo)}: favorite won ${pctTenth(won(b))} (${int(b.won)} of ${int(b.games)} games)`}
+              >
+                <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
+                <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
+                <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(1.5, r - VEGAS_STROKE_HALF).toFixed(1)} />
+              </g>
+            ))}
+          </g>
+          <g data-cal-layer="model">
+            {modelPts.map(({ b, x, y, r }) => (
+              <g
+                class="pt model"
+                data-cal-pt
+                data-series="model"
+                data-band={b.lo}
+                tabindex="0"
+                role="button"
+                aria-label={`This model ${bandName(b.lo)}: favorite won ${pctTenth(won(b))} (${int(b.won)} of ${int(b.games)} games)`}
+              >
+                <circle class="hit" cx={x.toFixed(1)} cy={y.toFixed(1)} r={Math.max(14, r + 5).toFixed(1)} />
+                <circle class="halo" cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r + 4).toFixed(1)} />
+                <circle class="dot" cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} />
+              </g>
+            ))}
+          </g>
+        </svg>
+      </div>
+      <div class="ds-cal-xticks" aria-hidden="true">
+        {ticks.map((v) => <span class="ds-num" style={`left: ${pctAt(v)}%`}>{v}%</span>)}
+      </div>
+      <p class="ds-cal-xtitle" aria-hidden="true">Pre-game win chance</p>
+    </div>
+    <Tooltip hook="data-cal-tip" />
+  </div>
+  <script type="application/json" data-cal-data set:html={JSON.stringify(tipData).replace(/</g, "\\u003c")} />
+</Stack>

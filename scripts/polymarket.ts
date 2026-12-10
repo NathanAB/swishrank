@@ -171,6 +171,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         pm.chances[g.id] = last!.p;
         const vol = await volumeOf(e, m);
         if (vol !== null) pm.volume[g.id] = Math.round(vol);
+        return;
       }
     }
     savePolymarket(pm);

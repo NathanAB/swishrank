@@ -18,7 +18,7 @@ import type { DraftFile } from "../src/lib/draft.ts";
 import { LONG_ABSENCE, modelInputs, siteInputs } from "../src/lib/inputs.ts";
 import { parseArchive } from "../src/lib/injuries.ts";
 import { scaled, type Lineup } from "../src/lib/players.ts";
-import { DIVISIONS, divisionOf, DRIFT, generator, meanWins, setupAt, shownOutlook, simulate, stakes, winsAt, type Drift, type Fixture, type Outlook, type Projection } from "../src/lib/project.ts";
+import { divisionOf, DRIFT, generator, meanWins, setupAt, shownOutlook, simulate, stakes, winsAt, type Fixture, type Outlook } from "../src/lib/project.ts";
 import { conferenceOf, stage } from "../src/lib/teams.ts";
 
 const RUNS = 20000;

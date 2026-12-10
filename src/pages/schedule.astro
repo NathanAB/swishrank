@@ -40,7 +40,7 @@ const description = scheduleDescription(
 
 <Base title={heading} docTitle={scheduleTitle(season)} description={description} route={{ kind: "schedule" }} ownHeading>
   <Stack gap="section" data-sos>
-    <Panel level={1} variant="plain" title={heading}>
+    <Panel level={1} variant="plain" title={heading} meta="1000 = league avg">
       <div slot="aside" data-sos-conf>
         <Segmented
           label="Conference"
@@ -53,13 +53,15 @@ const description = scheduleDescription(
       </div>
 
       <Stack gap="4">
-        <Legend
-          items={[
-            { label: "Harder than avg / Top-10 opponent", tone: "negative" },
-            { label: "Easier than avg", tone: "positive" },
-            { label: "Back-to-back", tone: "accent", shape: "dot" },
-          ]}
-        />
+        <div class="ds-hide-sm">
+          <Legend
+            items={[
+              { label: "Harder than avg / Top-10 opponent", tone: "negative" },
+              { label: "Easier than avg", tone: "positive" },
+              { label: "Back-to-back", tone: "accent", shape: "dot" },
+            ]}
+          />
+        </div>
 
         <DataTable hover data-sos-table>
           <thead>

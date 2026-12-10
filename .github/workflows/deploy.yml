@@ -1,25 +1,15 @@
 # Builds the site and deploys it to Cloudflare Workers Static Assets, plus a daily run that pulls the
-# night's scores from ESPN and commits them before building. The NBA report's workflow (nba-report.yml) also starts it
-# after each report it saves, as often as every half hour on game days, since each game's lineup reads that report.
-# It passes `source: report`, and both push and report runs skip the ESPN fetch (cron + schedule handle daily scores).
-# Tests and typecheck still run on every deploy: a newer run in the deploy group replaces one still waiting, so a
-# report run can be the one that deploys a push.
+# night's scores from ESPN and yesterday's KV injury archive and commits them once a day before building.
+# Half-hourly game-day injury updates publish directly to Cloudflare KV via nba-report.yml without rebuilding.
 name: Refresh scores and deploy
 
 on:
   push:
     branches: [main]
   schedule:
-    # A backup for the Cloudflare Worker in cron/, which starts this workflow at 08:17 UTC. GitHub can delay or
-    # drop scheduled runs, so this run comes four hours later (7:17 AM Eastern in winter, 8:17 AM in summer). A
-    # run with no new scores commits nothing.
+    # A backup for the Cloudflare Worker in cron/, which starts this workflow at 08:17 UTC.
     - cron: "17 12 * * *"
   workflow_dispatch:
-    inputs:
-      source:
-        description: "report: build, test, and deploy, skipping the ESPN fetch"
-        type: string
-        default: ""
 
 permissions:
   contents: write
@@ -46,16 +36,16 @@ jobs:
           key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json') }}
       - if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
-      # A failed fetch never holds back the deploy, so an outage at ESPN never holds back a change to the site. The
-      # build reads what is on disk: the scores already committed, or a games file the fetch wrote before it failed
-      # later, which the commit step skips. The fetch-failed job below then turns the run red. Code pushes and
-      # 30-minute injury reports skip the ESPN fetch (daily cron + schedule + manual dispatch pull new scores).
+      - name: Pull yesterday's pre-tip injury archive from Cloudflare KV
+        if: github.event_name != 'push'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/cf-kv.ts pull-archive
       - name: Fetch this season's games, box scores, injury report and schedule from ESPN
         id: fetch
-        if: github.event_name != 'push' && inputs.source != 'report'
+        if: github.event_name != 'push'
         continue-on-error: true
-        # A day's fetch takes minutes; ESPN failing with many names to look up could retry for hours and hold every
-        # deploy behind it, so a slow run fails here and the injury report is committed alone.
         timeout-minutes: 30
         run: npm run fetch
       - name: Commit new scores
@@ -63,11 +53,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/games src/data/box src/data/injuries src/data/schedule src/data/players.json src/data/draft.json scripts/stints
+          git add src/data/games src/data/box src/data/injuries src/data/nba-reports src/data/schedule src/data/players.json src/data/draft.json scripts/stints
           git diff --cached --quiet && exit 0
           git commit -m "Update scores"
-          # A run that waited in the queue may be behind a push made since, which would reject its own, and the NBA
-          # report's workflow pushes as often as every half hour.
           for attempt in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
           exit 1
       # The fetch saves the injury report before the scores, and the day's first saved report stands, so it is kept
@@ -80,35 +68,17 @@ jobs:
           git add src/data/injuries
           git diff --cached --quiet || { git commit -m "Update the injury report" && git pull --rebase --autostash && git push; }
       # Model checkpoints (finished-season RAPM/timeline prefixes, played-games core, ledgers, daily odds) stay warm
-      # across runs. Keyed on played-game inputs (excluding upcoming nba-reports) so 30-minute injury reports get an
-      # exact cache hit with zero re-upload and tests can read warm model checkpoints via SWISHRANK_CACHE_READONLY.
-      - name: Restore model and daily caches
+      # across runs. Keyed on played-game inputs so tests can read warm model checkpoints via SWISHRANK_CACHE_READONLY.
+      - name: Restore model and share caches
         uses: actions/cache@v5
         with:
           path: |
             .cache/v8
             .cache/ledger
             .cache/odds
-          key: model-cache-v2-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/injuries/*.json', 'src/data/schedule/*.json', 'src/data/seasons.json', 'src/data/draft.json', 'src/lib/*.ts', '!src/lib/*.test.ts') }}
-          restore-keys: model-cache-v2-
-      # Finished seasons' manifest-indexed page caches stay warm across scores, injury reports, CSS-only edits
-      # (stable _astro/site.css), test edits, and edits to current-season/tool pages.
-      - name: Restore finished-season page cache
-        uses: actions/cache@v5
-        with:
-          path: .cache/pages
-          key: finished-pages-v2-${{ hashFiles('src/pages/[...season]/games/[day]/[matchup].astro', 'src/pages/[...season]/games/[month].astro', 'src/pages/[...season]/teams/[team].astro', 'src/components/**', '!src/components/MatchupPreview.astro', '!src/components/Projections.astro', '!src/components/FixtureList.astro', 'src/layouts/Base.astro', 'src/design-system/components/**', 'src/design-system/primitives/**', 'src/design-system/viz/**', 'src/design-system/tokens.generated.ts', 'src/design-system/client.ts', 'src/scripts/**', 'src/lib/*.ts', '!src/lib/*.test.ts', '!src/lib/today.ts', '!src/lib/project.ts', '!src/lib/lottery.ts', '!src/lib/sos.ts', '!src/lib/returns.ts', '!src/lib/schedule.ts', '!src/lib/record.ts', '!src/lib/injury-record.ts', '!src/lib/player-compare.ts', '!src/lib/player-directory.ts', 'src/data/seasons.json', 'src/data/draft.json', 'astro.config.mjs', 'public/favicon.svg') }}
-          restore-keys: finished-pages-v2-
-      # Current-season played game pages, player pages (2 binary packs), and VDOM-hashed share PNGs stay warm across
-      # 30-minute injury reports and CSS-only edits with zero re-upload at the end of the job.
-      - name: Restore daily page packs and share images
-        uses: actions/cache@v5
-        with:
-          path: |
-            .cache/daily-pages
             .cache/share
-          key: daily-assets-v2-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/injuries/*.json', 'src/data/seasons.json', 'src/pages/players/[player].astro', 'src/pages/[...season]/games/[day]/[matchup].astro', 'src/pages/share/[image].png.ts', 'src/layouts/Base.astro', 'src/components/**', 'src/design-system/components/**', 'src/design-system/primitives/**', 'src/design-system/viz/**', 'src/design-system/tokens.generated.ts', 'src/scripts/**', 'src/lib/*.ts', '!src/lib/*.test.ts', 'astro.config.mjs', 'public/favicon.svg') }}
-          restore-keys: daily-assets-v2-
+          key: model-cache-v3-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/injuries/*.json', 'src/data/schedule/*.json', 'src/data/seasons.json', 'src/data/draft.json', 'src/lib/*.ts', '!src/lib/*.test.ts') }}
+          restore-keys: model-cache-v3-
       # Run npm test in the background alongside astro build using read-only model caches (safe against concurrent
       # atomic writes from astro build; any math/code change misses the content hash and runs fresh math).
       - name: Build site, test, and typecheck
@@ -127,7 +97,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WRANGLER_SEND_METRICS: "false"
-        run: ./node_modules/.bin/wrangler deploy
+        run: |
+          if node scripts/cf-kv.ts patch-wrangler "$RUNNER_TEMP/wrangler.ci.json"; then
+            ./node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/wrangler.ci.json"
+          else
+            echo "::warning::Cloudflare KV binding unavailable; deploying without LIVE_SLATE KV"
+            ./node_modules/.bin/wrangler deploy
+          fi
       # Notifies Bing, ChatGPT search, and DuckDuckGo of updated ratings, daily predictions, and injury reports.
       - name: Ping IndexNow
         continue-on-error: true

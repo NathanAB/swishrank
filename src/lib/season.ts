@@ -14,7 +14,6 @@ import { injuryRecordOf, listingsOf, type InjuryRecord } from "./injury-record.t
 import { siteInputs } from "./inputs.ts";
 import { parseNbaArchive, type GameReport, type NbaArchive } from "./nba-report.ts";
 import { playerName } from "./names.ts";
-import { shouldSkipPageBucket } from "./page-cache.ts";
 import type { ChartData, TeamLook } from "./player-chart.ts";
 import { buildCompareDataset, type CompareDataset } from "./player-compare.ts";
 import { buildDirectory, buildSearchIndex, type DirectoryRow, type SearchIndex } from "./player-directory.ts";
@@ -160,14 +159,6 @@ export const allSeasons = (): SeasonView[] => ENTRIES.all.map(load);
 /** The season in progress: the one without "end" in seasons.json. */
 export const currentSeason = (): SeasonView => load(ENTRIES.current);
 
-/** Latest played game's tip-off timestamp in the current season (deterministic across 30-min injury reports). */
-export function latestPlayedAt(): string {
-  const games = currentSeason().model.data.games;
-  let latest = "";
-  for (const g of games) if (g.final && g.t > latest) latest = g.t;
-  return latest || BUILT_AT.toISOString();
-}
-
 /** The URL param for a season in a [...season] route: undefined for the current season, else its id. */
 const seasonParam = (season: SeasonRef) => (season.current ? undefined : season.id);
 
@@ -186,17 +177,7 @@ const allMonthPaths = () =>
   );
 
 /** getStaticPaths for a page per month of games: one per month with a final game, per season. */
-export const monthPaths = () => {
-  const seasons = allSeasons();
-  const finished = seasons.filter((s) => !s.current);
-  const expectedFinished = finished.flatMap((season) =>
-    months(season.model).map((month) => `${season.id}/games/${month.key}/index.html`),
-  );
-  const skipFinished = shouldSkipPageBucket("finished-months", expectedFinished, finishedExtraKey);
-  return (skipFinished ? seasons.filter((s) => s.current) : seasons).flatMap((season) =>
-    months(season.model).map((month) => ({ params: { season: seasonParam(season), month: month.key }, props: { season, month: month.key } })),
-  );
-};
+export const monthPaths = () => allMonthPaths();
 
 const hadOldPages = (season: SeasonView) => season.current || season.id === "2025-26";
 
@@ -206,96 +187,19 @@ export const movedSeasonPaths = () => seasonPaths().filter((p) => hadOldPages(p.
 /** getStaticPaths for a moved month of results: one redirect per month of a season that had them. */
 export const movedMonthPaths = () => allMonthPaths().filter((p) => hadOldPages(p.props.season));
 
-function teamColorsSig(): string {
-  const teams = currentSeason().model.data.teams;
-  return Object.keys(teams)
-    .sort()
-    .map((abbr) => `${abbr}:${teams[abbr].color}/${teams[abbr].alternateColor}`)
-    .join(",");
-}
-
-function finishedExtraKey(): { maxFinished: string; extra: string } | null {
-  if (!MAX_FINISHED) return null;
-  const finished = allSeasons().filter((s) => !s.current);
-  const athleteIds = new Set<Athlete>();
-  for (const s of finished) {
-    const ratings = seasonInputs(s.id)?.players?.ratings;
-    if (ratings) for (const a of ratings.athletes) athleteIds.add(a);
-  }
-  const links: string[] = [];
-  for (const id of [...athleteIds].sort((a, b) => a - b)) {
-    const link = playerLink(id);
-    if (link) links.push(`${id}=${link}`);
-  }
-  return { maxFinished: MAX_FINISHED, extra: `colors:${teamColorsSig()}|links:${links.join(",")}` };
-}
-
-function currentPlayedGamesExtraKey(): { maxFinished: string; extra: string } | null {
-  if (!MAX_FINISHED) return null;
-  const cur = currentSeason();
-  const activeFinal = [...activeShareGameKeys()].sort().join(",");
-  const links = [...playerLinks().entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([id, url]) => `${id}=${url}`)
-    .join(",");
-  return {
-    maxFinished: MAX_FINISHED,
-    extra: `cur:${cur.id}|playedAt:${latestPlayedAt()}|active:${activeFinal}|colors:${teamColorsSig()}|links:${links}`,
-  };
-}
-
-function playersExtraKey(): { maxFinished: string; extra: string } | null {
-  if (!MAX_FINISHED) return null;
-  const cur = currentSeason();
-  const top = [...topSharePlayerIds()].sort((a, b) => a - b).join(",");
-  return {
-    maxFinished: MAX_FINISHED,
-    extra: `cur:${cur.id}|playedAt:${latestPlayedAt()}|top:${top}|colors:${teamColorsSig()}`,
-  };
-}
-
 /** getStaticPaths for src/pages/[...season]/teams/[team].astro: one page per team per season. */
-export const teamPaths = () => {
-  const seasons = allSeasons();
-  const finished = seasons.filter((s) => !s.current);
-  const expectedFinished = finished.flatMap((s) =>
-    s.model.abbrs.map((abbr) => `${s.id}/teams/${teamSlug(abbr)}/index.html`),
-  );
-  const skipFinished = shouldSkipPageBucket("finished-teams", expectedFinished, finishedExtraKey);
-  return (skipFinished ? seasons.filter((s) => s.current) : seasons).flatMap((season) =>
+export const teamPaths = () =>
+  allSeasons().flatMap((season) =>
     season.model.abbrs.map((abbr) => ({ params: { season: seasonParam(season), team: teamSlug(abbr) }, props: { season, abbr } })),
   );
-};
 
-/** getStaticPaths for src/pages/[...season]/games/[day]/[matchup].astro: one page per game, played or to come. */
+/** getStaticPaths for src/pages/[...season]/games/[day]/[matchup].astro: current-season games only. */
 export const gamePaths = () => {
-  const seasons = allSeasons();
-  const finished = seasons.filter((s) => !s.current);
-  const current = seasons.find((s) => s.current);
-  const expectedFinished = finished.flatMap((s) =>
-    s.model.data.games.map((g) => {
-      const slug = gameSlug(g);
-      return `${s.id}/games/${slug.day}/${slug.matchup}/index.html`;
-    }),
-  );
-  const skipFinished = shouldSkipPageBucket("finished-games", expectedFinished, finishedExtraKey);
-
-  const playedCurrentGames = current ? current.model.data.games.filter((g) => g.final) : [];
-  const expectedCurrentPlayed = playedCurrentGames.map((g) => {
-    const slug = gameSlug(g);
-    return `games/${slug.day}/${slug.matchup}/index.html`;
-  });
-  const skipCurrentPlayed = shouldSkipPageBucket("current-played-games", expectedCurrentPlayed, currentPlayedGamesExtraKey);
-
-  const out: { params: { season: string | undefined; day: string; matchup: string }; props: { season: SeasonView; game: Game } }[] = [];
-  for (const season of seasons) {
-    if (!season.current && skipFinished) continue;
-    for (const game of season.model.data.games) {
-      if (season.current && game.final && skipCurrentPlayed) continue;
-      out.push({ params: { season: seasonParam(season), ...gameSlug(game) }, props: { season, game } });
-    }
-  }
-  return out;
+  const season = currentSeason();
+  return season.model.data.games.map((game) => ({
+    params: { season: undefined, ...gameSlug(game) },
+    props: { season, game },
+  }));
 };
 
 /** getStaticPaths for src/pages/record/[season].astro: one track record page per season. */
@@ -391,8 +295,6 @@ export type PlayerPageProps = { view: PlayerView; teams: Record<Abbr, TeamLook &
 export const playerPaths = () => {
   const w = playerWorld();
   const ids = pageIds(w);
-  const expectedFiles = ids.map((id) => `players/${playerSlug(id, playerName(id) ?? `Player ${id}`)}/index.html`);
-  if (shouldSkipPageBucket("players", expectedFiles, playersExtraKey)) return [];
   const looks = teamLooks();
   return ids.map((id) => {
     const view = playerView(w, id);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  LIVE_TODAY_KEY,
   POSTHOG_API_HOST,
   POSTHOG_ASSET_HOST,
   buildUpstreamHeaders,
@@ -67,5 +68,30 @@ test("handleFetch proxies /s/* upstream and falls through to ASSETS for everythi
 
   const fallback = await handleFetch(new Request("https://swishrank.com/today/"), env, fakeFetch);
   assert.equal(await fallback.text(), "static-ok");
+  assert.equal(assetHits, 1);
+});
+
+test("handleFetch serves /api/today.json from LIVE_SLATE KV when present and falls back to ASSETS on miss", async () => {
+  let assetHits = 0;
+  const assets = {
+    async fetch() {
+      assetHits++;
+      return new Response('{"source":"static"}', { status: 200 });
+    },
+  };
+  const kvHit = await handleFetch(new Request("https://swishrank.com/api/today.json"), {
+    ASSETS: assets,
+    LIVE_SLATE: { async get(k) { return k === LIVE_TODAY_KEY ? '{"source":"kv","games":[]}' : null; } },
+  });
+  assert.equal(kvHit.status, 200);
+  assert.equal(kvHit.headers.get("x-swishrank-source"), "kv");
+  assert.equal(await kvHit.text(), '{"source":"kv","games":[]}');
+  assert.equal(assetHits, 0);
+
+  const kvMiss = await handleFetch(new Request("https://swishrank.com/api/today.json"), {
+    ASSETS: assets,
+    LIVE_SLATE: { async get() { return null; } },
+  });
+  assert.equal(await kvMiss.text(), '{"source":"static"}');
   assert.equal(assetHits, 1);
 });

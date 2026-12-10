@@ -1,6 +1,9 @@
-// First-party reverse proxy for SwishRank's cookieless PostHog analytics under /s/*.
-// Wrangler serves every other path directly from static assets via `assets.run_worker_first: ["/s/*"]`.
+// Cloudflare Worker for SwishRank:
+// 1. Serves live 30-minute injury & matchup slate snapshots from Cloudflare KV at /api/today.json (falling back to static assets).
+// 2. First-party reverse proxy for cookieless PostHog analytics under /s/*.
 export const PROXY_PREFIX = "/s";
+export const LIVE_TODAY_PATH = "/api/today.json";
+export const LIVE_TODAY_KEY = "today";
 export const POSTHOG_API_HOST = "us.i.posthog.com";
 export const POSTHOG_ASSET_HOST = "us-assets.i.posthog.com";
 
@@ -8,8 +11,13 @@ interface AssetsBinding {
   fetch(input: Request | string): Promise<Response>;
 }
 
+interface KvBinding {
+  get(key: string): Promise<string | null>;
+}
+
 interface WorkerEnv {
   ASSETS: AssetsBinding;
+  LIVE_SLATE?: KvBinding;
 }
 
 export function resolvePostHogTarget(url: URL): { host: string; url: string } | null {
@@ -36,7 +44,28 @@ export async function handleFetch(
   env: WorkerEnv,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  const target = resolvePostHogTarget(new URL(request.url));
+  const url = new URL(request.url);
+
+  if (url.pathname === LIVE_TODAY_PATH && (request.method === "GET" || request.method === "HEAD") && env.LIVE_SLATE) {
+    try {
+      const live = await env.LIVE_SLATE.get(LIVE_TODAY_KEY);
+      if (live) {
+        return new Response(request.method === "HEAD" ? null : live, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, max-age=60",
+            "X-SwishRank-Source": "kv",
+          },
+        });
+      }
+    } catch {
+      // Fall through to static asset snapshot on KV read failure.
+    }
+  }
+
+  const target = resolvePostHogTarget(url);
   if (!target) return env.ASSETS.fetch(request);
 
   const method = request.method.toUpperCase();

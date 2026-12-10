@@ -172,12 +172,17 @@ function start(root: HTMLElement) {
   }
 
   let size = "";
+  let frame = 0;
   new ResizeObserver(() => {
-    const now = `${area.clientWidth}x${area.clientHeight}`;
-    if (now !== size) {
-      size = now;
-      draw();
-    }
+    if (frame) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const now = `${area.clientWidth}x${area.clientHeight}`;
+      if (now !== size) {
+        size = now;
+        draw();
+      }
+    });
   }).observe(area);
 }
 

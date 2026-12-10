@@ -11,8 +11,8 @@ import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
 import { fitV7BoxWeights, v7BoxRatings, V7_BOX, type V7BoxWeights, type WeightSeason } from "../../src/lib/box-weights.ts";
 import { EARLY, fitSeason, phi, seasonRule, type FitRule } from "../../src/lib/elo.ts";
-import { mixed, modelInputs, scaled } from "../../src/lib/inputs.ts";
-import { onCourtRatings, onCourtWalk, type OnCourtWalk } from "../../src/lib/on-court.ts";
+import { onCourtRatings, onCourtWalk, type OnCourtRule, type OnCourtWalk } from "../../src/lib/on-court.ts";
+import { mixed, modelInputs, scaled, type OnCourt } from "../../src/lib/inputs.ts";
 import { parseBox, type BoxRatings, type SeasonBox } from "../../src/lib/players.ts";
 import type { RosterRule } from "../../src/lib/roster-lineups.ts";
 import { parseStints, type SeasonStints } from "../../src/lib/stints.ts";
@@ -20,10 +20,20 @@ import { V4 } from "../../src/lib/v4.ts";
 import { V7 } from "../../src/lib/v7.ts";
 import { loss, modelRows, type Row } from "../evaluate.ts";
 import { callsOf, type Candidate, type Chosen, type Season } from "../past-seasons.ts";
-import { fillChooserFor, withRoster } from "../roster-candidates.ts";
-import { priced as pricedV5 } from "./v5.ts";
-import { describe, type Search, type Settings } from "./v5-bpm.ts";
-import { SEARCH6 } from "./v6.ts";
+import { fillChooserFor, pricedWith, withRoster } from "../roster-candidates.ts";
+
+/** The settings: box weight, on-court rating rule/weight, SIGMA, and early widening. */
+export type Settings = { a: number; onCourt: OnCourt; sigma: number; widen: number };
+export type Search = { rules: readonly OnCourtRule[]; as: readonly number[]; weights: readonly number[] };
+
+const describe = ({ a, onCourt, sigma, widen }: Settings, box = "box weights fitted to plus-minus") =>
+  `${box}, counted at ${a.toFixed(2)}; on-court rating with ridge ${onCourt.ridge}, half-life ${onCourt.halfLife} days and box prior ${onCourt.boxPrior}, refitted every ${onCourt.refitEvery === 1 ? "game day" : `${onCourt.refitEvery} game days`}, at weight ${onCourt.weight.toFixed(2)}; SIGMA ${sigma}, early widening ${widen}`;
+
+const SEARCH6: Search = {
+  rules: [1500, 3000, 6000, 12000].flatMap((ridge) => [365, 730, 1460].flatMap((halfLife) => [1, 1.5, 2, 3].map((boxPrior) => ({ ridge, halfLife, boxPrior, refitEvery: 7 })))),
+  as: Array.from({ length: 9 }, (_, i) => Number((0.08 + 0.04 * i).toFixed(2))),
+  weights: Array.from({ length: 16 }, (_, i) => i / 50),
+};
 
 const draft = JSON.parse(readFileSync(new URL("../../src/data/draft.json", import.meta.url), "utf8")) as DraftFile;
 
@@ -152,8 +162,8 @@ const settingsOf = (earlier: readonly Season[]): Settings => {
   return found;
 };
 
-/** Candidate files this one is also scored against (scripts/backtest-v5.ts): version 6. */
-export const against = ["v6"];
+/** Candidate files this one is also scored against (scripts/backtest-v5.ts): baseline V4 only. */
+export const against: string[] = [];
 
 /** The settings src/lib/v7.ts holds for the site, as this candidate's. */
 export const ON_FILE: Settings = { a: V7.box.a, onCourt: V7.onCourt, sigma: V7.sigma, widen: V7.widen };
@@ -165,7 +175,14 @@ const version7: Candidate = {
   name: "Version 7",
   choose: (earlier) => {
     const roster: RosterRule = { fill: chooseFillV7(earlier), regularMissedMax: V7_MISSED_MAX };
-    if (!earlier.length) return pricedV5(earlier, { onCourt: { ...SEARCH6.rules[0], refitEvery: 1, weight: 0 }, sigma: V4.sigma, widen: V4.widen }, roster);
+    if (!earlier.length) {
+      return pricedWith(earlier, {
+        settings: withRoster(`no on-court rating; SIGMA ${V4.sigma}, early widening ${V4.widen}`, roster),
+        roster,
+        sigma: V4.sigma,
+        widen: V4.widen,
+      });
+    }
     const s = settingsOf(earlier);
     return priced(earlier, { ...s, onCourt: { ...s.onCourt, refitEvery: 1 } }, roster);
   },

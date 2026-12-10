@@ -3,9 +3,9 @@
 import Panel from "../design-system/components/Panel.astro";
 import Segmented from "../design-system/components/Segmented.astro";
 import Stack from "../design-system/primitives/Stack.astro";
-import LeagueTable from "../design-system/viz/LeagueTable.astro";
+import LeagueTable from "../components/viz/LeagueTable.astro";
 import ScaleKey from "../design-system/viz/ScaleKey.astro";
-import TitleRace from "../design-system/viz/TitleRace.astro";
+import TitleRace from "../components/viz/TitleRace.astro";
 import Base from "../layouts/Base.astro";
 import SeasonMenu from "./SeasonMenu.astro";
 import { PROVISIONAL } from "../lib/elo.ts";
@@ -59,12 +59,14 @@ const race = oddsHistory(season);
             data-doc-title={`${homeTitle(season, v.conference)} · ${SITE_NAME}`}
             data-seasons={JSON.stringify(seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href))}
           >
-            <LeagueTable season={season} conference={v.conference} week={moved} />
+            <Stack gap="section">
+              <LeagueTable season={season} conference={v.conference} week={moved} />
+              {race && race.length > 0 && <TitleRace season={season} history={race} conference={v.conference} />}
+            </Stack>
           </div>
         ))}
       </Stack>
     </Panel>
-    {race && race.length > 0 && <TitleRace season={season} history={race} />}
   </Stack>
 </Base>
 

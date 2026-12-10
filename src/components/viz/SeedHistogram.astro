@@ -1,0 +1,92 @@
+---
+// 15-seed conference finish histogram with interactive hover readout and Top-6/Play-in/Lottery legend.
+import Legend from "../../design-system/components/Legend.astro";
+import SectionHeader from "../../design-system/components/SectionHeader.astro";
+import { oddsPct } from "../../lib/race.ts";
+
+interface Props {
+  /** Team short name for aria-label. */
+  teamShort: string;
+  /** 15-element probability array (0..100) for conference seeds 1..15. */
+  seeds: readonly number[];
+}
+
+const { teamShort, seeds } = Astro.props;
+const maxSeed = Math.max(1, ...seeds);
+const bestSeed = 1 + seeds.indexOf(Math.max(...seeds));
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
+const seedTone = (s: number): "top6" | "playin" | "lottery" => (s <= 6 ? "top6" : s <= 10 ? "playin" : "lottery");
+const defaultReadout = `Most likely: ${ordinal(bestSeed)} seed (${oddsPct(seeds[bestSeed - 1])})`;
+---
+
+<div data-seed-hist>
+  <SectionHeader as="h3" title="Conference seed odds" ruled={false}>
+    <span slot="aside" class="ds-panel-meta ds-num" data-seed-readout data-default={defaultReadout}>
+      {defaultReadout}
+    </span>
+  </SectionHeader>
+  <div class="ds-hist" role="img" aria-label={`Conference seed odds for the ${teamShort}: most likely ${ordinal(bestSeed)} at ${oddsPct(seeds[bestSeed - 1])}`}>
+    {seeds.map((pctVal, idx) => {
+      const s = idx + 1;
+      const h = pctVal > 0 ? Math.max(4, (pctVal / maxSeed) * 100) : 0;
+      const label = `${ordinal(s)} seed: ${oddsPct(pctVal)}`;
+      return (
+        <>
+          <button
+            type="button"
+            class="ds-hist-col"
+            data-peak={s === bestSeed ? "true" : undefined}
+            title={label}
+            data-seed-bar={label}
+            aria-label={label}
+          >
+            <span class="ds-hist-bar-wrap">
+              {s === bestSeed && <span class="ds-hist-pct ds-num">{oddsPct(pctVal)}</span>}
+              {h > 0 && <i class="ds-hist-bar" data-tone={seedTone(s)} style={`height: ${h.toFixed(1)}%`} />}
+            </span>
+            <span class="ds-hist-lbl ds-num">{s}</span>
+          </button>
+          {(s === 6 || s === 10) && <span class="ds-hist-cut" aria-hidden="true" />}
+        </>
+      );
+    })}
+  </div>
+  <Legend
+    decorative
+    items={[
+      { label: "Top 6", tone: "top6" },
+      { label: "Play-in (7–10)", tone: "playin" },
+      { label: "Out", tone: "lottery" },
+    ]}
+  />
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>("[data-seed-hist]")) {
+    const out = root.querySelector<HTMLElement>("[data-seed-readout]");
+    if (!out) continue;
+    const def = out.dataset.default ?? out.textContent ?? "";
+    const btns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-seed-bar]"));
+    const clearActive = () => {
+      for (const b of btns) delete b.dataset.active;
+    };
+    const reset = () => {
+      clearActive();
+      out.textContent = def;
+    };
+    for (const btn of btns) {
+      const show = () => {
+        clearActive();
+        btn.dataset.active = "true";
+        out.textContent = btn.dataset.seedBar ?? def;
+      };
+      btn.addEventListener("pointerenter", show);
+      btn.addEventListener("focus", show);
+      btn.addEventListener("click", show);
+    }
+    root.addEventListener("pointerleave", reset);
+    root.addEventListener("focusout", (e) => {
+      if (!(e.relatedTarget instanceof Node && root.contains(e.relatedTarget))) reset();
+    });
+  }
+</script>

@@ -11,10 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * or test runs, each with the version it records. compute() prices at the site's SIGMA, so a new script that means the site's
  * model belongs nowhere on this list.
  */
-const RECORDS: Record<string, string> = {
-  "scripts/rating-scores.ts": "version 2's choice of shown rating (docs/model-v2.md), on version 4's inputs",
-  "scripts/early-season.ts": "version 4's early-season study (docs/early-season.md)",
-};
+const RECORDS: Record<string, string> = {};
 
 /** Scripts that call modelInputs() beside siteInputs() for a part no version's switches change, and which part. */
 const BESIDE: Record<string, string> = {

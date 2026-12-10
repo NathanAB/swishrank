@@ -20,7 +20,6 @@ import { gameView } from "../../lib/game.ts";
 import { share } from "../../lib/injury-record.ts";
 import { reportClock } from "../../lib/matchup.ts";
 import { homeHeading, leaders, SHARE_SIZE } from "../../lib/meta.ts";
-import { recordUsedShareHash } from "../../lib/page-cache.ts";
 import { oddsPct } from "../../lib/race.ts";
 import { shareImage, shareName, type Route, type ShareImage } from "../../lib/routes.ts";
 import {
@@ -46,7 +45,9 @@ export function getStaticPaths() {
   const out: { params: { image: string }; props: Props }[] = [];
 
   for (const season of allSeasons()) {
-    const pages: Route[] = [{ kind: "home", season }, ...season.model.abbrs.map((abbr): Route => ({ kind: "team", season, abbr }))];
+    const pages: Route[] = season.current
+      ? [{ kind: "home", season }, ...season.model.abbrs.map((abbr): Route => ({ kind: "team", season, abbr }))]
+      : [{ kind: "home", season }];
     for (const route of pages) {
       const image = shareImage(route, current, scope);
       out.push({ params: { image: shareName(image) }, props: { season, image } });
@@ -701,7 +702,6 @@ export const GET: APIRoute<Props> = async ({ props, url }) => {
       .update(JSON.stringify(tree))
       .digest("hex")
       .slice(0, 20);
-    recordUsedShareHash(hash);
     cachedFile = join(dir, `${hash}.png`);
     if (existsSync(cachedFile)) {
       return new Response(new Uint8Array(readFileSync(cachedFile)), { headers: { "Content-Type": "image/png" } });

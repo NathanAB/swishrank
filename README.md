@@ -1,55 +1,39 @@
 # SwishRank
 
-Elo ratings for the 30 NBA teams: https://swishrank.com/
+Free, objective NBA power rankings, game-day predictions, playoff odds, and player ratings: https://swishrank.com/
 
-Teams sit around 1000, and only the gap between two ratings matters. Every team starts each season from a seed set by sportsbooks' preseason win totals. Each morning the teams that played the day before are fitted again to all their games so far by least squares, like SRS or Massey ratings, each game counting the opponent as it stood before that game, so a team's rating moves only on its own game days and only for its own results: margins count with diminishing returns, home court is worth an edge measured each season over the three seasons before, a team on the second night of a back-to-back gives up a fixed edge, and each team is pulled toward its seed, less as the season goes on. Every player has one value too, pulled toward two ratings built from past seasons: his box rating, from his own box-score lines, and his on-court rating, from the scoreline while he is on the floor, adjusted for the teammates and opponents out there with him. A rookie's value is pulled more loosely so his results move him sooner, and a team's rating counts its usual rotation, the players from its last 10 games, less those the morning's injury report lists as out for weeks. A game's chances count each team's lineup: everyone who played in one of the team's last 10 games and is still with it, each at his usual minutes times his chance of playing. That chance is how often players with the same status on the NBA's official injury report, the latest saved before tip-off, and the same run of missed games have played in earlier seasons, so a player listed as out counts for almost nothing and a regular who sat the last game without being listed counts for part of his minutes. Seasons before 2020-21 have no earlier reports to learn from and keep version 4's lineups. The minutes a team is expected to miss count a little below the rest of its lineup. [docs/model.md](docs/model.md), [docs/model-v2.md](docs/model-v2.md), [docs/model-v3.md](docs/model-v3.md) and [docs/model-v4.md](docs/model-v4.md) hold the pre-registered backtests that chose the settings of versions 1 to 4, and [docs/model-v5.md](docs/model-v5.md) holds the test on past seasons that chose version 5's. The site runs version 6 since December 2026 ([docs/model-v6.md](docs/model-v6.md)). Version 5 added the on-court rating, which is fitted from the play-by-play record of who was on the floor together, and the lineups built from each team's roster; version 6 replaced Game Score's hand-set box weights with weights fitted to plus-minus (`src/lib/box-weights.ts`). On 2019-20 to 2025-26 version 6's log loss on real results is 0.0041 lower than version 4's, with a 95% interval of 0.0023 to 0.0058, and it clearly improves player ratings on the stint test. A new version goes on the site when it beats the current one on past seasons its settings never saw: every setting is chosen from earlier seasons only, then scored on later ones, season by season, and the 95% interval of the log loss difference must lie clear of zero. A part too small to show in log loss goes in when a direct measure of it against what happened improves on unseen seasons and log loss is no worse ([docs/adr/0002-versions-are-judged-on-past-seasons.md](docs/adr/0002-versions-are-judged-on-past-seasons.md)). Versions 2 to 4 were each to be confirmed on a season still to be played. Since 2026-11-13 those confirmations are a running record: their backtests keep logging the new games, and no result there keeps or switches the site's model. The site has the league table with every team's rating by day drawn into it and each team's move over the past week, under a line on the week's biggest moves, for the whole league or one conference (`/east/`, `/west/`), a games page with every result and the week ahead's win chances, a page per game with both teams' ratings and last five games, a page per team, and the same views for last season. Version 4 ([docs/model-v4.md](docs/model-v4.md)) brought in the NBA's official injury report, saved every half hour until tip-off, the lower count for a missing player's minutes, and a top-three draft pick's rookie rating that starts from the level top-three picks have played at instead of replacement level. Each morning the rest of the season is also played out 20,000 times from the day's ratings ([docs/projections.md](docs/projections.md)): the Odds tab (`/odds/`) has every team's projected record, how its season ends (a top-6 seed, the play-in or the lottery) and its chances of the playoffs and the title, each team's page has its projections, and each season's home has its title race, day by day.
+## How the model works
+
+SwishRank runs **Version 7** (`src/lib/v7.ts`, documented in [docs/model-v7.md](docs/model-v7.md)). Every team starts the season from a seed set by preseason sportsbook win totals around a 1000 baseline, and only the gap between two teams' ratings sets win probabilities. Each morning, every team that played is refitted by ridge least squares to all of its games so far—with diminishing returns on blowouts, a three-season trailing home-court edge, a back-to-back penalty, and a fading prior.
+
+Every player carries a live rating combining three inputs: era-centered, per-100-possession box weights fitted to plus-minus with continuous position and offensive-role interactions (`src/lib/box-weights.ts`), a daily play-by-play on-court rating (`src/lib/on-court.ts`), and team results. Game probabilities weight each team's 10-game rotation by historical play rates from the NBA's official injury report (`src/lib/roster-lineups.ts`), and each morning the remaining schedule is simulated 20,000 times for playoff, championship, and draft lottery odds ([docs/projections.md](docs/projections.md)).
+
+Every model change must beat the current version out-of-sample on past seasons without touching betting lines ([docs/adr/0001](docs/adr/0001-no-betting-lines-in-the-model.md), [docs/adr/0002](docs/adr/0002-versions-are-judged-on-past-seasons.md)). Historical studies for versions 1–6 live in `docs/archive/`.
 
 ## How it updates
 
-A GitHub Action ([deploy.yml](.github/workflows/deploy.yml)) runs once a day at 08:17 UTC, once the last West Coast game is in, started by the Cloudflare Worker in [cron/](cron/), with GitHub's own schedule at 12:17 UTC as a backup. It pulls the season's games from ESPN's public scoreboard, commits them to `src/data/games/` when they change, rebuilds the site and deploys it to Cloudflare. It also runs on every push to `main`, and after each NBA injury report that [nba-report.yml](.github/workflows/nba-report.yml) saves, as often as every half hour on game days, so each game's chances read the latest report.
+- **Daily scores & site deploy ([deploy.yml](.github/workflows/deploy.yml)):** runs every morning at 08:17 UTC (triggered by `cron/`, backed up at 12:17 UTC). Pulls yesterday's pre-tip injury archive from Cloudflare KV, fetches ESPN box scores and schedules, commits once if anything changed, runs tests/typecheck/build, and deploys to Cloudflare Workers Static Assets.
+- **Half-hourly live injury reports ([nba-report.yml](.github/workflows/nba-report.yml)):** runs every 30 minutes on game days while games remain to tip off. Parses the NBA's official PDF injury report and writes the live slate JSON directly to Cloudflare Worker KV (`/api/today.json`)—zero git commits and zero static site rebuilds.
 
-GitHub delays and drops scheduled runs too, so the same Worker starts [nba-report.yml](.github/workflows/nba-report.yml): every half hour through each game day it checks ESPN's scoreboard for a game still to tip off, and if there is one it starts the workflow. A few runs on GitHub's own schedule are its backup. To change the Worker, run `npx wrangler deploy` in `cron/`.
-
-## Run it locally
+## Local development
 
 ```sh
 npm install
-npm run fetch   # pull the current season from ESPN
-npm test        # the model, its settings against docs/model-v2.md's to docs/model-v4.md's, and page logic
-npm run backtest  # rerun the backtest and rewrite docs/model.md's results
-npm run backtest:v2  # the same for version 2 and docs/model-v2.md
-npm run backtest:v3  # version 3 against version 2, and docs/model-v3.md's confirmation log
-npm run backtest:v4  # version 4 against version 3, and docs/model-v4.md's confirmation log
-npm run backtest:v5  # every candidate version in scripts/candidates/ against version 4 on past seasons, and docs/model-v5.md's results
-npm run backtest:projections  # the odds' drift, chosen and scored on past seasons, for docs/projections.md
-npm run odds -- 2026-27  # a finished season's title race, for src/data/odds/
-npm run stints -- 2025-26  # rebuild a season's play-by-play record in scripts/stints/ from ESPN; every season without an id
-npm run brief   # generate daily X/Bluesky threads and weekly r/nba & r/fantasybball posts from the live model
-npm run alerts  # detect breaking >= 4% win-probability NBA injury swings against the previous commit
-npm run dev     # http://localhost:4321/
+npm run dev          # http://localhost:4321/ (use `astro dev --background` for agents)
+npm run typecheck    # astro sync && tsc --noEmit (~2s)
+npm run lint         # Biome lint + design-system checks
+npm test             # full test suite (~15s with SWISHRANK_CACHE_READONLY=.cache)
+npm run build        # full static site build (~1 min with SWISHRANK_CACHE=.cache)
 ```
 
-`npm run fetch 2025-26` re-pulls a finished season.
+Other useful scripts:
 
-## Where things live
-
-- `src/lib/elo.ts` is the rating model. Everything else reads from what it computes.
-- `scripts/backtest.ts` scores the model against the old Elo (`scripts/elo538.ts`) on past seasons.
-- `src/lib/home.ts`, `src/lib/report-lineup.ts` and `src/lib/rookies.ts` hold version 3, which version 4 builds on and `scripts/backtest-v3.ts` scores against version 2, frozen as `V2` in `scripts/evaluate.ts`. `src/lib/v3.ts` freezes version 3's settings.
-- `src/lib/v4.ts`, `src/lib/nba-report.ts` and `src/lib/draft.ts` hold version 4, which version 5 builds on and `scripts/backtest-v4.ts` scores against version 3. `V4` in `src/lib/v4.ts` freezes its settings, and `scripts/candidates/v4.ts` is the baseline that `scripts/backtest-v5.ts` scores every later version against. `.github/workflows/nba-report.yml`, started by the Worker in `cron/` every half hour while a game is still to tip off, runs `scripts/fetch-nba-report.ts`, saving the NBA's injury report onto the games still to come in `src/data/nba-reports/<season>.json`, and starts the deploy when it saves one; `scripts/nba-report-history.ts` built the seasons before 2026-27 from the league's archive.
-- `src/lib/on-court.ts` fits each player's on-court rating from the stints in `scripts/stints/`, walking forward through the seasons, and `src/lib/inputs.ts` adds it to his box rating when given version 5's settings. `src/lib/roster-lineups.ts` builds each game's lineup from the team's recent roster. `src/lib/v5.ts` holds version 5's settings, and `SITE` in `src/lib/site.ts` names the version the site runs. `siteInputs` in `src/lib/inputs.ts` builds that version's inputs, for the pages and for every script that means the site's model. `scripts/candidates/v5.ts` is version 5 as `scripts/backtest-v5.ts` scores it against version 4 (`scripts/candidates/v4.ts`), with every setting chosen from the seasons before the one scored.
-- `src/data/seasons.json` lists the seasons. The one without an `end` date is the current season and lives at the site root; older seasons live under their id, such as `/2025-26/`.
-- `scripts/fetch-season.mjs` turns ESPN's scoreboard into `src/data/games/<season>.json`.
-- `src/lib/stints.ts` rebuilds each game's stints from the play-by-play in ESPN's game summary: who was on the floor, for how long, and each side's points and three-point shots. `scripts/stints/<season>.json` holds them for every final game since 2015-16, for the on-court rating of version 5. No page bundles these files. The build reads them from disk once, for the on-court rating. `scripts/fetch-season.mjs` adds each new final game's stints from the summary it reads for the box score, and `scripts/stints.ts` rebuilds a season and prints how well it agrees with the box scores.
-- `src/pages/` holds the routes, and `src/components/` the table, chart and game lists they share.
-- `src/lib/project.ts` plays out the rest of a season; `src/lib/season-odds.ts` runs it for the pages, with the schedule past the games file's two weeks from `src/data/schedule/` and each finished season's title race from `src/data/odds/`.
-- `src/lib/heatmap.ts` lays out each team page's players: compute()'s `players` split of every shown rating, as a treemap from `src/lib/treemap.ts`.
-- `src/pages/share/` draws each season's and each team's link-preview picture at build time; `src/lib/meta.ts` holds the site's name and each page's title and description.
-
-## Each new season
-
-1. Give the finished season an `end` date in `src/data/seasons.json` and add the new season with its opening-night `start` date at the top.
-2. Before opening night, enter each team's preseason win total in `src/data/preseason/<season>.json`. Without it, a team starts from 0.7 times its rating at the end of the season before.
-3. Run `npm run odds -- <finished season>` to keep the finished season's title race in `src/data/odds/`; a test fails until it is there.
-4. Run `npm run fetch` and push.
-5. GitHub pauses scheduled workflows in a public repo after 60 days without activity, which can happen over the summer. If the morning refresh has stopped, turn it back on with `gh workflow enable deploy.yml`, and the injury report's with `gh workflow enable nba-report.yml`.
+```sh
+npm run ds:build     # regenerate design-system tokens.css, tokens.generated.ts, manifest.json
+npm run fetch        # pull current season scores, box scores, injuries, schedule from ESPN
+npm run backtest -- v7   # run out-of-sample past-seasons validation for V7
+npm run expert-check # compare player rankings against All-NBA, MVP, and Ringer lists
+npm run odds -- --all    # rebuild finished-season title race histories in src/data/odds/
+npm run stints       # rebuild play-by-play stint files in scripts/stints/
+npm run card -- <template>  # render SwishRank social graphics
+```

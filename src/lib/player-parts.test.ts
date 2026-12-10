@@ -15,7 +15,7 @@ const games: Game[] = [
   { id: "next", t: "2026-11-02T23:00Z", home: "A", away: "B", hs: null, as: null, final: false, neutral: false, note: null },
 ];
 const boxGames: SeasonBox["games"] = Object.fromEntries(
-  days.map((d, i) => [
+  days.map((_d, i) => [
     `g${i}`,
     {
       // Player 1 plays games 0..2 then goes out for weeks; player 6 joins in game 4.

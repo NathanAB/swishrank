@@ -74,7 +74,7 @@ if (dialog && triggers.length) {
         a.dataset.hit = "team";
         const left = createEl("span", DS_CLASS.searchLeft);
         left.append(createEl("span", DS_CLASS.searchName, t.n));
-        const right = createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, `#${t.k} · ${t.r} rtg`);
+        const right = createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, `#${t.k} · ${t.r} rating`);
         a.append(left, right);
         sec.append(a);
       }
@@ -107,7 +107,7 @@ if (dialog && triggers.length) {
         left.append(createEl("span", DS_CLASS.searchName, p.n));
         if (p.s) left.append(createEl("span", DS_CLASS.searchSub, p.s));
         if (p.o) left.append(createBadge("Out", "danger"));
-        const meta = p.k !== null && p.v !== null ? `#${p.k} · ${p.v} rtg` : "Past player";
+        const meta = p.k !== null && p.v !== null ? `#${p.k} · ${p.v} rating` : "Past player";
         a.append(left, createEl("span", `${DS_CLASS.searchRight} ${DS_CLASS.num}`, meta));
         sec.append(a);
       }

@@ -1,29 +1,22 @@
-# Saves the NBA's injury report onto every game still to come, so each game keeps the latest report saved before its
-# tip-off (docs/model-v4.md, scripts/fetch-nba-report.ts). The site builds
-# each game's lineup from that report, so a run that commits a report starts the deploy workflow to
-# rebuild the site: a push made with this workflow's token starts no other workflow, but a dispatch does. The dispatch
-# passes `source=report`, so that run only builds and deploys, without the tests or the ESPN fetch.
-name: Save the NBA injury report
+# Fetches the NBA's latest injury report every 30 minutes on game days and publishes the live slate +
+# pre-tip archive directly to Cloudflare Worker KV (zero git commits, zero static site rebuilds).
+# The once-a-day morning deploy workflow (deploy.yml) pulls yesterday's KV archive into git alongside
+# "Update scores" so historical pre-tip reports stay preserved without polluting git history.
+name: Refresh live NBA injury report
 
 on:
   schedule:
-    # A backup: the Worker in cron/ starts this workflow every half hour while a game is still to tip off, since
-    # GitHub delays and drops scheduled runs. These four, 12:43, 4:43, 6:43 and 9:43 PM Eastern in winter, catch a
-    # day the Worker misses; a run with no new report commits nothing.
+    # Backup schedule in case the cron Worker misses a tick (12:43, 4:43, 6:43, 9:43 PM ET in winter).
     - cron: "43 17,21,23 * * *"
     - cron: "43 2 * * *"
   workflow_dispatch:
-
-permissions:
-  contents: write
-  actions: write
 
 concurrency:
   group: nba-report
   cancel-in-progress: false
 
 jobs:
-  save:
+  refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -31,44 +24,33 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json') }}
+      - if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Restore model caches
+        uses: actions/cache@v5
+        with:
+          path: |
+            .cache/v8
+            .cache/odds
+          key: model-cache-v3-${{ hashFiles('src/data/games/*.json', 'src/data/box/*.json', 'src/data/injuries/*.json', 'src/data/schedule/*.json', 'src/data/seasons.json', 'src/data/draft.json', 'src/lib/*.ts', '!src/lib/*.test.ts') }}
+          restore-keys: model-cache-v3-
       - name: Install pdftotext
         run: command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils; }
-      - name: Save the latest report onto the games still to come
+      - name: Merge existing KV pre-tip archive before parsing new report
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/cf-kv.ts pull-archive
+      - name: Fetch and parse latest NBA injury report PDF
         run: node scripts/fetch-nba-report.ts
-      - name: Commit the report
-        id: commit
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/nba-reports
-          git diff --cached --quiet && exit 0
-          git commit -m "Save the NBA injury report"
-          # The deploy may have pushed since this run checked out.
-          for attempt in 1 2 3; do git pull --rebase && git push && echo "pushed=true" >> "$GITHUB_OUTPUT" && exit 0; sleep 10; done
-          exit 1
-      # Only after a push, so the dispatched run checks out main with this report on it. The deploy's concurrency group
-      # queues it behind a deploy in progress, and a newer dispatch replaces one still waiting, so the site catches up.
-      - name: Rebuild the site with the new report
-        if: steps.commit.outputs.pushed == 'true'
+      - name: Publish live slate and pre-tip archive to Cloudflare KV
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --ref main -f source=report
-      # Optional: posts breaking >= 4% win-probability injury swings to Bluesky / Discord when secrets are set.
-      - name: Post breaking injury-swing alerts (if configured)
-        if: steps.commit.outputs.pushed == 'true'
-        continue-on-error: true
-        env:
-          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
-          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: |
-          if [ -n "$BLUESKY_HANDLE" ] || [ -n "$DISCORD_WEBHOOK_URL" ]; then
-            node scripts/injury-alerts.ts --post
-          fi
-      # Optional: posts breaking >= 4% win-probability injury swings to X via Composio only when opted in.
-      - name: Post breaking injury-swing alerts to X (Composio)
-        if: steps.commit.outputs.pushed == 'true' && vars.SWISHRANK_AUTOPOST_X == 'true'
-        continue-on-error: true
-        env:
-          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
-        run: node scripts/injury-alerts.ts --post
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SWISHRANK_CACHE_READONLY: ${{ github.workspace }}/.cache
+        run: node scripts/cf-kv.ts publish

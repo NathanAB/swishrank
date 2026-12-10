@@ -5,10 +5,11 @@ import StatStrip, { type StatItem } from "../design-system/components/StatStrip.
 import Heading from "../design-system/primitives/Heading.astro";
 import SeasonMenu from "./SeasonMenu.astro";
 import type { Abbr } from "../lib/elo.ts";
+import { weekChange } from "../lib/facts.ts";
 import { rating, record, signed } from "../lib/format.ts";
 import type { Route } from "../lib/routes.ts";
 import { TODAY, team, type SeasonView } from "../lib/season.ts";
-import { place, recordOf, standingsRecord, teamGames, weekAgo } from "../lib/teams.ts";
+import { place, recordOf, standingsRecord, teamGames } from "../lib/teams.ts";
 
 interface Props {
   season: SeasonView;
@@ -23,8 +24,8 @@ const m = season.model;
 const me = team(season, abbr);
 const games = teamGames(m, abbr);
 const postseason = games.filter((g) => g.stage.phase !== "regular");
-const then = weekAgo(m, TODAY);
-const weekDelta = then ? Math.round(m.r[abbr]) - Math.round(then.r[abbr]) : null;
+const week = season.current ? weekChange(m, TODAY) : null;
+const weekDelta = week && m.abbrs.some((a) => week.change[a] !== 0) ? week.change[abbr] : null;
 const figures: StatItem[] = [
   { label: "Rating", value: rating(m.r[abbr]), title: "1000 is an average NBA team" },
   { label: "Rank", value: place(m, abbr) },

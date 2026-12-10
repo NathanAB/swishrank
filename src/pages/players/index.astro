@@ -16,8 +16,8 @@ import Note from "../../design-system/primitives/Note.astro";
 import Split from "../../design-system/primitives/Split.astro";
 import Stack from "../../design-system/primitives/Stack.astro";
 import Text from "../../design-system/primitives/Text.astro";
-import PlayerBoard from "../../design-system/viz/PlayerBoard.astro";
-import PlayerTimelineChart from "../../design-system/viz/PlayerTimelineChart.astro";
+import PlayerBoard from "../../components/viz/PlayerBoard.astro";
+import PlayerTimelineChart from "../../components/viz/PlayerTimelineChart.astro";
 import ProgressBar from "../../design-system/viz/ProgressBar.astro";
 import Base from "../../layouts/Base.astro";
 import { contentVersion } from "../../lib/chart.ts";
@@ -93,7 +93,7 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
     </Split>
 
     {directory.length > 0 && (
-      <Panel title="Every ranked player" data-dir>
+      <Panel title="Every ranked player" meta="Points / game above replacement" data-dir>
         <Stack gap="4">
           <div class="ds-dir-bar" data-dir-tools hidden>
             <SearchInput label="Find a player or team" placeholder="Find a player or team" data-dir-query />

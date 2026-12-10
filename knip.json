@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "astro.config.mjs",
+    "worker/index.ts",
+    "src/pages/**/*.{astro,ts}",
+    "src/components/**/*.astro",
+    "src/design-system/**/*.astro",
+    "src/layouts/**/*.astro",
+    "src/scripts/*.ts",
+    "scripts/*.{ts,mjs}",
+    "scripts/candidates/*.ts",
+    "scripts/social/*.ts"
+  ],
+  "project": ["src/**/*.ts", "scripts/**/*.{ts,mjs}", "worker/**/*.ts"],
+  "ignore": ["src/design-system/tokens.generated.ts"],
+  "ignoreBinaries": ["pdftotext"]
+}

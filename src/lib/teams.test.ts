@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { compute, type Game, type SeasonData } from "./elo.ts";
-import { conferenceOf, cupStage, nextGames, regularSeasonEnd, runEnds, stage, standings, standingsRecord, weekAgo } from "./teams.ts";
+import { conferenceOf, cupStage, nextGames, regularSeasonEnd, runEnds, stage, standings, standingsRecord } from "./teams.ts";
 
 const dir = new URL("../data/games/", import.meta.url);
 const seasons: SeasonData[] = readdirSync(dir).map((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")));
@@ -74,16 +74,6 @@ test("a team's record in the standings leaves out its playoff games", () => {
   const final = (id: string, t: string, note: string | null): Game => ({ id, t, home: "A", away: "B", hs: 110, as: 100, final: true, neutral: false, note });
   const model = compute({ season: "2025-26", teams, games: [final("r", "2026-04-10T23:00Z", null), final("p", "2026-04-20T23:00Z", "West 1st Round - Game 1")] });
   assert.deepEqual(standingsRecord(model, "A"), [1, 0]);
-});
-
-test("a week ago is the ratings seven days before the latest, and none until the season has played a week or once it is a week past", () => {
-  const final = (id: string, t: string): Game => ({ id, t, home: "A", away: "B", hs: 110, as: 100, final: true, neutral: false, note: null });
-  const teams = { A: { name: "A A", short: "A", color: "000000", alternateColor: "ffffff" }, B: { name: "B B", short: "B", color: "000000", alternateColor: "ffffff" } };
-  const days = (n: number) => Array.from({ length: n }, (_, i) => final(`g${i}`, `2026-10-${String(20 + i).padStart(2, "0")}T23:00Z`));
-  assert.equal(weekAgo(compute({ season: "2026-27", teams, games: days(7) }), "2026-10-27"), null);
-  // The ninth game day is Oct 28.
-  assert.equal(weekAgo(compute({ season: "2026-27", teams, games: days(9) }), "2026-11-04")?.day, "2026-10-21");
-  assert.equal(weekAgo(compute({ season: "2026-27", teams, games: days(9) }), "2026-11-05"), null);
 });
 
 test("in a finished season the champion's run alone goes on to the end, and each other team's ends at its last game", () => {

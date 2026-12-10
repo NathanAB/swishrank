@@ -94,6 +94,8 @@ test("a negative rating shows with a minus sign, and its bars run left of zero",
   assert.ok(f.steps.slice(1).every((st) => st.bar.left + st.bar.width <= f.zero), "every step left of zero");
   const up = waterfall({ base: 30, box: 55, onCourt: 35, games: -2, value: 118 });
   assert.deepEqual(up.steps.map((s) => [Math.round(s.bar.left), Math.round(s.bar.width)]), [[0, 25], [25, 46], [71, 29], [98, 2]]);
+  const roundedSum = waterfall({ base: 31.6, box: 85.7, onCourt: 35.6, games: -1.6, value: 151.3 });
+  assert.deepEqual(roundedSum.steps.map((s) => s.text), ["32", "+86", "+36", "−3"]);
 });
 
 test("a player with no rating this season gets his last and best ratings and no figures of the season", () => {

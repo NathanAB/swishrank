@@ -147,7 +147,7 @@ export function shareImage(route: Route | undefined, current: SeasonRef, scope?:
   if (!route) return { kind: "season", season: current };
   switch (route.kind) {
     case "team":
-      return { kind: "team", season: route.season, abbr: route.abbr };
+      return route.season.current ? { kind: "team", season: route.season, abbr: route.abbr } : { kind: "season", season: route.season };
     case "home":
     case "games":
       return { kind: "season", season: route.season };
@@ -215,7 +215,7 @@ export function shareName(image: ShareImage): string {
 export const sharePath = (image: ShareImage) => `/share/${shareName(image)}.png`;
 
 /** A path under the site base, for files in public/ and for routePath(). */
-export const withBase = (path: string) => `${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`;
+export const withBase = (path: string) => `${(import.meta.env?.BASE_URL ?? "/").replace(/\/$/, "")}${path}`;
 
 /** The link to a page, base included. Every internal link goes through this. */
 export const href = (route: Route) => withBase(routePath(route));
@@ -307,7 +307,10 @@ export function guessPath(path: string, { current, aliases, months }: Guesses): 
   if (t >= 0 && parts[t + 1]) parts[t + 1] = aliases[slugify(parts[t + 1])] ?? parts[t + 1];
   const g = parts.indexOf("games");
   const owner = g >= 0 && parts[g + 1] ? months[parts[g + 1].slice(0, 7)] : undefined;
-  if (owner) parts = [...(owner === current ? [] : [owner]), ...parts.slice(g)];
+  if (owner) {
+    const rest = owner !== current && parts.length > g + 2 ? ["games", parts[g + 1].slice(0, 7)] : parts.slice(g);
+    parts = [...(owner === current ? [] : [owner]), ...rest];
+  }
   const guess = `/${parts.map(encodeURIComponent).join("/")}${parts.length ? "/" : ""}`;
   return guess === path ? null : guess;
 }

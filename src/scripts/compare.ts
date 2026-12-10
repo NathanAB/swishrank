@@ -451,7 +451,7 @@ if (root) {
       const right = createEl(
         "span",
         `${DS_CLASS.menuSub} ${DS_CLASS.num}`,
-        h.rank ? `#${h.rank} · ${h.total} rtg` : h.peakTotal !== null ? `Peak ${h.peakTotal} rtg` : "Former",
+        h.rank ? `#${h.rank} · ${h.total} rating` : h.peakTotal !== null ? `Peak ${h.peakTotal} rating` : "Former",
       );
       btn.append(left, right);
       btn.addEventListener("click", () => {

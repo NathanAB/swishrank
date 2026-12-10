@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { posFromShares, roleFromShares, V7_BOX, v7BoxRatings, type WeightSeason } from "./box-weights.ts";
-import type { Game, SeasonData } from "./elo.ts";
+import type { Game } from "./elo.ts";
 import type { BoxLine, SeasonBox } from "./players.ts";
 import type { SeasonStints } from "./stints.ts";
 

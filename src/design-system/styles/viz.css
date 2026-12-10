@@ -311,7 +311,7 @@
   @media (max-width: 640px) {
     .ds-odds-row,
     .ds-odds[data-compact="true"] .ds-odds-row {
-      grid-template-columns: 22px minmax(0, 1fr) 64px;
+      grid-template-columns: 22px minmax(0, 1fr) 52px 54px;
       column-gap: var(--space-2);
       row-gap: var(--space-2);
       padding-block: var(--space-2);
@@ -325,8 +325,7 @@
       column-gap: var(--space-1);
     }
 
-    .ds-odds-rec { display: none; }
-    .ds-odds-rec-m { display: inline; font-size: var(--type-micro); }
+    .ds-odds-rec-m { display: none; }
     .ds-odds-res { grid-column: 2 / -1; grid-row: 2; }
     .ds-odds-row.head .ds-odds-res { display: none; }
     .ds-odds-row.head { padding-block: 0 var(--space-2); font-size: var(--type-micro); line-height: var(--type-micro-lh); }
@@ -733,7 +732,8 @@
   }
 
   @media (max-width: 640px) {
-    .ds-lt { --row: 48px; --tl: 26px; --cv: 28px; }
+    .ds-lt { --row: 48px; }
+    .ds-lt .lad { display: none; }
     .ds-lt th { padding: 0 var(--space-1) var(--space-1); font-size: var(--type-micro); line-height: var(--type-micro-lh); }
     .ds-lt td { padding: 0 var(--space-1); font-size: var(--type-caption); line-height: var(--type-caption-lh); }
     .ds-lt th.rank { width: 22px; padding: 0 2px; }

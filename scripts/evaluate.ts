@@ -1,35 +1,13 @@
 // Scoring for the backtest and its guard test: every game's pre-game chance from a model, log loss, the
 // weekly block bootstrap and the maximum-likelihood SIGMA. docs/model.md's pre-registration defines each.
 import { readFileSync } from "node:fs";
-import { EARLY, expected, fitSeason, phi, type FitRule, type Params, type SeasonData, type SeasonInputs } from "../src/lib/elo.ts";
+import { EARLY, expected, fitSeason, phi, type FitRule, type SeasonData, type SeasonInputs } from "../src/lib/elo.ts";
 import { parseBox, type SeasonBox } from "../src/lib/players.ts";
 import { parsePreseason, type Preseason } from "../src/lib/preseason.ts";
-import { eloChances } from "./elo538.ts";
 
 export const TUNING = ["2015-16", "2016-17", "2017-18", "2018-19", "2019-20", "2020-21", "2021-22", "2022-23"];
 export const HELD_OUT = ["2023-24", "2024-25", "2025-26"];
 export const LOG_ONLY = ["2026-27"];
-
-/** Version 1 as shipped at commit 3a88d0b, kept here so its backtest stays checkable after src/lib/elo.ts moves on. */
-export const V1 = {
-  params: { n0: 12, margin: { kind: "power", q: 0.5 }, home: { kind: "fixed", value: 0.622 }, sigma: 2.866 } satisfies Params,
-  provisional: 26,
-  early: { games: 5, widen: 1.55 },
-};
-
-/**
- * Version 2 as the site ran it until 2026-10-31, when it switched to version 3, kept here so version 2's backtest
- * and version 3's baseline stay checkable after src/lib/elo.ts moved on.
- */
-export const V2 = {
-  params: {
-    n0: 96, margin: { kind: "power", q: 0.5 }, home: { kind: "fixed", value: 0.622 },
-    seed: { scale: 5, fade: 120, carry: 0.7 }, b2b: 0.4, players: { a: 0.08, np: 320, halfLife: 365 },
-    sigma: 2.997,
-  } satisfies Params,
-  provisional: 8,
-  early: { games: 5, widen: 1.15 },
-};
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(`../src/data/${path}`, import.meta.url), "utf8"));
 export const loadSeason = (id: string) => read(`games/${id}.json`) as SeasonData;
@@ -67,12 +45,6 @@ export function modelRows(data: SeasonData, rule: FitRule, inputs: SeasonInputs 
 /** Each row's chance: Phi(e / sigma), with sigma `widen` times wider while either side has played fewer than EARLY.games. */
 export const price = (rows: Row[], sigma: number, widen = 1): Scored[] =>
   rows.map(({ e, hind, ...rest }) => ({ ...rest, p: phi(e / (sigma * (rest.k < EARLY.games ? widen : 1))), ph: phi(hind / sigma) }));
-
-/** The baseline Elo's chances on the same games, in the same order as modelRows. */
-export function eloScored(data: SeasonData, like: Row[]): Scored[] {
-  const p = new Map(eloChances(data).map((x) => [x.id, x.p]));
-  return like.map(({ id, season, day, y, k }) => ({ id, season, day, y, k, p: p.get(id)!, ph: NaN }));
-}
 
 const CLAMP = 1e-15;
 export const loss = (p: number, y: 0 | 1) => -Math.log(Math.min(1 - CLAMP, Math.max(CLAMP, y ? p : 1 - p)));

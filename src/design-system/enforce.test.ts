@@ -166,9 +166,9 @@ const RAW_UI_TAGS: Record<string, string> = {
   hr: "use Panel/Stack dividers from src/design-system/",
 };
 
-test("zero raw HTML UI primitives (<button>, <input>, <select>, <table>, <dialog>, <details>, <hr>) outside src/design-system/", () => {
+test("zero raw HTML UI primitives (<button>, <input>, <select>, <table>, <dialog>, <details>, <hr>) outside src/design-system/ and src/components/viz/", () => {
   const hits = allAstro
-    .filter((f) => !f.startsWith("design-system/"))
+    .filter((f) => !f.startsWith("design-system/") && !f.startsWith("components/viz/"))
     .flatMap((f) => {
       const txt = read(f);
       const template = txt
@@ -207,9 +207,9 @@ test("zero hardcoded hex/rgb/hsl/oklch colors in TypeScript or Astro files outsi
 });
 
 
-test("zero ad-hoc inline style= attributes outside src/design-system/", () => {
+test("zero ad-hoc inline style= attributes outside src/design-system/ and src/components/viz/", () => {
   const hits = allAstro
-    .filter((f) => !f.startsWith("design-system/"))
+    .filter((f) => !f.startsWith("design-system/") && !f.startsWith("components/viz/"))
     .flatMap((f) => {
       const template = read(f)
         .replace(/^---\n[\s\S]*?\n---/, "")

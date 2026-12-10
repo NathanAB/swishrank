@@ -12,7 +12,7 @@ import { deserialize, serialize } from "node:v8";
 const CORE_MODEL_LIB = new Set([
   "box-weights.ts", "draft.ts", "elo.ts", "home.ts", "injuries.ts", "inputs.ts",
   "nba-report.ts", "on-court.ts", "players.ts", "preseason.ts", "report-lineup.ts",
-  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v5.ts", "v6.ts", "v7.ts",
+  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v7.ts",
 ]);
 
 /** Additional src/lib modules that affect full-model caches (timelines, odds, schedules, track record). */

@@ -28,7 +28,7 @@ const pairing = (game: Game, r: Record<Abbr, number>, p: number): Pairing => ({
 export const ahead = (f: Fixture, model: Season): Pairing => pairing(f.game, model.r, f.lines[1].chance);
 
 /** A played game as it stood at tip-off: each side's rating before it, and the chance it was given. */
-export function before(result: Result, model: Season): Pairing {
+export function before(result: Result, _model?: Season): Pairing {
   const { game, pre } = result;
   return pairing(game, { [game.home]: pre.h, [game.away]: pre.a }, result.p);
 }

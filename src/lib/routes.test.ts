@@ -23,9 +23,10 @@ test("the seasons list, the season menu's fallback, lives at /seasons/", () => {
   assert.equal(routePath({ kind: "seasons" }), "/seasons/");
 });
 
-test("a team page shares its team's picture, a season's pages that season's, and a page without one the current season's", () => {
+test("a current team page shares its team's picture, past-season pages share that season's, and seasonless pages share the current season's", () => {
   const shared = (route?: Route) => sharePath(shareImage(route, now));
-  assert.equal(shared({ kind: "team", season: past, abbr: "OKC" }), "/share/2025-26-okc.png");
+  assert.equal(shared({ kind: "team", season: now, abbr: "OKC" }), "/share/2026-27-okc.png");
+  assert.equal(shared({ kind: "team", season: past, abbr: "OKC" }), "/share/2025-26.png");
   assert.equal(shared({ kind: "home", season: past, conference: "West" }), "/share/2025-26.png");
   assert.equal(shared({ kind: "games", season: past, month: "2026-03" }), "/share/2025-26.png");
   assert.equal(shared({ kind: "seasons" }), "/share/2026-27.png");
@@ -133,9 +134,10 @@ test("a game's page shares a bespoke matchup card when active, and its season's 
   );
 });
 
-test("a game's link from its season at the root finds it under that season once the next one starts", () => {
+test("a game's link from a past season resolves to that season's month page", () => {
   const guess = (path: string) => guessPath(path, { current: now.id, aliases: {}, months: { "2026-01": "2025-26" } });
-  assert.equal(guess("/games/2026-01-23/ind-at-okc/"), "/2025-26/games/2026-01-23/ind-at-okc/");
+  assert.equal(guess("/games/2026-01-23/ind-at-okc/"), "/2025-26/games/2026-01/");
+  assert.equal(guess("/2025-26/games/2026-01-23/ind-at-okc/"), "/2025-26/games/2026-01/");
 });
 
 test("the odds live at /odds/, a conference's under it, and a finished season's menu entry leads to its home", () => {

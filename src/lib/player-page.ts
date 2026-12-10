@@ -260,9 +260,14 @@ export function waterfall(p: Parts): { zero: number; steps: { label: string; v: 
   const lo = Math.min(...ends), hi = Math.max(...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
   const bar = (a: number, b: number): Bar => ({ left: pos(Math.min(a, b)), width: Math.max(MIN_BAR, Math.abs(pos(b) - pos(a))) });
+  const rBase = Math.round(p.base);
+  const rBox = Math.round(p.box);
+  const rOnCourt = Math.round(p.onCourt);
+  const rGames = Math.round(p.value) - rBase - rBox - rOnCourt;
+  const rounded = [rBase, rBox, rOnCourt, rGames];
   return {
     zero: pos(0),
-    steps: spans.map((s, k) => ({ label: s.label, v: s.v, text: k ? signed(Math.round(s.v)) : shown(s.v), bar: bar(...s.span) })),
+    steps: spans.map((s, k) => ({ label: s.label, v: s.v, text: k ? signed(rounded[k]) : shown(rounded[k]), bar: bar(...s.span) })),
     total: bar(0, p.value),
   };
 }

@@ -55,6 +55,7 @@ const switcher = [
 >
   <Panel level={1} variant="plain" title={title}>
     <Fragment slot="aside">
+      {season.current && <Link href={href({ kind: "schedule" })} variant="muted">Strength of schedule →</Link>}
       {season.current && !ahead && <Link href={href({ kind: "today" })} variant="accent">Today's games →</Link>}
       <SeasonMenu route={route} />
     </Fragment>

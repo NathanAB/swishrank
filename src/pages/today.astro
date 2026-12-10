@@ -73,7 +73,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
 ---
 
 <Base title={heading} docTitle={todayTitle(dayLabel)} description={description} route={{ kind: "today" }} ownHeading>
-  <Stack gap="section">
+  <Stack gap="section" data-today-root data-report-at={slate.latestReport ?? ""}>
     <Panel level={1} variant="plain" title={heading} meta={panelMeta}>
       {slate.games.length > 0 && <Button slot="aside" data-share-slate>Share</Button>}
 
@@ -172,9 +172,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
                 <th scope="col" class="ds-hide-sm">Game</th>
                 <th scope="col">Status</th>
                 <th scope="col" class="ds-cell-r">
-                  <abbr title="How much this player shifts his team's win chance (playing vs. sitting)">
-                    <span class="ds-hide-sm">Win swing</span><span class="ds-only-sm">Swing</span>
-                  </abbr>
+                  <abbr title="How much sitting drops this team's win chance">Impact</abbr>
                 </th>
               </tr>
             </thead>
@@ -198,7 +196,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
                     class="ds-cell-r ds-num ds-strong"
                     title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
                   >
-                    {inj.winSwingPct.toFixed(1)}%
+                    −{inj.winSwingPct.toFixed(1)}%
                   </td>
                 </tr>
               ))}
@@ -222,6 +220,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
 </Base>
 
 <script>
+  import { refreshLiveInjuries } from "../scripts/live-slate.ts";
   import { track } from "../scripts/analytics.ts";
   import { sharePage } from "../scripts/share-card.ts";
 
@@ -266,4 +265,14 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
   shareBtn?.addEventListener("click", () => {
     sharePage(shareBtn, { source: "today_slate" });
   });
+
+  const todayRoot = document.querySelector<HTMLElement>("[data-today-root]");
+  if (todayRoot) {
+    void refreshLiveInjuries({
+      tbodySelector: "[data-inj-rows]",
+      metaSelector: ".ds-panel-meta",
+      builtReport: todayRoot.dataset.reportAt ?? "",
+      onRefresh: applyInjFilter,
+    });
+  }
 </script>

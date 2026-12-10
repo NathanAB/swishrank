@@ -1,9 +1,8 @@
 // One team's season as the team pages show it, and the conference each team plays in. Every change is the
 // displayed one (facts.ts outcome), so a team's log agrees with the league's lists.
-import { addDays, dayKey, ranksOf, type Abbr, type Game, type Result, type Season, type Snapshot } from "./elo.ts";
+import { dayKey, ranksOf, type Abbr, type Game, type Result, type Season } from "./elo.ts";
 import { outcome, upset, type Line } from "./facts.ts";
 import { placeLabel } from "./format.ts";
-import { WEEK } from "./fixtures.ts";
 
 export type Conference = "East" | "West";
 
@@ -177,13 +176,3 @@ export const nextGames = (model: Season, abbr: Abbr, today: string): Game[] =>
     .filter((g) => (g.home === abbr || g.away === abbr) && dayKey(g.t) >= today)
     .sort((x, y) => x.t.localeCompare(y.t))
     .slice(0, NEXT_GAMES);
-
-/**
- * The ratings a week (WEEK days) before the season's latest day, for how far a team moved since. Null until the
- * season has played a week, since before opening night every team sits level at 1000, and once its latest day
- * is more than a week before `today`, since then no team has moved this week.
- */
-export function weekAgo(model: Season, today: string): Snapshot | null {
-  const i = model.series.length - 1 - WEEK;
-  return i >= 1 && model.series[i + WEEK].day >= addDays(today, -WEEK) ? model.series[i] : null;
-}

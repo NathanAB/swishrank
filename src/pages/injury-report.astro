@@ -68,7 +68,7 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
 ---
 
 <Base title="Injury report" docTitle={INJURY_REPORT_TITLE} description={description} route={{ kind: "injury-report" }} ownHeading>
-  <Stack gap="section" data-injuries>
+  <Stack gap="section" data-injuries data-report-at={slate.latestReport ?? ""}>
     <Panel level={1} variant="plain" title={liveHeading} meta={liveMeta}>
       {slate.injuries.length > 0 && (
         <div slot="aside" data-live-filter>
@@ -95,9 +95,7 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
                 <th scope="col" class="ds-hide-sm">Game</th>
                 <th scope="col">Status</th>
                 <th scope="col" class="ds-cell-r">
-                  <abbr title="How much this player shifts his team's win chance (playing vs. sitting)">
-                    <span class="ds-hide-sm">Win swing</span><span class="ds-only-sm">Swing</span>
-                  </abbr>
+                  <abbr title="How much sitting drops this team's win chance">Impact</abbr>
                 </th>
               </tr>
             </thead>
@@ -126,7 +124,7 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
                     class="ds-cell-r ds-num ds-strong"
                     title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
                   >
-                    {inj.winSwingPct.toFixed(1)}%
+                    −{inj.winSwingPct.toFixed(1)}%
                   </td>
                 </tr>
               ))}
@@ -465,4 +463,13 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
           : null;
     if (section) track("injury_report_click", { section, target: link.getAttribute("href") });
   });
+
+  import { refreshLiveInjuries } from "../scripts/live-slate.ts";
+  if (root) {
+    void refreshLiveInjuries({
+      tbodySelector: "[data-live-rows]",
+      metaSelector: ".ds-panel-meta",
+      builtReport: root.dataset.reportAt ?? "",
+    });
+  }
 </script>

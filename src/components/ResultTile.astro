@@ -23,7 +23,7 @@ const cup = cupStage(o.result.game.note);
 const ariaLabel = `${matchup(team(season, o.away.abbr).short, team(season, o.home.abbr).short, o.result.game.neutral)}, ${o.away.score}–${o.home.score}${cup ? `, ${cup}` : ""}${meta ? `, ${meta}` : ""}`;
 ---
 
-<Tile href={href({ kind: "game", season, game: o.result.game })} ariaLabel={ariaLabel} upset={isUpset}>
+<Tile href={season.current ? href({ kind: "game", season, game: o.result.game }) : undefined} ariaLabel={ariaLabel} upset={isUpset}>
   {cup && (
     <div class="ds-tile-top">
       <Badge tone="neutral" variant="outline" icon="trophy">{cup}</Badge>

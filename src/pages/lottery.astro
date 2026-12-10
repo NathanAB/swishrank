@@ -10,7 +10,7 @@ import Link from "../design-system/primitives/Link.astro";
 import Note from "../design-system/primitives/Note.astro";
 import Stack from "../design-system/primitives/Stack.astro";
 import Text from "../design-system/primitives/Text.astro";
-import LotteryMatrix from "../design-system/viz/LotteryMatrix.astro";
+import LotteryMatrix from "../components/viz/LotteryMatrix.astro";
 import Base from "../layouts/Base.astro";
 import { record } from "../lib/format.ts";
 import { lotteryDescription, lotteryTitle } from "../lib/meta.ts";
@@ -62,7 +62,7 @@ const description = lotteryDescription(season, topTeam);
               <th scope="col" class="ds-cell-r ds-hide-sm">Proj. wins</th>
               <th scope="col" class="ds-cell-r">#1 pick</th>
               <th scope="col" class="ds-cell-r">Top 4</th>
-              <th scope="col" class="ds-cell-r" data-session-col hidden>Sim #1s</th>
+              <th scope="col" class="ds-cell-r" data-session-col hidden><span class="ds-hide-sm">Sim #1s</span><span class="ds-only-sm">#1s</span></th>
             </tr>
           </thead>
           <tbody data-lot-body>
@@ -176,7 +176,11 @@ const description = lotteryDescription(season, topTeam);
         const tdSess = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.muted}`);
         tdSess.hidden = !showSession;
         const w = wins.get(t.abbr) ?? 0;
-        tdSess.textContent = w > 0 ? `${w} (${Math.round((w / sims) * 100)}%)` : "0";
+        if (w > 0) {
+          tdSess.append(document.createTextNode(String(w)), createEl("span", "ds-hide-sm", ` (${Math.round((w / sims) * 100)}%)`));
+        } else {
+          tdSess.textContent = "0";
+        }
 
         tr.append(tdPick, tdMove, th, tdRec, tdProj, tdFirst, tdTop4, tdSess);
         frag.append(tr);

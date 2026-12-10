@@ -13,23 +13,17 @@
     "fetch": "node scripts/fetch-season.mjs",
     "ds:build": "node scripts/ds-build.ts",
     "ds:check": "node --test src/design-system/enforce.test.ts",
+    "lint": "biome lint && npm run ds:check",
+    "dead-code": "knip",
     "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
-    "backtest": "node scripts/backtest.ts",
-    "backtest:v2": "node scripts/backtest-v2.ts",
-    "backtest:v3": "node scripts/backtest-v3.ts",
-    "backtest:v4": "node scripts/backtest-v4.ts",
-    "backtest:v5": "node scripts/backtest-v5.ts",
-    "ratings": "node scripts/rating-scores.ts",
+    "backtest": "node scripts/backtest-v5.ts",
     "backtest:projections": "node scripts/backtest-projections.ts",
     "project": "node scripts/project.ts",
     "odds": "node scripts/odds-history.ts",
     "stints": "node scripts/stints.ts",
     "roster-check": "node scripts/roster-check.ts",
     "expert-check": "node scripts/expert-check.ts",
-    "brief": "node scripts/growth-brief.ts",
-    "alerts": "node scripts/injury-alerts.ts",
     "card": "node scripts/social-card.ts",
-    "composio": "node scripts/composio.ts",
     "typecheck": "astro sync && tsc --noEmit"
   },
   "dependencies": {
@@ -39,6 +33,8 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "knip": "^6.55.0",
     "typescript": "^7.0.2",
     "wrangler": "^4.155.0"
   }
