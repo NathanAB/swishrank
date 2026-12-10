@@ -11,5 +11,6 @@
     "run_worker_first": ["/s/*", "/api/today.json"]
   },
   "routes": [{ "pattern": "swishrank.com", "custom_domain": true }],
+  "kv_namespaces": [{ "binding": "LIVE_SLATE", "id": "268526b1f5644fb4b659572e19e7dd7b" }],
   "workers_dev": false
 }
