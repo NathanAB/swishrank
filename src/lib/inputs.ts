@@ -12,7 +12,7 @@
 // version src/lib/site.ts SITE points at.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addDays, dayKey, finalDays, fitModel, PARAMS, seedCentres, type Abbr, type ModelInputs, type RookieRule, type SeasonData } from "./elo.ts";
+import { addDays, dayKey, finalDays, fitModel, PARAMS, seedCentres, type Abbr, type ModelInputs, type RookieRule, type SeasonData, type SeedDropRule } from "./elo.ts";
 import { learnedBoxRatings, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type V7BoxPrefix, type V7BoxSpec } from "./box-weights.ts";
 import type { DraftFile } from "./draft.ts";
 import { trailingHomeEdges } from "./home.ts";
@@ -206,7 +206,7 @@ type PlayedModelCore = {
  * v7BoxRatings + onCourtRatings is cached by finished-season content hash so daily/report builds compute only the
  * season in progress.
  */
-export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox, rookie?: RookieRule, prefixCache?: PrefixCache, loadStints?: (id: string) => unknown): Map<string, ModelInputs> {
+export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<DraftFile> = {}, onCourt?: OnCourt, roster?: RosterRule, box?: LearnedBox, rookie?: RookieRule, seedDrop?: SeedDropRule, prefixCache?: PrefixCache, loadStints?: (id: string) => unknown): Map<string, ModelInputs> {
   const walked = [...seasons]
     .sort((x, y) => x.data.season.localeCompare(y.data.season))
     .map((s) => ({ ...s, box: s.box === undefined ? { season: s.data.season, games: {} } : parseBox(s.box, s.data.season) }));
@@ -273,6 +273,7 @@ export function modelInputs(seasons: readonly SeasonFiles[], draft: Readonly<Dra
       centres: seedCentres(PARAMS.seed, abbrs, { preseason: totals, last }),
       home: homes.get(data.season)!.value,
       ...(rookie ? { rookie } : {}),
+      ...(seedDrop ? { seedDrop } : {}),
       players: {
         box,
         ...ratingsOf(data.season),
@@ -312,5 +313,5 @@ export function siteInputs(seasons: readonly SeasonFiles[], draft: Readonly<Draf
     const dir = join(process.cwd(), "scripts", "stints");
     if (!existsSync(dir)) throw new Error(`siteInputs: no scripts/stints/ under ${process.cwd()}, so the on-court rating has no play-by-play record to read. Run from the repository root.`);
   }
-  return modelInputs(seasons, draft, SITE.onCourt, SITE.roster, SITE.box, SITE.rookie, prefixCache, readsStints(SITE) ? stintsOnFile : undefined);
+  return modelInputs(seasons, draft, SITE.onCourt, SITE.roster, SITE.box, SITE.rookie, SITE.seedDrop, prefixCache, readsStints(SITE) ? stintsOnFile : undefined);
 }

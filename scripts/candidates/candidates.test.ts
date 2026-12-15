@@ -115,7 +115,7 @@ test("siteInputs reads a season's play-by-play record from scripts/stints/ when 
   const season = { ...small, stints: undefined };
   const ratings = (inputs: Map<string, ModelInputs>) => inputs.get(ID)!.players!.ratings;
   const site = ratings(siteInputs([season], draft));
-  assert.deepEqual(site, ratings(modelInputs([{ ...season, stints: read(`scripts/stints/${ID}.json`) }], draft, V7.onCourt, V7.roster, V7.box, V7.rookie)));
+  assert.deepEqual(site, ratings(modelInputs([{ ...season, stints: read(`scripts/stints/${ID}.json`) }], draft, V7.onCourt, V7.roster, V7.box, V7.rookie, V7.seedDrop)));
   assert.notDeepEqual(site, ratings(modelInputs([season], draft, undefined, V7.roster)));
 });
 

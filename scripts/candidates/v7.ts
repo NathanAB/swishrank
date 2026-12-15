@@ -1,16 +1,18 @@
-// Version 7 candidate: combines the three core model upgrades validated in ablations:
+// Version 7 candidate: combines the four core model upgrades validated in ablations:
 //  1) Era-centered, per-100 team-possession box weights with BPM 2.0-style continuous position and offensive-role
 //     interactions (src/lib/box-weights.ts v7BoxRatings), fixing multi-year era drift and stale replacement anchors.
 //  2) Rookie-share-aware team prior softening (rookieTeamSoft = 6) with veteran-strength rookieNp = 320, removing
 //     +/-30-50 Elo team-record distortions from individual rookies while preserving rookie-heavy team flexibility.
 //  3) Roster lineups counting all regulars in the 10-game window toward missing-minutes fill (regularMissedMax = 10),
 //     instead of dropping the backup penalty after 2 missed games.
+//  4) Opening-roster talent-loss guard on preseason team seeds (seedDrop), dialing back and softening the preseason
+//     head start when recent lineups drop sharply below the healthy opening roster and restoring it on return.
 // Every setting (box weight `a`, on-court ridge/half-life/box-prior/weight, SIGMA, early widening, and fill) is chosen
 // strictly from the seasons before each scored season (docs/adr/0002).
 import { readFileSync } from "node:fs";
 import type { DraftFile } from "../../src/lib/draft.ts";
 import { fitV7BoxWeights, v7BoxRatings, V7_BOX, type V7BoxWeights, type WeightSeason } from "../../src/lib/box-weights.ts";
-import { EARLY, fitSeason, phi, seasonRule, type FitRule } from "../../src/lib/elo.ts";
+import { EARLY, fitSeason, phi, seasonRule, type FitRule, type SeedDropRule } from "../../src/lib/elo.ts";
 import { onCourtRatings, onCourtWalk, type OnCourtRule, type OnCourtWalk } from "../../src/lib/on-court.ts";
 import { mixed, modelInputs, scaled, type OnCourt } from "../../src/lib/inputs.ts";
 import { parseBox, type BoxRatings, type SeasonBox } from "../../src/lib/players.ts";
@@ -39,6 +41,8 @@ const draft = JSON.parse(readFileSync(new URL("../../src/data/draft.json", impor
 
 /** Version 7's player-fit rule tweaks: veteran-level rookieNp with rookie-share-aware team prior softening. */
 export const V7_ROOKIE = { rookieNp: 320, rookieTeamSoft: 6 } as const;
+/** Version 7's preseason team-seed guard when recent lineups drop sharply below the opening 3-game roster. */
+export const V7_SEED_DROP: SeedDropRule = { open: 3, window: 5, threshold: 0.6, shift: 0.7, soft: 2 };
 /** Version 7's roster-lineup regular window: keep missing-minutes fill across all 10 games. */
 export const V7_MISSED_MAX = 10;
 
@@ -68,6 +72,7 @@ const v7Boxes = (seasons: readonly Season[]): Map<string, BoxRatings> =>
 
 const v7Rule = (base: FitRule): FitRule => ({
   ...base,
+  seedDrop: V7_SEED_DROP,
   players: base.players ? { ...base.players, ...V7_ROOKIE } : base.players,
 });
 
@@ -136,7 +141,7 @@ function chooseSettings(search: Search, searched: Searched, n: number): Settings
   return best!.settings;
 }
 
-const LABEL = `per-100 era-centered pos+role box weights (ridge ${V7_BOX.posRidge}), rookieNp ${V7_ROOKIE.rookieNp}, rookieTeamSoft ${V7_ROOKIE.rookieTeamSoft}`;
+const LABEL = `per-100 era-centered pos+role box weights (ridge ${V7_BOX.posRidge}), rookieNp ${V7_ROOKIE.rookieNp}, rookieTeamSoft ${V7_ROOKIE.rookieTeamSoft}, seedDrop (${V7_SEED_DROP.open}/${V7_SEED_DROP.window}/${V7_SEED_DROP.threshold}/${V7_SEED_DROP.shift}/${V7_SEED_DROP.soft})`;
 const chooseFillV7 = fillChooserFor(V7_MISSED_MAX);
 
 export const priced = (earlier: readonly Season[], settings: Settings, roster: RosterRule): Chosen => ({

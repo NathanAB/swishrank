@@ -46,6 +46,13 @@ export type HomeRule = { kind: "fitted"; centre: number; weight: number } | { ki
  */
 export type SeedRule = { scale: number; fade: number; carry: number };
 /**
+ * Opening-roster talent-loss adjustment for a team's preseason seed: compares the first `open` boxed games'
+ * player-part (at preseason `start` ratings) with the trailing `window` pre-game lineups' player-part; any sustained
+ * drop above `threshold` (margin units) shifts the team's prior centre down by `shift * excess` and softens its prior
+ * strength by `1 / (1 + soft * excess)`.
+ */
+export type SeedDropRule = { open: number; window: number; threshold: number; shift: number; soft: number };
+/**
  * Version 2's players: each one's value is pulled toward `a` times his box rating with `np` games. Version 3 pulls a
  * player new to the box scores, the season's `rookies`, with `rookieNp` games instead, so his results move him sooner.
  * Version 5 pulls him toward `a` times his box rating plus `weight` times his on-court residual (src/lib/inputs.ts
@@ -62,7 +69,7 @@ export type PlayerRule = { a: number; np: number; halfLife: number; rookieNp?: n
  * counts each side against the other as it stood at the end of the day before, so a past opponent's later results never
  * reach a team.
  */
-export type FitRule = { n0: number; margin: MarginRule; home: HomeRule; seed?: SeedRule; b2b?: number; players?: PlayerRule; idle?: "freeze"; opponents?: "fixed" };
+export type FitRule = { n0: number; margin: MarginRule; home: HomeRule; seed?: SeedRule; seedDrop?: SeedDropRule; b2b?: number; players?: PlayerRule; idle?: "freeze"; opponents?: "fixed" };
 /** `sigma` turns an expected margin into a win chance: Phi(margin / sigma). */
 export type Params = FitRule & { sigma: number };
 
@@ -301,7 +308,7 @@ function dayFree(games: readonly FinalGame[], box: SeasonBox | undefined): Free 
  * fitted to, so the on-court update is `after` less `unrefit` alone: on `first`'s next game day for a refit while it
  * rests, on a player's next game for one while he sits. Without the on-court part, `unrefit` is `after`.
  */
-export type FitSteps = FitDay & { priors: Fit; own?: { result: Fit; fit: Fit }; others: Fit; unrefit: Fit };
+export type FitSteps = FitDay & { priors: Fit; own?: { seeded?: Fit; result: Fit; fit: Fit }; others: Fit; unrefit: Fit };
 
 /**
  * fitSeason() with `first`'s game added before the rest of its day, keeping the fits FitSteps names. Their
@@ -342,11 +349,12 @@ export function fitSeasonSteps(data: SeasonData, rule: FitRule, inputs: SeasonIn
     const mine = pre.find((p) => p.game.home === first || p.game.away === first);
     let own: FitSteps["own"];
     if (mine) {
+      const seeded = solver.observe?.(mine) ? solver.fit(day, strength(day), mix, free) : undefined;
       solver.add(mine);
       // Fitted before its players' box ratings move too, to split the result from the box score.
       const result = solver.fit(day, strength(day), mix, free);
       bringUp(mine);
-      own = { result, fit: solver.fit(day, strength(day), mix, free) };
+      own = { ...(seeded ? { seeded } : {}), result, fit: solver.fit(day, strength(day), mix, free) };
     }
     for (const p of pre) if (p !== mine) { solver.add(p); bringUp(p); }
     const others = solver.fit(day, strength(day), mix, free);
@@ -362,6 +370,8 @@ export function fitSeasonSteps(data: SeasonData, rule: FitRule, inputs: SeasonIn
 /** A day's fit: with `free`, everyone outside it keeps the day before's value. */
 type Solver = {
   start: Fit;
+  /** Updates seedDrop's pre-game lineup history for `p` without adding its score; returns true if either side's excess changed. */
+  observe?: (p: Pregame) => boolean;
   add: (p: Pregame) => void;
   fit: (day: string, strength: number, rating?: Float64Array, free?: Free) => Fit;
   /** Saves solver state before a day's games so fitSeasonStepsAll can evaluate each game on its own, then restore. */
@@ -408,6 +418,7 @@ export function fitSeasonStepsAll(data: SeasonData, rule: FitRule, inputs: Seaso
     const ownByTeam = new Map<Abbr, NonNullable<FitSteps["own"]>>();
     for (const mine of pre) {
       restore();
+      const seeded = solver.observe?.(mine) ? solver.fit(day, s, mix, free) : undefined;
       solver.add(mine);
       const result = solver.fit(day, s, mix, free);
       const cols = mix && today ? columns(mine) : [];
@@ -415,7 +426,7 @@ export function fitSeasonStepsAll(data: SeasonData, rule: FitRule, inputs: Seaso
       if (mix && today) for (const j of cols) mix[j] = today[j];
       const ownFit = solver.fit(day, s, mix, free);
       if (mix && savedMix) for (let i = 0; i < cols.length; i++) mix[cols[i]] = savedMix[i];
-      const pair = { result, fit: ownFit };
+      const pair = { ...(seeded ? { seeded } : {}), result, fit: ownFit };
       ownByTeam.set(mine.game.home, pair);
       ownByTeam.set(mine.game.away, pair);
     }
@@ -544,10 +555,51 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
   // Cumulative season minutes and rookie minutes per team, for rookieTeamSoft (version 7's rookie-aware team prior).
   const rookieSoft = players.rule.rookieTeamSoft ?? 0;
   const teamMin = new Float64Array(n), teamRookieMin = new Float64Array(n);
+  // Opening-roster baseline and trailing pre-game lineup player-part at preseason start ratings, for seedDrop.
+  const seedDrop = centres && rule.seed ? rule.seedDrop : undefined;
+  const baseTeamCentre = seedDrop && centres ? Float64Array.from(abbrs, (a) => centres[a] ?? 0) : undefined;
+  const startV = seedDrop ? new Map<Athlete, number>(athletes.map((a, j) => [a, players.rule.a * players.ratings.start[j]])) : undefined;
+  const startFit: Fit | undefined = startV ? { r: {}, home: 0, v: startV } : undefined;
+  const openSum = new Float64Array(n), openCount = new Int32Array(n);
+  const predHist: number[][] = Array.from({ length: n }, () => []);
+  const observed = new Set<string>();
+  const excessOf = (k: number): number => {
+    if (!seedDrop || openCount[k] < seedDrop.open) return 0;
+    const hist = predHist[k];
+    if (hist.length <= seedDrop.open) return 0;
+    const from = Math.max(0, hist.length - seedDrop.window);
+    let recSum = 0;
+    for (let i = from; i < hist.length; i++) recSum += hist[i];
+    return Math.max(0, openSum[k] / openCount[k] - recSum / (hist.length - from) - seedDrop.threshold);
+  };
+  const observe = ({ game: g, lineup }: Pregame): boolean => {
+    if (!seedDrop || !startV || !startFit || observed.has(g.id)) return false;
+    observed.add(g.id);
+    const sides = players.box.games[g.id] ?? {};
+    let changed = false;
+    for (const [abbr, predL] of [[g.home, lineup.home], [g.away, lineup.away]] as const) {
+      const ti = col.get(abbr)!;
+      const lines = sides[abbr] ?? [];
+      let totMin = 0;
+      for (const l of lines) totMin += l[1];
+      if (totMin <= 0) continue;
+      const before = excessOf(ti);
+      let boxPP = 0;
+      for (const l of lines) boxPP += ((l[1] * 5) / totMin) * (startV.get(l[0]) ?? 0);
+      if (openCount[ti] < seedDrop.open) {
+        openSum[ti] += boxPP;
+        openCount[ti]++;
+      }
+      predHist[ti].push(predL.length ? playerPart(startFit, predL) : boxPP);
+      if (Math.abs(excessOf(ti) - before) > 1e-12) changed = true;
+    }
+    return changed;
+  };
   // The values at the end of the day before the last day fitted, which a game of that day counts its opponent at.
   let opened = "", dayStart = x.slice();
   return {
     start: snapshot(),
+    observe,
     checkpoint() {
       const savedOffsLen = offs.length;
       const savedIdxLen = idx.length;
@@ -556,6 +608,10 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
       const savedX = x.slice();
       const savedTeamMin = teamMin.slice();
       const savedTeamRookieMin = teamRookieMin.slice();
+      const savedOpenSum = seedDrop ? openSum.slice() : undefined;
+      const savedOpenCount = seedDrop ? openCount.slice() : undefined;
+      const savedPredLens = seedDrop ? predHist.map((h) => h.length) : undefined;
+      const savedObserved = seedDrop ? new Set(observed) : undefined;
       const savedOpened = opened;
       const savedDayStart = dayStart.slice();
       return () => {
@@ -567,16 +623,26 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
         x.set(savedX);
         teamMin.set(savedTeamMin);
         teamRookieMin.set(savedTeamRookieMin);
+        if (savedOpenSum && savedOpenCount && savedPredLens && savedObserved) {
+          openSum.set(savedOpenSum);
+          openCount.set(savedOpenCount);
+          for (let i = 0; i < n; i++) predHist[i].length = savedPredLens[i];
+          observed.clear();
+          for (const id of savedObserved) observed.add(id);
+        }
         opened = savedOpened;
         dayStart = savedDayStart.slice();
       };
     },
-    add({ game: g, b2b }) {
+    add(p) {
+      observe(p);
+      const { game: g, b2b } = p;
       const sides = players.box.games[g.id] ?? {};
       const [homeRow, awayRow] = ([[g.home, 1], [g.away, -1]] as const).map(([abbr, sign]) => {
         const ti = col.get(abbr)!;
         const row = new Map<number, number>([[ti, sign]]);
-        for (const l of sides[abbr] ?? []) {
+        const lines = sides[abbr] ?? [];
+        for (const l of lines) {
           const c = col.get(l[0])!;
           row.set(c, (row.get(c) ?? 0) + (sign * l[1]) / 48);
           if (rookieSoft) {
@@ -599,9 +665,17 @@ function playerSolver(abbrs: Abbr[], rule: FitRule, centres: Record<Abbr, number
       if (day !== opened) { opened = day; dayStart = x.slice(); }
       setPlayerCentres(rating ?? players.ratings.after.get(day)!);
       for (let k = 0; k < dim; k++) {
-        D[k] = k < n
-          ? rookieSoft && teamMin[k] > 0 ? strength / (1 + rookieSoft * (teamRookieMin[k] / teamMin[k])) : strength
-          : k < p0 && fitted ? home.weight : hold[k - p0];
+        if (k < n) {
+          let d = rookieSoft && teamMin[k] > 0 ? strength / (1 + rookieSoft * (teamRookieMin[k] / teamMin[k])) : strength;
+          if (seedDrop && baseTeamCentre) {
+            const excess = excessOf(k);
+            centre[k] = baseTeamCentre[k] - seedDrop.shift * excess;
+            d /= 1 + seedDrop.soft * excess;
+          }
+          D[k] = d;
+        } else {
+          D[k] = k < p0 && fitted ? home.weight : hold[k - p0];
+        }
         b[k] = xty[k] + D[k] * centre[k];
       }
       // With `free`, conjugate gradients on the free columns alone, the rest held at the day before's values.
@@ -708,13 +782,19 @@ export type Season = {
 export type ModelInputs = SeasonInputs & {
   home?: number;
   rookie?: RookieRule;
+  seedDrop?: SeedDropRule;
   players?: { rotation: SeasonRotations; prospects?: ReadonlyMap<string, Sides<readonly PricedProspect[]>> };
 };
 
-/** The site's fit rule for a season: PARAMS with the season's home edge and version rookie settings when its inputs carry them. */
-export const seasonRule = ({ home, rookie }: Pick<ModelInputs, "home" | "rookie">): FitRule => {
+/** The site's fit rule for a season: PARAMS with the season's home edge and version rookie/seedDrop settings when its inputs carry them. */
+export const seasonRule = ({ home, rookie, seedDrop }: Pick<ModelInputs, "home" | "rookie" | "seedDrop">): FitRule => {
   const players = rookie ? { ...PARAMS.players, ...rookie } : PARAMS.players;
-  return home === undefined ? { ...PARAMS, players } : { ...PARAMS, home: { kind: "fixed", value: home }, players };
+  return {
+    ...PARAMS,
+    players,
+    ...(home !== undefined ? { home: { kind: "fixed", value: home } } : {}),
+    ...(seedDrop ? { seedDrop } : {}),
+  };
 };
 
 const fitModelCache = new WeakMap<SeasonData, WeakMap<ModelInputs, FitDay[]>>();

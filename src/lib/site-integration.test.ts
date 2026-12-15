@@ -90,7 +90,7 @@ test("2025-26 full-league ledgers keep walks exact, seed fading bounded, and on-
       rows++;
       if (row.courtBy.length && w.parts.some((p) => p.key === "players")) updates++;
       const items = w.parts.filter((p) => p.key === "players").flatMap((p) => p.lines.flatMap((l) => (l.kind === "group" ? [...l.items, { kind: "unlisted", points: l.points - l.items.reduce((s, x) => s + x.points, 0) }] : [l])));
-      const listed = add(row.box) + add(row.former) + add(row.players) + row.court;
+      const listed = add(row.box) + add(row.former) + add(row.players) + row.court + row.seedDrop;
       assert.ok(Math.abs(items.reduce((s, x) => s + x.points, 0) - (w.parts.some((p) => p.key === "players") ? listed : 0)) < 1e-6, `${at}: players lines carry total`);
       assert.equal(w.whole.result + w.whole.players, row.change, `${at}: parts add up`);
       for (const part of w.parts) assert.equal(part.lines.reduce((s, l) => s + l.whole, 0), part.whole, `${at}: ${part.label}`);

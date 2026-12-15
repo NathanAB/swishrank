@@ -80,6 +80,8 @@ export type LedgerRow = {
   former: BoxPlayer[];
   /** What the seed's daily fading did. */
   seed: number;
+  /** What dialing back or restoring the preseason head start for missing opening-roster players did. */
+  seedDrop: number;
   /**
    * What bringing every player's on-court part up to the day did, at once and for the whole rotation. The on-court
    * rating is refitted after every game day, and a player takes the refits since his last game when he next plays,
@@ -310,6 +312,7 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
     });
     const formerPoints = former.reduce((s, p) => s + p.points, 0);
     const seed = rate(priors, was) - rate(before, was) + rate(unrefit, usual[abbr]) - rate(others, usual[abbr]);
+    const seedDrop = own?.seeded ? rate(own.seeded, was) - rate(priors, was) : 0;
     const court = rate(after, usual[abbr]) - rate(unrefit, usual[abbr]);
     const courtBy: BoxPlayer[] = usual[abbr].filter((p) => p.athlete > 0).flatMap((p) => {
       const points = (value(after, p.athlete) - value(unrefit, p.athlete)) * p.share;
@@ -322,8 +325,8 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
     const raw: Record<WalkKey, number> = held
       ? { result: 0, players: 0 }
       : {
-          result: (own ? rate(own.fit, was) - rate(priors, was) - boxPoints : 0) + seed + tail,
-          players: boxPoints + minutes + formerPoints + court,
+          result: (own ? rate(own.fit, was) - rate(own.seeded ?? priors, was) - boxPoints : 0) + seed + tail,
+          players: boxPoints + minutes + formerPoints + court + seedDrop,
         };
     const residual = shownNow - prevShown - (raw.result + raw.players);
     if (Math.abs(residual) > 1e-6) throw new Error(`ledger ${season.id} ${abbr} ${day}: parts miss the move by ${residual}`);
@@ -371,7 +374,7 @@ function buildTeamLedger(season: SeasonView, abbr: Abbr, days: FitSteps[]): Ledg
     }).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
     if (g || change !== 0) {
       rows.push({
-        day, before: prevShown, after: shownNow, change, game, raw, players, seed, court,
+        day, before: prevShown, after: shownNow, change, game, raw, players, seed, seedDrop: held ? 0 : seedDrop, court,
         box: held ? [] : boxed,
         former: held ? [] : former,
         courtBy: held ? [] : courtBy,
@@ -597,7 +600,11 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
       ...(row.game ? [{ kind: "team" as const, name: "Game result", points: row.raw.result - row.seed, phrase: resultPhrase(season, row.game) }] : []),
       { kind: "seed", name: "Preseason estimate", points: row.seed, phrase: "Less weight on preseason odds as more games are played" },
     ],
-    players: [...players, ...(Math.abs(rest) >= 1e-9 ? [{ kind: "court" as const, name: "Team adjustment", points: rest, phrase: "Updated team strength beyond individual players" }] : [])],
+    players: [
+      ...players,
+      ...(Math.abs(row.seedDrop) >= 1e-9 ? [{ kind: "seed" as const, name: "Preseason head start", points: row.seedDrop, phrase: row.seedDrop < 0 ? "Dialed back while opening-roster players are out" : "Restored as opening-roster players return" }] : []),
+      ...(Math.abs(rest) >= 1e-9 ? [{ kind: "court" as const, name: "Team adjustment", points: rest, phrase: "Updated team strength beyond individual players" }] : []),
+    ],
   };
 
   const parts = (Object.keys(LABELS) as WalkKey[])

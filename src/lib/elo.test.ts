@@ -1,6 +1,6 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compute, counted, fitSeason, fitSeasonSteps, PARAMS, phi, playerPart, ranksOf, seasonRule, slotWorth, winProb, type Fit, type Game, type SeasonData, type SeasonInputs } from "./elo.ts";
+import { test } from "node:test";
+import { compute, counted, type Fit, fitSeason, fitSeasonSteps, fitSeasonStepsAll, type Game, PARAMS, phi, playerPart, ranksOf, type SeasonData, type SeasonInputs, type SeedDropRule, seasonRule, slotWorth, winProb } from "./elo.ts";
 import type { BoxLine, BoxRatings, Lineup, SeasonBox } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
@@ -172,8 +172,71 @@ test("rookieTeamSoft moves a rookie-heavy team's rating faster without distortin
   assert.ok(v7Fit.r.A < v6Fit.r.A - 0.5, `v7 teamPart=${v7Fit.r.A} should move further down than v6=${v6Fit.r.A}`);
 });
 
-test("seasonRule applies version rookie settings only when inputs carry them", () => {
+test("seasonRule applies version rookie and seedDrop settings only when inputs carry them", () => {
+  const drop: SeedDropRule = { open: 3, window: 5, threshold: 0.6, shift: 0.7, soft: 2 };
   assert.equal(seasonRule({}).players?.rookieNp, 40);
   assert.equal(seasonRule({}).players?.rookieTeamSoft, undefined);
+  assert.equal(seasonRule({}).seedDrop, undefined);
   assert.deepEqual(seasonRule({ rookie: { rookieNp: 320, rookieTeamSoft: 6 } }).players, { ...PARAMS.players, rookieNp: 320, rookieTeamSoft: 6 });
+  assert.deepEqual(seasonRule({ seedDrop: drop }).seedDrop, drop);
+});
+
+test("seedDrop waits for open games and threshold, lowers centre and softens D on sustained loss, and restores on return", () => {
+  const dayIso = (d: number) => `2026-10-${String(10 + d).padStart(2, "0")}T23:00Z`;
+  const dayStr = (d: number) => dayIso(d).slice(0, 10);
+  const games: Game[] = Array.from({ length: 13 }, (_, d) =>
+    game(String(d + 1), dayIso(d), "A", "B", d >= 3 && d < 8 ? 90 : 100, d >= 3 && d < 8 ? 110 : 100, true),
+  );
+  const data: SeasonData = { season: "x", teams: teams("A", "B"), games };
+  // Athlete 1 (A star) has start=4 => 5*a*4=1.60 m.u.; athlete 3 (backup) and 2 (B) have start=0.
+  const lineA = (d: number): Lineup => [{ athlete: d < 3 || d >= 8 ? 1 : 3, share: 5 }];
+  const boxGames: SeasonBox["games"] = Object.fromEntries(
+    games.map((g, d) => [g.id, { A: [line(d < 3 || d >= 8 ? 1 : 3, 240)], B: [line(2, 240)] }]),
+  );
+  const lineups = new Map(games.map((g, d) => [g.id, { home: lineA(d), away: [{ athlete: 2, share: 5 }] }]));
+  const start = new Float64Array([4, 0, 0]);
+  const ratings: BoxRatings = { athletes: [1, 2, 3], start, after: new Map(games.map((_, d) => [dayStr(d), start])) };
+  const inputs: SeasonInputs = { centres: { A: 1.5, B: 0 }, players: { box: { season: "x", games: boxGames }, ratings, lineups } };
+  const drop: SeedDropRule = { open: 3, window: 5, threshold: 0.3, shift: 0.7, soft: 2 };
+  const full = fitSeason(data, { ...PARAMS, seedDrop: drop }, inputs);
+  const base = fitSeason(data, PARAMS, inputs);
+  const softOnly = fitSeason(data, { ...PARAMS, seedDrop: { ...drop, shift: 0 } }, inputs);
+  const shiftOnly = fitSeason(data, { ...PARAMS, seedDrop: { ...drop, soft: 0 } }, inputs);
+
+  // Days 0..2 (open = 3): seedDrop does not fire yet, matching baseline bit-for-bit.
+  for (let d = 0; d < 3; d++) near(full[d].after.r.A, base[d].after.r.A, `day ${d} before open+1`);
+  // Day 7 (after 5 games without star 1): both centre shift and D softening pull A lower than baseline.
+  assert.ok(shiftOnly[7].after.r.A < base[7].after.r.A - 0.1, `shift lowers r.A: ${shiftOnly[7].after.r.A} vs ${base[7].after.r.A}`);
+  assert.ok(softOnly[7].after.r.A < base[7].after.r.A - 0.05, `soft lowers r.A on losses: ${softOnly[7].after.r.A} vs ${base[7].after.r.A}`);
+  assert.ok(full[7].after.r.A < shiftOnly[7].after.r.A && full[7].after.r.A < softOnly[7].after.r.A, "shift and soft combine cleanly");
+  // Days 8..12 (star 1 returns): full trailing window recovers and gap to baseline shrinks sharply.
+  assert.ok(base[12].after.r.A - full[12].after.r.A < (base[7].after.r.A - full[7].after.r.A) * 0.25, "r.A restores once starter returns");
+
+  // Minor dip below threshold (replace star 1 with player 3 at start=3.5 => 0.12 drop < 0.3): identical to baseline.
+  const startMinor = new Float64Array([4, 0, 3.5]);
+  const inputsMinor: SeasonInputs = {
+    centres: { A: 1.5, B: 0 },
+    players: { box: { season: "x", games: boxGames }, ratings: { athletes: [1, 2, 3], start: startMinor, after: new Map(games.map((_, d) => [dayStr(d), startMinor])) }, lineups },
+  };
+  const minorDrop = fitSeason(data, { ...PARAMS, seedDrop: drop }, inputsMinor);
+  const minorBase = fitSeason(data, PARAMS, inputsMinor);
+  for (let d = 0; d < games.length; d++) near(minorDrop[d].after.r.A, minorBase[d].after.r.A, `minor dip day ${d}`);
+
+  // Without seed (rule.seed undefined) or centres, seedDrop is a strict no-op.
+  const noSeedDrop = fitSeason(data, { ...PARAMS, seed: undefined, seedDrop: drop }, { ...inputs, centres: undefined });
+  const noSeedBase = fitSeason(data, { ...PARAMS, seed: undefined }, { ...inputs, centres: undefined });
+  for (let d = 0; d < games.length; d++) near(noSeedDrop[d].after.r.A, noSeedBase[d].after.r.A, `no-seed day ${d}`);
+
+  // fitSeasonSteps and fitSeasonStepsAll (which uses checkpoint/rollback on every day) match fitSeason across all 13 days,
+  // and split the seedDrop move into own.seeded only on days where excess changes.
+  const steps = fitSeasonSteps(data, { ...PARAMS, seedDrop: drop }, inputs, "A");
+  const allSteps = fitSeasonStepsAll(data, { ...PARAMS, seedDrop: drop }, inputs);
+  assert.equal(steps[2].own?.seeded, undefined, "no seeded step before open+1");
+  assert.ok(steps[3].own?.seeded && steps[3].own.seeded.r.A < steps[3].priors.r.A, "seeded step captures seedDrop onset on day 3");
+  for (let d = 0; d < games.length; d++) {
+    near(steps[d].after.r.A, full[d].after.r.A, `fitSeasonSteps day ${d} r.A`);
+    near(allSteps.get("A")![d].after.r.A, full[d].after.r.A, `fitSeasonStepsAll A day ${d} r.A`);
+    near(allSteps.get("B")![d].after.r.B, full[d].after.r.B, `fitSeasonStepsAll B day ${d} r.B`);
+    near(allSteps.get("A")![d].after.v.get(1) ?? 0, full[d].after.v.get(1) ?? 0, `fitSeasonStepsAll A day ${d} v[1]`);
+  }
 });

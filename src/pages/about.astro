@@ -72,7 +72,7 @@ const game = opener && {
     <ol class="ds-steps">
       <li>
         <Panel title="Everyone starts from the preseason odds">
-          <Text>Before opening night, each team is rated from sportsbooks' win totals, which already count the summer's trades and signings. That head start fades as the team's own games come in.</Text>
+          <Text>Before opening night, each team is rated from sportsbooks' win totals, which already count the summer's trades and signings. That head start fades as the team's own games come in, and dials back sooner if injuries sideline a big share of the opening roster.</Text>
           <Fragment slot="side">{season && <ExplainSeasonFan season={season} />}</Fragment>
         </Panel>
       </li>
@@ -154,7 +154,7 @@ const game = opener && {
         <dt>Lineups</dt>
         <dd>A game's chances count each team's recent players: everyone who played in one of its last 10 games and is still with the team. Each counts for his usual minutes times his chance of playing, learned from how often players with the same NBA injury-report status and consecutive games missed have played in past seasons. A player listed as out counts for almost nothing (leaving a tiny chance for late changes). A questionable player counts for part of his minutes, and so does a regular who sat the last game without being listed. When regulars from the last 10 games are out, bench players take more minutes, discounted slightly because backups perform worse than regulars. When a team hasn't filed an injury report yet, each player is weighted by typical play rates without a report. Seasons before 2020–21 lack prior injury reports to train those rates, so their games use each team's last-game rotation minus players listed Out.</dd>
         <dt>Injuries</dt>
-        <dd>A team's overall rating excludes players who are out for weeks. The rest of the rotation takes their minutes (discounted slightly) until recent games show who fills them.</dd>
+        <dd>A team's overall rating excludes players who are out for weeks. The rest of the rotation takes their minutes (discounted slightly) until recent games show who fills them. When sustained absences strip a large chunk of a team's opening-roster talent, its preseason head start is temporarily dialed back and relaxed until those players return.</dd>
         <dt>Home court</dt>
         <dd>Its worth is measured each season from the three seasons before.</dd>
         <dt>Back-to-backs</dt>
