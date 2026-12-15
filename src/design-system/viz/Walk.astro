@@ -25,8 +25,22 @@ const split = parts
   })
   .flat()
   .sort((a, b) => Math.abs(b.x.points) - Math.abs(a.x.points));
-const items = split.map((s) => s.x);
-const wholes: Record<string, number> = Object.fromEntries(split.map((s, i) => [String(i), s.w]));
+// Daily fading and roster-driven preseason adjustments share one "Preseason estimate" row in the waterfall.
+const merged: { x: WalkItem; w: number }[] = [];
+for (const entry of split) {
+  const prev = entry.x.kind === "seed" ? merged.find((m) => m.x.kind === "seed") : undefined;
+  if (prev) {
+    prev.x = { ...prev.x, points: prev.x.points + entry.x.points };
+    prev.w += entry.w;
+  } else {
+    merged.push({ ...entry });
+  }
+}
+const visible = merged
+  .filter((m) => Math.abs(m.x.points) >= 0.05 || m.w !== 0)
+  .sort((a, b) => Math.abs(b.x.points) - Math.abs(a.x.points));
+const items = visible.map((s) => s.x);
+const wholes: Record<string, number> = Object.fromEntries(visible.map((s, i) => [String(i), s.w]));
 
 let at = from, lo = from, hi = from;
 for (const i of items.keys()) { at += wholes[String(i)]; lo = Math.min(lo, at); hi = Math.max(hi, at); }

@@ -602,7 +602,7 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
     ],
     players: [
       ...players,
-      ...(Math.abs(row.seedDrop) >= 1e-9 ? [{ kind: "seed" as const, name: "Preseason head start", points: row.seedDrop, phrase: row.seedDrop < 0 ? "Dialed back while opening-roster players are out" : "Restored as opening-roster players return" }] : []),
+      ...(Math.abs(row.seedDrop) >= 1e-9 ? [{ kind: "seed" as const, name: "Preseason estimate", points: row.seedDrop, phrase: row.seedDrop < 0 ? "Missing key players" : "Key players returning" }] : []),
       ...(Math.abs(rest) >= 1e-9 ? [{ kind: "court" as const, name: "Team adjustment", points: rest, phrase: "Updated team strength beyond individual players" }] : []),
     ],
   };
