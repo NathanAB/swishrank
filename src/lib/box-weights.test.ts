@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { posFromShares, roleFromShares, V7_BOX, v7BoxRatings, type WeightSeason } from "./box-weights.ts";
+import { posFromShares, roleFromShares, V7_BOX, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type WeightSeason } from "./box-weights.ts";
 import type { Game } from "./elo.ts";
 import type { BoxLine, SeasonBox } from "./players.ts";
 import type { SeasonStints } from "./stints.ts";
@@ -95,4 +95,14 @@ test("v7BoxRatings fits per-100 era-centered weights cleanly and uses zero look-
   };
   const outMod = v7BoxRatings([s1, s2Mod], {}, V7_BOX).get("2025-26")!;
   assert.deepEqual(outMod.after.get("2025-11-01"), r2.after.get("2025-11-01"), "later game must not affect earlier day");
+
+  // Prefix + continue matches full v7BoxRatings bit-for-bit with V7_BOX (240d half-life, 500 pseudo-minutes).
+  const prefix = v7BoxRatingsPrefix([s1], {}, V7_BOX);
+  const cont = v7BoxRatingsContinue(prefix, s2, undefined, {}, V7_BOX);
+  assert.deepEqual(cont.start, r2.start, "continue start matches full");
+  assert.deepEqual(cont.after.get("2025-11-15"), last, "continue final day matches full");
+
+  // Spec overrides (halfLife and pseudoMinutes) change ratings as expected.
+  const slow = v7BoxRatings([s1, s2], {}, { ...V7_BOX, halfLife: 365, pseudoMinutes: 400 }).get("2025-26")!.after.get("2025-11-15")!;
+  assert.notDeepEqual(slow, last, "different halfLife/pseudoMinutes produces distinct ratings");
 });

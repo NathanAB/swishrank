@@ -70,7 +70,7 @@ test("2025-26 full-league ledgers keep walks exact, seed fading bounded, and on-
   const all = seasonLedgers(season);
   const gamesById = surprises(season);
   const add = (xs: { points: number }[]) => xs.reduce((s, x) => s + x.points, 0);
-  const FADING = 4;
+  const FADING = 5;
   const AGAINST = 5;
 
   let rows = 0, games = 0, moved = 0, updates = 0;

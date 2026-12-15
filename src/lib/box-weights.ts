@@ -293,16 +293,20 @@ export function learnedBoxRatings(seasons: readonly WeightSeason[], draft: Reado
   return out;
 }
 
-/** Version 7's box-rating specification: per-100 team possessions, per-season era centering, and continuous position/role weights. */
+/** Version 7's box-rating specification: per-100 team possessions, per-season era centering, continuous position/role weights, and box decay/shrinkage. */
 export type V7BoxSpec = {
   /** Ridge penalty on position/role interaction coefficients so they shrink toward the shared base weights. */
   posRidge: number;
   /** Include offensive-role (creation vs. finishing) interaction weights alongside position. */
   useRole: boolean;
+  /** Half-life in days for decaying box-score counts and minutes (defaults to PARAMS.players.halfLife). */
+  halfLife?: number;
+  /** Pseudo-minutes pulling box ratings toward the starting level (defaults to PSEUDO_MINUTES). */
+  pseudoMinutes?: number;
 };
 
-/** Default version 7 box-weight settings (BPM 2.0-style continuous position + offensive role, per-100 team possessions, era-centered). */
-export const V7_BOX: V7BoxSpec = { posRidge: 200_000, useRole: true };
+/** Default version 7 box-weight settings (BPM 2.0-style continuous position + offensive role, per-100 team possessions, era-centered, 240-day half-life, 500 pseudo-minutes). */
+export const V7_BOX: V7BoxSpec = { posRidge: 200_000, useRole: true, halfLife: 240, pseudoMinutes: 500 };
 
 /** Fitted version 7 box weights: feature vector weights, training-era mean score, 20th-percentile replacement offset below mean, and Game Score slope. */
 export type V7BoxWeights = {
@@ -463,7 +467,8 @@ function runV7Season(
   state: { index: Map<Athlete, number>; S: number[][]; C: number[][]; T: number[][]; P: number[]; M: number[]; last: number[]; startMode: ("top" | "reg")[] },
 ): BoxRatings {
   const { index, S, C, T, P, M, last, startMode } = state;
-  const halfLife = PARAMS.players.halfLife;
+  const halfLife = spec.halfLife ?? PARAMS.players.halfLife;
+  const pseudo = spec.pseudoMinutes ?? PSEUDO_MINUTES;
   const beta = model.beta;
   const days = finalDays(data);
   const linesOf = (id: string): BoxLine[][] => Object.values(box.games[id] ?? {}).flatMap((ls) => (ls ? [ls] : []));
@@ -492,7 +497,7 @@ function runV7Season(
           const rk = siRow[k] * invP;
           rawScore += rk * (beta[k] + pos * beta[12 + k] + (useRole ? role * beta[25 + k] : 0));
         }
-        val = (m * rawScore + PSEUDO_MINUTES * L) / (m + PSEUDO_MINUTES);
+        val = (m * rawScore + pseudo * L) / (m + pseudo);
       }
       rel[i] = val; sw += m; sr += m * val;
     }

@@ -141,7 +141,7 @@ function chooseSettings(search: Search, searched: Searched, n: number): Settings
   return best!.settings;
 }
 
-const LABEL = `per-100 era-centered pos+role box weights (ridge ${V7_BOX.posRidge}), rookieNp ${V7_ROOKIE.rookieNp}, rookieTeamSoft ${V7_ROOKIE.rookieTeamSoft}, seedDrop (${V7_SEED_DROP.open}/${V7_SEED_DROP.window}/${V7_SEED_DROP.threshold}/${V7_SEED_DROP.shift}/${V7_SEED_DROP.soft})`;
+const LABEL = `per-100 era-centered pos+role box weights (ridge ${V7_BOX.posRidge}, hl ${V7_BOX.halfLife}, pseudo ${V7_BOX.pseudoMinutes}), rookieNp ${V7_ROOKIE.rookieNp}, rookieTeamSoft ${V7_ROOKIE.rookieTeamSoft}, seedDrop (${V7_SEED_DROP.open}/${V7_SEED_DROP.window}/${V7_SEED_DROP.threshold}/${V7_SEED_DROP.shift}/${V7_SEED_DROP.soft})`;
 const chooseFillV7 = fillChooserFor(V7_MISSED_MAX);
 
 export const priced = (earlier: readonly Season[], settings: Settings, roster: RosterRule): Chosen => ({

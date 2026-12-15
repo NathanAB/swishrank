@@ -25,11 +25,11 @@ Four concrete audits of version 6 pointed to structural limits:
 
 `V7` in `src/lib/v7.ts` holds the settings chosen from every finished season on file (2015-16 to 2025-26), with every tuned parameter cleanly inside the search grid:
 
-- **Box rating:** per-100 era-centered position+role weights (`posRidge = 200,000`, `useRole = true`), counted at `a = 0.24`.
-- **On-court rating:** ridge `3,000`, half-life `365` days, box prior `2`, refitted every game day, at `weight = 0.12` (down from version 6's `0.14`, reflecting the stronger box rating).
+- **Box rating:** per-100 era-centered position+role weights (`posRidge = 200,000`, `useRole = true`, `halfLife = 240` days, `pseudoMinutes = 500`), counted at `a = 0.28`.
+- **On-court rating:** ridge `3,000`, half-life `365` days, box prior `2`, refitted every game day, at `weight = 0.14`.
 - **Rookie fit rule:** `rookieNp = 320`, `rookieTeamSoft = 6`.
 - **Preseason seed guard:** `seedDrop = { open: 3, window: 5, threshold: 0.6, shift: 0.7, soft: 2 }`.
-- **Game pricing:** `SIGMA = 3.26`, early widening `1.22`, roster lineups at `fill = -0.45` with `regularMissedMax = 10`.
+- **Game pricing:** `SIGMA = 3.357`, early widening `1.23`, roster lineups at `fill = -0.45` with `regularMissedMax = 10`.
 
 `npm run backtest:v5` checks `V7` against `scripts/candidates/v7.ts`'s all-seasons choice via its `frozen` export.
 
@@ -45,6 +45,8 @@ Every candidate and ablation tested during version 7 development is recorded bel
 | `rookieNp = 320` + team prior softening `rookieTeamSoft = 6` | **Kept** | Removing `rookieNp = 40` alone hurt game LL by `+0.0004`; pairing `rookieNp = 320` with `rookieTeamSoft = 6` recovered game LL (`+0.0000`), cut max rookie pull `49.4 → 12.3` Elo, and improved fitted player stint R² (`+0.030`) and Yr1→Yr2 rookie RAPM correlation (`+0.010`). |
 | Roster lineups `regularMissedMax = 10` | **Kept** | Retains missing-minutes backup penalty across multi-game absences; improves game LL cleanly alongside V7 ratings. |
 | Opening-roster talent-loss seed guard (`seedDrop`: `open=3, window=5, threshold=0.6, shift=0.7, soft=2`) | **Kept** | Out-of-sample walk-forward (`2019–26`, 8,919 games): `-0.0001 [-0.0005, +0.0003]` vs prior V7 (`2020–21` significantly better, zero seasons worse), pooled lineup value error `0.301 → 0.293`, and improved all five audited historical injury collapses (`19–20 GS`, `23–24 MEM`, `24–25 PHI/NO/DAL`) as well as `2026–27 OKC` (`0.7660 → 0.7175` vs Vegas `0.6911`). |
+| Box reactivity retune (`halfLife = 240` days, `pseudoMinutes = 500` in `v7BoxRatings`) | **Kept** | Box-only stint R²×1000 (`2016–26`) rises `4.996 → 5.067` Pre (`+0.071 [+0.032, +0.112]`, `8/10`) and `5.645 → 5.731` Rolling (`+0.087 [+0.049, +0.125]`, `9/10`); combined daily Rolling stint R² rises `6.762 → 6.793` (`+0.031 [+0.003, +0.059]`, `7/10`). Full `SEARCH6` walk-forward (`2019–26`, 8,919 games): `0.6042` vs `0.6045` (`-0.0003 [-0.0006, -0.0000]`, ahead in `6/7` seasons, zero worse). Expert check improves on `16/19` lists (All-NBA `0.625 → 0.638`, Ringer `0.710 → 0.720`). |
+| Reactivity ablations (`240d/400`, `270d/400`, `365d/500`, `180d`, shorter `onCourt.halfLife` `180–240d`, lower `onCourt.ridge` `1500–2000`, offseason-only decay, Kalman mean-preserving updates) | **Rejected** | `240/400`, `270/400`, and `365/500` each tied live V7 on walk-forward log loss (`-0.0000` to `-0.0001`); shortening `onCourt.halfLife` (`-0.016` to `-0.052`) or `onCourt.ridge` (`-0.061` to `-0.147`) hurt rolling stint R² from small-sample on-off noise; offseason-only decay and Kalman resets underperformed simple exponential decay toward replacement (`-0.024` to `-0.135`). |
 | Unthresholded / pure team-prior softening (`D`) or zero-flooring `centre[team]` on injuries | **Rejected** | Unthresholded softening hurt `2016–23` (`+0.0011` to `+0.0034`) from early-margin noise; pure `D` softening left `centre` pegged on major contenders; zero-flooring failed for bad/mediocre rosters losing stars (`2019–20 GS`, `2024–25 NO`). |
 | Net-seed subtraction (`centre = seed - k * openingPlayerPart`, `k = 0.5, 0.75, 1.0`, `seed.scale = 5..8`, shrunk ensembles `0.70–0.85`) | **Rejected** | Every variant with `k > 0` worsened game LL (`+0.0001` to `+0.0046`). `seed + playerPart` acts as a well-calibrated ensemble of preseason win totals and player ratings; opening-night title-odds inflation belongs in `project.ts` rather than `seedCentres`. |
 | Partial 3-point luck stripping (`luckWeight = 0.75` in `on-court.ts`) | **Rejected** | Doubled stint R² bootstrap variance (`[-0.030, +0.139]` vs `[+0.049, +0.146]`) when combined with V7 box weights. Kept full `1.0`. |
@@ -195,6 +197,17 @@ Over the team-games with a box score, played minutes scaled to 240 a side. Minut
 - **Against prior version 7 (8,919 games pooled):** `0.6045` vs `0.6047` (`-0.0001 [-0.0005, +0.0003]`, tie; `2020-21` `-0.0008 [-0.0015, -0.0000]` better, zero seasons worse; pooled lineup value error `0.293` vs `0.301` across `17,830` team-games).
 - **Settings chosen from every finished season (`2015-16` to `2025-26`):** per-100 era-centered pos+role box weights (`ridge 200000`), `rookieNp 320`, `rookieTeamSoft 6`, `seedDrop (3/5/0.6/0.7/2)`, counted at `0.24`; on-court rating with `ridge 3000`, `half-life 365` days and `box prior 2`, refitted every game day, at `weight 0.12`; `SIGMA 3.26`, `early widening 1.22`; roster lineups at `fill -0.45` (`regularMissedMax <= 10`).
 
+### Version 7 + box reactivity follow-up (`15 December 2026`)
+
+An audit of early-season player reactivity across `10` finished seasons (`2016-17` to `2025-26`, `390,683` stints) showed V7's legacy `365`-day box half-life (carried over from Version 2's Game Score grid) credited only `24.4%` of a player's first-60-day surge against `33.5%` empirical persistence (`35.5%` vs `42.5%` for sophomores), while `onCourt` (`365d / 3,000`) was already at its optimum. Pairing `halfLife = 240` days with `pseudoMinutes = 500` in `v7BoxRatings` speeds up established-player updates while holding low-minute variance in check.
+
+Full `SEARCH6` walk-forward backtest (`2019-20` to `2025-26`, `8,919` games, same 2000-resample weekly block bootstrap):
+
+- **Against version 4 (`8,919` games pooled):** `0.6042` vs `0.6096` (`-0.0054 [-0.0074, -0.0032]`; Vegas pooled `0.6007`; Polymarket `2024-26` pooled `0.5839` vs `0.5918`, Polymarket `0.5813`).
+- **Against prior V7 + `seedDrop` (`8,919` games pooled):** `0.6042` vs `0.6045` (`-0.0003 [-0.0006, -0.0000]`, better; ahead in `6` of `7` seasons—`2019-20`, `2020-21` sig., `2021-22`, `2022-23`, `2024-25`, `2025-26`—zero seasons worse; ablations `365/500`, `240/400`, and `270/400` tied at `0.6044–0.6045`).
+- **Stint prediction (`2016-17` to `2025-26`):** box-only R²×1000 rises `4.996 → 5.067` Pre (`+0.071 [+0.032, +0.112]`, `8/10`) and `5.645 → 5.731` Rolling (`+0.087 [+0.049, +0.125]`, `9/10`); combined daily Rolling R²×1000 rises `6.762 → 6.793` (`+0.031 [+0.003, +0.059]`, `7/10`), Pre flat (`5.805` vs `5.815`, `-0.010 [-0.040, +0.024]`).
+- **Expert sanity check (`scripts/expert-check.ts`, never tuned on):** beats prior V7 on `16` of `19` lists—All-NBA average Spearman rises `0.625 → 0.638` (`8/10`, flags `13 → 12`; per-48 rate `0.599 → 0.620`), The Ringer Top 100 rises `0.710 → 0.720` (`8/9`, `22` flags; per-48 rate `0.639 → 0.648`).
+
 ### Version 7: settings from every finished season
 
-Chosen from 2015-16 to 2025-26, the settings the season after them would run with: per-100 era-centered pos+role box weights (ridge 200000), rookieNp 320, rookieTeamSoft 6, seedDrop (3/5/0.6/0.7/2), counted at 0.24; on-court rating with ridge 3000, half-life 365 days and box prior 2, refitted every game day, at weight 0.12; SIGMA 3.26, early widening 1.22; roster lineups at fill -0.45 (regulars missed <= 10).
+Chosen from 2015-16 to 2025-26, the settings the season after them would run with: per-100 era-centered pos+role box weights (ridge 200000, hl 240, pseudo 500), rookieNp 320, rookieTeamSoft 6, seedDrop (3/5/0.6/0.7/2), counted at 0.28; on-court rating with ridge 3000, half-life 365 days and box prior 2, refitted every game day, at weight 0.14; SIGMA 3.357, early widening 1.23; roster lineups at fill -0.45 (regulars missed <= 10).
