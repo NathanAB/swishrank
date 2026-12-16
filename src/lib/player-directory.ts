@@ -6,7 +6,7 @@ import { dayKey } from "./elo.ts";
 import { matchup, pct, rating, shortDay } from "./format.ts";
 import { nextDays } from "./fixtures.ts";
 import { isOut, teamAt, type TeamLook } from "./player-chart.ts";
-import { latestScale, partsOf, standings, worthOf, type PlayerWorld } from "./player-page.ts";
+import { latestScale, partsOf, roundedParts, standings, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { Athlete } from "./players.ts";
 import { href, type SeasonRef } from "./routes.ts";
 import type { Season } from "./elo.ts";
@@ -22,10 +22,13 @@ export type DirectoryRow = {
   out: boolean;
   /** Player rating (points a game over replacement). */
   total: number;
-  /** Box score part of rating (against 1x box rating). */
+  /** Box score part of rating above replacement (exact float for sorting). */
   box: number | null;
-  /** Plus-minus adjustment of rating. */
-  onCourt: number | null;
+  /** Presence part of rating beyond box score (exact float for sorting). */
+  presence: number | null;
+  /** Rounded display integers guaranteed to satisfy boxShown + presenceShown === Math.round(total). */
+  boxShown: number | null;
+  presenceShown: number | null;
   /** Change in rating since the season's opening sample. */
   seasonChange: number | null;
   /** Expected minutes a game, from his team's shown rotation, or null if not in one. */
@@ -53,6 +56,7 @@ export function buildDirectory(
     const abbr = teamAt(p, at) ?? "";
     const look = teams[abbr] ?? { short: abbr, tint: "var(--line-other)" };
     const parts = partsOf(w.ratings, p.id, total, lastDay, latestScale(w.full, p.id));
+    const shown = parts ? roundedParts(parts) : null;
     const opening = p.total[season.from];
     const worth = worthOf(w.model, p.id, abbr || undefined);
     rows.push({
@@ -66,7 +70,9 @@ export function buildDirectory(
       out: isOut(p, at),
       total,
       box: parts ? parts.box : null,
-      onCourt: parts ? parts.onCourt : null,
+      presence: parts ? parts.presence : null,
+      boxShown: shown ? shown.box : null,
+      presenceShown: shown ? shown.presence : null,
       seasonChange: opening === null ? null : Math.round(total) - Math.round(opening),
       minutes: worth ? Math.round(worth.minutes) : null,
     });

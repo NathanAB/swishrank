@@ -31,11 +31,9 @@ const fmtVal = (n: number | null) => (n === null ? "—" : n < 0 ? `−${Math.ab
 const fmtSigned = (n: number | null) => (n === null ? "—" : signed(n));
 const initialRows = [
   { label: "Rank", values: initial.map((p) => p.rank), format: (p: (typeof initial)[number]) => (p.rank ? `#${p.rank} of ${p.of}` : "Unranked"), lowerBetter: true },
-  { label: "Rating", values: initial.map((p) => p.total), format: (p: (typeof initial)[number]) => fmtVal(p.total) },
-  { label: "Minutes baseline", values: initial.map((p) => p.base), format: (p: (typeof initial)[number]) => fmtVal(p.base) },
-  { label: "Box-score rating", values: initial.map((p) => p.box), format: (p: (typeof initial)[number]) => fmtSigned(p.box) },
-  { label: "Plus-minus rating", values: initial.map((p) => p.onCourt), format: (p: (typeof initial)[number]) => fmtSigned(p.onCourt) },
-  { label: "Team results", values: initial.map((p) => p.games), format: (p: (typeof initial)[number]) => fmtSigned(p.games) },
+  { label: "Total Rating", values: initial.map((p) => p.total), format: (p: (typeof initial)[number]) => fmtVal(p.total) },
+  { label: "Box score", values: initial.map((p) => p.box), format: (p: (typeof initial)[number]) => fmtVal(p.box) },
+  { label: "Presence", values: initial.map((p) => p.presence), format: (p: (typeof initial)[number]) => fmtSigned(p.presence) },
   { label: "Career high", values: initial.map((p) => p.peakTotal), format: (p: (typeof initial)[number]) => (p.peakTotal !== null ? `${fmtVal(p.peakTotal)}${p.peakTotalDay ? ` · ${dayWithYear(p.peakTotalDay)}` : ""}` : "—") },
   { label: "Min / game", values: initial.map((p) => p.minutes), format: (p: (typeof initial)[number]) => (p.minutes !== null ? `${p.minutes} min` : "—") },
   { label: "Team impact", values: initial.map((p) => p.teamDrop), format: (p: (typeof initial)[number]) => (p.teamDrop !== null ? `${fmtSigned(p.teamDrop)} rating pts` : "—") },

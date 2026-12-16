@@ -37,8 +37,8 @@ export type Worth = {
   without: number;
 };
 
-/** His rating split into playing time over replacement, box score, plus-minus against 1x his box rating, and team results. */
-export type Parts = { base: number; box: number; onCourt: number; games: number; value: number };
+/** His rating split into box score (above replacement) and presence (on-court and game-result impact beyond box score). */
+export type Parts = { box: number; presence: number; value: number };
 
 /** One game of the season under way, dated by its Eastern day, with his rating after it and how far that day moved it. */
 export type GameRow = {
@@ -150,7 +150,7 @@ export const placeAmong = (league: Record<Abbr, number>, team: Abbr, r: number) 
 export const latestScale = (full: PlayerTimeline, id: Athlete): { load?: number; repl?: number } =>
   full.latest ? { repl: full.latest.repl, load: full.latest.loads[id] ?? 48 } : {};
 
-/** His rating split into playing time over replacement, box score, plus-minus against 1x his box rating, and team results, on the latest day. */
+/** His rating split into box score (above replacement) and presence (everything beyond box score), on the latest day. */
 export function partsOf(
   ratings: PlayerWorld["ratings"],
   id: Athlete,
@@ -170,11 +170,17 @@ export function partsOf(
   const rawBox = a * at(ratings.box) * SCALE;
   const rawOnCourt = a * (at(ratings.all) - at(ratings.box)) * SCALE;
   // When a player has no on-court residual (zero stints), keep his full box rating in "Box score" instead of
-  // shifting part of it into "Plus-minus" via BOX_SHARE.
+  // shifting part of it into "Presence" via BOX_SHARE.
   const effectiveBoxShare = rawOnCourt === 0 ? 1 : boxShare;
-  const box = rawBox * effectiveBoxShare * share;
-  const onCourt = (rawOnCourt + rawBox * (1 - effectiveBoxShare)) * share;
-  return { base, box, onCourt, games: value - base - box - onCourt, value };
+  const box = base + rawBox * effectiveBoxShare * share;
+  return { box, presence: value - box, value };
+}
+
+/** Rounded display parts that always satisfy box + presence === total across table, compare and waterfall views. */
+export function roundedParts(p: Parts): { box: number; presence: number; total: number } {
+  const total = Math.round(p.value);
+  const box = Math.round(p.box);
+  return { box, presence: total - box, total };
 }
 
 /**
@@ -248,10 +254,10 @@ export type Bar = { left: number; width: number };
 /** The thinnest a bar is drawn, so a part near zero still shows. */
 const MIN_BAR = 0.6;
 
-/** The breakdown as a waterfall on one scale: each part a step from where the last ended, the rating a bar from zero. */
+/** The breakdown as a waterfall on one scale: box score from zero, presence stacked on top, total rating from zero. */
 export function waterfall(p: Parts): { zero: number; steps: { label: string; v: number; text: string; bar: Bar }[]; total: Bar } {
   let at = 0;
-  const spans = ([["Minutes baseline", p.base], ["Box-score rating", p.box], ["Plus-minus rating", p.onCourt], ["Team results", p.games]] as const).map(([label, v]) => {
+  const spans = ([["Box score", p.box], ["Presence", p.presence]] as const).map(([label, v]) => {
     const span = [at, at + v] as const;
     at += v;
     return { label, v, span };
@@ -260,14 +266,11 @@ export function waterfall(p: Parts): { zero: number; steps: { label: string; v: 
   const lo = Math.min(...ends), hi = Math.max(...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
   const bar = (a: number, b: number): Bar => ({ left: pos(Math.min(a, b)), width: Math.max(MIN_BAR, Math.abs(pos(b) - pos(a))) });
-  const rBase = Math.round(p.base);
-  const rBox = Math.round(p.box);
-  const rOnCourt = Math.round(p.onCourt);
-  const rGames = Math.round(p.value) - rBase - rBox - rOnCourt;
-  const rounded = [rBase, rBox, rOnCourt, rGames];
+  const r = roundedParts(p);
+  const texts = [shown(r.box), signed(r.presence)];
   return {
     zero: pos(0),
-    steps: spans.map((s, k) => ({ label: s.label, v: s.v, text: k ? signed(rounded[k]) : shown(rounded[k]), bar: bar(...s.span) })),
+    steps: spans.map((s, k) => ({ label: s.label, v: s.v, text: texts[k], bar: bar(...s.span) })),
     total: bar(0, p.value),
   };
 }

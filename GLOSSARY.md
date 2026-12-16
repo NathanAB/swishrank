@@ -13,12 +13,16 @@ _Avoid_: Elo (internal model shorthand only — never use the word "Elo" in UI, 
 ### Players
 
 **Box rating**:
-A player's rating from his own box-score lines: what he personally scored, rebounded, passed, stole, blocked and gave away. Pages call it Box-score rating.
-_Avoid_: Game Score rating, stats rating, bare "Box score" beside a rating number
+A player's rating from his own box-score lines: what he personally scored, rebounded, passed, stole, blocked and gave away. Displayed as **Box score** on the same 0 = replacement scale as Total Rating.
+_Avoid_: Game Score rating, stats rating
 
 **Plus-minus rating**:
-A player's rating from the scoreline while he is on the floor, adjusted for the teammates and opponents out there with him. Pages call it Plus-minus rating.
+A player's rating from the scoreline while he is on the floor, adjusted for the teammates and opponents out there with him.
 _Avoid_: on-court rating (his box score happens on the court too), raw plus-minus (which credits a player for his teammates), bare "Plus-minus" beside a rating number, APM, RAPM
+
+**Presence**:
+The displayed part of a player's rating beyond what his box score predicts (defense, spacing, screening, lineup fit and team game results), so Box score + Presence = Total Rating on every page.
+_Avoid_: labeling this beyond-box component "Plus-minus rating" (readers mistake it for raw or total plus-minus)
 
 **Stint**:
 A stretch of a game in which the same ten players are on the floor, with each side's points and three-point shots in it. The plus-minus rating is fitted from every game's stints.

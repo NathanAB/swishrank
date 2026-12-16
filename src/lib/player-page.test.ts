@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Game, PlayerPart, Season } from "./elo.ts";
-import { gameLog, impactStrip, pageIds, partsOf, placeAmong, playerView, seriesOf, shown, standings, waterfall, worthOf, type PlayerWorld } from "./player-page.ts";
+import { gameLog, impactStrip, pageIds, partsOf, placeAmong, playerView, roundedParts, seriesOf, shown, standings, waterfall, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { PlayerTimeline, TimelinePlayer } from "./player-timeline.ts";
 import type { BoxLine } from "./players.ts";
 
@@ -87,15 +87,18 @@ test("a team's place with and without him is by rating as shown, among the other
 test("a negative rating shows with a minus sign, and its bars run left of zero", () => {
   assert.equal(shown(-12.79), "−13");
   assert.equal(shown(118.17), "118");
-  const f = waterfall({ base: 0, box: -13, onCourt: 0.5, games: -0.6, value: -13.1 });
-  assert.deepEqual(f.steps.map((s) => s.text), ["0", "−13", "+1", "−1"]);
+  const f = waterfall({ box: -13, presence: -0.1, value: -13.1 });
+  assert.deepEqual(f.steps.map((s) => s.text), ["−13", "0"]);
   assert.equal(f.zero, 100, "every bar is below zero, so zero is the right edge");
   assert.deepEqual(f.total, { left: 0, width: 100 });
-  assert.ok(f.steps.slice(1).every((st) => st.bar.left + st.bar.width <= f.zero), "every step left of zero");
-  const up = waterfall({ base: 30, box: 55, onCourt: 35, games: -2, value: 118 });
-  assert.deepEqual(up.steps.map((s) => [Math.round(s.bar.left), Math.round(s.bar.width)]), [[0, 25], [25, 46], [71, 29], [98, 2]]);
-  const roundedSum = waterfall({ base: 31.6, box: 85.7, onCourt: 35.6, games: -1.6, value: 151.3 });
-  assert.deepEqual(roundedSum.steps.map((s) => s.text), ["32", "+86", "+36", "−3"]);
+  assert.ok(f.steps.every((st) => st.bar.left + st.bar.width <= f.zero), "every step left of zero");
+  const up = waterfall({ box: 85, presence: 33, value: 118 });
+  assert.deepEqual(up.steps.map((s) => [Math.round(s.bar.left), Math.round(s.bar.width)]), [[0, 72], [72, 28]]);
+  const roundedSum = waterfall({ box: 117.3, presence: 34.0, value: 151.3 });
+  assert.deepEqual(roundedSum.steps.map((s) => s.text), ["117", "+34"]);
+  const negPresence = waterfall({ box: 45, presence: -18, value: 27 });
+  assert.deepEqual(negPresence.steps.map((s) => s.text), ["45", "−18"]);
+  assert.deepEqual(negPresence.steps.map((s) => [Math.round(s.bar.left), Math.round(s.bar.width)]), [[0, 100], [60, 40]]);
 });
 
 test("a player with no rating this season gets his last and best ratings and no figures of the season", () => {
@@ -138,21 +141,22 @@ test("a player under 500 minutes stays unranked on the leaderboard but gets prov
   assert.deepEqual(v.log.map((g) => [g.day, g.after, g.change]), [["2026-11-13", -2.4, 2]]);
 });
 
-test("his rating splits into playing time over replacement, box score, plus-minus against 1x his box rating, and what the games moved, on the latest day", () => {
+test("his rating splits into box score (above replacement) and presence (everything beyond box score), on the latest day", () => {
   const ratings = (now: number, later: number) => ({ athletes: [2], start: Float64Array.of(0), after: new Map([["2026-11-13", Float64Array.of(now)], ["2026-11-20", Float64Array.of(later)]]) });
-  // Without a prior shift (boxShare = 1): box 2 against on-court 3 - 2 = 1.
+  // Without a prior shift (boxShare = 1, repl = 0): box 2 against total value.
   const raw = partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 2, 10, "2026-11-14", { boxShare: 1 })!;
-  assert.ok(Math.abs(raw.box - 2 * raw.onCourt) < 1e-9, "box rating 2 against an on-court part of 3 - 2 = 1");
-  // Under V6 (boxPrior = 2) with 36 minutes and replacement -40: base is 30 and the four parts sum to his rating.
-  const v6 = partsOf({ all: ratings(1.5, 9), box: ratings(2, 9) }, 2, 50, "2026-11-14", { load: 36, repl: -40 })!;
-  assert.equal(v6.base, 30);
-  assert.ok(v6.box > 0 && v6.onCourt > 0, "positive box and positive plus-minus when plus-minus exceeds 1x box");
-  assert.ok(Math.abs(v6.base + v6.box + v6.onCourt + v6.games - 50) < 1e-9, "the four parts make up his rating");
-  assert.deepEqual(waterfall(v6).steps.map((s) => s.label), ["Minutes baseline", "Box-score rating", "Plus-minus rating", "Team results"]);
-  // When a player has zero stints (all === box), plus-minus stays 0 instead of pulling boxShare into onCourt.
+  assert.ok(Math.abs(raw.box + raw.presence - 10) < 1e-9, "box + presence equals total value");
+  // Under V7 (boxPrior = 2) with 36 minutes and replacement -40: replacement baseline (30) is folded into box score.
+  const v7 = partsOf({ all: ratings(1.5, 9), box: ratings(2, 9) }, 2, 50, "2026-11-14", { load: 36, repl: -40 })!;
+  assert.ok(v7.box > 30 && v7.presence > 0, "positive box above replacement and positive presence");
+  assert.ok(Math.abs(v7.box + v7.presence - 50) < 1e-9, "the two parts make up his rating");
+  assert.deepEqual(waterfall(v7).steps.map((s) => s.label), ["Box score", "Presence"]);
+  // Rounded parts always sum cleanly to Math.round(value).
+  const r = roundedParts({ box: 60.6, presence: 39.8, value: 100.4 });
+  assert.deepEqual(r, { box: 61, presence: 39, total: 100 });
+  // When a player has zero stints (all === box), full box rating stays in box score instead of shifting into presence.
   const zeroStints = partsOf({ all: ratings(2, 9), box: ratings(2, 9) }, 2, 50, "2026-11-14", { load: 36, repl: -40 })!;
-  assert.equal(zeroStints.onCourt, 0, "zero stints must show 0 plus-minus");
-  assert.ok(zeroStints.box > v6.box, "full box rating stays in box score when there is no plus-minus residual");
-  assert.ok(Math.abs(zeroStints.base + zeroStints.box + zeroStints.onCourt + zeroStints.games - 50) < 1e-9);
+  assert.ok(zeroStints.box > v7.box, "full box rating stays in box score when there is no plus-minus residual");
+  assert.ok(Math.abs(zeroStints.box + zeroStints.presence - 50) < 1e-9);
   assert.equal(partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 99, 10, "2026-11-14"), null, "no box rating, no breakdown");
 });

@@ -118,13 +118,13 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                     data-dsort="total"
                     sort="descending"
                     title="Estimated value per game above a replacement player (0 = replacement)"
-                  >Rating</SortHeader>
+                  >Total Rating</SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-sm">
-                  <SortHeader data-dsort="box" title="Box-score rating component of overall rating">Box-score rating</SortHeader>
+                  <SortHeader data-dsort="box" title="Rating from box-score stats alone (0 = replacement)">Box score</SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-sm">
-                  <SortHeader data-dsort="onCourt" title="Plus-minus rating component beyond box score">Plus-minus rating</SortHeader>
+                  <SortHeader data-dsort="presence" title="On-court impact beyond his box score (Box score + Presence = Total Rating)">Presence</SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-md">
                   <SortHeader data-dsort="minutes" title="Expected minutes per game in the team's rotation">Min/g</SortHeader>
@@ -145,7 +145,7 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                   data-out={r.out ? "1" : "0"}
                   data-total={r.total.toFixed(2)}
                   data-box={r.box === null ? "" : r.box.toFixed(2)}
-                  data-on-court={r.onCourt === null ? "" : r.onCourt.toFixed(2)}
+                  data-presence={r.presence === null ? "" : r.presence.toFixed(2)}
                   data-minutes={r.minutes === null ? "" : String(r.minutes)}
                   data-season-change={r.seasonChange === null ? "" : String(r.seasonChange)}
                   class={r.out ? "ds-row-out" : undefined}
@@ -166,8 +166,8 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                       <strong class="ds-strong ds-rating-num">{figure(Math.round(r.total))}</strong>
                     </span>
                   </td>
-                  <td class="ds-cell-r ds-num ds-hide-sm">{r.box === null ? "–" : signed(Math.round(r.box))}</td>
-                  <td class="ds-cell-r ds-num ds-hide-sm">{r.onCourt === null ? "–" : signed(Math.round(r.onCourt))}</td>
+                  <td class="ds-cell-r ds-num ds-hide-sm">{r.boxShown === null ? "–" : figure(r.boxShown)}</td>
+                  <td class="ds-cell-r ds-num ds-hide-sm">{r.presenceShown === null ? "–" : signed(r.presenceShown)}</td>
                   <td class="ds-cell-r ds-num ds-hide-md">{r.minutes === null ? "–" : r.minutes}</td>
                   <td
                     class="ds-cell-r ds-num ds-hide-md ds-val"

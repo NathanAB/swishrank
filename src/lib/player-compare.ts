@@ -3,7 +3,7 @@
 // any 2–4 NBA players from 2015–16 to today with zero server round-trips.
 import type { Abbr } from "./elo.ts";
 import { isOut, teamAt, type TeamLook } from "./player-chart.ts";
-import { latestScale, partsOf, standings, worthOf, type PlayerWorld } from "./player-page.ts";
+import { latestScale, partsOf, roundedParts, standings, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { Athlete } from "./players.ts";
 import { playerSlug } from "./routes.ts";
 
@@ -25,11 +25,9 @@ export type ComparePlayer = {
   total: number | null;
   peakTotal: number | null;
   peakTotalDay: string | null;
-  /** Current rating decomposition (rounded): playing time over replacement, box score, plus-minus, team results. */
-  base: number | null;
+  /** Current rating decomposition (rounded): box score above replacement + presence = total. */
   box: number | null;
-  onCourt: number | null;
-  games: number | null;
+  presence: number | null;
   /** Expected minutes a game on his current team, or null. */
   minutes: number | null;
   /** Elo points his current team drops without him, or null. */
@@ -97,6 +95,7 @@ export function buildCompareDataset(
     const look = teams[abbr] ?? { short: abbr, tint: "var(--line-other)" };
     const curT = at >= 0 ? p.total[at] : null;
     const parts = curT !== null && lastDay ? partsOf(w.ratings, p.id, curT, lastDay, latestScale(full, p.id)) : null;
+    const shown = parts ? roundedParts(parts) : null;
     const worth = worthOf(w.model, p.id, abbr || undefined);
     const teamDrop = worth ? Math.round(worth.league[worth.team] - worth.without) : null;
 
@@ -114,10 +113,8 @@ export function buildCompareDataset(
       total: curT === null ? null : Math.round(curT),
       peakTotal: peakTotal === null ? null : Math.round(peakTotal),
       peakTotalDay,
-      base: parts ? Math.round(parts.base) : null,
-      box: parts ? Math.round(parts.box) : null,
-      onCourt: parts ? Math.round(parts.onCourt) : null,
-      games: parts ? Math.round(parts.games) : null,
+      box: shown ? shown.box : null,
+      presence: shown ? shown.presence : null,
       minutes: worth ? Math.round(worth.minutes) : null,
       teamDrop,
       pts,
