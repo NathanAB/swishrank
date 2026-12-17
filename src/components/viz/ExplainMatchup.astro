@@ -4,6 +4,7 @@ import Tabs from "../../design-system/components/Tabs.astro";
 import Tile from "../../design-system/components/Tile.astro";
 import VisuallyHidden from "../../design-system/primitives/VisuallyHidden.astro";
 import ChanceBar from "../../design-system/viz/ChanceBar.astro";
+import ColorDot from "../../design-system/viz/ColorDot.astro";
 import type { Abbr, Game } from "../../lib/elo.ts";
 import { ahead, before, told, worked } from "../../lib/explain/matchup.ts";
 import { nextDays, priced, WEEK } from "../../lib/fixtures.ts";
@@ -57,12 +58,12 @@ const data = {
 
     <div class="sum" role="img" aria-label={told(view.w, view.names)} data-sum>
       <span class="term" style={view.tint[1]} data-tint="home">
-        <span class="label"><span data-fill="home">{view.names.home}</span><i class="key"></i></span>
+        <span class="label"><span data-fill="home">{view.names.home}</span><ColorDot /></span>
         <span class="fig" data-fill="home-rating">{figure(view.w.home)}</span>
       </span>
       <span class="op">{MINUS}</span>
       <span class="term" style={view.tint[0]} data-tint="away">
-        <span class="label"><span data-fill="away">{view.names.away}</span><i class="key"></i></span>
+        <span class="label"><span data-fill="away">{view.names.away}</span><ColorDot /></span>
         <span class="fig" data-fill="away-rating">{figure(view.w.away)}</span>
       </span>
       <span class="op" data-court hidden={!view.w.court}>+</span>
@@ -96,6 +97,7 @@ const data = {
 )}
 
 <script>
+  import { DS_CLASS, DS_TOKENS, updateChanceBar } from "../../design-system/client.ts";
   import type { Abbr, Team } from "../../lib/elo.ts";
   import { SIDES, told, worked, type Pairing } from "../../lib/explain/matchup.ts";
   import { between, figure, pct } from "../../lib/format.ts";
@@ -111,7 +113,7 @@ const data = {
     const chips = all<HTMLButtonElement>("[data-pairing]");
     const sum = one("[data-sum]");
     const terms = all(".term");
-    const bar = one(".ds-chance-bar");
+    const bar = one(`.${DS_CLASS.chanceBar}`);
 
     function show(p: Pairing) {
       const w = worked(p, data.home);
@@ -127,7 +129,7 @@ const data = {
         const fills = [...t.querySelectorAll<HTMLElement>("[data-fill]")];
         if (still || t.hidden || fills.every((el) => el.textContent === text[el.dataset.fill!])) return;
         for (const el of t.children) {
-          el.animate([{ opacity: 0, transform: "translateY(0.25em)" }, { opacity: 1, transform: "none" }], { duration: 210, delay: i * 30, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "backwards" });
+          el.animate([{ opacity: 0, transform: "translateY(0.25em)" }, { opacity: 1, transform: "none" }], { duration: 210, delay: i * 30, easing: DS_TOKENS.motion.ease, fill: "backwards" });
         }
       });
       for (const el of all("[data-fill]")) el.textContent = text[el.dataset.fill!];
@@ -135,20 +137,21 @@ const data = {
       sum.setAttribute("aria-label", told(w, names));
       SIDES.forEach((side, i) => {
         one(`[data-tint="${side}"]`).setAttribute("style", paints[i]);
-        const favEl = one(`[data-fav]`);
-        void favEl;
       });
       const teamEls = all(".ds-tile-team");
       if (teamEls[0]) teamEls[0].dataset.fav = !homeFav ? "true" : "false";
       if (teamEls[1]) teamEls[1].dataset.fav = homeFav ? "true" : "false";
       for (const c of chips) c.setAttribute("aria-pressed", String(data.pairings[Number(c.dataset.pairing)] === p));
 
-      bar.style.gridTemplateColumns = `minmax(max-content, ${(chance.away * 100).toFixed(2)}fr) minmax(max-content, ${(chance.home * 100).toFixed(2)}fr)`;
-      all(".ds-chance-bar .num").forEach((n, i) => {
-        n.textContent = pct(chance[SIDES[i]]);
-        n.classList.toggle("fav", (i === 1) === homeFav);
-        n.setAttribute("style", paints[i]);
-        n.dataset.team = p[SIDES[i]];
+      updateChanceBar(bar, {
+        awayPct: pct(chance.away),
+        homePct: pct(chance.home),
+        awayShare: chance.away,
+        homeShare: chance.home,
+        awayFav: !homeFav,
+        homeFav,
+        paints: [paints[0], paints[1]],
+        teams: [p.away, p.home],
       });
     }
 

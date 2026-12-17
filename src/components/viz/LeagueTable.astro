@@ -4,6 +4,7 @@ import Tooltip from "../../design-system/components/Tooltip.astro";
 import DivergingBar from "../../design-system/viz/DivergingBar.astro";
 import RatingChart from "../../design-system/viz/RatingChart.astro";
 import { clearOfMark, dateTicks, PLOT, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
+import { START } from "../../lib/elo.ts";
 import { NOTABLE_MOVE, type Week } from "../../lib/facts.ts";
 import { rating, record, shortDay, signed } from "../../lib/format.ts";
 import { scaleAttr } from "../../lib/readout.ts";
@@ -96,33 +97,39 @@ const dates = clearOfMark(dateTicks(ser.map((d) => d.day), DAY_LABEL / PLOT_MIN)
                     <span class="tick" style={`top: ${((valY(v) / Y) * 100).toFixed(4)}%`}>{v}</span>
                   ))}
                   {charted && (
-                    <svg
-                      class="history"
-                      data-plot
-                      data-chart
-                      data-scale={scaleAttr({ hi, yHi: valY(hi), lo, yLo: valY(lo) })}
-                      data-from={ser[0]?.day}
-                      viewBox={`0 0 ${X} ${Y}`}
-                      preserveAspectRatio="none"
-                    >
-                      {ticks.map((v) => <path class="grid" d={`M0,${f(valY(v))}H${X}`} />)}
-                      {seasonEnd && <path class="marker" d={`M${x(seasonEnd.i).toFixed(1)},0V${Y}`} />}
-                      <path class="cross" data-cross d={`M0,0V${Y}`} />
-                      <g>
-                        {lines.map((l) => (
-                          <polyline
-                            class="line"
-                            data-team={l.a}
-                            data-name={m.data.teams[l.a].short}
-                            data-href={href({ kind: "team", season, abbr: l.a })}
-                            data-raise
-                            style={tint[l.a]}
-                            points={l.run}
-                          />
-                        ))}
-                        {lines.map((l) => l.trail && <polyline class="trail" data-team={l.a} data-trail data-raise style={tint[l.a]} points={l.trail} />)}
-                      </g>
-                    </svg>
+                    <div class="history">
+                      <svg
+                        class="ds-lc-svg"
+                        data-plot
+                        data-chart
+                        data-scale={scaleAttr({ hi, yHi: valY(hi), lo, yLo: valY(lo) })}
+                        data-from={ser[0]?.day}
+                        viewBox={`0 0 ${X} ${Y}`}
+                        preserveAspectRatio="none"
+                      >
+                        {ticks.map((v) => <path class="ds-lc-grid" data-ref={v === START ? "true" : undefined} d={`M0,${f(valY(v))}H${X}`} />)}
+                        {seasonEnd && <path class="ds-lc-marker" d={`M${x(seasonEnd.i).toFixed(1)},0V${Y}`} />}
+                        <g>
+                          {lines.map((l) => (
+                            <polyline
+                              class="ds-lc-line"
+                              data-tier="dense"
+                              data-team={l.a}
+                              data-name={m.data.teams[l.a].short}
+                              data-href={href({ kind: "team", season, abbr: l.a })}
+                              data-raise
+                              style={tint[l.a]}
+                              points={l.run}
+                            />
+                          ))}
+                          {lines.map((l) => l.trail && <polyline class="ds-lc-line" data-tier="dense" data-dashed="true" data-team={l.a} data-trail data-raise style={tint[l.a]} points={l.trail} />)}
+                        </g>
+                      </svg>
+                      <div class="ds-lc-overlay" aria-hidden="true">
+                        <div class="ds-lc-cross" data-cross />
+                        <span class="ds-lc-dot ds-lc-hover-dot" data-dot hidden />
+                      </div>
+                    </div>
                   )}
                   {charted && <Tooltip />}
                   <svg class="rail" viewBox={`0 0 100 ${Y}`} preserveAspectRatio="none">

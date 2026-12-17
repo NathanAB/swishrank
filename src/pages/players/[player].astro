@@ -118,7 +118,7 @@ const compareHref = `${href({ kind: "compare" })}?p=${encodeURIComponent(playerS
     <PageHeader paint={`--tint: ${team?.tint ?? "var(--viz-line-muted)"}`}>
       <Fragment slot="kicker">
         {W && team ? <Link href={href({ kind: "team", season, abbr: W.team })}>{team.name}</Link> : <span>Former player</span>}
-        {W?.out && <Badge variant="outline" tone="danger">Out</Badge>}
+        {W?.out && <Badge tone="danger" variant="subtle">Out</Badge>}
         <Link href={compareHref} variant="muted">Compare player →</Link>
       </Fragment>
       <Stack gap="1">

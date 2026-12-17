@@ -1,11 +1,8 @@
 ---
 // FLIP-animated Top 10 leaderboard rendered by /players/ and updated dynamically by scripts/players.ts.
-export interface BoardRow {
-  id: number;
-  tint: string;
-  out: boolean;
-  row: string;
-}
+import Badge from "../../design-system/components/Badge.astro";
+import ProgressBar from "../../design-system/viz/ProgressBar.astro";
+import type { BoardRow } from "../../lib/player-chart.ts";
 
 interface Props {
   rows: readonly BoardRow[];
@@ -16,6 +13,25 @@ const { rows } = Astro.props;
 
 <ol class="ds-board" data-board>
   {rows.map((row) => (
-    <li data-p={row.id} class:list={{ out: row.out }} style={`--tint: ${row.tint}`} set:html={row.row} />
+    <li data-p={row.id} data-out={row.out ? "true" : undefined}>
+      <span class="ds-board-rk ds-num">{row.rank}</span>
+      {row.link ? (
+        <a class="ds-board-nm" href={row.link}>
+          <span class="ds-board-nm-text">{row.name}</span>
+          {row.team && <span class="ds-board-team">{row.team}</span>}
+          {row.out && <Badge tone="danger" variant="subtle">Out</Badge>}
+        </a>
+      ) : (
+        <span class="ds-board-nm">
+          <span class="ds-board-nm-text">{row.name}</span>
+          {row.team && <span class="ds-board-team">{row.team}</span>}
+          {row.out && <Badge tone="danger" variant="subtle">Out</Badge>}
+        </span>
+      )}
+      <div class="ds-board-bar">
+        <ProgressBar pct={row.barPct} paint={`--tint: ${row.tint}`} full size="sm" />
+      </div>
+      <b class="ds-board-num ds-num">{row.rating}</b>
+    </li>
   ))}
 </ol>

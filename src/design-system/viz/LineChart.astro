@@ -1,0 +1,421 @@
+---
+// Canonical unified line chart component shared across ratings, odds, player timelines, and explainers.
+import Tooltip from "../components/Tooltip.astro";
+import {
+  LC_LEADER_W,
+  LC_VIEWBOX_W,
+  leaderPath,
+  type LineChartBand,
+  type LineChartEndLabel,
+  type LineChartMarker,
+  type LineChartSeries,
+  type LineChartXTick,
+  type LineChartYTick,
+} from "../line-chart.ts";
+
+interface Props {
+  /** Accessible summary describing the plotted data. */
+  ariaLabel: string;
+  /** Plot height in CSS pixels (default 300). */
+  height?: number;
+  /** Optional mobile plot height in CSS pixels (<= 640px). */
+  mobileHeight?: number;
+  /** Y-axis tick lane width in px (defaults to token --ds-chart-y-lane = 48px). */
+  yLane?: number;
+  /** Right direct-label lane width in px (0 when omitted). */
+  rightLane?: number;
+  /** Optional mobile right-lane width in px; defaults to 0 (hides lane on mobile) unless set. */
+  rightLanePhone?: number;
+  /** Horizontal Y-axis ticks and gridlines. */
+  yTicks: readonly LineChartYTick[];
+  /** Bottom X-axis ticks (desktop / default). */
+  xTicks: readonly LineChartXTick[];
+  /** Optional alternate X-axis ticks shown on mobile (<= 640px). */
+  xTicksPhone?: readonly LineChartXTick[];
+  /** Optional vertical background shading bands (alternating seasons or No. 1 highlight). */
+  bands?: readonly LineChartBand[];
+  /** Optional vertical reference markers and top-of-plot labels. */
+  markers?: readonly LineChartMarker[];
+  /** Plotted line series in draw order (later series paint on top). */
+  series?: readonly LineChartSeries[];
+  /** Optional right-side direct labels aligned to series endpoints. */
+  endLabels?: readonly LineChartEndLabel[];
+  /** Optional external `<use href="...#lines">` monochrome background layer. */
+  bgLinesHref?: string;
+  /** Optional SVG transform applied to the external background `<use>` layer. */
+  bgLinesTransform?: string;
+  /** Optional raw SVG inner markup for dynamic/prebuilt background, grid, or front layers (PlayerTimelineChart). */
+  rawGridHtml?: string;
+  /** Optional raw SVG inner markup for front series layer (PlayerTimelineChart). */
+  rawFrontHtml?: string;
+  /** Optional raw HTML for dynamic Y-axis ticks (PlayerTimelineChart). */
+  rawYTicksHtml?: string;
+  /** Optional raw HTML for dynamic X-axis ticks (PlayerTimelineChart). */
+  rawXTicksHtml?: string;
+  /** Optional top Y-axis title (e.g. "Chance the higher-rated team wins"). */
+  yTitle?: string;
+  /** Optional bottom X-axis title. */
+  xTitle?: string;
+  /** Dense 15–30 series styling (staggered 2-column abbreviations + tinted rest strokes). */
+  dense?: boolean;
+  /** Clip SVG paths strictly inside the plot bounds (when series can extend below Y-axis floor). */
+  clip?: boolean;
+  /** Dim non-hovered series when a series carries `.hov`. */
+  isolating?: boolean;
+  /** Split data lines onto a dedicated `<svg data-lines>` layer for clip-path sweep reveal animation. */
+  sweepable?: boolean;
+  /** Render the canonical floating `<Tooltip />` inside the chart root. */
+  tooltip?: boolean;
+  /** Optional aria-live politeness on the chart's tooltip. */
+  tooltipLive?: "polite" | "off";
+  /** Optional column pitch in px for dense 2-column staggered right labels. */
+  denseColWidth?: number;
+  /** Optional data-* attributes attached to the chart root element. */
+  rootAttrs?: Record<string, string | number | boolean | undefined>;
+  /** Optional data-* attributes attached to the interactive plot field wrapper. */
+  fieldAttrs?: Record<string, string | number | boolean | undefined>;
+  /** Optional data-* attributes attached to the main data `<svg>`. */
+  svgAttrs?: Record<string, string | number | boolean | undefined>;
+  /** Optional data-* attributes attached to the `.ds-lc-strip` container. */
+  stripAttrs?: Record<string, string | number | boolean | undefined>;
+  /** Render the vertical crosshair element inside the overlay (`data-cross`). */
+  crosshair?: boolean;
+  /** Render an empty active-dot container (`data-dots`) inside the overlay. */
+  activeDots?: boolean;
+  /** Optional extra `data-dot` single hover dot inside the overlay (for single-focus charts). */
+  hoverDot?: boolean;
+  /** Make the chart root keyboard-focusable (`tabindex="0"`). */
+  focusable?: boolean;
+}
+
+const {
+  ariaLabel,
+  height = 300,
+  mobileHeight,
+  yLane,
+  rightLane = 0,
+  rightLanePhone,
+  yTicks,
+  xTicks,
+  xTicksPhone,
+  bands = [],
+  markers = [],
+  series = [],
+  endLabels = [],
+  bgLinesHref,
+  bgLinesTransform,
+  rawGridHtml,
+  rawFrontHtml,
+  rawYTicksHtml,
+  rawXTicksHtml,
+  yTitle,
+  xTitle,
+  dense = false,
+  clip = false,
+  isolating = false,
+  sweepable = false,
+  tooltip = true,
+  tooltipLive,
+  denseColWidth = 0,
+  rootAttrs = {},
+  fieldAttrs = {},
+  svgAttrs = {},
+  stripAttrs = {},
+  crosshair = true,
+  activeDots = false,
+  hoverDot = false,
+  focusable = false,
+} = Astro.props;
+
+const W = LC_VIEWBOX_W;
+const H = height;
+const hasTopLabels = markers.some((m) => m.label);
+const hasTop = Boolean(yTitle || hasTopLabels);
+const hasLane = endLabels.length > 0 && rightLane > 0;
+const hasStrip = Astro.slots.has("strip");
+const hasFoot = Boolean(xTitle || Astro.slots.has("foot"));
+const keepLanePhone = Boolean(rightLanePhone && rightLanePhone > 0);
+const leaderSvgW = dense && rightLane > 0 ? rightLane : LC_LEADER_W;
+
+const rootStyle = [
+  `--lc-h: ${H}px`,
+  ...(mobileHeight ? [`--lc-h-sm: ${mobileHeight}px`] : []),
+  ...(yLane ? [`--lc-y: ${yLane}px`] : []),
+  ...(hasLane ? [`--lc-lane: ${rightLane}px`] : []),
+  ...(keepLanePhone ? [`--lc-lane-sm: ${rightLanePhone}px`] : []),
+].join("; ");
+
+const cleanAttrs = (rec: Record<string, string | number | boolean | undefined>) =>
+  Object.fromEntries(Object.entries(rec).filter(([, v]) => v !== undefined && v !== false));
+---
+
+<div
+  class="ds-lc"
+  data-density={dense ? "dense" : undefined}
+  data-isolating={isolating ? "true" : undefined}
+  data-keep-lane-sm={keepLanePhone ? "true" : undefined}
+  data-has-strip={hasStrip ? "true" : undefined}
+  role={focusable ? "group" : "img"}
+  aria-label={ariaLabel}
+  tabindex={focusable ? "0" : undefined}
+  style={rootStyle}
+  {...cleanAttrs(rootAttrs)}
+>
+  {hasTop && (
+    <div class="ds-lc-top" data-has-labels={hasTopLabels ? "true" : undefined} aria-hidden="true">
+      {yTitle && <p class="ds-lc-ytitle">{yTitle}</p>}
+      {markers.map((m) =>
+        m.label ? (
+          <span
+            class="ds-lc-mark-label"
+            data-align={m.labelAlign ?? "right"}
+            data-tone={m.labelTone ?? "muted"}
+            style={`left: ${m.xPct.toFixed(2)}%`}
+          >
+            {m.label}
+          </span>
+        ) : null,
+      )}
+    </div>
+  )}
+
+  {rawYTicksHtml !== undefined ? (
+    <div class="ds-lc-y" data-ticks aria-hidden="true" set:html={rawYTicksHtml} />
+  ) : (
+    <div class="ds-lc-y" aria-hidden="true">
+      {yTicks.map((t) => (
+        <span class="ds-lc-ytick" data-ref={t.ref ? "true" : undefined} style={`top: ${t.yPct.toFixed(3)}%`}>
+          {t.label}
+        </span>
+      ))}
+    </div>
+  )}
+
+  <div class="ds-lc-plot" {...cleanAttrs(fieldAttrs)}>
+    {sweepable ? (
+      <>
+        <svg class="ds-lc-svg" data-clip={clip ? "true" : undefined} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          {bands.map((b) => {
+            const x0 = (b.x0Pct / 100) * W;
+            const w = Math.max(2, ((b.x1Pct - b.x0Pct) / 100) * W);
+            return (
+              <>
+                <rect class="ds-lc-band" data-tone={b.tone} x={x0.toFixed(1)} y="0" width={w.toFixed(1)} height={H} />
+                {b.tone === "accent" && <line class="ds-lc-band-edge" x1={x0.toFixed(1)} x2={(x0 + w).toFixed(1)} y1="0" y2="0" />}
+              </>
+            );
+          })}
+          {yTicks.map((t) => (
+            <path class="ds-lc-grid" data-ref={t.ref ? "true" : undefined} d={`M0,${t.y.toFixed(1)}H${W}`} />
+          ))}
+          {markers.map((m) =>
+            m.line !== false ? (
+              <path class="ds-lc-marker" d={`M${((m.xPct / 100) * W).toFixed(1)},0V${H}`} />
+            ) : null,
+          )}
+        </svg>
+        <svg
+          class="ds-lc-svg ds-lc-lines"
+          data-lines
+          data-clip={clip ? "true" : undefined}
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          {...cleanAttrs(svgAttrs)}
+        >
+          <g>
+            {series.flatMap((s) =>
+              s.runs.map((r) => (
+                <polyline
+                  class:list={["ds-lc-line", s.lineClass]}
+                  data-tier={s.tier}
+                  data-dashed={r.dashed ? "true" : undefined}
+                  data-trail={r.dashed ? "" : undefined}
+                  data-team={s.teamAttr}
+                  data-abbr={s.abbrAttr}
+                  data-name={s.name}
+                  data-href={s.href}
+                  data-ranks={!r.dashed ? s.ranks : undefined}
+                  data-raise={s.teamAttr ? "" : undefined}
+                  style={`--tint: ${r.tint ?? s.tint}`}
+                  points={r.points}
+                />
+              )),
+            )}
+          </g>
+        </svg>
+      </>
+    ) : (
+      <svg
+        class="ds-lc-svg"
+        data-clip={clip ? "true" : undefined}
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        {...cleanAttrs(svgAttrs)}
+      >
+        {bands.map((b) => {
+          const x0 = (b.x0Pct / 100) * W;
+          const w = Math.max(2, ((b.x1Pct - b.x0Pct) / 100) * W);
+          return (
+            <>
+              <rect class="ds-lc-band" data-tone={b.tone} x={x0.toFixed(1)} y="0" width={w.toFixed(1)} height={H} />
+              {b.tone === "accent" && <line class="ds-lc-band-edge" x1={x0.toFixed(1)} x2={(x0 + w).toFixed(1)} y1="0" y2="0" />}
+            </>
+          );
+        })}
+        {rawGridHtml !== undefined ? (
+          <g data-grid set:html={rawGridHtml} />
+        ) : (
+          yTicks.map((t) => (
+            <path class="ds-lc-grid" data-ref={t.ref ? "true" : undefined} d={`M0,${t.y.toFixed(1)}H${W}`} />
+          ))
+        )}
+        {markers.map((m) =>
+          m.line !== false ? (
+            <path class="ds-lc-marker" d={`M${((m.xPct / 100) * W).toFixed(1)},0V${H}`} />
+          ) : null,
+        )}
+        {bgLinesHref && (
+          <g class="ds-lc-bg" data-bg>
+            <use href={bgLinesHref} transform={bgLinesTransform} />
+          </g>
+        )}
+        {rawFrontHtml !== undefined ? (
+          <g data-front set:html={rawFrontHtml} />
+        ) : (
+          <g data-lines>
+            {series.flatMap((s) =>
+              s.runs.map((r) => (
+                <polyline
+                  class:list={["ds-lc-line", s.lineClass]}
+                  data-tier={s.tier}
+                  data-dashed={r.dashed ? "true" : undefined}
+                  data-trail={r.dashed ? "" : undefined}
+                  data-team={s.teamAttr}
+                  data-abbr={s.abbrAttr}
+                  data-name={s.name}
+                  data-href={s.href}
+                  data-ranks={!r.dashed ? s.ranks : undefined}
+                  data-raise={s.teamAttr ? "" : undefined}
+                  style={`--tint: ${r.tint ?? s.tint}`}
+                  points={r.points}
+                />
+              )),
+            )}
+          </g>
+        )}
+      </svg>
+    )}
+
+    <div class="ds-lc-overlay" aria-hidden="true">
+      {crosshair && <div class="ds-lc-cross" data-cross />}
+      {series.map((s) =>
+        s.endDot ? (
+          <span
+            class="ds-lc-dot ds-lc-end-dot"
+            data-hollow={s.endDot.hollow ? "true" : undefined}
+            data-team={s.teamAttr}
+            data-abbr={s.abbrAttr}
+            style={`--tint: ${s.endDot.tint ?? s.tint}; left: ${s.endDot.xPct.toFixed(3)}%; top: ${s.endDot.yPct.toFixed(3)}%`}
+          />
+        ) : null,
+      )}
+      {hoverDot && <span class="ds-lc-dot ds-lc-hover-dot" data-dot hidden />}
+      {activeDots && <div class="ds-lc-dots" data-dots />}
+      <slot name="overlay" />
+    </div>
+  </div>
+
+  {hasLane && (
+    <div class="ds-lc-lane" aria-hidden="true">
+      <svg class="ds-lc-leaders" width={leaderSvgW} height={H} viewBox={`0 0 ${leaderSvgW} ${H}`}>
+        {endLabels.map((l) => {
+          const targetX = dense && l.col ? LC_LEADER_W + l.col * denseColWidth - 3 : LC_LEADER_W - 2;
+          return (
+            <path
+              class="ds-lc-leader"
+              data-team={l.teamAttr}
+              data-abbr={l.abbrAttr}
+              style={l.tint ? `--tint: ${l.tint}` : undefined}
+              d={leaderPath(l.y, l.ly, targetX)}
+            />
+          );
+        })}
+      </svg>
+      {endLabels.map((l) => {
+        const leftPx = dense && l.col ? LC_LEADER_W + 2 + l.col * denseColWidth : LC_LEADER_W + 4;
+        return (
+          <span
+            class="ds-lc-end-label"
+            data-team={l.teamAttr}
+            data-abbr={l.abbrAttr}
+            data-preview={l.preview ? "" : undefined}
+            style={`top: ${((l.ly / H) * 100).toFixed(3)}%; left: ${leftPx}px`}
+          >
+            {l.shortText ? (
+              <>
+                <span class="ds-lc-end-full">{l.text}</span>
+                <span class="ds-lc-end-short">{l.shortText}</span>
+              </>
+            ) : (
+              <span>{l.text}</span>
+            )}
+            {l.value && <span class="ds-lc-end-val">{l.value}</span>}
+          </span>
+        );
+      })}
+    </div>
+  )}
+
+  {hasStrip && (
+    <>
+      <div class="ds-lc-strip-label"><slot name="strip-label" /></div>
+      <div class="ds-lc-strip" {...cleanAttrs(stripAttrs)}><slot name="strip" /></div>
+    </>
+  )}
+
+  {rawXTicksHtml !== undefined ? (
+    <div class="ds-lc-x" data-axis aria-hidden="true" set:html={rawXTicksHtml} />
+  ) : (
+    <>
+      <div class="ds-lc-x" data-has-phone={xTicksPhone ? "true" : undefined} aria-hidden="true">
+        {xTicks.map((t) => (
+          <span
+            class="ds-lc-xtick"
+            data-anchor={t.anchor ?? "mid"}
+            data-mark={t.tickMark ? "true" : undefined}
+            data-fit={t.fit}
+            style={`left: ${t.xPct.toFixed(3)}%`}
+          >
+            {t.label}
+          </span>
+        ))}
+        <slot name="x-extra" />
+      </div>
+      {xTicksPhone && (
+        <div class="ds-lc-x" data-phone="true" aria-hidden="true">
+          {xTicksPhone.map((t) => (
+            <span
+              class="ds-lc-xtick"
+              data-anchor={t.anchor ?? "mid"}
+              data-mark={t.tickMark ? "true" : undefined}
+              style={`left: ${t.xPct.toFixed(3)}%`}
+            >
+              {t.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  )}
+
+  {hasFoot && (
+    <div class="ds-lc-foot">
+      {xTitle && <p class="ds-lc-xtitle" aria-hidden="true">{xTitle}</p>}
+      <slot name="foot" />
+    </div>
+  )}
+
+  {tooltip && <Tooltip live={tooltipLive} />}
+</div>

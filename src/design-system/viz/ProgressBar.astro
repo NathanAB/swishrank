@@ -1,5 +1,5 @@
 ---
-// Inline horizontal metric/progress bar (player rating, minutes, lottery odds, game score).
+// Inline or full-width horizontal metric/progress bar (player rating, minutes, lottery odds, game score, leaderboard).
 interface Props {
   /** Fill percentage from 0 to 100. */
   pct: number;
@@ -7,14 +7,33 @@ interface Props {
   paint?: string;
   /** Fill color tone when not using team paint. */
   tone?: "tint" | "accent" | "muted";
-  /** Expand bar to fill its container width (e.g. Playoff path rows). */
+  /** Expand bar to fill its container width (e.g. Playoff path and leaderboard rows). */
   full?: boolean;
+  /** Bar thickness preset: sm (6px default/compact) or md (8px default when full). */
+  size?: "sm" | "md";
+  /** Optional stagger index for reveal transitions (0-based). */
+  revealIndex?: number;
 }
 
-const { pct, paint, tone = "tint", full = false } = Astro.props;
+const { pct, paint, tone = "tint", full = false, size, revealIndex } = Astro.props;
 const clamped = Math.max(0, Math.min(100, pct));
+const effectiveSize = size ?? (full ? "md" : "sm");
+const fillStyle =
+  revealIndex !== undefined
+    ? `width: ${clamped.toFixed(1)}%; --reveal-i: ${revealIndex}`
+    : `width: ${clamped.toFixed(1)}%`;
 ---
 
-<span class="ds-pbar" data-full={full ? "true" : undefined} style={paint} aria-hidden="true">
-  <i class="ds-pbar-fill" data-tone={tone !== "tint" ? tone : undefined} style={`width: ${clamped.toFixed(1)}%`} />
+<span
+  class="ds-pbar"
+  data-full={full ? "true" : undefined}
+  data-size={effectiveSize}
+  style={paint}
+  aria-hidden="true"
+>
+  <i
+    class="ds-pbar-fill"
+    data-tone={tone !== "tint" ? tone : undefined}
+    style={fillStyle}
+  />
 </span>

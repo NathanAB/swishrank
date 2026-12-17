@@ -118,7 +118,7 @@ const game = opener && {
                         <td class="ds-cell-r ds-num">{r.before}</td>
                         <td class="ds-cell-c ds-muted">→</td>
                         <td class="ds-cell-r ds-num ds-strong">{r.after}</td>
-                        <td class="ds-cell-r ds-num ds-val" data-tone={r.change > 0 ? "accent" : "muted"}>
+                        <td class="ds-cell-r ds-num ds-val" data-tone={r.change > 0 ? "positive" : r.change < 0 ? "negative" : "muted"}>
                           {signed(r.change)}
                         </td>
                       </tr>

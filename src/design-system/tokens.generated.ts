@@ -25,6 +25,7 @@ export const DS_TOKENS = {
     "danger": "#8a9bb5",
     "vizGrid": "#222228",
     "vizAxis": "#44444f",
+    "vizBand": "rgb(255 255 255 / 0.03)",
     "vizLineMuted": "#686873",
     "vizBarMuted": "#686873",
     "vizTitle": "#fafafa",
@@ -42,8 +43,19 @@ export const DS_TOKENS = {
   "chart": {
     "tintMix": 0.54,
     "lineFaded": 0.52,
-    "lineDim": 0.35,
-    "lineDash": "1 3.5"
+    "lineDim": 0.3,
+    "bgOpacity": 0.3,
+    "crosshairOpacity": 0.35,
+    "lineDash": "1 3.5",
+    "markerDash": "3 3",
+    "strokePrimary": 2,
+    "strokeHover": 3,
+    "strokeSecondary": 1.5,
+    "strokeBg": 1,
+    "dotSize": 8,
+    "dotRing": 2,
+    "yLane": 48,
+    "xHeight": 24
   },
   "font": {
     "display": "Space Grotesk, system-ui, -apple-system, sans-serif",
@@ -53,6 +65,14 @@ export const DS_TOKENS = {
   "breakpoint": {
     "sm": 640,
     "md": 1024
+  },
+  "motion": {
+    "fast": 100,
+    "base": 150,
+    "slow": 240,
+    "reveal": 700,
+    "ease": "cubic-bezier(0.2, 0, 0, 1)",
+    "easeOut": "cubic-bezier(0.2, 0.8, 0.2, 1)"
   }
 } as const;
 

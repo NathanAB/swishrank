@@ -1,6 +1,7 @@
 // What every drawing of a season's ratings shares: the rating charts on the home, team and game pages, the
 // league-lines file, the league table's chart, the share images and How it works draw on one plot (seasonPlot),
 // each at its own size, and label their dates and mark the end of the regular season the same way.
+import { DS_TOKENS } from "../design-system/tokens.generated.ts";
 import { ranksOf, START, type Abbr, type Season } from "./elo.ts";
 import { ratingRange } from "./facts.ts";
 import { monthShort, shortDay } from "./format.ts";
@@ -238,7 +239,7 @@ export function seasonPlot(model: Season, { w = PLOT.w, h = PLOT.h, pad = PLOT.p
   // Each line keeps its width however far the page stretches the plot, as the page's own lines do.
   const leagueLines = once(() => {
     const lines = model.abbrs.map((a) => `<polyline vector-effect="non-scaling-stroke" points="${pts(a).join(" ")}"/>`).join("");
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><g id="lines" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">${lines}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><g id="lines" fill="none" stroke="currentColor" stroke-width="${DS_TOKENS.chart.strokeBg}" stroke-linejoin="round">${lines}</g></svg>`;
   });
   const version = once(() => contentVersion(leagueLines()));
   const plot: SeasonPlot = { n, lo, hi, ticks, x, y, pts, ranks, leagueLines, version };

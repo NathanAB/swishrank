@@ -1,32 +1,47 @@
 ---
-// Multi-segment ordinal percentage bar (OddsTable Top 6 / Play-in / Lottery breakdown).
+// Multi-segment horizontal proportion bar (OddsTable finish breakdown and live favorite/underdog splits).
 export interface StackedSegment {
   share: number;
-  tone: "title" | "finals" | "top6" | "playin" | "lottery";
+  tone: "title" | "finals" | "top6" | "playin" | "lottery" | "accent" | "muted";
 }
 
 interface Props {
   /** Ordered segments summing to ~100. */
   segments: readonly StackedSegment[];
-  /** Accessible summary of all segments. */
-  ariaLabel: string;
+  /** Accessible summary of all segments (omit when decorative). */
+  ariaLabel?: string;
   /** Optional serialized readout JSON for tooltip hover script. */
   readout?: string;
   /** Optional likeliest seed label for tooltip foot. */
   seed?: string;
+  /** Bar height preset: default (12px ordinal) or sm (6px compact split). */
+  size?: "default" | "sm";
+  /** Render as a non-interactive decorative split bar (keeps zero-share segments for live updates). */
+  decorative?: boolean;
 }
 
-const { segments, ariaLabel, readout, seed } = Astro.props;
+const {
+  segments,
+  ariaLabel,
+  readout,
+  seed,
+  size = "default",
+  decorative = false,
+} = Astro.props;
+const visible = decorative ? segments : segments.filter((s) => s.share >= 0.5);
 ---
 
 <span
   class="ds-sbar"
-  tabindex="0"
-  aria-label={ariaLabel}
+  data-size={size !== "default" ? size : undefined}
+  data-decorative={decorative ? "true" : undefined}
+  tabindex={decorative ? undefined : 0}
+  aria-label={decorative ? undefined : ariaLabel}
+  aria-hidden={decorative ? "true" : undefined}
   data-readout={readout}
   data-seed={seed}
 >
-  {segments.filter((s) => s.share >= 0.5).map((s) => (
+  {visible.map((s) => (
     <span class="ds-sbar-seg" data-tone={s.tone} style={`flex: ${s.share} 0 0`} />
   ))}
 </span>

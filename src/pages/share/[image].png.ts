@@ -14,7 +14,7 @@ import mark from "../../../public/favicon.svg?raw";
 import { DS_TOKENS } from "../../design-system/tokens.generated.ts";
 import { dateTicks, runAndTrail, seasonEndMark, seasonPlot } from "../../lib/chart.ts";
 import { cacheDir, isCacheReadOnly } from "../../lib/dev-cache.ts";
-import type { Abbr, Game } from "../../lib/elo.ts";
+import { START, type Abbr, type Game } from "../../lib/elo.ts";
 import { dayWithYear, figure, int, pct, pctTenth, rating, record, shortDay, signed } from "../../lib/format.ts";
 import { gameView } from "../../lib/game.ts";
 import { share } from "../../lib/injury-record.ts";
@@ -93,8 +93,10 @@ const TOKENS: Record<string, string> = {
   "--muted": DS_TOKENS.color.textMuted,
   "--accent": DS_TOKENS.color.accent,
   "--grid": DS_TOKENS.color.vizGrid,
+  "--axis": DS_TOKENS.color.vizAxis,
   "--line-other": DS_TOKENS.color.vizLineMuted,
   "--line-faded": String(DS_TOKENS.chart.lineFaded),
+  "--bg-opacity": String(DS_TOKENS.chart.bgOpacity),
   "--result-playin": DS_TOKENS.color.vizPlayin,
   "--rise": DS_TOKENS.color.positive,
   "--tint-rest": `color-mix(in oklab, var(--tint) ${Math.round(DS_TOKENS.chart.tintMix * 100)}%, ${DS_TOKENS.color.vizLineMuted})`,
@@ -201,7 +203,7 @@ function chart(season: SeasonView, own: Abbr | null): El {
       ? { stroke: token("--tint-rest", tint(a)), "stroke-width": 2.5 }
       : a === own
         ? { stroke: token("--tint", tint(a)), "stroke-width": 5 }
-        : { stroke: token("--line-other"), "stroke-opacity": token("--line-faded"), "stroke-width": 1.5 };
+        : { stroke: token("--line-other"), "stroke-opacity": token("--bg-opacity"), "stroke-width": DS_TOKENS.chart.strokeBg };
   const drawOrder = [...m.order].reverse().sort((p, q) => Number(p === own) - Number(q === own));
   const marker = seasonEndMark(m);
   const muted = token("--muted");
@@ -219,8 +221,8 @@ function chart(season: SeasonView, own: Abbr | null): El {
     h(
       "svg",
       { width: PLOT_W + 10, height: PLOT_H, viewBox: `0 0 ${PLOT_W + 10} ${PLOT_H}`, style: { position: "absolute", top: MARK, left: TICKS } },
-      ...ticks.map((t) => h("path", { d: `M0,${y(t)}H${PLOT_W}`, stroke: token("--grid"), "stroke-width": 1.5 })),
-      ...(marker ? [h("path", { d: `M${x(marker.i).toFixed(1)},0V${PLOT_H}`, stroke: muted, "stroke-width": 1.5 })] : []),
+      ...ticks.map((t) => h("path", { d: `M0,${y(t)}H${PLOT_W}`, stroke: t === START ? token("--axis") : token("--grid"), "stroke-width": 1.5 })),
+      ...(marker ? [h("path", { d: `M${x(marker.i).toFixed(1)},0V${PLOT_H}`, stroke: token("--axis"), "stroke-width": 1.5, "stroke-dasharray": DS_TOKENS.chart.markerDash })] : []),
       ...drawOrder.flatMap((a) => {
         const line = { fill: "none", "stroke-linejoin": "round", ...stroke(a) };
         const { run, trail } = split(a, plot.pts(a));

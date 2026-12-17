@@ -1,12 +1,13 @@
 ---
 // Team rotation treemap heatmap (tile area = minutes, fill = rating points or 7-day move) with accessible table disclosure.
+import Badge from "../../design-system/components/Badge.astro";
 import DataTable from "../../design-system/components/DataTable.astro";
 import Disclosure from "../../design-system/components/Disclosure.astro";
 import Legend from "../../design-system/components/Legend.astro";
 import Segmented from "../../design-system/components/Segmented.astro";
 import Tooltip from "../../design-system/components/Tooltip.astro";
+import Cluster from "../../design-system/primitives/Cluster.astro";
 import Link from "../../design-system/primitives/Link.astro";
-import Text from "../../design-system/primitives/Text.astro";
 import type { PlayerPart } from "../../lib/elo.ts";
 import { FIGURE, LINE, MODES, PAD, TEAM_TALL, TEAM_WIDE, teamMap, type Bin, type Canvas, type Mode } from "../../lib/heatmap.ts";
 
@@ -99,8 +100,10 @@ const tips = rows.map(({ name, part, text, chance, bins }) => {
           return (
             <tr>
               <th scope="row" class="ds-cell-wrap">
-                {link ? <Link href={link}>{t.name}</Link> : t.name}
-                {t.part.out && <Text as="span" scale="caption" tone="muted"> · out</Text>}
+                <Cluster gap="2" align="center">
+                  {link ? <Link href={link}>{t.name}</Link> : t.name}
+                  {t.part.out && <Badge tone="danger" variant="subtle">Out</Badge>}
+                </Cluster>
               </th>
               <td class="ds-cell-r ds-num">{Math.round(t.part.minutes)}</td>
               <td class="ds-cell-r ds-num">{t.text.game}</td>

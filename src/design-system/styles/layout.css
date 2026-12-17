@@ -537,13 +537,6 @@
     justify-self: end;
   }
 
-  .ds-page-header-sub {
-    font-family: var(--font-body);
-    font-size: var(--type-heading);
-    font-weight: 500;
-    color: var(--text-muted);
-  }
-
   @media (max-width: 1024px) {
     .ds-page-header:not([data-align="center"]) {
       grid-template-areas:

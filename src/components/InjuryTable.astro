@@ -1,0 +1,244 @@
+---
+// Shared live NBA injury report panel with status filters, progressive live refresh, and Show-all expansion.
+// Composed by both /today/ and /injury-report/ so table markup, badges, filters, and live updates stay identical.
+import Badge from "../design-system/components/Badge.astro";
+import Button from "../design-system/components/Button.astro";
+import DataTable from "../design-system/components/DataTable.astro";
+import EmptyState from "../design-system/components/EmptyState.astro";
+import Panel from "../design-system/components/Panel.astro";
+import Segmented from "../design-system/components/Segmented.astro";
+import Cluster from "../design-system/primitives/Cluster.astro";
+import Link from "../design-system/primitives/Link.astro";
+import Note from "../design-system/primitives/Note.astro";
+import Stack from "../design-system/primitives/Stack.astro";
+import { pct } from "../lib/format.ts";
+import { featuredInjuryCount, statusTone } from "../lib/injury-status.ts";
+import type { SlateInjury } from "../lib/today.ts";
+
+interface Props {
+  /** Panel title. */
+  title: string;
+  /** Heading level (1 on /injury-report/, 2 on /today/). */
+  level?: 1 | 2;
+  /** Panel container variant. */
+  variant?: "surface" | "plain";
+  /** Optional timestamp / metadata displayed in panel header. */
+  meta?: string;
+  /** Active injury rows sorted by win-probability impact. */
+  injuries: readonly SlateInjury[];
+  /** Hide the entire panel when empty (used on /today/); otherwise renders an EmptyState inside the panel. */
+  hideWhenEmpty?: boolean;
+  /** Optional right-side footer link (e.g. "Full injury report →" on /today/). */
+  footerLink?: { href: string; label: string };
+  /** Built slate date (YYYY-MM-DD) for progressive live refresh matching. */
+  builtDay: string;
+  /** Built report timestamp (ET ISO) for progressive live refresh matching. */
+  builtReport: string;
+  /** Selector of an external panel whose meta timestamp should also update on live refresh (e.g. Today's Games panel). */
+  metaPanelSelector?: string;
+  /** Also refresh [data-game-id] tiles on the page when live payload arrives. */
+  updateGames?: boolean;
+  /** Analytics event namespace ("today" or "injury_report"). */
+  analyticsContext: "today" | "injury_report";
+}
+
+const {
+  title,
+  level = 2,
+  variant = "surface",
+  meta,
+  injuries,
+  hideWhenEmpty = false,
+  footerLink,
+  builtDay,
+  builtReport,
+  metaPanelSelector,
+  updateGames = false,
+  analyticsContext,
+} = Astro.props;
+
+const featuredCount = featuredInjuryCount(injuries);
+const hiddenCount = Math.max(0, injuries.length - featuredCount);
+---
+
+<Panel
+  level={level}
+  variant={variant}
+  title={title}
+  meta={meta}
+  hidden={hideWhenEmpty && injuries.length === 0}
+  data-injury-table
+  data-day={builtDay}
+  data-report-at={builtReport}
+  data-hide-when-empty={hideWhenEmpty ? "true" : undefined}
+  data-meta-panel={metaPanelSelector}
+  data-update-games={updateGames ? "true" : undefined}
+  data-analytics-ctx={analyticsContext}
+>
+  <div slot="aside" data-inj-filter hidden={injuries.length === 0}>
+    <Segmented
+      label="Filter injury status"
+      options={[
+        { label: "All", value: "all", pressed: true },
+        { label: "Questionable", value: "Questionable", pressed: false },
+        { label: "Out", value: "out", pressed: false },
+        { label: "Probable", value: "Probable", pressed: false },
+      ]}
+    />
+  </div>
+
+  {!hideWhenEmpty && (
+    <div data-inj-empty hidden={injuries.length > 0}>
+      <EmptyState>No active NBA injury report right now.</EmptyState>
+    </div>
+  )}
+
+  <Stack gap="4" data-inj-content hidden={!hideWhenEmpty && injuries.length === 0}>
+    <DataTable hover data-live-table>
+      <thead>
+        <tr>
+          <th scope="col">Player</th>
+          <th scope="col" class="ds-hide-sm">Game</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="ds-cell-r">
+            <abbr title="How much sitting drops this team's win chance">Impact</abbr>
+          </th>
+        </tr>
+      </thead>
+      <tbody data-inj-rows>
+        {injuries.map((inj, i) => (
+          <tr
+            data-live-row
+            data-status={inj.status}
+            data-extra={i >= featuredCount ? "1" : undefined}
+            hidden={i >= featuredCount}
+          >
+            <th scope="row">
+              <span class="ds-team-id">
+                {inj.link ? (
+                  <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link>
+                ) : (
+                  <span class="ds-team-id-name">{inj.name}</span>
+                )}
+                <span class="ds-team-id-meta">{inj.teamShort}</span>
+              </span>
+              <span class="ds-team-id-sub ds-only-sm">
+                <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
+              </span>
+            </th>
+            <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
+            <td>
+              <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
+            </td>
+            <td
+              class="ds-cell-r ds-num ds-strong"
+              title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
+            >
+              −{inj.winSwingPct.toFixed(1)}%
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </DataTable>
+
+    <Note data-inj-none hidden>No listed players with that status.</Note>
+
+    <Cluster justify="between" align="center" gap="3" data-inj-foot hidden={!footerLink && hiddenCount <= 0}>
+      <div>
+        <Button data-inj-more data-total={injuries.length} hidden={hiddenCount <= 0}>
+          Show all {injuries.length}
+        </Button>
+      </div>
+      {footerLink && <Link href={footerLink.href} variant="muted">{footerLink.label}</Link>}
+    </Cluster>
+  </Stack>
+</Panel>
+
+<script>
+  import { track } from "../scripts/analytics.ts";
+  import { refreshLiveInjuries } from "../scripts/live-slate.ts";
+
+  for (const panel of document.querySelectorAll<HTMLElement>("[data-injury-table]")) {
+    const filterWrap = panel.querySelector<HTMLElement>("[data-inj-filter]");
+    const tbody = panel.querySelector<HTMLElement>("[data-inj-rows]");
+    const moreBtn = panel.querySelector<HTMLButtonElement>("[data-inj-more]");
+    const footWrap = panel.querySelector<HTMLElement>("[data-inj-foot]");
+    const noneEl = panel.querySelector<HTMLElement>("[data-inj-none]");
+    if (!tbody) continue;
+
+    const ctx = panel.dataset.analyticsCtx ?? "today";
+    const hideWhenEmpty = panel.dataset.hideWhenEmpty === "true";
+    const hasFooterLink = Boolean(footWrap?.querySelector("a[href]"));
+    let activeFilter = "all";
+    let expanded = false;
+
+    const applyFilter = () => {
+      const rows = [...tbody.querySelectorAll<HTMLTableRowElement>("tr[data-status]")];
+      const filtering = activeFilter !== "all";
+      let shown = 0;
+      let hasExtra = false;
+      for (const r of rows) {
+        const st = r.dataset.status ?? "";
+        const isExtra = r.dataset.extra === "1";
+        if (isExtra) hasExtra = true;
+        const matchesStatus =
+          activeFilter === "all"
+            ? true
+            : activeFilter === "out"
+              ? st === "Out" || st === "Doubtful"
+              : st === activeFilter;
+        const hide = !matchesStatus || (!filtering && !expanded && isExtra);
+        r.hidden = hide;
+        if (!hide) shown++;
+      }
+      if (noneEl) noneEl.hidden = rows.length === 0 || shown > 0;
+      const hideMore = filtering || expanded || !hasExtra;
+      if (moreBtn) {
+        moreBtn.textContent = `Show all ${rows.length}`;
+        moreBtn.dataset.total = String(rows.length);
+        moreBtn.hidden = hideMore;
+      }
+      if (footWrap && !hasFooterLink) footWrap.hidden = hideMore;
+    };
+
+    if (filterWrap) {
+      const btns = [...filterWrap.querySelectorAll<HTMLButtonElement>("button[data-value]")];
+      for (const b of btns) {
+        b.addEventListener("click", () => {
+          activeFilter = b.dataset.value ?? "all";
+          for (const o of btns) o.setAttribute("aria-pressed", String(o === b));
+          applyFilter();
+          track(ctx === "today" ? "today_injury_filter" : "injury_report_status", { status: activeFilter });
+        });
+      }
+    }
+
+    moreBtn?.addEventListener("click", () => {
+      expanded = true;
+      applyFilter();
+      if (ctx === "today") track("today_injury_expand");
+      else track("injury_report_expand", { section: "live" });
+    });
+
+    const populatedEls = hideWhenEmpty
+      ? [panel, ...(filterWrap ? [filterWrap] : [])]
+      : [
+          ...(panel.querySelector<HTMLElement>("[data-inj-content]") ? [panel.querySelector<HTMLElement>("[data-inj-content]")!] : []),
+          ...(filterWrap ? [filterWrap] : []),
+        ];
+    const emptyEl = panel.querySelector<HTMLElement>("[data-inj-empty]");
+
+    void refreshLiveInjuries({
+      tbody,
+      metaPanel: panel.dataset.metaPanel
+        ? document.querySelector<HTMLElement>(panel.dataset.metaPanel) ?? panel
+        : panel,
+      populatedEls,
+      emptyEls: emptyEl ? [emptyEl] : [],
+      builtDay: panel.dataset.day ?? "",
+      builtReport: panel.dataset.reportAt ?? "",
+      updateGames: panel.dataset.updateGames === "true",
+      onRefresh: applyFilter,
+    });
+  }
+</script>

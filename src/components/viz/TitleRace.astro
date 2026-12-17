@@ -2,7 +2,15 @@
 // Championship odds multi-line chart showing each contender's daily title probability across the full season.
 import Legend from "../../design-system/components/Legend.astro";
 import Panel from "../../design-system/components/Panel.astro";
-import Tooltip from "../../design-system/components/Tooltip.astro";
+import {
+  LC_LEADER_W,
+  LC_VIEWBOX_W,
+  seasonDateTicks,
+  spreadLabels,
+  type LineChartEndLabel,
+  type LineChartSeries,
+} from "../../design-system/line-chart.ts";
+import LineChart from "../../design-system/viz/LineChart.astro";
 import { shortDay } from "../../lib/format.ts";
 import type { OddsDay } from "../../lib/odds.ts";
 import { champion, contenders, oddsPct } from "../../lib/race.ts";
@@ -37,7 +45,8 @@ const last = history[n - 1];
 const peak = Math.max(...history.flatMap((d) => named.map((a) => d.title[a])));
 const yMax = Math.max(10, Math.ceil(peak / 10) * 10);
 const step = yMax > 60 ? 20 : 10;
-const W = 1000, H = 300;
+const W = LC_VIEWBOX_W;
+const H = 300;
 const x = (i: number) => (n === 1 ? W : (i / (n - 1)) * W);
 const y = (v: number) => H - (v / yMax) * H;
 const teamRuns = runEnds(season.model);
@@ -54,42 +63,70 @@ const endIdx = Object.fromEntries(
     return [a, 0];
   }),
 );
-const points = (a: string) => history.slice(0, endIdx[a] + 1).map((d, i) => `${x(i).toFixed(1)},${y(d.title[a]).toFixed(1)}`).join(" ");
+const points = (a: string) =>
+  history
+    .slice(0, endIdx[a] + 1)
+    .map((d, i) => `${x(i).toFixed(1)},${y(d.title[a]).toFixed(1)}`)
+    .join(" ");
 const ticks = Array.from({ length: yMax / step + 1 }, (_, i) => i * step);
-const pctOf = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
 const racePct = (v: number) => (v >= 100 ? "100%" : oddsPct(v));
 const regEnd = regularSeasonEnd(season.model);
 const regEndIdx = regEnd && last.day > regEnd ? history.findIndex((d) => d.day === regEnd) : -1;
 
-const LABEL_GAP = 28;
 const activeAtEnd = named.filter((a) => endIdx[a] === n - 1);
-const ends = activeAtEnd.map((a) => ({ a, at: y(last.title[a]), y: y(last.title[a]) })).sort((p, q) => p.y - q.y);
-for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < LABEL_GAP) ends[i].y = ends[i - 1].y + LABEL_GAP;
-if (ends.length && ends[ends.length - 1].y > H) {
-  ends[ends.length - 1].y = H;
-  for (let i = ends.length - 2; i >= 0; i--) {
-    if (ends[i + 1].y - ends[i].y < LABEL_GAP) ends[i].y = ends[i + 1].y - LABEL_GAP;
-  }
-}
+const allActiveAtEnd = activeAtEnd.length === named.length;
+const endYs = activeAtEnd.map((a) => y(last.title[a]));
+const spreadYs = spreadLabels(endYs, 26, H, 10);
 
-const dates: { at: number; text: string; anchor: "from" | "mid" | "to" }[] = [];
-if (n > 40) {
-  let month = "";
-  history.forEach((d, i) => {
-    if (d.day.slice(5, 7) !== month && Number(d.day.slice(8)) <= 7 && i > 0 && i < n - 8) {
-      dates.push({ at: x(i), text: shortDay(d.day).split(" ")[0], anchor: "mid" });
-    }
-    month = d.day.slice(5, 7);
-  });
-} else {
-  dates.push({ at: 0, text: shortDay(history[0].day), anchor: "from" });
-  if (n > 6) dates.push({ at: x(Math.floor((n - 1) / 2)), text: shortDay(history[Math.floor((n - 1) / 2)].day), anchor: "mid" });
-  if (n > 1) dates.push({ at: W, text: shortDay(last.day), anchor: "to" });
-}
+const maxLabelChars = activeAtEnd.length
+  ? Math.max(...activeAtEnd.map((a) => `${name(a)} ${racePct(last.title[a])}`.length))
+  : 0;
+const rightLane = activeAtEnd.length ? Math.ceil(LC_LEADER_W + 14 + maxLabelChars * 9.5) : 0;
+
+const days = history.map((d) => d.day);
+const xTicks = seasonDateTicks(days, 44 / 520);
+const xTicksPhone = seasonDateTicks(days, 44 / 260);
+
+const yTicks = ticks.map((t) => ({
+  y: y(t),
+  yPct: (y(t) / H) * 100,
+  label: `${t}%`,
+  ref: t === 0,
+}));
+
+const series: LineChartSeries[] = [...named].reverse().map((a) => {
+  const ei = endIdx[a];
+  return {
+    id: a,
+    name: name(a),
+    tint: colour[a],
+    tier: "primary",
+    runs: [{ points: points(a) }],
+    endDot: {
+      xPct: (x(ei) / W) * 100,
+      yPct: (y(history[ei].title[a]) / H) * 100,
+    },
+    abbrAttr: a,
+  };
+});
+
+const endLabels: LineChartEndLabel[] = activeAtEnd.map((a, k) => ({
+  id: a,
+  y: endYs[k],
+  ly: spreadYs[k],
+  text: name(a),
+  value: racePct(last.title[a]),
+  tint: colour[a],
+  abbrAttr: a,
+}));
+
 const data = JSON.stringify({
   days: history.map((d) => shortDay(d.day)),
   names: Object.fromEntries(named.map((a) => [a, name(a)])),
-  named, colours: named.map((a) => colour[a]), yMax, endIdx,
+  named,
+  colours: named.map((a) => colour[a]),
+  yMax,
+  endIdx,
   series: Object.fromEntries(named.map((a) => [a, history.map((d) => Math.round(d.title[a] * 10))])),
 });
 const label = `Championship odds by day, ${season.label}.${activeAtEnd.length ? ` ${activeAtEnd.map((a) => `${name(a)} ${racePct(last.title[a])}`).join(", ")} on the last day.` : ""}`;
@@ -98,6 +135,7 @@ const label = `Championship odds by day, ${season.label}.${activeAtEnd.length ? 
 <Panel title={conference ? `${conference}ern championship odds` : "Championship odds"}>
   <Legend
     slot="aside"
+    mobileOnly={allActiveAtEnd}
     items={named.map((a) => ({
       label: name(a),
       paint: `--tint: ${colour[a]}`,
@@ -105,47 +143,42 @@ const label = `Championship odds by day, ${season.label}.${activeAtEnd.length ? 
       mobileValue: endIdx[a] === n - 1 ? racePct(last.title[a]) : undefined,
     }))}
   />
-  <div class="ds-race" data-race={data}>
-    <div class="ds-race-plot" role="img" aria-label={label}>
-      <div class="ds-race-ticks">{ticks.map((t) => <span style={`top: ${pctOf(y(t), H)}`}>{t}%</span>)}</div>
-      <div class="ds-race-field" data-field>
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          {ticks.map((t) => <path class:list={["rule", { zero: t === 0 }]} d={`M0,${y(t)}H${W}`} />)}
-          {regEndIdx > 0 && <path class="marker" d={`M${x(regEndIdx).toFixed(1)},0V${H}`} />}
-          <g data-lines>
-            {[...named].reverse().map((a) => <polyline class="line" data-abbr={a} style={`stroke: ${colour[a]}`} points={points(a)} />)}
-          </g>
-          <path class="cross" data-cross d={`M0,0V${H}`} />
-        </svg>
-        {named.map((a) => {
-          const ei = endIdx[a];
-          return <span class="ds-race-dot" style={`background: ${colour[a]}; left: ${pctOf(x(ei), W)}; top: ${pctOf(y(history[ei].title[a]), H)}`}></span>;
-        })}
-        <div data-dots></div>
-      </div>
-      <div class="ds-race-lane">
-        {ends.map((e) => (
-          <>
-            <svg class="leader" viewBox={`0 0 12 ${H}`} preserveAspectRatio="none" aria-hidden="true"><path d={`M0,${e.at}L10,${e.y}`} /></svg>
-            <span class="ds-race-label" style={`top: ${pctOf(e.y, H)}`}>{name(e.a)} {racePct(last.title[e.a])}</span>
-          </>
-        ))}
-      </div>
-      <div class="ds-race-dates">{dates.map((d) => <span class={d.anchor} style={`left: ${pctOf(d.at, W)}`}>{d.text}</span>)}</div>
-    </div>
-    <Tooltip />
-  </div>
+  <LineChart
+    ariaLabel={label}
+    height={H}
+    mobileHeight={220}
+    yLane={52}
+    rightLane={rightLane}
+    yTicks={yTicks}
+    xTicks={xTicks}
+    xTicksPhone={xTicksPhone}
+    markers={regEndIdx > 0 && regEnd ? [{ xPct: (x(regEndIdx) / W) * 100, label: `Regular season ends ${shortDay(regEnd)}`, labelAlign: "right" }] : []}
+    series={series}
+    endLabels={endLabels}
+    activeDots
+    rootAttrs={{ "data-race": data }}
+    fieldAttrs={{ "data-field": "" }}
+  />
 </Panel>
 
 <script>
-  import { createEl, createTipRow, DS_CLASS } from "../../design-system/client.ts";
+  import { createEl, renderChartTip } from "../../design-system/client.ts";
   import { placeTip } from "../../scripts/tip.ts";
 
-  type Race = { days: string[]; names: Record<string, string>; named: string[]; colours: string[]; yMax: number; endIdx: Record<string, number>; series: Record<string, number[]> };
+  type Race = {
+    days: string[];
+    names: Record<string, string>;
+    named: string[];
+    colours: string[];
+    yMax: number;
+    endIdx: Record<string, number>;
+    series: Record<string, number[]>;
+  };
+
   for (const root of document.querySelectorAll<HTMLElement>("[data-race]")) {
     const race = JSON.parse(root.dataset.race ?? "{}") as Race;
     const field = root.querySelector<HTMLElement>("[data-field]")!;
-    const cross = root.querySelector<SVGPathElement>("[data-cross]")!;
+    const cross = root.querySelector<HTMLElement>("[data-cross]")!;
     const dots = root.querySelector<HTMLElement>("[data-dots]")!;
     const tip = root.querySelector<HTMLElement>("[data-tip]")!;
     const n = race.days.length;
@@ -167,20 +200,21 @@ const label = `Championship odds by day, ${season.label}.${activeAtEnd.length ? 
       const at = n === 1 ? 1 : i / (n - 1);
       const alive = race.named.filter((a) => i <= (race.endIdx[a] ?? n - 1));
       if (!alive.length) return rest();
-      cross.style.transform = `translateX(${at * 1000}px)`;
+      cross.style.left = `${(at * 100).toFixed(3)}%`;
       cross.classList.add("on");
-      dots.replaceChildren(...alive.map((a) => {
-        const d = createEl("span", "ds-race-dot");
-        d.style.left = `${at * 100}%`;
-        d.style.top = `${(1 - value(a, i) / race.yMax) * 100}%`;
-        d.style.background = colour(a);
-        return d;
-      }));
-      const day = createEl("span", DS_CLASS.tipWho, race.days[i]);
+      dots.replaceChildren(
+        ...alive.map((a) => {
+          const d = createEl("span", "ds-lc-dot");
+          d.style.left = `${(at * 100).toFixed(3)}%`;
+          d.style.top = `${((1 - value(a, i) / race.yMax) * 100).toFixed(3)}%`;
+          d.style.setProperty("--tint", colour(a));
+          return d;
+        }),
+      );
       const rows = [...alive]
         .sort((a, b) => value(b, i) - value(a, i))
-        .map((a) => createTipRow(text(value(a, i)), race.names[a], colour(a)));
-      tip.replaceChildren(day, ...rows);
+        .map((a) => ({ value: text(value(a, i)), label: race.names[a], fill: colour(a) }));
+      renderChartTip(tip, race.days[i], rows);
       tip.hidden = false;
       placeTip({ tip, area: root, at: e });
     }

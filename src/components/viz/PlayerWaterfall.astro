@@ -1,5 +1,6 @@
 ---
-// Player rating breakdown waterfall chart (box score + presence = total rating).
+// Player rating breakdown waterfall chart (box score + presence = total rating) built on Waterfall.astro.
+import Waterfall from "../../design-system/viz/Waterfall.astro";
 import type { Bar } from "../../lib/player-page.ts";
 
 export interface WaterfallStep {
@@ -17,25 +18,22 @@ interface Props {
 }
 
 const { zero, steps, total, totalText } = Astro.props;
-const barStyle = (b: Bar) => `left: ${b.left.toFixed(2)}%; width: ${b.width.toFixed(2)}%`;
 ---
 
-<div class="ds-waterfall">
-  {steps.map((s) => (
-    <>
-      <span>{s.label}</span>
-      <div class="ds-waterfall-lane">
-        <span class="ds-waterfall-zero" style={`left: ${zero.toFixed(2)}%`}></span>
-        <i class="ds-waterfall-bar" data-neg={s.v < 0 ? "true" : undefined} style={barStyle(s.bar)}></i>
-      </div>
-      <b class="ds-num">{s.text}</b>
-    </>
-  ))}
-  <span class="ds-waterfall-sep"></span>
-  <span class="ds-strong">Total Rating</span>
-  <div class="ds-waterfall-lane" data-total="true">
-    <span class="ds-waterfall-zero" style={`left: ${zero.toFixed(2)}%`}></span>
-    <i class="ds-waterfall-bar" style={barStyle(total)}></i>
-  </div>
-  <b class="ds-num">{totalText}</b>
-</div>
+<Waterfall
+  zero={zero}
+  steps={steps.map((s) => ({
+    label: s.label,
+    left: s.bar.left,
+    width: s.bar.width,
+    tone: s.v > 0 ? "positive" : s.v < 0 ? "negative" : "neutral",
+    value: s.text,
+  }))}
+  total={{
+    label: "Total Rating",
+    left: total.left,
+    width: total.width,
+    value: totalText,
+    tone: "primary",
+  }}
+/>

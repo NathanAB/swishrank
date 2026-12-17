@@ -1,6 +1,7 @@
 ---
-// How it works, step 3: two same-margin real wins (favorite vs underdog) showing Elo gain disparity.
+// How it works, step 3: two same-margin real wins (favorite vs underdog) using ProgressBar.astro.
 import Text from "../../design-system/primitives/Text.astro";
+import ProgressBar from "../../design-system/viz/ProgressBar.astro";
 import { signed } from "../../lib/format.ts";
 import { examples, type ContrastKind } from "../../lib/method.ts";
 import type { SeasonView } from "../../lib/season.ts";
@@ -19,7 +20,7 @@ const most = Math.max(1, ...pair.map((c) => c.game.winner.change));
 const rows = pair.map(({ kind, game: o, margin }) => ({
   label: `${kind === "upset" ? "Underdog" : "Favorite"} wins by ${margin}`,
   gain: signed(o.winner.change),
-  share: Math.max(0, o.winner.change) / most,
+  pct: (Math.max(0, o.winner.change) / most) * 100,
   hero: kind === "upset",
 }));
 ---
@@ -27,14 +28,23 @@ const rows = pair.map(({ kind, game: o, margin }) => ({
 {rows.length > 0 && (
   <div class="ds-explain-pair">
     <Text as="p" scale="caption" tone="muted">Rating gain from two real games this season:</Text>
-    <table data-win-pair>
+    <dl class="ds-explain-pair-list" data-win-pair>
       {rows.map((r, i) => (
-        <tr class:list={{ hero: r.hero }} style={`--share: ${r.share}; --i: ${i}`}>
-          <th scope="row">{r.label}</th>
-          <td><span class="bar"><span class="fill"></span><b>{r.gain} pts</b></span></td>
-        </tr>
+        <div class="ds-explain-pair-row">
+          <dt>{r.label}</dt>
+          <dd class="ds-explain-pair-bar">
+            <ProgressBar
+              pct={r.pct}
+              tone={r.hero ? "accent" : "muted"}
+              full
+              size="md"
+              revealIndex={i}
+            />
+            <b class="ds-num">{r.gain} pts</b>
+          </dd>
+        </div>
       ))}
-    </table>
+    </dl>
   </div>
 )}
 

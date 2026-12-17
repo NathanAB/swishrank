@@ -1,28 +1,21 @@
 ---
 // Today's (or the next scheduled game day's) NBA predictions and biggest live injury swings.
-import LocalTime from "../components/LocalTime.astro";
-import Badge from "../design-system/components/Badge.astro";
+import FixtureTile from "../components/FixtureTile.astro";
+import InjuryTable from "../components/InjuryTable.astro";
 import Button from "../design-system/components/Button.astro";
-import DataTable from "../design-system/components/DataTable.astro";
 import EmptyState from "../design-system/components/EmptyState.astro";
 import Panel from "../design-system/components/Panel.astro";
-import Segmented from "../design-system/components/Segmented.astro";
-import Tile from "../design-system/components/Tile.astro";
-import Cluster from "../design-system/primitives/Cluster.astro";
 import Grid from "../design-system/primitives/Grid.astro";
 import Link from "../design-system/primitives/Link.astro";
 import Stack from "../design-system/primitives/Stack.astro";
-import Text from "../design-system/primitives/Text.astro";
-import ChanceBar from "../design-system/viz/ChanceBar.astro";
 import Base from "../layouts/Base.astro";
-import { between, longDay, matchup, pct, shortDay } from "../lib/format.ts";
+import { longDay, shortDay } from "../lib/format.ts";
 import { reportClock } from "../lib/matchup.ts";
 import { todayDescription, todayTitle } from "../lib/meta.ts";
 import { href } from "../lib/routes.ts";
 import { currentSeason } from "../lib/season.ts";
 import { todaySlate } from "../lib/season-odds.ts";
-import { cupStage } from "../lib/teams.ts";
-import type { ActiveStatus, SlateGame } from "../lib/today.ts";
+import type { SlateGame } from "../lib/today.ts";
 
 const season = currentSeason();
 const slate = todaySlate();
@@ -35,15 +28,6 @@ const topGameLabel = slate.highlights.gameOfNight
   : undefined;
 const description = todayDescription(slate.games.length, fullDay, topGameLabel, slate.injuries.length);
 
-const statusTone = (s: ActiveStatus): "danger" | "warning" | "positive" =>
-  s === "Out" || s === "Doubtful" ? "danger" : s === "Questionable" ? "warning" : "positive";
-
-const shortStatus = (s: ActiveStatus): string =>
-  s === "Questionable" ? "Q" : s === "Doubtful" ? "D" : s === "Probable" ? "P" : "Out";
-
-const shortCup = (cup: string | null): string | null =>
-  cup ? cup.replace(/^NBA /, "") : null;
-
 const b2bNote = (g: SlateGame): { text: string; title: string } | null => {
   const b2b = Math.round(g.b2bEdge);
   if (b2b === 0) return null;
@@ -51,29 +35,11 @@ const b2bNote = (g: SlateGame): { text: string; title: string } | null => {
   return { text: `${tired} back-to-back`, title: `${tired} playing the second night of a back-to-back` };
 };
 
-const injurySummary = (list: SlateGame["injuries"]): string =>
-  list.map((i) => `${i.name} (${i.team}, ${i.status}, −${i.winSwingPct.toFixed(1)}%)`).join(" · ");
-
-const shortName = (full: string) => {
-  const parts = full.trim().split(/\s+/);
-  if (parts.length < 2) return full;
-  const suffix = /^(Jr\.|Sr\.|II|III|IV|V)$/i.test(parts.at(-1)!) ? parts.pop() : null;
-  const last = parts.at(-1)!;
-  return suffix ? `${last} ${suffix}` : last;
-};
-
-const DEFAULT_INJURY_LIMIT = 12;
-const featuredCount = Math.min(
-  DEFAULT_INJURY_LIMIT,
-  Math.max(Math.min(6, slate.injuries.length), slate.injuries.filter((x) => x.winSwingPct >= 1.5).length),
-);
-const hiddenInjuryCount = Math.max(0, slate.injuries.length - featuredCount);
-
 const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : slate.isToday ? dayLabel ?? undefined : undefined;
 ---
 
 <Base title={heading} docTitle={todayTitle(dayLabel)} description={description} route={{ kind: "today" }} ownHeading>
-  <Stack gap="section" data-today-root data-day={slate.day ?? ""} data-report-at={slate.latestReport ?? ""}>
+  <Stack gap="section">
     <Panel level={1} variant="plain" title={heading} meta={panelMeta} data-today-panel>
       {slate.games.length > 0 && <Button slot="aside" data-share-slate>Share</Button>}
 
@@ -85,202 +51,39 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
         </EmptyState>
       ) : (
         <Grid as="ul" cols="cards" gap="3">
-          {slate.games.map((g) => {
-            const cup = cupStage(g.game.note);
-            const cupShort = shortCup(cup);
-            const keyInjuries = g.injuries.filter((i) => i.winSwingPct >= 2);
-            const leadInjury = keyInjuries[0] ?? null;
-            const extraInjuries = keyInjuries.length - 1;
-            const b2b = b2bNote(g);
-            return (
-              <Tile
-                size="spacious"
-                href={g.gameHref}
-                ariaLabel={`${matchup(g.awayShort, g.homeShort, g.game.neutral)}${cup ? `, ${cup}` : ""}`}
-                data-game-id={g.game.id}
-                data-b2b-text={b2b?.text}
-                data-b2b-title={b2b?.title}
-              >
-                <div class="ds-tile-teams">
-                  <span class="ds-tile-team" data-side="away" data-fav={g.fixture.fav === "a" ? "true" : undefined}>
-                    <Link href={g.awayHref} variant="subtle">{g.awayShort}</Link>
-                    <span class="ds-tile-rk ds-num" title={`SwishRank #${g.awayRank} overall`}>#{g.awayRank}</span>
-                  </span>
-                  <span class="ds-tile-team" data-side="home" data-fav={g.fixture.fav === "h" ? "true" : undefined}>
-                    <span class="ds-tile-rk">{between(g.game.neutral)}</span>
-                    <Link href={g.homeHref} variant="subtle">{g.homeShort}</Link>
-                    <span class="ds-tile-rk ds-num" title={`SwishRank #${g.homeRank} overall`}>#{g.homeRank}</span>
-                  </span>
-                </div>
-                <ChanceBar fixture={g.fixture} teams={season.model.data.teams} />
-                <div class="ds-tile-foot-row ds-num">
-                  <span class="ds-tile-foot-meta">
-                    <LocalTime at={g.game.t} />
-                    {cupShort && (
-                      <>
-                        <span class="ds-tile-foot-sep" aria-hidden="true">·</span>
-                        <span title={cup ?? undefined}>{cupShort}</span>
-                      </>
-                    )}
-                  </span>
-                  {leadInjury ? (
-                    <span class="ds-tile-foot-note" data-tile-note title={injurySummary(keyInjuries)}>
-                      <span class="ds-tile-foot-team">{leadInjury.team}</span>
-                      <span class="ds-tile-foot-name">
-                        {leadInjury.link ? (
-                          <Link href={leadInjury.link} variant="subtle">{shortName(leadInjury.name)}</Link>
-                        ) : (
-                          shortName(leadInjury.name)
-                        )}
-                      </span>
-                      <Text as="span" scale="caption" tone={statusTone(leadInjury.status)} weight="medium">
-                        {shortStatus(leadInjury.status)}
-                      </Text>
-                      {extraInjuries > 0 && <span class="ds-tile-foot-more">+{extraInjuries}</span>}
-                    </span>
-                  ) : b2b ? (
-                    <span class="ds-tile-foot-note" data-tile-note title={b2b.title}>
-                      <span class="ds-tile-foot-name">
-                        <Text as="span" scale="caption" tone="muted">{b2b.text}</Text>
-                      </span>
-                    </span>
-                  ) : null}
-                </div>
-              </Tile>
-            );
-          })}
+          {slate.games.map((g) => (
+            <FixtureTile
+              season={season}
+              fixture={g.fixture}
+              size="spacious"
+              ranks={{ away: g.awayRank, home: g.homeRank }}
+              injuries={g.injuries.filter((i) => i.winSwingPct >= 2)}
+              b2b={b2bNote(g)}
+            />
+          ))}
         </Grid>
       )}
     </Panel>
 
-    <Panel title="Injury report" data-inj-panel hidden={slate.injuries.length === 0}>
-      <div slot="aside" data-inj-filter>
-        <Segmented
-          label="Filter injury status"
-          options={[
-            { label: "All", value: "all", pressed: true },
-            { label: "Questionable", value: "Questionable", pressed: false },
-            { label: "Out", value: "out", pressed: false },
-            { label: "Probable", value: "Probable", pressed: false },
-          ]}
-        />
-      </div>
-
-      <Stack gap="4">
-        <DataTable hover>
-          <thead>
-            <tr>
-              <th scope="col">Player</th>
-              <th scope="col" class="ds-hide-sm">Game</th>
-              <th scope="col">Status</th>
-              <th scope="col" class="ds-cell-r">
-                <abbr title="How much sitting drops this team's win chance">Impact</abbr>
-              </th>
-            </tr>
-          </thead>
-          <tbody data-inj-rows>
-            {slate.injuries.map((inj, i) => (
-              <tr data-status={inj.status} data-extra={i >= featuredCount ? "1" : undefined} hidden={i >= featuredCount}>
-                <th scope="row">
-                  <span class="ds-team-id">
-                    {inj.link ? <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link> : <span class="ds-team-id-name">{inj.name}</span>}
-                    <span class="ds-team-id-meta">{inj.teamShort}</span>
-                  </span>
-                  <span class="ds-team-id-sub ds-only-sm">
-                    <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
-                  </span>
-                </th>
-                <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
-                <td>
-                  <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
-                </td>
-                <td
-                  class="ds-cell-r ds-num ds-strong"
-                  title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
-                >
-                  −{inj.winSwingPct.toFixed(1)}%
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
-
-        <Cluster justify="between" align="center" gap="3">
-          <div>
-            <Button data-inj-more data-total={slate.injuries.length} hidden={hiddenInjuryCount <= 0}>
-              Show all {slate.injuries.length}
-            </Button>
-          </div>
-          <Link href={href({ kind: "injury-report" })} variant="muted">Full injury report →</Link>
-        </Cluster>
-      </Stack>
-    </Panel>
+    <InjuryTable
+      title="Injury report"
+      injuries={slate.injuries}
+      hideWhenEmpty
+      footerLink={{ href: href({ kind: "injury-report" }), label: "Full injury report →" }}
+      builtDay={slate.day ?? ""}
+      builtReport={slate.latestReport ?? ""}
+      metaPanelSelector="[data-today-panel]"
+      updateGames
+      analyticsContext="today"
+    />
   </Stack>
 </Base>
 
 <script>
-  import { refreshLiveInjuries } from "../scripts/live-slate.ts";
-  import { track } from "../scripts/analytics.ts";
   import { sharePage } from "../scripts/share-card.ts";
-
-  const filterWrap = document.querySelector<HTMLElement>("[data-inj-filter]");
-  const injBody = document.querySelector<HTMLElement>("[data-inj-rows]");
-  const moreBtn = document.querySelector<HTMLButtonElement>("[data-inj-more]");
-  let expanded = false;
-  let activeFilter = "all";
-
-  const applyInjFilter = () => {
-    if (!injBody) return;
-    const rows = [...injBody.querySelectorAll<HTMLTableRowElement>("tr[data-status]")];
-    let hasExtra = false;
-    for (const r of rows) {
-      const st = r.dataset.status ?? "";
-      const isExtra = r.dataset.extra === "1";
-      if (isExtra) hasExtra = true;
-      const matchesStatus =
-        activeFilter === "all" ? true : activeFilter === "out" ? st === "Out" || st === "Doubtful" : st === activeFilter;
-      r.hidden = !matchesStatus || (activeFilter === "all" && isExtra && !expanded);
-    }
-    if (moreBtn) {
-      moreBtn.textContent = `Show all ${rows.length}`;
-      moreBtn.dataset.total = String(rows.length);
-      moreBtn.hidden = activeFilter !== "all" || expanded || !hasExtra;
-    }
-  };
-
-  if (filterWrap && injBody) {
-    const btns = [...filterWrap.querySelectorAll<HTMLButtonElement>("button[data-value]")];
-    for (const b of btns) {
-      b.addEventListener("click", () => {
-        activeFilter = b.dataset.value ?? "all";
-        for (const o of btns) o.setAttribute("aria-pressed", String(o === b));
-        applyInjFilter();
-        track("today_injury_filter", { status: activeFilter });
-      });
-    }
-  }
-
-  moreBtn?.addEventListener("click", () => {
-    expanded = true;
-    applyInjFilter();
-    track("today_injury_expand");
-  });
 
   const shareBtn = document.querySelector<HTMLButtonElement>("[data-share-slate]");
   shareBtn?.addEventListener("click", () => {
     sharePage(shareBtn, { source: "today_slate" });
   });
-
-  const todayRoot = document.querySelector<HTMLElement>("[data-today-root]");
-  if (todayRoot) {
-    void refreshLiveInjuries({
-      tbodySelector: "[data-inj-rows]",
-      metaPanelSelector: "[data-today-panel]",
-      populatedSelectors: ["[data-inj-panel]"],
-      builtDay: todayRoot.dataset.day ?? "",
-      builtReport: todayRoot.dataset.reportAt ?? "",
-      updateGames: true,
-      onRefresh: applyInjFilter,
-    });
-  }
 </script>

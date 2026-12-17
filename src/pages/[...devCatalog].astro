@@ -29,9 +29,12 @@ import Note from "../design-system/primitives/Note.astro";
 import Stack from "../design-system/primitives/Stack.astro";
 import Text from "../design-system/primitives/Text.astro";
 import ColorDot from "../design-system/viz/ColorDot.astro";
+import ColumnChart from "../design-system/viz/ColumnChart.astro";
 import DivergingBar from "../design-system/viz/DivergingBar.astro";
+import LineChart from "../design-system/viz/LineChart.astro";
 import ProgressBar from "../design-system/viz/ProgressBar.astro";
 import StackedBar from "../design-system/viz/StackedBar.astro";
+import Waterfall from "../design-system/viz/Waterfall.astro";
 import manifest from "../design-system/manifest.json";
 import { DS_TOKENS } from "../design-system/tokens.generated.ts";
 
@@ -81,13 +84,13 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
 
     <Panel title="Typography scale" meta="Space Grotesk (display) + IBM Plex Sans (body/tables) + IBM Plex Mono (code)">
       <Stack gap="4">
-        <Heading as="p" scale="display">118 — Display 56px</Heading>
-        <Heading as="p" scale="hero">Oklahoma City Thunder — Hero 40px</Heading>
-        <Heading as="h2" scale="title">2026–27 NBA power rankings — Title 24px</Heading>
-        <Heading as="h3" scale="heading">Matchup breakdown — Heading 17px</Heading>
-        <Text scale="body" tone="primary">Body 15px — Every NBA team starts the season from its preseason odds, then moves after every game.</Text>
-        <Text scale="caption" tone="muted">Caption 13px — Table headers, dates, metadata, and secondary labels.</Text>
-        <Text scale="micro" tone="muted">Micro 12px — Axis ticks, compact badges, and chart legends.</Text>
+        <Heading as="p" scale="display">118 — Display 60px</Heading>
+        <Heading as="p" scale="hero">Oklahoma City Thunder — Hero 44px</Heading>
+        <Heading as="h2" scale="title">2026–27 NBA power rankings — Title 30px</Heading>
+        <Heading as="h3" scale="heading">Matchup breakdown — Heading 22px</Heading>
+        <Text scale="body" tone="primary">Body 18px — Every NBA team starts the season from its preseason odds, then moves after every game.</Text>
+        <Text scale="caption" tone="muted">Caption 16px — Table headers, direct chart labels, tooltips, and controls.</Text>
+        <Text scale="micro" tone="muted">Micro 14px — Axis ticks, compact badges, and marker labels.</Text>
         <Cluster gap="4">
           <Link href="#links" variant="default">Default link</Link>
           <Link href="#links" variant="accent">Accent action link</Link>
@@ -147,9 +150,8 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
           <Badge tone="neutral" variant="outline" icon="trophy">NBA Cup QF</Badge>
           <Badge tone="positive" variant="subtle">Probable</Badge>
           <Badge tone="warning" variant="subtle">Questionable · 54%</Badge>
+          <Badge tone="danger" variant="subtle">Doubtful</Badge>
           <Badge tone="danger" variant="subtle">Out</Badge>
-          <Badge tone="neutral" variant="outline">Out</Badge>
-          <Badge tone="danger" variant="outline">Doubtful</Badge>
         </Cluster>
         <Cluster gap="2">
           <Chip dotColor={DS_TOKENS.color.vizSeries[0]} meta="#1">Nikola Jokic</Chip>
@@ -212,9 +214,92 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
             { label: "Miss play-in (11–15)", tone: "lottery" },
           ]}
         />
+        <Grid cols="2" gap="4">
+          <Stack gap="2">
+            <SectionHeader as="h3" title="Waterfall breakdown" ruled={false} />
+            <Waterfall
+              zero={15}
+              steps={[
+                { label: "Box score", left: 15, width: 58, tone: "positive", value: "+11.4" },
+                { label: "Presence", left: 62, width: 11, tone: "negative", value: "−2.1" },
+              ]}
+              total={{ label: "Total Rating", left: 15, width: 47, value: "+9.3", tone: "primary" }}
+            />
+          </Stack>
+          <Stack gap="2">
+            <SectionHeader as="h3" title="ColumnChart" ruled={false} />
+            <ColumnChart
+              ariaLabel="Sample seed distribution"
+              cutAfter={[3, 5]}
+              columns={[
+                { heightPct: 35, tone: "top6", label: "1" },
+                { heightPct: 100, tone: "top6", label: "2", peak: true, peakLabel: "42%" },
+                { heightPct: 62, tone: "top6", label: "3" },
+                { heightPct: 28, tone: "playin", label: "4" },
+                { heightPct: 14, tone: "playin", label: "5" },
+                { heightPct: 8, tone: "lottery", label: "6" },
+              ]}
+            />
+          </Stack>
+        </Grid>
         <EmptyState>Empty states render with consistent spacing and muted ink.</EmptyState>
         <Note>This catalog exists only when running astro dev and is omitted from production builds.</Note>
       </Stack>
+    </Panel>
+
+    <Panel title="Unified LineChart system" meta="Single .ds-lc grammar: 14px HTML axes, reference baseline, 2px primary / 1px background strokes, 8px surface-ringed dots, 16px direct labels">
+      <LineChart
+        ariaLabel="Sample unified line chart comparing two primary series with a dotted absence stretch and a dashed event marker."
+        height={240}
+        yLane={48}
+        rightLane={132}
+        yTicks={[
+          { y: 12, yPct: 5, label: "1150" },
+          { y: 120, yPct: 50, label: "1000", ref: true },
+          { y: 228, yPct: 95, label: "850" },
+        ]}
+        xTicks={[
+          { xPct: 12, label: "Nov 1", anchor: "mid" },
+          { xPct: 42, label: "Nov 16", anchor: "mid" },
+          { xPct: 72, label: "Dec 1", anchor: "mid" },
+          { xPct: 100, label: "Dec 16", anchor: "end" },
+        ]}
+        markers={[{ xPct: 72, label: "Reference day", labelAlign: "right" }]}
+        series={[
+          {
+            id: "bg",
+            name: "League context",
+            tint: "var(--viz-line-muted)",
+            tier: "secondary",
+            runs: [{ points: "0,140 250,132 500,148 750,126 1000,136" }],
+          },
+          {
+            id: "s2",
+            name: "Series B",
+            tint: DS_TOKENS.color.vizSeries[1],
+            tier: "primary",
+            runs: [
+              { points: "0,160 250,150 500,130 720,112" },
+              { points: "720,112 1000,104", dashed: true },
+            ],
+            endDot: { xPct: 100, yPct: (104 / 240) * 100, hollow: true },
+          },
+          {
+            id: "s1",
+            name: "Series A",
+            tint: DS_TOKENS.color.vizSeries[0],
+            tier: "primary",
+            runs: [{ points: "0,96 250,82 500,76 750,62 1000,48" }],
+            endDot: { xPct: 100, yPct: (48 / 240) * 100 },
+          },
+        ]}
+        endLabels={[
+          { id: "s1", y: 48, ly: 48, text: "Series A", value: "1105", tint: DS_TOKENS.color.vizSeries[0] },
+          { id: "s2", y: 104, ly: 104, text: "Series B", value: "1022", tint: DS_TOKENS.color.vizSeries[1] },
+        ]}
+        crosshair={false}
+        tooltip={false}
+      />
     </Panel>
   </Stack>
 </Base>

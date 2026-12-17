@@ -1,25 +1,47 @@
 ---
-// Center-zero diverging bar for positive/negative changes (7-day rating moves, SOS difficulty).
+// Center-zero diverging bar for positive/negative changes, SOS difficulty, and away/home matchup rating edges.
 interface Props {
   /** Magnitude as a fraction from 0 to 1. */
   share: number;
-  /** Direction from the center spine. */
-  dir: "up" | "down";
-  /** Semantic bar fill tone. */
+  /** Direction from the center spine ("up" = right, "down" = left). */
+  dir?: "up" | "down";
+  /** Semantic bar fill tone (ignored when `paint` is provided). */
   tone?: "positive" | "negative" | "neutral";
-  /** Width preset: default (56px inline) or wide (96px primary chart column). */
-  size?: "default" | "wide";
+  /** Optional team paint (`--tint: #...`) for matchup tug-of-war bars. */
+  paint?: string;
+  /** Width preset: default (56px inline), wide (96px table column), or full (100% grid track). */
+  size?: "default" | "wide" | "full";
+  /** Show a subtle inset background track behind the diverging bar. */
+  track?: boolean;
+  /** Emphasized taller bar for summary/net-total rows. */
+  emphasized?: boolean;
 }
 
-const { share, dir, tone = "neutral", size = "default" } = Astro.props;
+const {
+  share,
+  dir,
+  tone = "neutral",
+  paint,
+  size = "default",
+  track = false,
+  emphasized = false,
+} = Astro.props;
 const clamped = Math.max(0, Math.min(1, share));
 ---
 
-<span class="ds-dbar" data-size={size !== "default" ? size : undefined} aria-hidden="true">
-  <span
-    class="ds-dbar-fill"
-    data-dir={dir}
-    data-tone={tone !== "neutral" ? tone : undefined}
-    style={`--share: ${clamped.toFixed(3)}`}
-  />
+<span
+  class="ds-dbar"
+  data-size={size !== "default" ? size : undefined}
+  data-track={track ? "true" : undefined}
+  data-emphasized={emphasized ? "true" : undefined}
+  aria-hidden="true"
+>
+  {dir && clamped > 0 && (
+    <span
+      class="ds-dbar-fill"
+      data-dir={dir}
+      data-tone={!paint && tone !== "neutral" ? tone : undefined}
+      style={`${paint ? `${paint}; ` : ""}--share: ${clamped.toFixed(4)}`}
+    />
+  )}
 </span>

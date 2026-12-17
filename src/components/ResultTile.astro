@@ -45,8 +45,8 @@ const ariaLabel = `${matchup(team(season, o.away.abbr).short, team(season, o.hom
         </span>
         <span class="ds-result-score ds-num">{l.score}</span>
         <span
-          class="ds-result-chg ds-num"
-          data-paid={isUpset && l.won ? "true" : undefined}
+          class:list={["ds-result-chg ds-num", { "ds-val": isUpset && l.won }]}
+          data-tone={isUpset && l.won ? "accent" : undefined}
           title={l.change > 0 ? `Gained ${l.change} rating points` : l.change < 0 ? `Lost ${-l.change} rating points` : "No rating change"}
         >{signed(l.change)}</span>
       </div>

@@ -7,7 +7,7 @@ export interface LegendItem {
   /** Optional explicit paint (`--tint: #...`) for team-colored items. */
   paint?: string;
   /** Swatch geometry. */
-  shape?: "box" | "line" | "dashed" | "dot" | "ring";
+  shape?: "box" | "line" | "dashed" | "dot" | "ring" | "band";
   /** Optional mobile-only trailing value (e.g. TitleRace current odds). */
   mobileValue?: string;
 }
@@ -19,12 +19,14 @@ interface Props {
   items: readonly LegendItem[];
   /** Hide purely visual legends from assistive tech when the underlying table/ARIA already describes it. */
   decorative?: boolean;
+  /** Show legend only on mobile (<= 640px) when desktop renders direct right-side labels. */
+  mobileOnly?: boolean;
 }
 
-const { title, items, decorative = false } = Astro.props;
+const { title, items, decorative = false, mobileOnly = false } = Astro.props;
 ---
 
-<ul class="ds-legend" aria-hidden={decorative ? "true" : undefined}>
+<ul class="ds-legend" data-mobile-only={mobileOnly ? "true" : undefined} aria-hidden={decorative ? "true" : undefined}>
   {title && <li class="ds-legend-item"><span class="ds-strong">{title}</span></li>}
   {items.map((item) => (
     <li class="ds-legend-item">
@@ -38,7 +40,7 @@ const { title, items, decorative = false } = Astro.props;
         />
       )}
       <span>{item.label}</span>
-      {item.mobileValue && <span class="ds-race-legend-now ds-num">{item.mobileValue}</span>}
+      {item.mobileValue && <span class="ds-legend-mobile-val ds-num">{item.mobileValue}</span>}
     </li>
   ))}
 </ul>

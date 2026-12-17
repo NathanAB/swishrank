@@ -115,6 +115,46 @@ test("design-system stylesheets tokenize all border-radius declarations via var(
 });
 
 
+test("design-system stylesheets tokenize padding/margin/gap spacing via var(--space-*) or var(--layout-*)", () => {
+  const hits = dsNonGeneratedCss
+    .filter((f) => f !== "design-system/styles/reset.css")
+    .flatMap((f) => {
+      const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
+      const found: string[] = [];
+      for (const m of clean.matchAll(/\b(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|right|bottom|left|inline|block))?:\s*([^;}\n]+)/g)) {
+        const val = m[1].trim();
+        // Strip calc()/min()/max() expressions and allow exact -1px hairline overlap / sr-only offset.
+        const stripped = val.replace(/\b(?:calc|min|max)\([^)]*\)/g, "").replace(/-1px\b/g, "");
+        if (/\b[1-9]\d*(?:\.\d+)?px\b/.test(stripped)) {
+          found.push(`${f}: raw px spacing "${m[0].trim()}" -> use var(--space-*) or var(--layout-*) token`);
+        }
+      }
+      return found;
+    });
+  assert.deepEqual(hits, []);
+});
+
+
+test("zero dead .ds-* CSS classes exist in src/design-system/styles/", () => {
+  const allNonCss = [...allAstro, ...allTs].map((f) => read(f)).join("\n");
+  const seen = new Map<string, string>();
+  for (const f of dsNonGeneratedCss) {
+    const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of clean.matchAll(/\.(ds-[a-z0-9-]+)/g)) {
+      if (!seen.has(m[1])) seen.set(m[1], f);
+    }
+  }
+  const dead: string[] = [];
+  for (const [cls, f] of seen) {
+    const re = new RegExp(`(?<![a-z0-9-])${cls}(?![a-z0-9-])`);
+    if (!re.test(allNonCss)) {
+      dead.push(`${f}: unused class ".${cls}" -> delete dead CSS or wire it up`);
+    }
+  }
+  assert.deepEqual(dead, []);
+});
+
+
 // ---------------------------------------------------------------------------
 // 3. Owner Text-Wrapping Rules (AGENTS.md)
 // ---------------------------------------------------------------------------
@@ -166,9 +206,14 @@ const RAW_UI_TAGS: Record<string, string> = {
   hr: "use Panel/Stack dividers from src/design-system/",
 };
 
-test("zero raw HTML UI primitives (<button>, <input>, <select>, <table>, <dialog>, <details>, <hr>) outside src/design-system/ and src/components/viz/", () => {
+const RAW_UI_TAG_ALLOWLIST: Record<string, ReadonlySet<string>> = {
+  // LeagueTable embeds a chart-integrated rowspan <table> across 30 team rows.
+  table: new Set(["components/viz/LeagueTable.astro"]),
+};
+
+test("zero raw HTML UI primitives (<button>, <input>, <select>, <table>, <dialog>, <details>, <hr>) outside src/design-system/", () => {
   const hits = allAstro
-    .filter((f) => !f.startsWith("design-system/") && !f.startsWith("components/viz/"))
+    .filter((f) => !f.startsWith("design-system/"))
     .flatMap((f) => {
       const txt = read(f);
       const template = txt
@@ -176,6 +221,7 @@ test("zero raw HTML UI primitives (<button>, <input>, <select>, <table>, <dialog
         .replace(/<script[\s\S]*?<\/script>/g, "");
       const found: string[] = [];
       for (const [tag, replacement] of Object.entries(RAW_UI_TAGS)) {
+        if (RAW_UI_TAG_ALLOWLIST[tag]?.has(f)) continue;
         const re = new RegExp(`<${tag}(?=[\\s/>])`, "g");
         for (const _ of template.matchAll(re)) {
           found.push(`${f}: raw <${tag}> is forbidden outside src/design-system/ -> use ${replacement}`);
@@ -239,5 +285,129 @@ test("design-system components forbid arbitrary class/style escape-hatch props",
     }
     return bad;
   });
+  assert.deepEqual(hits, []);
+});
+
+
+// ---------------------------------------------------------------------------
+// 5. Unified Line Chart System Enforcement Gates
+// ---------------------------------------------------------------------------
+test("client scripts never hand-build raw <svg> charts (use renderLineChart from src/design-system/line-chart-client.ts)", () => {
+  const scripts = allTs.filter((f) => f.startsWith("scripts/"));
+  const hits = scripts.flatMap((f) => {
+    const txt = read(f);
+    const bad: string[] = [];
+    if (/<svg[\s>]/.test(txt)) {
+      bad.push(`${f}: raw <svg> markup in client script -> use renderLineChart() from src/design-system/line-chart-client.ts`);
+    }
+    if (/createElementNS\(\s*["'`]http:\/\/www\.w3\.org\/2000\/svg["'`]/.test(txt)) {
+      bad.push(`${f}: raw SVG DOM creation in client script -> use renderLineChart() from src/design-system/line-chart-client.ts`);
+    }
+    return bad;
+  });
+  assert.deepEqual(hits, []);
+});
+
+
+test("src/components/viz/ line charts compose src/design-system/viz/LineChart.astro instead of raw <svg>", () => {
+  // Only specialized non-fluid geometry keeps raw <svg>: square CalibrationPlot and table-integrated LeagueTable.
+  const allowed = new Set([
+    "components/viz/CalibrationPlot.astro",
+    "components/viz/LeagueTable.astro",
+  ]);
+  const vizAstro = allAstro.filter((f) => f.startsWith("components/viz/") && !allowed.has(f));
+  const hits = vizAstro.flatMap((f) =>
+    /<svg[\s>]/.test(read(f))
+      ? [`${f}: raw <svg> in viz component -> compose src/design-system/viz/LineChart.astro or a DS icon component`]
+      : [],
+  );
+  assert.deepEqual(hits, []);
+});
+
+
+// ---------------------------------------------------------------------------
+// 6. Boundary, Motion, Badge & Component-Coupling Gates
+// ---------------------------------------------------------------------------
+test("design-system primitives and stylesheets stay free of page-specific selector leaks", () => {
+  const hits: string[] = [];
+  for (const f of dsNonGeneratedCss) {
+    const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of clean.matchAll(/\[data-cmp-[\w-]+\]/g)) {
+      hits.push(`${f}: page-specific selector "${m[0]}" -> expose a typed layout prop on the DS component`);
+    }
+  }
+  for (const f of allAstro.filter((x) => x.startsWith("design-system/"))) {
+    const txt = read(f);
+    for (const m of txt.matchAll(/\bds-odds-[\w-]+/g)) {
+      hits.push(`${f}: DS component references page-specific class "${m[0]}" -> use canonical DS utility classes`);
+    }
+  }
+  for (const f of allAstro.filter((x) => x !== "components/viz/CalibrationPlot.astro")) {
+    if (/\bds-cal-wrap\b/.test(read(f))) {
+      hits.push(`${f}: borrows CalibrationPlot's .ds-cal-wrap -> use src/design-system/components/TooltipAnchor.astro`);
+    }
+  }
+  assert.deepEqual(hits, []);
+});
+
+
+test("client scripts mutate ChanceBar only through updateChanceBar() in src/design-system/client.ts", () => {
+  const files = [...allTs, ...allAstro].filter((f) => !f.startsWith("design-system/"));
+  const hits = files.flatMap((f) => {
+    const txt = read(f);
+    return /\.ds-chance-bar[\s\S]{0,200}gridTemplateColumns|gridTemplateColumns[\s\S]{0,200}\.ds-chance-bar/.test(txt)
+      ? [`${f}: mutates .ds-chance-bar internals directly -> call updateChanceBar() from src/design-system/client.ts`]
+      : [];
+  });
+  assert.deepEqual(hits, []);
+});
+
+
+test("JavaScript animations use DS_TOKENS.motion easings instead of hardcoded cubic-bezier strings", () => {
+  const allowed = new Set(["design-system/tokens.generated.ts"]);
+  const files = [...allTs, ...allAstro].filter((f) => !allowed.has(f));
+  const hits = files.flatMap((f) => {
+    const clean = read(f)
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/[^\n]*/g, "");
+    return [...clean.matchAll(/["'`]cubic-bezier\([^"'`]+\)["'`]/g)].map(
+      (m) => `${f}: hardcoded JS easing ${m[0]} -> use DS_TOKENS.motion.ease or DS_TOKENS.motion.easeOut`,
+    );
+  });
+  assert.deepEqual(hits, []);
+});
+
+
+test("all player Out status badges use canonical <Badge tone=\"danger\" variant=\"subtle\"> (no outline or raw <em class=\"out\">)", () => {
+  const files = [...allAstro, ...allTs];
+  const hits: string[] = [];
+  for (const f of files) {
+    const txt = read(f);
+    if (/<em\s+class="out"/.test(txt)) {
+      hits.push(`${f}: raw <em class="out"> -> use <Badge tone="danger" variant="subtle">Out</Badge> or createBadge("Out", "danger")`);
+    }
+    for (const m of txt.matchAll(/<Badge\b([^>]*)>\s*Out\s*<\/Badge>/g)) {
+      const attrs = m[1];
+      if (!/tone="danger"/.test(attrs) || !/variant="subtle"/.test(attrs)) {
+        hits.push(`${f}: non-canonical Out badge <Badge${attrs}>Out</Badge> -> use <Badge tone="danger" variant="subtle">Out</Badge>`);
+      }
+    }
+  }
+  assert.deepEqual(hits, []);
+});
+
+
+test("viz.css tokenizes all stroke-dasharray rules and never overrides .ds-tip or .ds-legend typography per chart", () => {
+  const viz = read("design-system/styles/viz.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const hits: string[] = [];
+  for (const m of viz.matchAll(/stroke-dasharray:\s*([^;}\n]+)/g)) {
+    const val = m[1].trim();
+    if (!/^var\(--ds-chart-/.test(val)) {
+      hits.push(`design-system/styles/viz.css: raw stroke-dasharray "${val}" -> use var(--ds-chart-line-dash) or var(--ds-chart-marker-dash)`);
+    }
+  }
+  for (const m of viz.matchAll(/[^{}]*\.(?:ds-tip|ds-legend)[^{]*\{[^}]*font-size:/g)) {
+    hits.push(`design-system/styles/viz.css: per-chart font-size override on .ds-tip/.ds-legend ("${m[0].slice(0, 60).trim()}...") -> keep unified design-system typography`);
+  }
   assert.deepEqual(hits, []);
 });

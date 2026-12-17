@@ -1,5 +1,7 @@
 ---
 // Team rating impact dot-strip for an individual player (with vs without him across all 30 teams).
+import Legend, { type LegendItem } from "../../design-system/components/Legend.astro";
+
 interface Props {
   teamName: string;
   teamShort: string;
@@ -14,10 +16,15 @@ interface Props {
   others: readonly number[];
 }
 
-const { teamName, teamShort, teamTint, out, gain, placeText, rating, without, now, wo, others } = Astro.props;
+const { teamName, teamTint, out, gain, placeText, rating, without, now, wo, others } = Astro.props;
 const ariaLabel = out
   ? `${teamName}, without him, rated ${rating}`
   : `${teamName} rated ${rating}, ${without} without him`;
+const legendItems: LegendItem[] = [
+  { label: "With him", paint: `--tint: ${teamTint}`, shape: "dot" },
+  ...(!out ? [{ label: "Without him", paint: `--tint: ${teamTint}`, shape: "ring" as const }] : []),
+  { label: "Other 29 teams", tone: "muted", shape: "dot" },
+];
 ---
 
 <div class="ds-impact-headline">
@@ -43,8 +50,6 @@ const ariaLabel = out
 </div>
 
 <div class="ds-impact-ends"><span>30th</span><span>1st</span></div>
-<p class="ds-impact-key" aria-hidden="true" style={`--tint: ${teamTint}`}>
-  <span><i class="k-now"></i>With him</span>
-  {!out && <span><i class="k-wo"></i>Without him</span>}
-  <span><i class="k-other"></i>Other 29 teams</span>
-</p>
+<div class="ds-impact-legend">
+  <Legend decorative items={legendItems} />
+</div>

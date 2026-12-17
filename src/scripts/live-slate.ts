@@ -1,34 +1,17 @@
 // Progressive live refresh for /injury-report/ and /today/ when Cloudflare Worker KV has a newer
 // 30-minute NBA injury report than the morning static HTML build.
-import { createEl, DS_CLASS } from "../design-system/client.ts";
+import { createBadge, createEl, DS_CLASS, updateChanceBar } from "../design-system/client.ts";
+import {
+  featuredInjuryCount,
+  formatClock,
+  injurySummary,
+  shortName,
+  shortStatus,
+  statusTone,
+} from "../lib/injury-status.ts";
 import type { TodayApiPayload } from "../lib/today-payload.ts";
 
-const DEFAULT_INJURY_LIMIT = 12;
-
-export function formatClock(published: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(published);
-  if (!m) return published;
-  const h = Number(m[4]);
-  const ap = h >= 12 ? "PM" : "AM";
-  const hh = h % 12 || 12;
-  return `${hh}:${m[5]} ${ap} ET`;
-}
-
-export function statusTone(status: string): "danger" | "warning" | "positive" {
-  return status === "Out" || status === "Doubtful" ? "danger" : status === "Questionable" ? "warning" : "positive";
-}
-
-export function shortStatus(status: string): string {
-  return status === "Questionable" ? "Q" : status === "Doubtful" ? "D" : status === "Probable" ? "P" : "Out";
-}
-
-export function shortName(full: string): string {
-  const parts = full.trim().split(/\s+/);
-  if (parts.length < 2) return full;
-  const suffix = /^(Jr\.|Sr\.|II|III|IV|V)$/i.test(parts.at(-1)!) ? parts.pop() : null;
-  const last = parts.at(-1)!;
-  return suffix ? `${last} ${suffix}` : last;
-}
+export { featuredInjuryCount, formatClock, shortName, shortStatus, statusTone };
 
 export function safePathname(url: string): string {
   if (url.startsWith("/")) return url;
@@ -37,13 +20,6 @@ export function safePathname(url: string): string {
   } catch {
     return url;
   }
-}
-
-export function featuredInjuryCount(injuries: readonly { winSwingPct: number }[]): number {
-  return Math.min(
-    DEFAULT_INJURY_LIMIT,
-    Math.max(Math.min(6, injuries.length), injuries.filter((x) => x.winSwingPct >= 1.5).length),
-  );
 }
 
 export function shouldApplyLivePayload(
@@ -86,19 +62,23 @@ export function gameTileState(
     keyInjuries,
     leadInjury,
     extraInjuries: Math.max(0, keyInjuries.length - 1),
-    injurySummary: keyInjuries.map((i) => `${i.name} (${i.team}, ${i.status}, −${i.winSwingPct.toFixed(1)}%)`).join(" · "),
+    injurySummary: injurySummary(keyInjuries),
   };
 }
 
 export interface RefreshLiveOptions {
-  tbodySelector: string;
+  tbody?: HTMLElement | null;
+  tbodySelector?: string;
   builtDay: string;
   builtReport: string;
+  metaPanel?: HTMLElement | null;
   metaPanelSelector?: string;
   metaSelector?: string;
-  /** Selectors shown when injuries.length > 0 and hidden when injuries.length === 0. */
+  /** Elements shown when injuries.length > 0 and hidden when injuries.length === 0. */
+  populatedEls?: readonly HTMLElement[];
   populatedSelectors?: string[];
-  /** Selectors shown when injuries.length === 0 and hidden when injuries.length > 0. */
+  /** Elements shown when injuries.length === 0 and hidden when injuries.length > 0. */
+  emptyEls?: readonly HTMLElement[];
   emptySelectors?: string[];
   /** When true, also update [data-game-id] game tiles (win probabilities, favorite, and lead injury). */
   updateGames?: boolean;
@@ -106,9 +86,8 @@ export interface RefreshLiveOptions {
 }
 
 function updateMeta(opts: RefreshLiveOptions, text: string): void {
-  if (opts.metaPanelSelector) {
-    const panel = document.querySelector<HTMLElement>(opts.metaPanelSelector);
-    if (!panel) return;
+  const panel = opts.metaPanel ?? (opts.metaPanelSelector ? document.querySelector<HTMLElement>(opts.metaPanelSelector) : null);
+  if (panel) {
     let meta = panel.querySelector<HTMLElement>(".ds-panel-meta");
     if (!meta) {
       const group = panel.querySelector<HTMLElement>(".ds-panel-title-group");
@@ -149,20 +128,16 @@ function updateGameTiles(
       else delete homeTeam.dataset.fav;
     }
 
-    const bar = tile.querySelector<HTMLElement>(".ds-chance-bar");
+    const bar = tile.querySelector<HTMLElement>(`.${DS_CLASS.chanceBar}`);
     if (bar) {
-      bar.style.gridTemplateColumns = state.gridTemplateColumns;
-      const spans = bar.querySelectorAll<HTMLElement>(":scope > span");
-      const awayBar = spans[0];
-      const homeBar = spans[1];
-      if (awayBar) {
-        awayBar.textContent = state.awayPct;
-        awayBar.classList.toggle("fav", state.awayFav);
-      }
-      if (homeBar) {
-        homeBar.textContent = state.homePct;
-        homeBar.classList.toggle("fav", state.homeFav);
-      }
+      updateChanceBar(bar, {
+        awayPct: state.awayPct,
+        homePct: state.homePct,
+        awayShare: game.away.winProb,
+        homeShare: game.home.winProb,
+        awayFav: state.awayFav,
+        homeFav: state.homeFav,
+      });
     }
 
     const footRow = tile.querySelector<HTMLElement>(".ds-tile-foot-row");
@@ -176,7 +151,7 @@ function updateGameTiles(
         const nameWrap = createEl("span", "ds-tile-foot-name");
         const display = shortName(state.leadInjury.name);
         if (state.leadInjury.link) {
-          const a = createEl("a", "ds-link", display);
+          const a = createEl("a", DS_CLASS.link, display);
           a.dataset.variant = "subtle";
           a.href = state.leadInjury.link;
           nameWrap.append(a);
@@ -184,7 +159,7 @@ function updateGameTiles(
           nameWrap.textContent = display;
         }
         note.append(nameWrap);
-        const st = createEl("span", "ds-text", shortStatus(state.leadInjury.status));
+        const st = createEl("span", DS_CLASS.text, shortStatus(state.leadInjury.status));
         st.dataset.scale = "caption";
         st.dataset.tone = statusTone(state.leadInjury.status);
         st.dataset.weight = "medium";
@@ -199,7 +174,7 @@ function updateGameTiles(
         note.dataset.tileNote = "";
         if (tile.dataset.b2bTitle) note.title = tile.dataset.b2bTitle;
         const nameWrap = createEl("span", "ds-tile-foot-name");
-        const txt = createEl("span", "ds-text", tile.dataset.b2bText);
+        const txt = createEl("span", DS_CLASS.text, tile.dataset.b2bText);
         txt.dataset.scale = "caption";
         txt.dataset.tone = "muted";
         nameWrap.append(txt);
@@ -214,7 +189,7 @@ function updateGameTiles(
 }
 
 export async function refreshLiveInjuries(opts: RefreshLiveOptions) {
-  const tbody = document.querySelector<HTMLElement>(opts.tbodySelector);
+  const tbody = opts.tbody ?? (opts.tbodySelector ? document.querySelector<HTMLElement>(opts.tbodySelector) : null);
   if (!tbody) return;
   try {
     const res = await fetch("/api/today.json", { cache: "no-cache" });
@@ -241,10 +216,10 @@ export async function refreshLiveInjuries(opts: RefreshLiveOptions) {
 
       const th = createEl("th");
       th.scope = "row";
-      const idWrap = createEl("span", "ds-team-id");
-      const nameEl = createEl("span", "ds-team-id-name", inj.name);
+      const idWrap = createEl("span", DS_CLASS.teamId);
+      const nameEl = createEl("span", DS_CLASS.teamIdName, inj.name);
       if (inj.link) {
-        const a = createEl("a", "ds-link");
+        const a = createEl("a", DS_CLASS.link);
         a.dataset.variant = "subtle";
         a.href = inj.link;
         a.append(nameEl);
@@ -252,28 +227,25 @@ export async function refreshLiveInjuries(opts: RefreshLiveOptions) {
       } else {
         idWrap.append(nameEl);
       }
-      idWrap.append(createEl("span", "ds-team-id-meta", inj.teamShort));
+      idWrap.append(createEl("span", DS_CLASS.teamIdMeta, inj.teamShort));
       th.append(idWrap);
 
       const gamePath = safePathname(inj.gameUrl);
-      const sub = createEl("span", "ds-team-id-sub ds-only-sm");
-      const subA = createEl("a", "ds-link", inj.gameLabel);
+      const sub = createEl("span", `${DS_CLASS.teamIdSub} ${DS_CLASS.onlySm}`);
+      const subA = createEl("a", DS_CLASS.link, inj.gameLabel);
       subA.dataset.variant = "muted";
       subA.href = gamePath;
       sub.append(subA);
       th.append(sub);
 
-      const tdGame = createEl("td", "ds-hide-sm");
-      const gameA = createEl("a", "ds-link", inj.gameLabel);
+      const tdGame = createEl("td", DS_CLASS.hideSm);
+      const gameA = createEl("a", DS_CLASS.link, inj.gameLabel);
       gameA.dataset.variant = "subtle";
       gameA.href = gamePath;
       tdGame.append(gameA);
 
       const tdStatus = createEl("td");
-      const badge = createEl("span", "ds-badge", inj.status);
-      badge.dataset.tone = statusTone(inj.status);
-      badge.dataset.variant = "subtle";
-      tdStatus.append(badge);
+      tdStatus.append(createBadge(inj.status, statusTone(inj.status)));
 
       const tdImpact = createEl("td", `${DS_CLASS.alignRight} ${DS_CLASS.num} ${DS_CLASS.strong}`, `−${inj.winSwingPct.toFixed(1)}%`);
       tdImpact.title = `${inj.teamShort} win chance: ${Math.round(inj.teamWinProbIfIn * 100)}% playing · ${Math.round(inj.teamWinProbIfOut * 100)}% sitting`;
@@ -284,9 +256,11 @@ export async function refreshLiveInjuries(opts: RefreshLiveOptions) {
     tbody.replaceChildren(frag);
 
     const hasInjuries = injuries.length > 0;
+    for (const el of opts.populatedEls ?? []) el.hidden = !hasInjuries;
     for (const sel of opts.populatedSelectors ?? []) {
       for (const el of document.querySelectorAll<HTMLElement>(sel)) el.hidden = !hasInjuries;
     }
+    for (const el of opts.emptyEls ?? []) el.hidden = hasInjuries;
     for (const sel of opts.emptySelectors ?? []) {
       for (const el of document.querySelectorAll<HTMLElement>(sel)) el.hidden = hasInjuries;
     }

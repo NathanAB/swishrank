@@ -1,7 +1,16 @@
-// A player's rating chart (src/pages/players/[player].astro), drawn at its card's size and again whenever that
-// changes: his line in the colour of each team he played for, a dashed line and the team's name where he changed team,
-// his stretches at No. 1 shaded, and a readout of any sample under the pointer, a finger or the arrow keys.
-import { dayWithYear, figure, monthShort, placeLabel } from "../lib/format.ts";
+// A player's rating chart (src/pages/players/[player].astro), rendered onto the unified .ds-lc LineChart
+// system: team-colored runs, dashed vertical trade markers with team headers, No. 1 highlight bands,
+// canonical HTML axes, and synchronized hover/touch/keyboard crosshair + tooltip readout.
+import { renderChartTip } from "../design-system/client.ts";
+import {
+  LC_VIEWBOX_W,
+  multiSeasonTicks,
+  seasonDateTicks,
+  type LineChartBand,
+  type LineChartMarker,
+} from "../design-system/line-chart.ts";
+import { renderLineChart } from "../design-system/line-chart-client.ts";
+import { dayWithYear, figure, placeLabel } from "../lib/format.ts";
 import type { Sample } from "../lib/player-page.ts";
 import { careerTimeline, fitAxis, GAP_BREAK, nearestIndex, plotLineRuns, teamLabels } from "../lib/player-plot.ts";
 import { placeTip } from "./tip.ts";
@@ -18,8 +27,8 @@ export type ChartIn = {
 };
 
 const num = (v: number) => figure(Math.round(v));
-const PAD = { left: 34, right: 8, bottom: 24, top: 8, named: 22 };
-const LABEL = 11;
+const VIEW_H = 300;
+const STINT_LABEL_PX = 14;
 
 function start(root: HTMLElement) {
   const d = JSON.parse(root.querySelector("[data-chart-data]")!.textContent!) as ChartIn;
@@ -45,141 +54,200 @@ function start(root: HTMLElement) {
   function draw() {
     const pts = range === "season" && d.seasonFrom ? d.series.filter(([day]) => day >= d.seasonFrom!) : d.series;
     if (!pts.length) return;
-    const W = area.clientWidth, H = area.clientHeight;
+    const plotPxW = Math.max(220, (area.clientWidth || 640) - 44);
     const vs = pts.map((p) => p[1]);
     const tl = careerTimeline(pts.map(([day]) => day), d.seasons, range);
-    const top = new Set(pts.map(([day]) => teamOn(day))).size > 1 ? PAD.named : PAD.top;
     const axis = fitAxis(Math.min(...vs), Math.max(...vs));
-    const xAt = (u: number) => PAD.left + ((u - tl.lo) / tl.span) * (W - PAD.left - PAD.right);
-    const x = (i: number) => xAt(tl.at[i]);
-    const y = (v: number) => top + (1 - (v - axis.lo) / (axis.hi - axis.lo)) * (H - top - PAD.bottom);
-    let g = "";
+    const xPctAt = (u: number) => ((u - tl.lo) / tl.span) * 100;
+    const xPct = (i: number) => xPctAt(tl.at[i]);
+    const yPct = (v: number) => (1 - (v - axis.lo) / (axis.hi - axis.lo)) * 100;
+    const xSvg = (i: number) => (xPct(i) / 100) * LC_VIEWBOX_W;
+    const ySvg = (v: number) => (yPct(v) / 100) * VIEW_H;
+
+    const bands: LineChartBand[] = [];
     if (tl.seasons.length > 1) {
       tl.seasons.forEach((s, k) => {
         if (k % 2 === 1) {
-          const x0 = xAt(s.from), w = xAt(s.to) - x0;
-          if (w > 0) g += `<rect class="season" x="${x0}" y="${top}" width="${w}" height="${H - top - PAD.bottom}"/>`;
+          const x0 = xPctAt(s.from);
+          const x1 = xPctAt(s.to);
+          if (x1 > x0) bands.push({ x0Pct: x0, x1Pct: x1, tone: "season" });
         }
       });
     }
-    for (const v of axis.ticks) g += `<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? "zero" : "grid"}"/><text x="${PAD.left - 8}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
-    let from: number | null = null;
-    const emitOne = (start: number, end: number) => {
-      g += `<rect class="one" x="${x(start)}" y="${top}" width="${Math.max(2, x(end) - x(start))}" height="${H - top - PAD.bottom}"/><line class="one-edge" x1="${x(start)}" x2="${x(end)}" y1="${top}" y2="${top}"/>`;
+
+    let oneFrom: number | null = null;
+    const emitOne = (fromIdx: number, endIdx: number) => {
+      bands.push({ x0Pct: xPct(fromIdx), x1Pct: Math.max(xPct(fromIdx) + 0.3, xPct(endIdx)), tone: "accent" });
     };
     pts.forEach(([, , rank], i) => {
       const gap = i > 0 && tl.at[i] - tl.at[i - 1] > GAP_BREAK;
-      if (gap && from !== null) {
-        emitOne(from, i - 1);
-        from = null;
+      if (gap && oneFrom !== null) {
+        emitOne(oneFrom, i - 1);
+        oneFrom = null;
       }
-      const one = rank === 1;
-      if (one && from === null) from = i;
-      if ((!one || i === pts.length - 1) && from !== null) {
-        emitOne(from, one ? i : i - 1);
-        from = null;
+      const isOne = rank === 1;
+      if (isOne && oneFrom === null) oneFrom = i;
+      if ((!isOne || i === pts.length - 1) && oneFrom !== null) {
+        emitOne(oneFrom, isOne ? i : i - 1);
+        oneFrom = null;
       }
     });
-    let last = "";
-    let lastX = -Infinity;
-    if (range === "season") {
-      pts.forEach(([day], i) => {
-        const month = day.slice(0, 7);
-        if (month !== last) {
-          last = month;
-          const xi = x(i);
-          if (xi < W - 24 && xi - lastX >= 32) {
-            lastX = xi;
-            g += `<text x="${xi}" y="${H - 6}" text-anchor="${i === 0 ? "start" : "middle"}">${monthShort(month)}</text>`;
-          }
-        }
-      });
-    } else {
-      for (const s of tl.seasons) {
-        const xi = xAt(s.from);
-        if (xi < W - 30 && xi - lastX >= 28) {
-          lastX = xi;
-          g += `<line class="tick" x1="${xi}" x2="${xi}" y1="${H - PAD.bottom}" y2="${H - PAD.bottom + 4}"/><text x="${xi + 2}" y="${H - 6}">’${s.label.slice(2, 4)}</text>`;
-        }
-      }
-    }
+
+    const yTicks = axis.ticks.map((v) => ({
+      y: ySvg(v),
+      yPct: yPct(v),
+      label: num(v),
+      ref: v === 0,
+    }));
+
+    const xTicks =
+      range === "season"
+        ? seasonDateTicks(pts.map(([day]) => day), 44 / plotPxW, tl.at)
+        : multiSeasonTicks(
+            tl.seasons.map((s) => ({ label: s.label, xPct: xPctAt(s.from) })),
+            (32 / plotPxW) * 100,
+          );
+
     const stints: { team: string | undefined; i: number }[] = [];
     pts.forEach(([day], i) => {
       const team = teamOn(day);
       if (!stints.length || stints.at(-1)!.team !== team) stints.push({ team, i });
     });
+
+    const markers: LineChartMarker[] = [];
+    if (stints.length > 1) {
+      const placed = teamLabels(
+        stints.map((s, k) => ({ x: k === 0 ? 0 : (xPct(s.i) / 100) * plotPxW, text: look(s.team).short })),
+        0,
+        plotPxW,
+        STINT_LABEL_PX,
+      );
+      stints.forEach((s, k) => {
+        const pxPos = placed[k];
+        markers.push({
+          xPct: pxPos !== null ? (pxPos / plotPxW) * 100 : xPct(s.i),
+          label: pxPos !== null ? look(s.team).short : undefined,
+          labelAlign: "start",
+          labelTone: "primary",
+          line: false,
+        });
+        if (k > 0) {
+          markers.push({ xPct: xPct(s.i), line: true });
+        }
+      });
+    }
+
     const runs = plotLineRuns(
       pts.map(([day, v, , out], i) => ({
-        x: x(i),
-        y: y(v),
+        x: xSvg(i),
+        y: ySvg(v),
         at: tl.at[i],
         team: teamOn(day),
         out: Boolean(out),
       })),
     );
-    if (stints.length > 1) {
-      const at = teamLabels(stints.map((s, k) => ({ x: k === 0 ? PAD.left : x(s.i), text: look(s.team).short })), PAD.left, W - PAD.right, LABEL);
-      stints.forEach((s, k) => {
-        if (k > 0) g += `<line class="trade" x1="${x(s.i)}" x2="${x(s.i)}" y1="${top - 4}" y2="${H - PAD.bottom}"/>`;
-        if (at[k] !== null) g += `<text class="team" x="${at[k]}" y="${top - 8}">${look(s.team).short}</text>`;
-      });
-    }
-    const lines = runs.map((s) => `<path${s.dotted ? ' class="gap"' : ""} d="M${s.pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join("L")}" stroke="${look(s.team).tint}"/>`).join("");
-    const label = `${d.name}'s rating${pts.length > 1 ? `, from ${num(pts[0][1])} on ${dayWithYear(pts[0][0])} to ${num(pts.at(-1)![1])} on ${dayWithYear(pts.at(-1)![0])}` : ""}. Use the arrow keys to read each day.`;
-    area.querySelector("svg")?.remove();
-    area.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="${label}">${g}<g class="line">${lines}</g><circle class="end" cx="${x(pts.length - 1)}" cy="${y(pts.at(-1)![1])}" r="4" fill="${look(stints.at(-1)!.team).tint}"/><line class="cross" y1="${top}" y2="${H - PAD.bottom}" opacity="0"/><circle class="dot" r="4" opacity="0"/><rect class="hit" x="${PAD.left}" y="0" width="${W - PAD.left - PAD.right}" height="${H}"/></svg>`);
-    const svg = area.querySelector("svg")!, cross = svg.querySelector(".cross")!, dot = svg.querySelector(".dot")!;
-    let cur = pts.length - 1;
+
+    const lastIdx = pts.length - 1;
+    const lastTeam = look(stints.at(-1)?.team);
+    const ariaLabel = `${d.name}'s rating${pts.length > 1 ? `, from ${num(pts[0][1])} on ${dayWithYear(pts[0][0])} to ${num(pts[lastIdx][1])} on ${dayWithYear(pts[lastIdx][0])}` : ""}. Use the arrow keys to read each day.`;
+
+    const mounted = renderLineChart(
+      area,
+      {
+        ariaLabel,
+        height: VIEW_H,
+        fillHeight: true,
+        yLane: 44,
+        yTicks,
+        xTicks,
+        bands,
+        markers,
+        focusable: true,
+        series: [
+          {
+            id: d.name,
+            name: d.name,
+            tint: lastTeam.tint,
+            tier: "primary",
+            runs: runs.map((r) => ({
+              points: r.pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" "),
+              dashed: r.dotted,
+              tint: look(r.team).tint,
+            })),
+            endDot: {
+              xPct: xPct(lastIdx),
+              yPct: yPct(pts[lastIdx][1]),
+              tint: lastTeam.tint,
+              hollow: Boolean(pts[lastIdx][3]),
+            },
+          },
+        ],
+      },
+      tip,
+    );
+
+    let cur = lastIdx;
     const show = (i: number, at?: PointerEvent) => {
       cur = i;
       const [day, v, rank, out] = pts[i];
-      cross.setAttribute("x1", String(x(i)));
-      cross.setAttribute("x2", String(x(i)));
-      cross.setAttribute("opacity", "1");
-      dot.setAttribute("cx", String(x(i)));
-      dot.setAttribute("cy", String(y(v)));
-      dot.setAttribute("opacity", "1");
-      const place = rank === null ? "" : placeLabel(rank, false), when = `${dayWithYear(day)}, ${look(teamOn(day)).short}${out ? " · Out" : ""}`;
-      tip.innerHTML = `<span><b>${num(v)}</b>${place && `<i>${place}</i>`}</span><span>${when}</span>`;
+      const xp = xPct(i);
+      const yp = yPct(v);
+      const t = look(teamOn(day));
+      mounted.setCrosshair(xp);
+      mounted.setHoverDots([{ xPct: xp, yPct: yp, tint: t.tint, hollow: Boolean(out) }]);
+      const place = rank === null ? "" : placeLabel(rank, false);
+      const detail = [place, t.short, out ? "Out" : ""].filter(Boolean).join(" · ");
+      renderChartTip(tip, dayWithYear(day), [{ value: num(v), label: detail, fill: t.tint }]);
       tip.hidden = false;
-      const box = svg.getBoundingClientRect();
-      placeTip({ tip, area, at: at ?? { clientX: box.left + x(i), clientY: box.top + y(v) }, side: "above-or-below" });
-      if (!at) live.textContent = [num(v), place, when].filter(Boolean).join(", ");
+      const box = mounted.plot.getBoundingClientRect();
+      placeTip({
+        tip,
+        area: mounted.root,
+        at: at ?? { clientX: box.left + (xp / 100) * box.width, clientY: box.top + (yp / 100) * box.height },
+        side: at ? "beside" : "above-or-below",
+      });
+      if (!at) live.textContent = [dayWithYear(day), num(v), detail].filter(Boolean).join(", ");
     };
+
     const hide = () => {
       tip.hidden = true;
-      cross.setAttribute("opacity", "0");
-      dot.setAttribute("opacity", "0");
+      mounted.setCrosshair(null);
+      mounted.setHoverDots([]);
     };
+
     const sampleAt = (e: PointerEvent) => {
-      const box = svg.getBoundingClientRect();
-      const share = Math.max(0, Math.min(1, (e.clientX - box.left - PAD.left) / Math.max(1, W - PAD.left - PAD.right)));
+      const box = mounted.plot.getBoundingClientRect();
+      const share = Math.max(0, Math.min(1, (e.clientX - box.left) / Math.max(1, box.width)));
       return nearestIndex(tl.at, tl.lo + share * tl.span);
     };
-    const hit = svg.querySelector(".hit")!;
-    hit.addEventListener("pointerdown", (e) => show(sampleAt(e as PointerEvent), e as PointerEvent));
-    hit.addEventListener("pointermove", (e) => show(sampleAt(e as PointerEvent), e as PointerEvent));
-    hit.addEventListener("pointerleave", (e) => (e as PointerEvent).pointerType === "mouse" && hide());
-    svg.addEventListener("focus", () => show(cur));
-    svg.addEventListener("blur", hide);
-    svg.addEventListener("keydown", (e) => {
+
+    mounted.plot.addEventListener("pointerdown", (e) => show(sampleAt(e), e));
+    mounted.plot.addEventListener("pointermove", (e) => show(sampleAt(e), e));
+    mounted.plot.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "touch") hide();
+    });
+    mounted.plot.addEventListener("pointercancel", hide);
+    mounted.root.addEventListener("focus", () => show(cur));
+    mounted.root.addEventListener("blur", hide);
+    mounted.root.addEventListener("keydown", (e) => {
       const step = ({ ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity } as Record<string, number>)[e.key];
       if (step === undefined) return;
       e.preventDefault();
       show(Math.max(0, Math.min(pts.length - 1, cur + step)));
     });
+
     legend.hidden = !pts.some((p) => p[2] === 1);
   }
 
-  let size = "";
+  let widthBucket = -1;
   let frame = 0;
   new ResizeObserver(() => {
     if (frame) cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       frame = 0;
-      const now = `${area.clientWidth}x${area.clientHeight}`;
-      if (now !== size) {
-        size = now;
+      const next = Math.round(area.clientWidth / 40);
+      if (next !== widthBucket) {
+        widthBucket = next;
         draw();
       }
     });

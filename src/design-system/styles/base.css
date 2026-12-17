@@ -195,7 +195,6 @@
   }
 
   /* Inline code & code blocks */
-  .ds-code-inline,
   code {
     font-family: var(--font-mono);
     font-size: var(--type-caption);

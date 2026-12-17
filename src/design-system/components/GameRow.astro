@@ -1,0 +1,98 @@
+---
+// Game ledger / recent-game list row supporting static display, link navigation, or expandable accordion detail.
+interface Props {
+  /** Link URL for clickable game rows (omitted for static or expandable rows). */
+  href?: string;
+  /** Render as an interactive accordion button expanding the `detail` slot. */
+  expandable?: boolean;
+  /** Element id for the collapsible detail region (required when `expandable` is true). */
+  controlsId?: string;
+  /** Highlight row as a team win. */
+  win?: boolean;
+  /** Accessible button label for expandable rows. */
+  ariaLabel?: string;
+  /** Tooltip title on the date column. */
+  dateTitle?: string;
+  /** Tooltip title on the rating change column. */
+  changeTitle?: string;
+  /** Semantic tone for the rating change column. */
+  changeTone?: "positive" | "negative" | "accent" | "muted";
+}
+
+const {
+  href,
+  expandable = false,
+  controlsId,
+  win = false,
+  ariaLabel,
+  dateTitle,
+  changeTitle,
+  changeTone,
+} = Astro.props;
+---
+
+<li>
+  {expandable ? (
+    <>
+      <button
+        type="button"
+        class="ds-grow"
+        data-expandable="true"
+        data-win={win ? "true" : undefined}
+        data-ledger-toggle
+        aria-expanded="false"
+        aria-controls={controlsId}
+        aria-label={ariaLabel}
+      >
+        <span class="ds-grow-date" title={dateTitle}><slot name="date" /></span>
+        <span class="ds-grow-opp"><slot name="opp" /></span>
+        <span class="ds-grow-score ds-num"><slot name="score" /></span>
+        <span
+          class:list={["ds-grow-chg ds-num", { "ds-val": Boolean(changeTone) }]}
+          data-tone={changeTone}
+          title={changeTitle}
+        >
+          <slot name="change" />
+        </span>
+        <span class="ds-grow-chev" aria-hidden="true">
+          <svg width="10" height="10" viewBox="0 0 12 12">
+            <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+      </button>
+      <div class="ds-grow-more" id={controlsId} inert>
+        <div class="ds-grow-more-in">
+          <div class="ds-grow-more-pad">
+            <slot name="detail" />
+          </div>
+        </div>
+      </div>
+    </>
+  ) : href ? (
+    <a class="ds-grow" data-win={win ? "true" : undefined} href={href}>
+      <span class="ds-grow-date" title={dateTitle}><slot name="date" /></span>
+      <span class="ds-grow-opp"><slot name="opp" /></span>
+      <span class="ds-grow-score ds-num"><slot name="score" /></span>
+      <span
+        class:list={["ds-grow-chg ds-num", { "ds-val": Boolean(changeTone) }]}
+        data-tone={changeTone}
+        title={changeTitle}
+      >
+        <slot name="change" />
+      </span>
+    </a>
+  ) : (
+    <div class="ds-grow" data-win={win ? "true" : undefined}>
+      <span class="ds-grow-date" title={dateTitle}><slot name="date" /></span>
+      <span class="ds-grow-opp"><slot name="opp" /></span>
+      <span class="ds-grow-score ds-num"><slot name="score" /></span>
+      <span
+        class:list={["ds-grow-chg ds-num", { "ds-val": Boolean(changeTone) }]}
+        data-tone={changeTone}
+        title={changeTitle}
+      >
+        <slot name="change" />
+      </span>
+    </div>
+  )}
+</li>

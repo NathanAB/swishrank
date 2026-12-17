@@ -126,10 +126,13 @@ test("a day's header gives the No. 1's points a game over replacement, his lead 
   assert.equal(view.date, "Oct 22, 2025");
   assert.deepEqual(view.lead, { name: "Al", link: "/players/al-65/", team: "Aces", tint: "#123456", total: "10", since: "Oct 2024", out: false });
   assert.deepEqual(view.figures.map((fig) => fig.value), ["10", "+5", "Oct 2024", "5"]);
-  assert.deepEqual(view.board.slice(0, 2).map((row) => [row.id, row.out]), [[65, false], [66, true]]);
+  assert.deepEqual(view.board.slice(0, 2).map((row) => [row.id, row.rank, row.name, row.link, row.team, row.out, row.rating]), [
+    [65, 1, "Al", "/players/al-65/", "A", false, "10"],
+    [66, 2, "Bo", undefined, "A", true, "5"],
+  ]);
   assert.equal(view.board.length, 10);
-  assert.match(view.board[0].row, /<a class="nm" href="\/players\/al-65\/"><span class="nm-text">Al<\/span><i>A<\/i><\/a>/, "a player with a page is a link to it");
-  assert.match(view.board[1].row, /<span class="nm"><span class="nm-text">Bo<\/span><i>A<\/i><em class="out">Out<\/em><\/span>/, "an out player gets the Out tag");
-  assert.match(view.lines, /class="hl out"/, "an out player in the top five gets a dashed line");
-  assert.match(view.marks, /class="dot out"/, "an out player in the top five gets a hollow dot");
+  assert.equal(view.board[0].barPct, 100);
+  assert.equal(Math.round(view.board[1].barPct), 56);
+  assert.match(view.lines, /class="ds-lc-line" data-dashed="true"/, "an out player in the top five gets a dashed line");
+  assert.match(view.marks, /class="ds-lc-dot" data-hollow="true"/, "an out player in the top five gets a hollow dot");
 });

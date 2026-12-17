@@ -1,7 +1,8 @@
 ---
-// How it works, step 3 margin explorer: diminishing-returns column bars controlled by Slider.
+// How it works, step 3 margin explorer: diminishing-returns column bars built on ColumnChart + Slider.
 import Slider from "../../design-system/components/Slider.astro";
 import Text from "../../design-system/primitives/Text.astro";
+import ColumnChart from "../../design-system/viz/ColumnChart.astro";
 import { counted, PARAMS } from "../../lib/elo.ts";
 import { MOST, times, worth } from "../../lib/explain/margin.ts";
 import { points } from "../../lib/format.ts";
@@ -16,20 +17,23 @@ interface Props {
 const { season } = Astro.props;
 const { contrasts } = examples(season.model.results);
 const start = Math.min(MOST, contrasts.find((c) => c.kind === "blowout")?.margin ?? MOST);
-const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.margin) / counted(MOST, PARAMS.margin));
+const columns = Array.from({ length: MOST }, (_, i) => ({
+  heightPct: (counted(i + 1, PARAMS.margin) / counted(MOST, PARAMS.margin)) * 100,
+  tone: "muted" as const,
+  on: i < start,
+}));
 ---
 
 <div class="ds-explain-win" data-win-value>
-  <div style={`--n: ${MOST}`}>
+  <div>
     <Text as="p" scale="caption" tone="muted" aria-hidden="true">How much a win counts by margin</Text>
-    <div
-      class="field"
-      data-field
-      role="img"
-      aria-label={`One column for each winning margin from 1 to ${MOST} points, as tall as what that win counts. A ${MOST}-point win counts ${times(MOST)} times a 1-point win.`}
-    >
-      {columns.map((v, i) => <span class:list={["col", { on: i < start }]} style={`--v: ${v}`}></span>)}
-    </div>
+    <ColumnChart
+      ariaLabel={`One column for each winning margin from 1 to ${MOST} points, as tall as what that win counts. A ${MOST}-point win counts ${times(MOST)} times a 1-point win.`}
+      columns={columns}
+      interactive="scrub"
+      height="sm"
+      gap="tight"
+    />
     <Slider label="Winning margin" min={1} max={MOST} step={1} value={start} />
     <p class="ends" aria-hidden="true"><span>{points(1)}</span><span>{points(MOST)}</span></p>
     <p class="readout" aria-live="polite" data-readout>{worth(start).map((part, i) => (i === 1 ? <b class="x">{part}</b> : <span>{part}</span>))}</p>
@@ -37,6 +41,7 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
 </div>
 
 <script>
+  import { DS_TOKENS } from "../../design-system/client.ts";
   import { worth } from "../../lib/explain/margin.ts";
   import { points } from "../../lib/format.ts";
 
@@ -44,16 +49,19 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
 
   for (const root of document.querySelectorAll<HTMLElement>("[data-win-value]")) {
     const input = root.querySelector<HTMLInputElement>("input[type=range]")!;
-    const field = root.querySelector<HTMLElement>("[data-field]")!;
+    const field = root.querySelector<HTMLElement>("[data-colchart-field]")!;
     const readout = root.querySelector<HTMLElement>("[data-readout]")!;
-    const cols = [...field.children];
+    const cols = [...field.querySelectorAll<HTMLElement>("[data-col]")];
     const end = Number(input.value);
     let sweep: Animation | null = null;
 
     const show = (n: number) => {
       input.value = String(n);
       input.setAttribute("aria-valuetext", points(n));
-      cols.forEach((c, i) => c.classList.toggle("on", i < n));
+      cols.forEach((c, i) => {
+        if (i < n) c.dataset.on = "true";
+        else delete c.dataset.on;
+      });
       worth(n).forEach((part, i) => (readout.children[i].textContent = part));
     };
     const stop = () => {
@@ -81,7 +89,7 @@ const columns = Array.from({ length: MOST }, (_, i) => counted(i + 1, PARAMS.mar
 
     const play = () => {
       root.setAttribute("aria-busy", "true");
-      const run = root.animate(null, { duration: 1200, delay: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
+      const run = root.animate(null, { duration: 1200, delay: 300, easing: DS_TOKENS.motion.ease });
       sweep = run;
       const frame = () => {
         if (!sweep) return;

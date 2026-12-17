@@ -3,11 +3,14 @@
   "rules": [
     "Zero <style> blocks in any .astro file anywhere in src/.",
     "Zero CSS files outside src/design-system/styles/.",
-    "Zero raw <button>, <input>, <select>, <textarea>, <table>, <dialog>, <details>, <hr> outside src/design-system/.",
+    "Zero raw <button>, <input>, <select>, <textarea>, <table>, <dialog>, <details>, <hr> outside src/design-system/ (except LeagueTable's chart-integrated <table>).",
     "Zero hardcoded colors (#hex, rgb, hsl, oklch) anywhere outside tokens.json and src/lib/tint.ts.",
     "Zero ad-hoc style= attributes outside src/design-system/.",
     "Only canonical breakpoints: 640px (sm) and 1024px (md).",
-    "Never wrap text with max-width: Nch, text-wrap: balance/pretty, or manual <br>."
+    "Never wrap text with max-width: Nch, text-wrap: balance/pretty, or manual <br>.",
+    "Every line chart composes src/design-system/viz/LineChart.astro (SSR) or src/design-system/line-chart-client.ts (client) with unified .ds-lc axes, tokens, and renderChartTip().",
+    "Every horizontal bar, diverging bar, waterfall, and column chart composes src/design-system/viz/ primitives (ProgressBar, DivergingBar, StackedBar, Waterfall, ColumnChart) with --ds-bar-* tokens.",
+    "All player Out / injury status tags use canonical <Badge tone={statusTone(s)} variant=\"subtle\"> and --ds-row-out-opacity."
   ],
   "breakpoints": {
     "sm": "640px",
@@ -156,7 +159,13 @@
       "cssVar": "--viz-axis",
       "value": "#44444f",
       "type": "color",
-      "description": "Chart axis spines"
+      "description": "Chart reference baseline & axis spines"
+    },
+    "semantic.color.viz.band": {
+      "cssVar": "--viz-band",
+      "value": "rgb(255 255 255 / 0.03)",
+      "type": "color",
+      "description": "Alternating multi-season chart vertical band fill"
     },
     "semantic.color.viz.lineMuted": {
       "cssVar": "--viz-line-muted",
@@ -406,6 +415,11 @@
       "value": "56px",
       "type": "dimension"
     },
+    "semantic.space.half": {
+      "cssVar": "--space-half",
+      "value": "2px",
+      "type": "dimension"
+    },
     "semantic.layout.col": {
       "cssVar": "--layout-col",
       "value": "1360px",
@@ -571,25 +585,125 @@
       "value": "1px solid #303039",
       "type": "border"
     },
+    "component.row.outOpacity": {
+      "cssVar": "--ds-row-out-opacity",
+      "value": "0.6",
+      "type": "number",
+      "description": "Unified dimmed opacity for injured / out player rows across tables, lineups, and leaderboards"
+    },
+    "component.bar.heightSm": {
+      "cssVar": "--ds-bar-height-sm",
+      "value": "6px",
+      "type": "dimension",
+      "description": "Compact inline progress and split bar height"
+    },
+    "component.bar.heightMd": {
+      "cssVar": "--ds-bar-height-md",
+      "value": "8px",
+      "type": "dimension",
+      "description": "Full-width progress and diverging bar height"
+    },
+    "component.bar.heightLg": {
+      "cssVar": "--ds-bar-height-lg",
+      "value": "12px",
+      "type": "dimension",
+      "description": "Stacked ordinal and waterfall bar height"
+    },
+    "component.bar.radius": {
+      "cssVar": "--ds-bar-radius",
+      "value": "2px",
+      "type": "dimension",
+      "description": "Unified corner radius for horizontal and vertical data bars"
+    },
     "component.chart.tintMix": {
       "cssVar": "--ds-chart-tint-mix",
       "value": "54%",
-      "type": "percentage"
+      "type": "percentage",
+      "description": "Resting team-color mix in dense multi-team line charts"
     },
     "component.chart.lineDash": {
       "cssVar": "--ds-chart-line-dash",
       "value": "1 3.5",
-      "type": "string"
+      "type": "string",
+      "description": "Dotted dash pattern for inactive trails, out stretches, and absence gaps"
+    },
+    "component.chart.markerDash": {
+      "cssVar": "--ds-chart-marker-dash",
+      "value": "3 3",
+      "type": "string",
+      "description": "Dashed vertical reference marker pattern"
     },
     "component.chart.lineFaded": {
       "cssVar": "--ds-chart-line-faded",
       "value": "0.52",
-      "type": "number"
+      "type": "number",
+      "description": "Opacity for dotted absence and eliminated trail segments"
     },
     "component.chart.lineDim": {
       "cssVar": "--ds-chart-line-dim",
+      "value": "0.3",
+      "type": "number",
+      "description": "Opacity for non-hovered series during hover isolation"
+    },
+    "component.chart.bgOpacity": {
+      "cssVar": "--ds-chart-bg-opacity",
+      "value": "0.3",
+      "type": "number",
+      "description": "Opacity for monochrome background context lines"
+    },
+    "component.chart.crosshairOpacity": {
+      "cssVar": "--ds-chart-crosshair-opacity",
       "value": "0.35",
-      "type": "number"
+      "type": "number",
+      "description": "Opacity for vertical hover crosshair rule"
+    },
+    "component.chart.strokePrimary": {
+      "cssVar": "--ds-chart-stroke-primary",
+      "value": "2",
+      "type": "number",
+      "description": "Primary foreground line stroke width (px)"
+    },
+    "component.chart.strokeHover": {
+      "cssVar": "--ds-chart-stroke-hover",
+      "value": "3",
+      "type": "number",
+      "description": "Hovered or emphasized line stroke width (px)"
+    },
+    "component.chart.strokeSecondary": {
+      "cssVar": "--ds-chart-stroke-secondary",
+      "value": "1.5",
+      "type": "number",
+      "description": "Dense multi-series or secondary reference line stroke width (px)"
+    },
+    "component.chart.strokeBg": {
+      "cssVar": "--ds-chart-stroke-bg",
+      "value": "1",
+      "type": "number",
+      "description": "Monochrome background context line stroke width (px)"
+    },
+    "component.chart.dotSize": {
+      "cssVar": "--ds-chart-dot-size",
+      "value": "8px",
+      "type": "dimension",
+      "description": "Canonical line-chart endpoint and hover dot diameter"
+    },
+    "component.chart.dotRing": {
+      "cssVar": "--ds-chart-dot-ring",
+      "value": "2px",
+      "type": "dimension",
+      "description": "Surface cutout ring width around line-chart dots"
+    },
+    "component.chart.yLane": {
+      "cssVar": "--ds-chart-y-lane",
+      "value": "48px",
+      "type": "dimension",
+      "description": "Default Y-axis tick lane width"
+    },
+    "component.chart.xHeight": {
+      "cssVar": "--ds-chart-x-height",
+      "value": "24px",
+      "type": "dimension",
+      "description": "Canonical bottom X-axis tick row height"
     }
   },
   "components": [
@@ -1034,6 +1148,12 @@
           "description": "Row vertical density."
         },
         {
+          "name": "layout",
+          "optional": true,
+          "type": "\"auto\" | \"compare\" | \"matrix\"",
+          "description": "Specialized responsive table layout preset: auto (default), compare (fixed mobile columns), or matrix (compact tablet cells)."
+        },
+        {
           "name": "hover",
           "optional": true,
           "type": "boolean",
@@ -1113,6 +1233,69 @@
       ]
     },
     {
+      "name": "GameRow",
+      "tier": "component",
+      "importPath": "src/design-system/components/GameRow.astro",
+      "description": "Game ledger / recent-game list row supporting static display, link navigation, or expandable accordion detail.",
+      "props": [
+        {
+          "name": "href",
+          "optional": true,
+          "type": "string",
+          "description": "Link URL for clickable game rows (omitted for static or expandable rows)."
+        },
+        {
+          "name": "expandable",
+          "optional": true,
+          "type": "boolean",
+          "description": "Render as an interactive accordion button expanding the `detail` slot."
+        },
+        {
+          "name": "controlsId",
+          "optional": true,
+          "type": "string",
+          "description": "Element id for the collapsible detail region (required when `expandable` is true)."
+        },
+        {
+          "name": "win",
+          "optional": true,
+          "type": "boolean",
+          "description": "Highlight row as a team win."
+        },
+        {
+          "name": "ariaLabel",
+          "optional": true,
+          "type": "string",
+          "description": "Accessible button label for expandable rows."
+        },
+        {
+          "name": "dateTitle",
+          "optional": true,
+          "type": "string",
+          "description": "Tooltip title on the date column."
+        },
+        {
+          "name": "changeTitle",
+          "optional": true,
+          "type": "string",
+          "description": "Tooltip title on the rating change column."
+        },
+        {
+          "name": "changeTone",
+          "optional": true,
+          "type": "\"positive\" | \"negative\" | \"accent\" | \"muted\"",
+          "description": "Semantic tone for the rating change column."
+        }
+      ],
+      "slots": [
+        "change",
+        "date",
+        "detail",
+        "opp",
+        "score"
+      ]
+    },
+    {
       "name": "Legend",
       "tier": "component",
       "importPath": "src/design-system/components/Legend.astro",
@@ -1135,6 +1318,12 @@
           "optional": true,
           "type": "boolean",
           "description": "Hide purely visual legends from assistive tech when the underlying table/ARIA already describes it."
+        },
+        {
+          "name": "mobileOnly",
+          "optional": true,
+          "type": "boolean",
+          "description": "Show legend only on mobile (<= 640px) when desktop renders direct right-side labels."
         }
       ],
       "slots": []
@@ -1397,19 +1586,13 @@
           "name": "narrowLabel",
           "optional": true,
           "type": "string",
-          "description": "Optional shorter label on narrow mobile screens."
+          "description": "Optional shorter label on narrow mobile screens (<= 640px)."
         },
         {
           "name": "sortKey",
           "optional": true,
           "type": "string",
-          "description": "Sort key value passed on the data-* attribute when using sortKey/sortAttr props."
-        },
-        {
-          "name": "sortAttr",
-          "optional": true,
-          "type": "\"data-sort\" | \"data-dsort\" | \"data-psort\"",
-          "description": "Data attribute name read by the table's sort script (defaults to \"data-sort\")."
+          "description": "Sort key value passed on `data-sort`."
         },
         {
           "name": "dir",
@@ -1545,6 +1728,16 @@
       "slots": []
     },
     {
+      "name": "TooltipAnchor",
+      "tier": "component",
+      "importPath": "src/design-system/components/TooltipAnchor.astro",
+      "description": "Relative positioning anchor for floating Tooltip readouts attached to tables, grids, or charts.",
+      "props": [],
+      "slots": [
+        "default"
+      ]
+    },
+    {
       "name": "ChanceBar",
       "tier": "viz",
       "importPath": "src/design-system/viz/ChanceBar.astro",
@@ -1593,10 +1786,55 @@
       "slots": []
     },
     {
+      "name": "ColumnChart",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/ColumnChart.astro",
+      "description": "Unified vertical column / histogram chart supporting interactive seed bars and pointer-scrubbed margin columns.",
+      "props": [
+        {
+          "name": "ariaLabel",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible chart summary."
+        },
+        {
+          "name": "columns",
+          "optional": false,
+          "type": "readonly ColumnItem[]",
+          "description": "Ordered vertical columns left-to-right."
+        },
+        {
+          "name": "cutAfter",
+          "optional": true,
+          "type": "readonly number[]",
+          "description": "1-based column indices after which a dashed vertical cut divider is rendered."
+        },
+        {
+          "name": "interactive",
+          "optional": true,
+          "type": "\"button\" | \"scrub\"",
+          "description": "Interaction model: discrete focusable buttons or continuous pointer-scrubbed field."
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "\"sm\" | \"md\"",
+          "description": "Height preset: sm (108px compact explorer) or md (128px histogram)."
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "\"tight\" | \"default\"",
+          "description": "Column spacing preset."
+        }
+      ],
+      "slots": []
+    },
+    {
       "name": "DivergingBar",
       "tier": "viz",
       "importPath": "src/design-system/viz/DivergingBar.astro",
-      "description": "Center-zero diverging bar for positive/negative changes (7-day rating moves, SOS difficulty).",
+      "description": "Center-zero diverging bar for positive/negative changes, SOS difficulty, and away/home matchup rating edges.",
       "props": [
         {
           "name": "share",
@@ -1606,30 +1844,279 @@
         },
         {
           "name": "dir",
-          "optional": false,
+          "optional": true,
           "type": "\"up\" | \"down\"",
-          "description": "Direction from the center spine."
+          "description": "Direction from the center spine (\"up\" = right, \"down\" = left)."
         },
         {
           "name": "tone",
           "optional": true,
           "type": "\"positive\" | \"negative\" | \"neutral\"",
-          "description": "Semantic bar fill tone."
+          "description": "Semantic bar fill tone (ignored when `paint` is provided)."
+        },
+        {
+          "name": "paint",
+          "optional": true,
+          "type": "string",
+          "description": "Optional team paint (`--tint: #...`) for matchup tug-of-war bars."
         },
         {
           "name": "size",
           "optional": true,
-          "type": "\"default\" | \"wide\"",
-          "description": "Width preset: default (56px inline) or wide (96px primary chart column)."
+          "type": "\"default\" | \"wide\" | \"full\"",
+          "description": "Width preset: default (56px inline), wide (96px table column), or full (100% grid track)."
+        },
+        {
+          "name": "track",
+          "optional": true,
+          "type": "boolean",
+          "description": "Show a subtle inset background track behind the diverging bar."
+        },
+        {
+          "name": "emphasized",
+          "optional": true,
+          "type": "boolean",
+          "description": "Emphasized taller bar for summary/net-total rows."
         }
       ],
       "slots": []
     },
     {
+      "name": "LineChart",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/LineChart.astro",
+      "description": "Canonical unified line chart component shared across ratings, odds, player timelines, and explainers.",
+      "props": [
+        {
+          "name": "ariaLabel",
+          "optional": false,
+          "type": "string",
+          "description": "Accessible summary describing the plotted data."
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number",
+          "description": "Plot height in CSS pixels (default 300)."
+        },
+        {
+          "name": "mobileHeight",
+          "optional": true,
+          "type": "number",
+          "description": "Optional mobile plot height in CSS pixels (<= 640px)."
+        },
+        {
+          "name": "yLane",
+          "optional": true,
+          "type": "number",
+          "description": "Y-axis tick lane width in px (defaults to token --ds-chart-y-lane = 48px)."
+        },
+        {
+          "name": "rightLane",
+          "optional": true,
+          "type": "number",
+          "description": "Right direct-label lane width in px (0 when omitted)."
+        },
+        {
+          "name": "rightLanePhone",
+          "optional": true,
+          "type": "number",
+          "description": "Optional mobile right-lane width in px; defaults to 0 (hides lane on mobile) unless set."
+        },
+        {
+          "name": "yTicks",
+          "optional": false,
+          "type": "readonly LineChartYTick[]",
+          "description": "Horizontal Y-axis ticks and gridlines."
+        },
+        {
+          "name": "xTicks",
+          "optional": false,
+          "type": "readonly LineChartXTick[]",
+          "description": "Bottom X-axis ticks (desktop / default)."
+        },
+        {
+          "name": "xTicksPhone",
+          "optional": true,
+          "type": "readonly LineChartXTick[]",
+          "description": "Optional alternate X-axis ticks shown on mobile (<= 640px)."
+        },
+        {
+          "name": "bands",
+          "optional": true,
+          "type": "readonly LineChartBand[]",
+          "description": "Optional vertical background shading bands (alternating seasons or No. 1 highlight)."
+        },
+        {
+          "name": "markers",
+          "optional": true,
+          "type": "readonly LineChartMarker[]",
+          "description": "Optional vertical reference markers and top-of-plot labels."
+        },
+        {
+          "name": "series",
+          "optional": true,
+          "type": "readonly LineChartSeries[]",
+          "description": "Plotted line series in draw order (later series paint on top)."
+        },
+        {
+          "name": "endLabels",
+          "optional": true,
+          "type": "readonly LineChartEndLabel[]",
+          "description": "Optional right-side direct labels aligned to series endpoints."
+        },
+        {
+          "name": "bgLinesHref",
+          "optional": true,
+          "type": "string",
+          "description": "Optional external `<use href=\"...#lines\">` monochrome background layer."
+        },
+        {
+          "name": "bgLinesTransform",
+          "optional": true,
+          "type": "string",
+          "description": "Optional SVG transform applied to the external background `<use>` layer."
+        },
+        {
+          "name": "rawGridHtml",
+          "optional": true,
+          "type": "string",
+          "description": "Optional raw SVG inner markup for dynamic/prebuilt background, grid, or front layers (PlayerTimelineChart)."
+        },
+        {
+          "name": "rawFrontHtml",
+          "optional": true,
+          "type": "string",
+          "description": "Optional raw SVG inner markup for front series layer (PlayerTimelineChart)."
+        },
+        {
+          "name": "rawYTicksHtml",
+          "optional": true,
+          "type": "string",
+          "description": "Optional raw HTML for dynamic Y-axis ticks (PlayerTimelineChart)."
+        },
+        {
+          "name": "rawXTicksHtml",
+          "optional": true,
+          "type": "string",
+          "description": "Optional raw HTML for dynamic X-axis ticks (PlayerTimelineChart)."
+        },
+        {
+          "name": "yTitle",
+          "optional": true,
+          "type": "string",
+          "description": "Optional top Y-axis title (e.g. \"Chance the higher-rated team wins\")."
+        },
+        {
+          "name": "xTitle",
+          "optional": true,
+          "type": "string",
+          "description": "Optional bottom X-axis title."
+        },
+        {
+          "name": "dense",
+          "optional": true,
+          "type": "boolean",
+          "description": "Dense 15–30 series styling (staggered 2-column abbreviations + tinted rest strokes)."
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean",
+          "description": "Clip SVG paths strictly inside the plot bounds (when series can extend below Y-axis floor)."
+        },
+        {
+          "name": "isolating",
+          "optional": true,
+          "type": "boolean",
+          "description": "Dim non-hovered series when a series carries `.hov`."
+        },
+        {
+          "name": "sweepable",
+          "optional": true,
+          "type": "boolean",
+          "description": "Split data lines onto a dedicated `<svg data-lines>` layer for clip-path sweep reveal animation."
+        },
+        {
+          "name": "tooltip",
+          "optional": true,
+          "type": "boolean",
+          "description": "Render the canonical floating `<Tooltip />` inside the chart root."
+        },
+        {
+          "name": "tooltipLive",
+          "optional": true,
+          "type": "\"polite\" | \"off\"",
+          "description": "Optional aria-live politeness on the chart's tooltip."
+        },
+        {
+          "name": "denseColWidth",
+          "optional": true,
+          "type": "number",
+          "description": "Optional column pitch in px for dense 2-column staggered right labels."
+        },
+        {
+          "name": "rootAttrs",
+          "optional": true,
+          "type": "Record<string, string | number | boolean | undefined>",
+          "description": "Optional data-* attributes attached to the chart root element."
+        },
+        {
+          "name": "fieldAttrs",
+          "optional": true,
+          "type": "Record<string, string | number | boolean | undefined>",
+          "description": "Optional data-* attributes attached to the interactive plot field wrapper."
+        },
+        {
+          "name": "svgAttrs",
+          "optional": true,
+          "type": "Record<string, string | number | boolean | undefined>",
+          "description": "Optional data-* attributes attached to the main data `<svg>`."
+        },
+        {
+          "name": "stripAttrs",
+          "optional": true,
+          "type": "Record<string, string | number | boolean | undefined>",
+          "description": "Optional data-* attributes attached to the `.ds-lc-strip` container."
+        },
+        {
+          "name": "crosshair",
+          "optional": true,
+          "type": "boolean",
+          "description": "Render the vertical crosshair element inside the overlay (`data-cross`)."
+        },
+        {
+          "name": "activeDots",
+          "optional": true,
+          "type": "boolean",
+          "description": "Render an empty active-dot container (`data-dots`) inside the overlay."
+        },
+        {
+          "name": "hoverDot",
+          "optional": true,
+          "type": "boolean",
+          "description": "Optional extra `data-dot` single hover dot inside the overlay (for single-focus charts)."
+        },
+        {
+          "name": "focusable",
+          "optional": true,
+          "type": "boolean",
+          "description": "Make the chart root keyboard-focusable (`tabindex=\"0\"`)."
+        }
+      ],
+      "slots": [
+        "foot",
+        "overlay",
+        "strip",
+        "strip-label",
+        "x-extra"
+      ]
+    },
+    {
       "name": "ProgressBar",
       "tier": "viz",
       "importPath": "src/design-system/viz/ProgressBar.astro",
-      "description": "Inline horizontal metric/progress bar (player rating, minutes, lottery odds, game score).",
+      "description": "Inline or full-width horizontal metric/progress bar (player rating, minutes, lottery odds, game score, leaderboard).",
       "props": [
         {
           "name": "pct",
@@ -1653,7 +2140,19 @@
           "name": "full",
           "optional": true,
           "type": "boolean",
-          "description": "Expand bar to fill its container width (e.g. Playoff path rows)."
+          "description": "Expand bar to fill its container width (e.g. Playoff path and leaderboard rows)."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "\"sm\" | \"md\"",
+          "description": "Bar thickness preset: sm (6px default/compact) or md (8px default when full)."
+        },
+        {
+          "name": "revealIndex",
+          "optional": true,
+          "type": "number",
+          "description": "Optional stagger index for reveal transitions (0-based)."
         }
       ],
       "slots": []
@@ -1662,7 +2161,7 @@
       "name": "RatingChart",
       "tier": "viz",
       "importPath": "src/design-system/viz/RatingChart.astro",
-      "description": "Daily Elo rating chart across a season (whole league or focused team(s) over grey league lines).",
+      "description": "Daily team rating chart across a season (whole league or focused team(s) over monochrome league context lines).",
       "props": [
         {
           "name": "season",
@@ -1707,7 +2206,7 @@
       "name": "StackedBar",
       "tier": "viz",
       "importPath": "src/design-system/viz/StackedBar.astro",
-      "description": "Multi-segment ordinal percentage bar (OddsTable Top 6 / Play-in / Lottery breakdown).",
+      "description": "Multi-segment horizontal proportion bar (OddsTable finish breakdown and live favorite/underdog splits).",
       "props": [
         {
           "name": "segments",
@@ -1717,9 +2216,9 @@
         },
         {
           "name": "ariaLabel",
-          "optional": false,
+          "optional": true,
           "type": "string",
-          "description": "Accessible summary of all segments."
+          "description": "Accessible summary of all segments (omit when decorative)."
         },
         {
           "name": "readout",
@@ -1732,6 +2231,18 @@
           "optional": true,
           "type": "string",
           "description": "Optional likeliest seed label for tooltip foot."
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "\"default\" | \"sm\"",
+          "description": "Bar height preset: default (12px ordinal) or sm (6px compact split)."
+        },
+        {
+          "name": "decorative",
+          "optional": true,
+          "type": "boolean",
+          "description": "Render as a non-interactive decorative split bar (keeps zero-share segments for live updates)."
         }
       ],
       "slots": []
@@ -1759,6 +2270,33 @@
           "optional": true,
           "type": "boolean",
           "description": "Mirror columns horizontally on desktop (chart toward center, labels right-aligned on outer edge)."
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "Waterfall",
+      "tier": "viz",
+      "importPath": "src/design-system/viz/Waterfall.astro",
+      "description": "Horizontal additive waterfall bar chart sharing Walk's positive/negative semantic color grammar and bar tokens.",
+      "props": [
+        {
+          "name": "zero",
+          "optional": false,
+          "type": "number",
+          "description": "Zero-line position as a percentage from 0 to 100."
+        },
+        {
+          "name": "steps",
+          "optional": false,
+          "type": "readonly WaterfallRow[]",
+          "description": "Ordered additive contribution steps."
+        },
+        {
+          "name": "total",
+          "optional": true,
+          "type": "WaterfallTotal",
+          "description": "Optional summary total row separated by a hairline."
         }
       ],
       "slots": []

@@ -1,0 +1,58 @@
+---
+// Horizontal additive waterfall bar chart sharing Walk's positive/negative semantic color grammar and bar tokens.
+export interface WaterfallRow {
+  label: string;
+  left: number;
+  width: number;
+  tone: "positive" | "negative" | "neutral";
+  value: string;
+}
+
+export interface WaterfallTotal {
+  label: string;
+  left: number;
+  width: number;
+  value: string;
+  tone?: "primary" | "accent";
+}
+
+interface Props {
+  /** Zero-line position as a percentage from 0 to 100. */
+  zero: number;
+  /** Ordered additive contribution steps. */
+  steps: readonly WaterfallRow[];
+  /** Optional summary total row separated by a hairline. */
+  total?: WaterfallTotal;
+}
+
+const { zero, steps, total } = Astro.props;
+const barStyle = (left: number, width: number) => `left: ${left.toFixed(2)}%; width: ${width.toFixed(2)}%`;
+---
+
+<div class="ds-waterfall">
+  {steps.map((s) => (
+    <>
+      <span class="ds-waterfall-label">{s.label}</span>
+      <div class="ds-waterfall-lane">
+        <span class="ds-waterfall-zero" style={`left: ${zero.toFixed(2)}%`}></span>
+        <i class="ds-waterfall-bar" data-tone={s.tone} style={barStyle(s.left, s.width)}></i>
+      </div>
+      <b class="ds-num">{s.value}</b>
+    </>
+  ))}
+  {total && (
+    <>
+      <span class="ds-waterfall-sep"></span>
+      <span class="ds-strong">{total.label}</span>
+      <div class="ds-waterfall-lane" data-total="true">
+        <span class="ds-waterfall-zero" style={`left: ${zero.toFixed(2)}%`}></span>
+        <i
+          class="ds-waterfall-bar"
+          data-tone={total.tone ?? "primary"}
+          style={barStyle(total.left, total.width)}
+        ></i>
+      </div>
+      <b class="ds-num">{total.value}</b>
+    </>
+  )}
+</div>

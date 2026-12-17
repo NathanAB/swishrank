@@ -67,12 +67,12 @@ const tipData = Object.fromEntries(
     <div class="ds-cal">
       <p class="ds-cal-ytitle" aria-hidden="true">Actual win rate</p>
       <div class="ds-cal-yticks" aria-hidden="true">
-        {ticks.map((v) => <span class="ds-num" style={`top: ${100 - pctAt(v)}%`}>{v}%</span>)}
+        {ticks.map((v) => <span class="ds-lc-ytick ds-num" style={`top: ${100 - pctAt(v)}%`}>{v}%</span>)}
       </div>
       <div class="ds-cal-plot">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ariaLabel} data-cal-svg>
-          {ticks.map((v) => <path class="grid" d={`M0 ${py(v).toFixed(1)} H${SIZE} M${px(v).toFixed(1)} 0 V${SIZE}`} />)}
-          <path class="diag" d={`M0 ${SIZE} L${SIZE} 0`} />
+          {ticks.map((v) => <path class="ds-lc-grid" d={`M0 ${py(v).toFixed(1)} H${SIZE} M${px(v).toFixed(1)} 0 V${SIZE}`} />)}
+          <path class="ds-lc-marker" d={`M0 ${SIZE} L${SIZE} 0`} />
           {vegasBands.length > 1 && <polyline class="curve vegas" points={polyline(vegasBands)} />}
           {bands.length > 1 && <polyline class="curve model" points={polyline(bands)} />}
           <g data-cal-layer="vegas">
@@ -112,7 +112,13 @@ const tipData = Object.fromEntries(
         </svg>
       </div>
       <div class="ds-cal-xticks" aria-hidden="true">
-        {ticks.map((v) => <span class="ds-num" style={`left: ${pctAt(v)}%`}>{v}%</span>)}
+        {ticks.map((v, k) => (
+          <span
+            class="ds-lc-xtick ds-num"
+            data-anchor={k === 0 ? "start" : k === ticks.length - 1 ? "end" : "mid"}
+            style={`left: ${pctAt(v)}%`}
+          >{v}%</span>
+        ))}
       </div>
       <p class="ds-cal-xtitle" aria-hidden="true">Pre-game win chance</p>
     </div>

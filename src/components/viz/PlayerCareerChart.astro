@@ -1,6 +1,7 @@
 ---
-// Individual player career/season SVG rating chart container hydrated by scripts/player.ts.
+// Individual player career/season rating chart container hydrated onto the unified LineChart by scripts/player.ts.
 import type { ChartIn } from "../../scripts/player.ts";
+import Legend from "../../design-system/components/Legend.astro";
 import Tooltip from "../../design-system/components/Tooltip.astro";
 import VisuallyHidden from "../../design-system/primitives/VisuallyHidden.astro";
 
@@ -11,9 +12,11 @@ interface Props {
 const { chart } = Astro.props;
 ---
 
-<div class="ds-player-chart" data-chart>
+<div class="ds-lc-host" data-chart>
   <Tooltip />
 </div>
 <VisuallyHidden aria-live="polite" data-live />
-<p class="ds-player-chart-legend" data-legend hidden><i aria-hidden="true"></i>No. 1 in the league</p>
+<div class="ds-lc-legend-foot" data-legend hidden>
+  <Legend items={[{ label: "No. 1 in the league", shape: "band" }]} />
+</div>
 <script type="application/json" data-chart-data set:html={JSON.stringify(chart).replace(/</g, "\\u003c")} />

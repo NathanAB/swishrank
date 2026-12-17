@@ -1,0 +1,121 @@
+---
+// Unified vertical column / histogram chart supporting interactive seed bars and pointer-scrubbed margin columns.
+export interface ColumnItem {
+  /** Bar height percentage from 0 to 100. */
+  heightPct: number;
+  /** Semantic color tone. */
+  tone?: "top6" | "playin" | "lottery" | "accent" | "muted";
+  /** Optional X-axis label underneath the bar. */
+  label?: string;
+  /** Optional highlighted peak value displayed above the bar. */
+  peakLabel?: string;
+  /** Mark this column as the distribution peak. */
+  peak?: boolean;
+  /** Mark this column as selected/highlighted (for scrub ranges). */
+  on?: boolean;
+  /** Accessible description for interactive button columns. */
+  ariaLabel?: string;
+  /** Optional tooltip / readout text attached via data-col-value. */
+  readout?: string;
+}
+
+interface Props {
+  /** Accessible chart summary. */
+  ariaLabel: string;
+  /** Ordered vertical columns left-to-right. */
+  columns: readonly ColumnItem[];
+  /** 1-based column indices after which a dashed vertical cut divider is rendered. */
+  cutAfter?: readonly number[];
+  /** Interaction model: discrete focusable buttons or continuous pointer-scrubbed field. */
+  interactive?: "button" | "scrub";
+  /** Height preset: sm (108px compact explorer) or md (128px histogram). */
+  height?: "sm" | "md";
+  /** Column spacing preset. */
+  gap?: "tight" | "default";
+}
+
+const {
+  ariaLabel,
+  columns,
+  cutAfter = [],
+  interactive = "button",
+  height = "md",
+  gap = "default",
+} = Astro.props;
+
+const cuts = new Set(cutAfter);
+const trackParts: string[] = [];
+let run = 0;
+for (let i = 1; i <= columns.length; i++) {
+  run++;
+  if (cuts.has(i)) {
+    trackParts.push(`repeat(${run}, minmax(0, 1fr))`, "1px");
+    run = 0;
+  }
+}
+if (run > 0) trackParts.push(`repeat(${run}, minmax(0, 1fr))`);
+const gridStyle = cuts.size > 0 ? `grid-template-columns: ${trackParts.join(" ")}` : `grid-template-columns: repeat(${columns.length}, minmax(0, 1fr))`;
+---
+
+<div
+  class="ds-colchart"
+  data-mode={interactive}
+  data-height={height}
+  data-gap={gap}
+  data-colchart-field
+  role="img"
+  aria-label={ariaLabel}
+  style={gridStyle}
+>
+  {columns.map((col, idx) => {
+    const num = idx + 1;
+    const clamped = Math.max(0, Math.min(100, col.heightPct));
+    const hasCut = cuts.has(num);
+    if (interactive === "button") {
+      return (
+        <>
+          <button
+            type="button"
+            class="ds-colchart-col"
+            data-col={idx}
+            data-peak={col.peak ? "true" : undefined}
+            data-col-value={col.readout}
+            title={col.readout ?? col.ariaLabel}
+            aria-label={col.ariaLabel ?? col.readout}
+          >
+            <span class="ds-colchart-bar-wrap">
+              {col.peakLabel && <span class="ds-colchart-pct ds-num">{col.peakLabel}</span>}
+              {clamped > 0 && (
+                <i
+                  class="ds-colchart-bar"
+                  data-tone={col.tone ?? "accent"}
+                  style={`height: ${clamped.toFixed(1)}%`}
+                />
+              )}
+            </span>
+            {col.label !== undefined && <span class="ds-colchart-lbl ds-num">{col.label}</span>}
+          </button>
+          {hasCut && <span class="ds-colchart-cut" aria-hidden="true" />}
+        </>
+      );
+    }
+    return (
+      <>
+        <span
+          class="ds-colchart-col"
+          data-col={idx}
+          data-on={col.on ? "true" : undefined}
+        >
+          <span class="ds-colchart-bar-wrap">
+            <i
+              class="ds-colchart-bar"
+              data-tone={col.tone ?? "muted"}
+              style={`height: ${clamped.toFixed(1)}%`}
+            />
+          </span>
+        </span>
+        {hasCut && <span class="ds-colchart-cut" aria-hidden="true" />}
+      </>
+    );
+  })}
+</div>

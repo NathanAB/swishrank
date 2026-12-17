@@ -89,22 +89,22 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                 <th scope="col">Player</th>
                 <th scope="col" class="ds-cell-r">
                   <SortHeader
-                    data-dsort="total"
+                    data-sort="total"
                     sort="descending"
                     title="Estimated value per game above a replacement player (0 = replacement)"
                   >Total Rating</SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-sm">
-                  <SortHeader data-dsort="box" title="Rating from box-score stats alone (0 = replacement)">Box score</SortHeader>
+                  <SortHeader data-sort="box" title="Rating from box-score stats alone (0 = replacement)">Box score</SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-sm">
-                  <SortHeader data-dsort="presence" title="On-court impact beyond his box score (Box score + Presence = Total Rating)">Presence</SortHeader>
+                  <SortHeader data-sort="presence" title="On-court impact beyond his box score (Box score + Presence = Total Rating)">Presence</SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-md">
-                  <SortHeader data-dsort="minutes" title="Recent minutes per game used to scale Total Rating">Min/g</SortHeader>
+                  <SortHeader data-sort="minutes" title="Recent minutes per game used to scale Total Rating">Min/g</SortHeader>
                 </th>
                 <th scope="col" class="ds-cell-r ds-hide-md">
-                  <SortHeader data-dsort="seasonChange" title="Rating change since opening night">Season change</SortHeader>
+                  <SortHeader data-sort="seasonChange" title="Rating change since opening night">Season change</SortHeader>
                 </th>
               </tr>
             </thead>
@@ -129,7 +129,7 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                     <span class="ds-team-id">
                       <Link href={r.link} variant="subtle"><span class="ds-team-id-name">{r.name}</span></Link>
                       <span class="ds-team-id-meta">{r.teamShort}</span>
-                      {r.out && <Badge variant="outline">Out</Badge>}
+                      {r.out && <Badge tone="danger" variant="subtle">Out</Badge>}
                     </span>
                   </td>
                   <td class="ds-cell-r ds-num">

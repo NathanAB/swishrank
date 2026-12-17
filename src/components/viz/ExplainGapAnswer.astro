@@ -1,5 +1,6 @@
 ---
-// How it works, step 2 readout: favorite vs underdog win probability synced to ExplainGapCurve.
+// How it works, step 2 readout: favorite vs underdog win probability synced to ExplainGapCurve via StackedBar.
+import StackedBar from "../../design-system/viz/StackedBar.astro";
 import { GAP_START, readout } from "../../lib/explain/curve.ts";
 
 interface Props {
@@ -11,10 +12,19 @@ const { id } = Astro.props;
 const said = readout(GAP_START);
 ---
 
-<div class="ds-explain-answer" id={id} aria-live="polite" aria-atomic="true" style={`--p: ${said.p * 100}%`}>
+<div class="ds-explain-answer" id={id} aria-live="polite" aria-atomic="true">
   <span class="side fav">Favorite</span>
   <b class="chance fav ds-num" data-chance>{said.chances[0]}</b>
   <span class="side dog">Underdog</span>
   <b class="chance dog ds-num" data-chance>{said.chances[1]}</b>
-  <div class="split" aria-hidden="true"><i></i><i></i></div>
+  <div class="ds-explain-answer-split">
+    <StackedBar
+      size="sm"
+      decorative
+      segments={[
+        { share: said.p * 100, tone: "accent" },
+        { share: (1 - said.p) * 100, tone: "muted" },
+      ]}
+    />
+  </div>
 </div>

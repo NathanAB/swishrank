@@ -4,9 +4,10 @@
 // the top five's lines and labels, the strip's run and the Top 10, whose rows slide to their new places. A click
 // holds the day, and leaving the plot returns to the held day, today until one is held. A strip block holds the
 // last day of its run. With the chart focused, the left and right arrows step a sample.
+import { createBadge, createEl, createProgressBar, DS_CLASS, DS_TOKENS } from "../design-system/client.ts";
 import {
   axisLabels, dayView, DEFAULT_RANGE, frame, greyLines, gridLines, nearest, parseChartData, RANGES, runsAtTop, strip, tickLabels,
-  type ChartData, type Frame, type Range, type Run,
+  type BoardRow, type ChartData, type Frame, type Range, type Run,
 } from "../lib/player-chart.ts";
 
 const root = document.querySelector<HTMLElement>("[data-players]");
@@ -43,6 +44,24 @@ function start(root: HTMLElement, d: ChartData) {
   let shown = last;
   let lines = front.innerHTML;
 
+  function renderBoardRow(li: HTMLElement, row: BoardRow) {
+    li.dataset.p = String(row.id);
+    if (row.out) li.dataset.out = "true";
+    else delete li.dataset.out;
+
+    const rk = createEl("span", `ds-board-rk ${DS_CLASS.num}`, String(row.rank));
+    const nm = row.link ? createEl("a", "ds-board-nm") : createEl("span", "ds-board-nm");
+    if (row.link && nm instanceof HTMLAnchorElement) nm.href = row.link;
+    nm.append(createEl("span", "ds-board-nm-text", row.name));
+    if (row.team) nm.append(createEl("span", "ds-board-team", row.team));
+    if (row.out) nm.append(createBadge("Out", "danger"));
+
+    const barWrap = createEl("div", "ds-board-bar");
+    barWrap.append(createProgressBar(row.barPct, { tint: row.tint, full: true, size: "sm" }));
+    const num = createEl("b", `ds-board-num ${DS_CLASS.num}`, row.rating);
+    li.replaceChildren(rk, nm, barWrap, num);
+  }
+
   function show(i: number) {
     if (i === shown) return;
     shown = i;
@@ -60,20 +79,17 @@ function start(root: HTMLElement, d: ChartData) {
     for (const row of v.board) {
       const li = have.get(String(row.id)) ?? document.createElement("li");
       have.delete(String(row.id));
-      li.dataset.p = String(row.id);
-      li.classList.toggle("out", row.out);
-      li.style.setProperty("--tint", row.tint);
-      li.innerHTML = row.row;
+      renderBoardRow(li, row);
       board.append(li);
     }
     for (const li of have.values()) li.remove();
     if (reduced) return;
     for (const li of rows()) {
       const before = was.get(li.dataset.p);
-      if (before === undefined) li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      if (before === undefined) li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DS_TOKENS.motion.slow, easing: DS_TOKENS.motion.ease });
       else {
         const dy = before - li.getBoundingClientRect().top;
-        if (dy) li.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.7,.2,1)" });
+        if (dy) li.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: DS_TOKENS.motion.slow, easing: DS_TOKENS.motion.easeOut });
       }
     }
   }
@@ -121,7 +137,7 @@ if (dirRoot) {
   const countEl = dirRoot.querySelector<HTMLElement>("[data-dir-count]");
   const emptyEl = dirRoot.querySelector<HTMLElement>("[data-dir-empty]");
   const tbody = dirRoot.querySelector<HTMLTableSectionElement>("[data-dir-table] tbody");
-  const sortBtns = [...dirRoot.querySelectorAll<HTMLButtonElement>("button[data-dsort]")];
+  const sortBtns = [...dirRoot.querySelectorAll<HTMLButtonElement>("button[data-sort]")];
   const rows = [...dirRoot.querySelectorAll<HTMLTableRowElement>("tr[data-drow]")];
 
   if (tools && query && teamSelect && hideOutBtn && tbody) {
@@ -180,7 +196,7 @@ if (dirRoot) {
     });
     for (const btn of sortBtns) {
       btn.addEventListener("click", () => {
-        const nextKey = btn.dataset.dsort ?? "total";
+        const nextKey = btn.dataset.sort ?? "total";
         if (nextKey === sortKey) sortDir = sortDir === "descending" ? "ascending" : "descending";
         else { sortKey = nextKey; sortDir = "descending"; }
         for (const o of sortBtns) {

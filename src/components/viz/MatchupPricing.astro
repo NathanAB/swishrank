@@ -1,5 +1,6 @@
 ---
 // Center-zero rating edge tug-of-war: away advantages extend left from the center spine, home advantages extend right.
+import DivergingBar from "../../design-system/viz/DivergingBar.astro";
 
 export interface PricingRow {
   label: string;
@@ -45,15 +46,14 @@ const barShare = (v: number) => {
           <span class="ds-pricing-num ds-num" data-side="away">
             {side === "away" ? `+${Math.abs(r)}` : ""}
           </span>
-          <span class="ds-pricing-track" aria-hidden="true">
-            {side && paint && (
-              <i
-                class="ds-pricing-bar"
-                data-side={side}
-                style={`${paint}; --w: ${w.toFixed(4)}`}
-              />
-            )}
-          </span>
+          <DivergingBar
+            size="full"
+            track
+            share={w}
+            dir={side === "away" ? "down" : side === "home" ? "up" : undefined}
+            paint={paint}
+            emphasized={row.total}
+          />
           <span class="ds-pricing-num ds-num" data-side="home">
             {side === "home" ? `+${Math.abs(r)}` : side === null ? "0" : ""}
           </span>

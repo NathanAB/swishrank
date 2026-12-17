@@ -2,6 +2,7 @@
 // Interactive team game & rating ledger list: each row expands a Walk waterfall breakdown and links to the game page.
 import Badge from "../../design-system/components/Badge.astro";
 import Button from "../../design-system/components/Button.astro";
+import GameRow from "../../design-system/components/GameRow.astro";
 import Text from "../../design-system/primitives/Text.astro";
 import Walk from "../../design-system/viz/Walk.astro";
 import { pct, rating as shown, record, shortDay, signed, weekdayDay } from "../../lib/format.ts";
@@ -34,56 +35,45 @@ const newest = [...rows].reverse();
     const w = walk(season, r);
     const said = g ? `${venueWord(g.venue)} ${team(season, g.them.abbr).short}, ${g.us.won ? "won" : "lost"} ${record(g.us.score, g.them.score)}` : "no game";
     return (
-      <li>
-        <button
-          type="button"
-          class="ds-grow"
-          data-expandable="true"
-          data-win={g?.us.won ? "true" : undefined}
-          data-ledger-toggle
-          aria-expanded="false"
-          aria-controls={id}
-          aria-label={`${shortDay(r.day)}, ${said}, rating ${signed(r.change)}: where it came from`}
-        >
-          <span class="ds-grow-date" title={weekdayDay(r.day)}>{shortDay(r.day)}</span>
-          <span class="ds-grow-opp">
-            {g ? (
-              <>
-                <span>{venueWord(g.venue)} {team(season, g.them.abbr).short}</span>
-                {g.upset && (
-                  <Badge tone="accent" variant="solid" icon="bolt" compact title={`${g.us.won ? "Won" : "Lost"} with a ${pct(g.us.chance)} chance`}>
-                    Upset
-                  </Badge>
-                )}
-                {cup ? (
-                  <Badge tone="neutral" variant="outline" icon="trophy" compact title={cup}>{cup}</Badge>
-                ) : (
-                  g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>
-                )}
-              </>
-            ) : (
-              <Text as="span" scale="caption" tone="muted">Off day (roster/injury)</Text>
-            )}
-          </span>
-          <span class="ds-grow-score ds-num">{g ? `${g.us.won ? "W" : "L"} ${record(g.us.score, g.them.score)}` : shown(r.after)}</span>
-          <span class="ds-grow-chg ds-num" title={`After: ${shown(r.after)}`}>{signed(r.change)}</span>
-          <span class="ds-grow-chev" aria-hidden="true">
-            <svg width="10" height="10" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </span>
-        </button>
-        <div class="ds-grow-more" id={id} inert>
-          <div class="ds-grow-more-in">
-            <div class="ds-grow-more-pad">
-              <Walk walk={w} id={`walk-${r.day}`} />
-              {g && season.current && (
-                <div>
-                  <Button variant="pill" href={href({ kind: "game", season, game: g.result.game })}>See game details →</Button>
-                </div>
+      <GameRow
+        expandable
+        controlsId={id}
+        win={Boolean(g?.us.won)}
+        ariaLabel={`${shortDay(r.day)}, ${said}, rating ${signed(r.change)}: where it came from`}
+        dateTitle={weekdayDay(r.day)}
+        changeTitle={`After: ${shown(r.after)}`}
+      >
+        <Fragment slot="date">{shortDay(r.day)}</Fragment>
+        <Fragment slot="opp">
+          {g ? (
+            <>
+              <span>{venueWord(g.venue)} {team(season, g.them.abbr).short}</span>
+              {g.upset && (
+                <Badge tone="accent" variant="solid" icon="bolt" compact title={`${g.us.won ? "Won" : "Lost"} with a ${pct(g.us.chance)} chance`}>
+                  Upset
+                </Badge>
               )}
+              {cup ? (
+                <Badge tone="neutral" variant="outline" icon="trophy" compact title={cup}>{cup}</Badge>
+              ) : (
+                g.stage.label && <Text as="span" scale="caption" tone="muted">{g.stage.label}</Text>
+              )}
+            </>
+          ) : (
+            <Text as="span" scale="caption" tone="muted">Off day (roster/injury)</Text>
+          )}
+        </Fragment>
+        <Fragment slot="score">{g ? `${g.us.won ? "W" : "L"} ${record(g.us.score, g.them.score)}` : shown(r.after)}</Fragment>
+        <Fragment slot="change">{signed(r.change)}</Fragment>
+        <Fragment slot="detail">
+          <Walk walk={w} id={`walk-${r.day}`} />
+          {g && season.current && (
+            <div>
+              <Button variant="pill" href={href({ kind: "game", season, game: g.result.game })}>See game details →</Button>
             </div>
-          </div>
-        </div>
-      </li>
+          )}
+        </Fragment>
+      </GameRow>
     );
   })}
 </ol>

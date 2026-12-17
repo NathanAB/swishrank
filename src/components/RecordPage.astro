@@ -243,7 +243,7 @@ const summaryItems: StatItem[] = hasGames
 </Base>
 
 <script>
-  import { createEl, createTipRow, DS_CLASS } from "../design-system/client.ts";
+  import { renderChartTip, type ChartTipRow } from "../design-system/client.ts";
   import { placeTip, type Pointer } from "../scripts/tip.ts";
 
   type TipSeries = { pct: string; wins: string; games: string };
@@ -263,21 +263,23 @@ const summaryItems: StatItem[] = hasGames
     function renderTip(band: string, at: Pointer) {
       const d = bands[band];
       if (!d || !tip || !wrap) return;
-      const lines: HTMLElement[] = [createEl("span", DS_CLASS.tipWho, d.label)];
+      const tipRows: ChartTipRow[] = [];
       if (d.model) {
-        lines.push(createTipRow(d.model.pct, `Model won (${d.model.wins} of ${d.model.games})`, "var(--accent-default)"));
+        tipRows.push({
+          value: d.model.pct,
+          label: `Model won (${d.model.wins} of ${d.model.games})`,
+          fill: "var(--accent-default)",
+        });
       }
       if (d.vegas) {
-        lines.push(
-          createTipRow(
-            d.vegas.pct,
-            `Vegas won (${d.vegas.wins} of ${d.vegas.games})`,
-            "var(--bg-surface)",
-            "inset 0 0 0 1.5px var(--text-primary)",
-          ),
-        );
+        tipRows.push({
+          value: d.vegas.pct,
+          label: `Vegas won (${d.vegas.wins} of ${d.vegas.games})`,
+          fill: "var(--panel-bg, var(--bg-surface))",
+          ring: "inset 0 0 0 1.5px var(--text-primary)",
+        });
       }
-      tip.replaceChildren(...lines);
+      renderChartTip(tip, d.label, tipRows);
       tip.hidden = false;
       placeTip({ tip, area: wrap, at, side: "above-or-below" });
     }

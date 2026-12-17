@@ -1,6 +1,8 @@
 ---
-// How it works, step 2: interactive logistic win-probability curve paired with Slider and ExplainGapAnswer.
+// How it works, step 2: interactive logistic win-probability curve built on the unified LineChart + Slider.
 import Slider from "../../design-system/components/Slider.astro";
+import { LC_VIEWBOX_W } from "../../design-system/line-chart.ts";
+import LineChart from "../../design-system/viz/LineChart.astro";
 import { GAP_MAX, GAP_START, height, place, readout } from "../../lib/explain/curve.ts";
 import { int, pct } from "../../lib/format.ts";
 
@@ -10,36 +12,65 @@ interface Props {
 }
 
 const { answer } = Astro.props;
+const H = 150;
 const start = place(GAP_START);
 const said = readout(GAP_START);
-const curve = Array.from({ length: GAP_MAX / 5 + 1 }, (_, i) => `${i ? "L" : "M"}${i * 5} ${place(i * 5).y.toFixed(2)}`).join(" ");
-const gapTicks = Array.from({ length: GAP_MAX / 100 + 1 }, (_, i) => i * 100);
-const chanceTicks = [0.5, 0.75, 1];
+const points = Array.from({ length: GAP_MAX / 5 + 1 }, (_, i) => {
+  const g = i * 5;
+  const pt = place(g);
+  return `${((pt.x / 100) * LC_VIEWBOX_W).toFixed(1)},${((pt.y / 100) * H).toFixed(1)}`;
+}).join(" ");
+
+const yTicks = [0.5, 0.75, 1].map((p) => ({
+  y: (height(p) / 100) * H,
+  yPct: height(p),
+  label: pct(p),
+  ref: p === 0.5,
+}));
+
+const xTicks = Array.from({ length: GAP_MAX / 100 + 1 }, (_, i) => {
+  const g = i * 100;
+  return {
+    xPct: (g / GAP_MAX) * 100,
+    label: int(g),
+    anchor: (g === 0 ? "start" : g === GAP_MAX ? "end" : "mid") as "start" | "mid" | "end",
+  };
+});
 ---
 
-<figure class="ds-explain-gap" data-gap-curve data-answer={answer} style={`--x: ${start.x}%; --y: ${start.y}%`}>
-  <p class="axis-title" aria-hidden="true">Chance the higher-rated team wins</p>
-  <div class="plot" data-plot aria-hidden="true">
-    <div class="draw">
-      {chanceTicks.map((p) => (
-        <Fragment>
-          <span class="grid" style={`top: ${height(p)}%`}></span>
-          <span class="ytick" style={`top: ${height(p)}%`}>{pct(p)}</span>
-        </Fragment>
-      ))}
-      <span class="guide"></span>
-      <svg viewBox={`0 0 ${GAP_MAX} 100`} preserveAspectRatio="none">
-        <path d={curve} vector-effect="non-scaling-stroke" />
-      </svg>
-      <span class="dot"></span>
-      {gapTicks.map((g) => <span class:list={["xtick", { off: Math.abs(g - GAP_START) < 50 }]} style={`left: ${(g / GAP_MAX) * 100}%`}>{int(g)}</span>)}
-      <span class="tag" data-tag>{said.tag}</span>
-    </div>
-  </div>
-  <Slider label="Rating gap, in points" min={0} max={GAP_MAX} step={1} value={GAP_START} />
+<figure class="ds-lc-figure" data-gap-curve data-answer={answer} style={`--x: ${start.x}%; --y: ${start.y}%`}>
+  <LineChart
+    ariaLabel="Win probability curve by rating gap"
+    height={H}
+    yLane={48}
+    yTitle="Chance the higher-rated team wins"
+    yTicks={yTicks}
+    xTicks={xTicks}
+    series={[
+      {
+        id: "curve",
+        name: "Win chance",
+        tint: "var(--text-primary)",
+        tier: "primary",
+        runs: [{ points }],
+      },
+    ]}
+    crosshair={false}
+    tooltip={false}
+    rootAttrs={{ "data-drag": "true" }}
+    fieldAttrs={{ "data-plot": "" }}
+  >
+    <Fragment slot="overlay">
+      <span class="ds-lc-guide"></span>
+      <span class="ds-lc-handle"></span>
+    </Fragment>
+    <span slot="x-extra" class="ds-lc-tag" data-tag>{said.tag}</span>
+    <Slider slot="foot" label="Rating gap, in points" min={0} max={GAP_MAX} step={1} value={GAP_START} />
+  </LineChart>
 </figure>
 
 <script>
+  import { DS_CLASS, updateStackedBar } from "../../design-system/client.ts";
   import { cubicBezier, GAP_MAX, GAP_START, place, readout } from "../../lib/explain/curve.ts";
 
   const SETTLE = cubicBezier(0.2, 0, 0, 1);
@@ -49,10 +80,11 @@ const chanceTicks = [0.5, 0.75, 1];
   for (const root of document.querySelectorAll<HTMLElement>("[data-gap-curve]")) {
     const answer = document.getElementById(root.dataset.answer ?? "")!;
     const chances = [...answer.querySelectorAll<HTMLElement>("[data-chance]")];
+    const splitBar = answer.querySelector<HTMLElement>(`.${DS_CLASS.sbar}`);
     const plot = root.querySelector<HTMLElement>("[data-plot]")!;
     const input = root.querySelector<HTMLInputElement>("input[type=range]")!;
     const tag = root.querySelector<HTMLElement>("[data-tag]")!;
-    const ticks = [...root.querySelectorAll<HTMLElement>(".xtick")];
+    const ticks = [...root.querySelectorAll<HTMLElement>(".ds-lc-xtick")];
 
     let frame = 0;
     let touched = false;
@@ -60,7 +92,7 @@ const chanceTicks = [0.5, 0.75, 1];
     const sayGap = (g: number) => {
       const said = readout(g);
       said.chances.forEach((c, i) => (chances[i].textContent = c));
-      answer.style.setProperty("--p", `${said.p * 100}%`);
+      if (splitBar) updateStackedBar(splitBar, [said.p * 100, (1 - said.p) * 100]);
       input.value = String(g);
       input.setAttribute("aria-valuetext", said.points);
       tag.textContent = said.tag;
@@ -77,6 +109,8 @@ const chanceTicks = [0.5, 0.75, 1];
         tick.classList.toggle("off", closeZero || (r.right + 8 > t.left && r.left - 8 < t.right));
       }
     };
+
+    drawHandle(GAP_START);
 
     const halt = () => cancelAnimationFrame(frame);
     const move = (from: number, to: number, ms: number, ease: (t: number) => number, each: (g: number) => void, then?: () => void) => {

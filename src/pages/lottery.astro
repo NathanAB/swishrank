@@ -152,10 +152,10 @@ const description = lotteryDescription(season, topTeam);
           tdMove.classList.add(DS_CLASS.muted);
         } else if (r.delta > 0) {
           tdMove.textContent = `▲ ${r.delta}`;
-          tdMove.dataset.tone = "accent";
+          tdMove.dataset.tone = "positive";
         } else if (r.delta < 0) {
           tdMove.textContent = `▼ ${-r.delta}`;
-          tdMove.classList.add(DS_CLASS.muted);
+          tdMove.dataset.tone = "negative";
         } else {
           tdMove.textContent = "0";
           tdMove.classList.add(DS_CLASS.muted);

@@ -1,5 +1,6 @@
 ---
-// Players index interactive rating-over-time chart + No. 1 timeline strip.
+// Players index interactive rating-over-time chart + No. 1 timeline strip built on the unified LineChart.
+import LineChart from "../../design-system/viz/LineChart.astro";
 import { PLOT } from "../../lib/player-chart.ts";
 
 interface Props {
@@ -16,18 +17,29 @@ interface Props {
 const { ticksHtml, gridHtml, linesHref, frontHtml, at, marksHtml, stripHtml, axisHtml } = Astro.props;
 ---
 
-<div class="ds-pchart" tabindex="0" role="group" aria-label="Rating over time. Left and right arrows move through time." data-chart-area>
-  <div class="ticks" data-ticks set:html={ticksHtml} />
-  <div class="plot" style={`height: ${PLOT.h}px`} data-plot-area>
-    <svg viewBox={`0 0 ${PLOT.w} ${PLOT.h}`} preserveAspectRatio="none" height={PLOT.h} aria-hidden="true">
-      <g data-grid set:html={gridHtml} />
-      <g class="bg" data-bg><use href={linesHref} /></g>
-      <g data-front set:html={frontHtml} />
-    </svg>
-    <div class="day" style={`left: ${at}`} data-day></div>
+<LineChart
+  ariaLabel="Rating over time. Left and right arrows move through time."
+  height={PLOT.h}
+  yLane={44}
+  yTicks={[]}
+  xTicks={[]}
+  rawYTicksHtml={ticksHtml}
+  rawGridHtml={gridHtml}
+  bgLinesHref={linesHref}
+  rawFrontHtml={frontHtml}
+  rawXTicksHtml={axisHtml}
+  clip
+  focusable
+  tooltip={false}
+  crosshair={false}
+  rootAttrs={{ "data-chart-area": "" }}
+  fieldAttrs={{ "data-plot-area": "", "data-scrub": "true" }}
+  stripAttrs={{ "data-strip": "" }}
+>
+  <Fragment slot="overlay">
+    <div class="ds-lc-cross on" style={`left: ${at}`} data-day></div>
     <div data-marks set:html={marksHtml} />
-  </div>
-  <div class="strip-name">No. 1</div>
-  <div class="strip" data-strip set:html={stripHtml} />
-  <div class="xs" data-axis set:html={axisHtml} />
-</div>
+  </Fragment>
+  <Fragment slot="strip-label">No. 1</Fragment>
+  <Fragment slot="strip"><Fragment set:html={stripHtml} /></Fragment>
+</LineChart>

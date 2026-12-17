@@ -4,12 +4,9 @@
 // an element that names a team (data-preview: a league table row, its link, a dot on its scale) previews it
 // while pointed at or focused; the nearest data-preview decides, so one without a team (the table's scale
 // cell) previews none. A click on a link just follows it; a click on a plot, a row or a dot opens the
-// previewed team's page. Every rating chart (data-chart) also reads out the day under the pointer: a thin line
-// at that day and a box with the team's rating and rank, the nearest team's or, on a team's page, that team's
-// (data-own). A line may carry its team's league rank for each day (data-ranks), for a chart that draws
-// only some teams, such as a game's page; otherwise the rank is among the lines drawn. On a touch screen a tap
-// shows the readout and a second tap on the same team opens its page. There only a chart previews: a finger on a
-// row or a dot is as likely the start of a scroll as a choice, so it clears the preview, and a tap opens the team.
+// previewed team's page. Every rating chart (data-chart) also reads out the day under the pointer: a vertical
+// crosshair, an active dot on the line, and a canonical tooltip with date on top and team/rating/rank below.
+import { renderChartTip } from "../design-system/client.ts";
 import { addDays } from "../lib/elo.ts";
 import { placeLabel, weekdayDay } from "../lib/format.ts";
 import { dayAt, nearestLine, type PlotLine } from "../lib/pick.ts";
@@ -23,13 +20,15 @@ type Chart = {
   lines: PlotLine[];
   names: Record<string, string>;
   hrefs: Record<string, string>;
+  tints: Record<string, string>;
   /** Each line's league rank by day, where its data-ranks gives one. */
   ranks: Record<string, Place[]>;
   scale: Scale | null;
   days: string[];
   own: string | null;
   previewsNearest: boolean;
-  cross: SVGPathElement | null;
+  cross: HTMLElement | null;
+  dot: HTMLElement | null;
   tip: HTMLElement | null;
 };
 
@@ -47,19 +46,26 @@ const charts = new Map<SVGSVGElement, Chart>(
     };
     const lines = polys.map((l) => ({ team: l.dataset.team ?? "", ys: ys(l) }));
     const by = (key: "name" | "href") => Object.fromEntries(polys.map((l) => [l.dataset.team ?? "", l.dataset[key] ?? ""]));
+    const tints = Object.fromEntries(
+      polys.map((l) => [l.dataset.team ?? "", l.style.getPropertyValue("--tint").trim() || "var(--accent-default)"]),
+    );
+    const plotWrap = svg.parentElement;
+    const tipRoot = svg.closest(".ds-lc, .lad-in") ?? plotWrap;
     return [
       svg,
       {
         lines,
         names: by("name"),
         hrefs: by("href"),
+        tints,
         ranks: Object.fromEntries(polys.flatMap((l) => (l.dataset.ranks ? [[l.dataset.team ?? "", parseRanks(l.dataset.ranks)]] : []))),
         scale: parseScale(svg.dataset.scale ?? ""),
         days: daysOf(svg, lines[0]?.ys.length ?? 0),
         own: svg.dataset.own ?? null,
         previewsNearest: svg.hasAttribute("data-plot"),
-        cross: svg.querySelector<SVGPathElement>("[data-cross]"),
-        tip: svg.parentElement?.querySelector<HTMLElement>("[data-tip]") ?? null,
+        cross: plotWrap?.querySelector<HTMLElement>("[data-cross]") ?? null,
+        dot: plotWrap?.querySelector<HTMLElement>("[data-dot]") ?? null,
+        tip: tipRoot?.querySelector<HTMLElement>("[data-tip]") ?? null,
       },
     ];
   }),
@@ -82,6 +88,7 @@ const preview = (team: string | null) => {
 function hideReadout(svg: SVGSVGElement) {
   const c = charts.get(svg);
   c?.cross?.classList.remove("on");
+  if (c?.dot) c.dot.hidden = true;
   if (c?.tip) c.tip.hidden = true;
 }
 
@@ -89,22 +96,35 @@ function showReadout(e: MouseEvent, svg: SVGSVGElement, c: Chart, team: string |
   const { fx } = placeOn(e, svg);
   const day = dayAt(fx, c.days.length);
   const r = team && c.scale ? readout(c.lines, c.scale, day, team) : null;
-  if (!c.cross || !c.tip || !r) return hideReadout(svg);
-  c.cross.setAttribute("transform", `translate(${(day / Math.max(1, c.days.length - 1)) * svg.viewBox.baseVal.width} 0)`);
+  if (!c.cross || !c.tip || !r || !team) return hideReadout(svg);
+
+  const atPct = (day / Math.max(1, c.days.length - 1)) * 100;
+  c.cross.style.left = `${atPct.toFixed(3)}%`;
   c.cross.classList.add("on");
 
-  const name = document.createElement("b");
-  name.textContent = c.names[team ?? ""] ?? team;
-  const value = document.createElement("strong");
-  value.textContent = String(r.rating);
-  const rank = document.createElement("i");
-  const { rank: n, tied } = c.ranks[team ?? ""]?.[day] ?? r;
-  rank.textContent = placeLabel(n, tied);
-  const line = document.createElement("span");
-  line.append(name, value, rank);
-  const when = document.createElement("span");
-  when.textContent = c.days[day] ?? "";
-  c.tip.replaceChildren(when, line);
+  const tint = c.tints[team] ?? "var(--accent-default)";
+  if (c.dot) {
+    const line = c.lines.find((l) => l.team === team);
+    const py = line?.ys[day];
+    const vh = svg.viewBox.baseVal.height;
+    if (py !== undefined && vh > 0) {
+      c.dot.style.left = `${atPct.toFixed(3)}%`;
+      c.dot.style.top = `${((py / vh) * 100).toFixed(3)}%`;
+      c.dot.style.setProperty("--tint", tint);
+      c.dot.hidden = false;
+    } else {
+      c.dot.hidden = true;
+    }
+  }
+
+  const { rank: n, tied } = c.ranks[team]?.[day] ?? r;
+  renderChartTip(c.tip, c.days[day] ?? "", [
+    {
+      value: String(r.rating),
+      label: `${c.names[team] ?? team} · ${placeLabel(n, tied)}`,
+      fill: tint,
+    },
+  ]);
   c.tip.hidden = false;
 
   const area = c.tip.offsetParent;

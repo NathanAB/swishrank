@@ -195,6 +195,7 @@ export function buildTokensTs(all: Map<string, TokenLeaf>): string {
       danger: r("semantic.color.status.danger"),
       vizGrid: r("semantic.color.viz.grid"),
       vizAxis: r("semantic.color.viz.axis"),
+      vizBand: r("semantic.color.viz.band"),
       vizLineMuted: r("semantic.color.viz.lineMuted"),
       vizBarMuted: r("semantic.color.viz.barMuted"),
       vizTitle: r("semantic.color.viz.title"),
@@ -213,7 +214,18 @@ export function buildTokensTs(all: Map<string, TokenLeaf>): string {
       tintMix: Number(r("component.chart.tintMix").replace("%", "")) / 100,
       lineFaded: num("component.chart.lineFaded"),
       lineDim: num("component.chart.lineDim"),
+      bgOpacity: num("component.chart.bgOpacity"),
+      crosshairOpacity: num("component.chart.crosshairOpacity"),
       lineDash: r("component.chart.lineDash"),
+      markerDash: r("component.chart.markerDash"),
+      strokePrimary: num("component.chart.strokePrimary"),
+      strokeHover: num("component.chart.strokeHover"),
+      strokeSecondary: num("component.chart.strokeSecondary"),
+      strokeBg: num("component.chart.strokeBg"),
+      dotSize: Number(r("component.chart.dotSize").replace("px", "")),
+      dotRing: Number(r("component.chart.dotRing").replace("px", "")),
+      yLane: Number(r("component.chart.yLane").replace("px", "")),
+      xHeight: Number(r("component.chart.xHeight").replace("px", "")),
     },
     font: {
       display: "Space Grotesk, system-ui, -apple-system, sans-serif",
@@ -223,6 +235,14 @@ export function buildTokensTs(all: Map<string, TokenLeaf>): string {
     breakpoint: {
       sm: Number(r("primitive.breakpoint.sm").replace("px", "")),
       md: Number(r("primitive.breakpoint.md").replace("px", "")),
+    },
+    motion: {
+      fast: Number(r("semantic.motion.fast").replace("ms", "")),
+      base: Number(r("semantic.motion.base").replace("ms", "")),
+      slow: Number(r("semantic.motion.slow").replace("ms", "")),
+      reveal: Number(r("semantic.motion.reveal").replace("ms", "")),
+      ease: r("semantic.motion.ease"),
+      easeOut: r("semantic.motion.easeOut"),
     },
   };
 
@@ -333,11 +353,14 @@ export function buildManifestJson(all: Map<string, TokenLeaf>): string {
     rules: [
       "Zero <style> blocks in any .astro file anywhere in src/.",
       "Zero CSS files outside src/design-system/styles/.",
-      "Zero raw <button>, <input>, <select>, <textarea>, <table>, <dialog>, <details>, <hr> outside src/design-system/.",
+      "Zero raw <button>, <input>, <select>, <textarea>, <table>, <dialog>, <details>, <hr> outside src/design-system/ (except LeagueTable's chart-integrated <table>).",
       "Zero hardcoded colors (#hex, rgb, hsl, oklch) anywhere outside tokens.json and src/lib/tint.ts.",
       "Zero ad-hoc style= attributes outside src/design-system/.",
       "Only canonical breakpoints: 640px (sm) and 1024px (md).",
       "Never wrap text with max-width: Nch, text-wrap: balance/pretty, or manual <br>.",
+      "Every line chart composes src/design-system/viz/LineChart.astro (SSR) or src/design-system/line-chart-client.ts (client) with unified .ds-lc axes, tokens, and renderChartTip().",
+      "Every horizontal bar, diverging bar, waterfall, and column chart composes src/design-system/viz/ primitives (ProgressBar, DivergingBar, StackedBar, Waterfall, ColumnChart) with --ds-bar-* tokens.",
+      "All player Out / injury status tags use canonical <Badge tone={statusTone(s)} variant=\"subtle\"> and --ds-row-out-opacity.",
     ],
     breakpoints: {
       sm: resolveRaw(all.get("primitive.breakpoint.sm")!.$value, all),
