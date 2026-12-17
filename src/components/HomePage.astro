@@ -4,7 +4,6 @@ import Panel from "../design-system/components/Panel.astro";
 import Segmented from "../design-system/components/Segmented.astro";
 import Stack from "../design-system/primitives/Stack.astro";
 import LeagueTable from "../components/viz/LeagueTable.astro";
-import ScaleKey from "../design-system/viz/ScaleKey.astro";
 import TitleRace from "../components/viz/TitleRace.astro";
 import Base from "../layouts/Base.astro";
 import SeasonMenu from "./SeasonMenu.astro";
@@ -25,6 +24,7 @@ interface Props {
 const { season, conference } = Astro.props;
 const route: Route = { kind: "home", season, conference };
 const preliminary = season.current && season.model.abbrs.some((a) => season.model.log[a].length < PROVISIONAL);
+const meta = season.note ?? (preliminary ? `Preliminary until ${PROVISIONAL} games` : undefined);
 const week = season.current ? weekChange(season.model, TODAY) : null;
 const moved = week && season.model.abbrs.some((a) => week.change[a] !== 0) ? week : undefined;
 const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
@@ -33,6 +33,7 @@ const views = [undefined, ...CONFERENCE_ORDER].map((c) => ({
   href: href({ kind: "home", season, conference: c }),
   current: c === conference,
 }));
+const pageHeading = (c?: Conference) => (c ? `${c}ern Conference` : "NBA Power Rankings");
 const race = oddsHistory(season);
 ---
 
@@ -44,28 +45,25 @@ const race = oddsHistory(season);
   ownHeading
 >
   <Stack gap="section">
-    <Panel level={1} variant="plain" title={homeHeading(season, conference)} meta={season.note ?? undefined}>
+    <Panel level={1} variant="plain" title={pageHeading(conference)} meta={meta}>
       <Fragment slot="aside">
         <Segmented label="Conference" options={views} />
         <SeasonMenu route={route} />
       </Fragment>
-      <Stack gap="4">
-        <ScaleKey>{preliminary && ` Preliminary until ${PROVISIONAL} games.`}</ScaleKey>
-        {views.map((v) => (
-          <div
-            hidden={!v.current}
-            data-view={v.href}
-            data-heading={homeHeading(season, v.conference)}
-            data-doc-title={`${homeTitle(season, v.conference)} · ${SITE_NAME}`}
-            data-seasons={JSON.stringify(seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href))}
-          >
-            <Stack gap="section">
-              <LeagueTable season={season} conference={v.conference} week={moved} />
-              {race && race.length > 0 && <TitleRace season={season} history={race} conference={v.conference} />}
-            </Stack>
-          </div>
-        ))}
-      </Stack>
+      {views.map((v) => (
+        <div
+          hidden={!v.current}
+          data-view={v.href}
+          data-heading={pageHeading(v.conference)}
+          data-doc-title={`${homeTitle(season, v.conference)} · ${SITE_NAME}`}
+          data-seasons={JSON.stringify(seasonSwitch({ kind: "home", season, conference: v.conference }).map((o) => o.href))}
+        >
+          <Stack gap="section">
+            <LeagueTable season={season} conference={v.conference} week={moved} />
+            {race && race.length > 0 && <TitleRace season={season} history={race} conference={v.conference} />}
+          </Stack>
+        </div>
+      ))}
     </Panel>
   </Stack>
 </Base>

@@ -63,7 +63,7 @@ const liveFeaturedCount = Math.min(
 const hiddenLiveCount = Math.max(0, slate.injuries.length - liveFeaturedCount);
 const hiddenQCount = Math.max(0, r.players.length - DEFAULT_Q_LIMIT);
 
-const liveHeading = slate.day && !slate.isToday ? `${shortDay(slate.day)} injury report` : "Injury report";
+const liveHeading = slate.day && !slate.isToday ? `NBA Injury Report · ${shortDay(slate.day)}` : "NBA Injury Report";
 const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)}` : undefined;
 ---
 

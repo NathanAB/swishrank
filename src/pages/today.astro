@@ -28,7 +28,7 @@ const season = currentSeason();
 const slate = todaySlate();
 const dayLabel = slate.day ? shortDay(slate.day) : null;
 const fullDay = slate.day ? longDay(slate.day) : null;
-const heading = slate.day ? (slate.isToday ? "Today's games" : `Games · ${dayLabel}`) : "Today's games";
+const heading = slate.day ? (slate.isToday ? "Today's NBA Games" : `NBA Games · ${dayLabel}`) : "Today's NBA Games";
 
 const topGameLabel = slate.highlights.gameOfNight
   ? `${slate.highlights.gameOfNight.awayShort} at ${slate.highlights.gameOfNight.homeShort}`

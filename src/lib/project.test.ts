@@ -134,3 +134,75 @@ test("cross-division tiebreakers put head-to-head first in two-team ties and div
   assert.equal(p3.teams.TOR.seed[3], 50, "3-team tie remaining 2 teams: TOR (1-0 H2H vs PHI) seeds 4th");
   assert.equal(p3.teams.PHI.seed[4], 50, "3-team tie remaining 2 teams: PHI seeds 5th");
 });
+
+test("postseason state locks decided play-in games, carries partial series scores, and clinches the title at 4 Finals wins", () => {
+  const east = [...CONFERENCES.East];
+  const west = [...CONFERENCES.West];
+  const played: Played[] = [];
+  for (let i = 0; i < east.length; i++) for (let j = i + 1; j < east.length; j++) played.push({ home: east[i], away: east[j], homeWon: true });
+  for (let i = 0; i < west.length; i++) for (let j = i + 1; j < west.length; j++) played.push({ home: west[i], away: west[j], homeWon: true });
+
+  // Lock 7v8 so seed 8 beats seed 7, and 9v10 so seed 10 advances (seed 9 eliminated immediately).
+  const pi = simulate(
+    setup({
+      played,
+      postseason: {
+        playIn: {
+          East: { g78: { winner: east[7], loser: east[6] }, g910: { winner: east[9], loser: east[8] } },
+          West: {},
+        },
+        series: { r1: {}, r2: {}, cf: {}, finals: {} },
+      },
+    }),
+    200,
+    7,
+  );
+  assert.equal(pi.teams[east[7]].playoffs, 200, "7v8 winner locks into playoffs");
+  assert.equal(pi.teams[east[8]].playoffs, 0, "9v10 loser is eliminated");
+  assert.equal(pi.teams[east[8]].title, 0);
+
+  // Lock all East/West rounds up to Finals with east[0] leading west[0] 3-0 vs 4-0 clinch.
+  const pair = (a: string, b: string) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  const sweep = (hi: string, lo: string) => [pair(hi, lo), { hi, wins: { [hi]: 4, [lo]: 0 } }] as const;
+  const r1 = Object.fromEntries([
+    sweep(east[0], east[7]), sweep(east[3], east[4]), sweep(east[1], east[6]), sweep(east[2], east[5]),
+    sweep(west[0], west[7]), sweep(west[3], west[4]), sweep(west[1], west[6]), sweep(west[2], west[5]),
+  ]);
+  const r2 = Object.fromEntries([
+    sweep(east[0], east[3]), sweep(east[1], east[2]),
+    sweep(west[0], west[3]), sweep(west[1], west[2]),
+  ]);
+  const cf = Object.fromEntries([sweep(east[0], east[1]), sweep(west[0], west[1])]);
+  const playIn = {
+    East: { g78: { winner: east[6], loser: east[7] }, g910: { winner: east[8], loser: east[9] }, g8: { winner: east[7], loser: east[8] } },
+    West: { g78: { winner: west[6], loser: west[7] }, g910: { winner: west[8], loser: west[9] }, g8: { winner: west[7], loser: west[8] } },
+  };
+
+  const up30 = simulate(
+    setup({
+      played,
+      postseason: {
+        playIn,
+        series: { r1, r2, cf, finals: { [pair(east[0], west[0])]: { hi: east[0], wins: { [east[0]]: 3, [west[0]]: 0 } } } },
+      },
+    }),
+    500,
+    7,
+  );
+  assert.equal(up30.teams[east[0]].title + up30.teams[west[0]].title, 500, "only the two finalists can win");
+  assert.ok(up30.teams[east[0]].title > 420, "3-0 Finals lead gives >84% title chance between level teams");
+
+  const clinched = simulate(
+    setup({
+      played,
+      postseason: {
+        playIn,
+        series: { r1, r2, cf, finals: { [pair(east[0], west[0])]: { hi: east[0], wins: { [east[0]]: 4, [west[0]]: 0 } } } },
+      },
+    }),
+    200,
+    7,
+  );
+  assert.equal(clinched.teams[east[0]].title, 200, "4 Finals wins clinches 100% title odds");
+  assert.equal(clinched.teams[west[0]].title, 0, "Finals loser drops to 0%");
+});

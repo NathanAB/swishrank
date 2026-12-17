@@ -30,8 +30,6 @@ function start(root: HTMLElement, d: ChartData) {
     if (!el) throw new Error(`players page: no ${sel}`);
     return el;
   };
-  const top = $("[data-top]"), date = $("[data-date]"), name = $("[data-name]"), team = $("[data-team-name]"), leadOut = $("[data-lead-out]"), back = $("[data-back]");
-  const figures = [...root.querySelectorAll<HTMLElement>("[data-figure]")];
   const area = $("[data-chart-area]"), plot = $("[data-plot-area]"), ticks = $("[data-ticks]"), grid = $<SVGGElement>("[data-grid]");
   const bg = $<SVGGElement>("[data-bg]"), front = $<SVGGElement>("[data-front]"), day = $("[data-day]"), marks = $("[data-marks]");
   const stripEl = $("[data-strip]"), axis = $("[data-axis]"), board = $("[data-board]"), boardDate = $("[data-board-card] .ds-panel-meta");
@@ -42,7 +40,6 @@ function start(root: HTMLElement, d: ChartData) {
 
   let f: Frame = frame(d, DEFAULT_RANGE);
   let runs: Run[] = runsAtTop(d, f.from, f.to);
-  let held = last;
   let shown = last;
   let lines = front.innerHTML;
 
@@ -50,17 +47,6 @@ function start(root: HTMLElement, d: ChartData) {
     if (i === shown) return;
     shown = i;
     const v = dayView(d, f, runs, i);
-    date.textContent = v.date;
-    name.textContent = v.lead.name;
-    if (v.lead.link) name.setAttribute("href", v.lead.link);
-    else name.removeAttribute("href");
-    team.textContent = v.lead.team;
-    leadOut.hidden = !v.lead.out;
-    top.style.setProperty("--tint", v.lead.tint);
-    figures.forEach((el, k) => (el.textContent = v.figures[k]?.value ?? ""));
-    const onLatest = i === last;
-    back.toggleAttribute("data-concealed", onLatest);
-    back.inert = onLatest;
     // Most days keep the day before's top five, whose lines are then the same markup: it is not parsed again.
     if (v.lines !== lines) front.innerHTML = lines = v.lines;
     marks.innerHTML = v.marks;
@@ -101,9 +87,8 @@ function start(root: HTMLElement, d: ChartData) {
     stripEl.innerHTML = strip(d, f, runs);
     axis.innerHTML = axisLabels(d, f);
     for (const b of switches) b.setAttribute("aria-pressed", String(b.dataset.value === range));
-    if (held < f.from) held = last;
     shown = -1;
-    show(held);
+    show(last);
   }
 
   const sampleAt = (e: MouseEvent) => {
@@ -111,20 +96,14 @@ function start(root: HTMLElement, d: ChartData) {
     return nearest(f, (Math.min(Math.max(e.clientX, r.left), r.right) - r.left) / r.width);
   };
   plot.addEventListener("pointermove", (e) => show(sampleAt(e)));
-  plot.addEventListener("pointerleave", () => show(held));
-  plot.addEventListener("click", (e) => show((held = sampleAt(e))));
-  stripEl.addEventListener("click", (e) => {
-    const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-run]") : null;
-    const run = b ? runs[Number(b.dataset.run)] : undefined;
-    if (run) show((held = run.to));
-  });
-  back.addEventListener("click", () => show((held = last)));
+  plot.addEventListener("pointerleave", () => show(last));
   area.addEventListener("keydown", (e) => {
     const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
     if (!step) return;
     e.preventDefault();
-    show((held = Math.min(f.to, Math.max(f.from, held + step))));
+    show(Math.min(f.to, Math.max(f.from, shown + step)));
   });
+  area.addEventListener("blur", () => show(last));
   for (const b of switches) {
     b.addEventListener("click", () => {
       if (isRange(b.dataset.value)) draw(b.dataset.value);

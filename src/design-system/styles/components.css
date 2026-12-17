@@ -911,18 +911,20 @@
   }
 
   .ds-badge svg {
-    width: 14px;
-    height: 14px;
+    width: auto;
+    height: 13px;
     flex: none;
   }
 
   /* Solid variant (e.g. UpsetBadge) */
   .ds-badge[data-variant="solid"][data-tone="accent"] {
-    padding: 0 var(--space-2);
+    gap: 2px;
+    padding: 0 var(--space-1);
     border-radius: var(--radius-sm);
     background: var(--accent-default);
     color: var(--text-inverse);
     font-weight: 600;
+    text-transform: uppercase;
   }
 
   /* Subtle status pills with unified hairline border and geometric status dot */
@@ -1848,6 +1850,25 @@
     font-size: var(--type-body);
     line-height: var(--type-body-lh);
     color: var(--text-muted);
+  }
+
+  .ds-tile-teams:has(.ds-tile-time) {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .ds-tile-teams:has(.ds-tile-time) > .ds-tile-team:last-child {
+    justify-self: end;
+  }
+
+  .ds-tile-time {
+    font-size: var(--type-caption);
+    line-height: var(--type-caption-lh);
+    color: var(--text-muted);
+    white-space: nowrap;
+    text-align: center;
   }
 
   .ds-tile-team {

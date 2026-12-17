@@ -31,7 +31,6 @@ import Text from "../design-system/primitives/Text.astro";
 import ColorDot from "../design-system/viz/ColorDot.astro";
 import DivergingBar from "../design-system/viz/DivergingBar.astro";
 import ProgressBar from "../design-system/viz/ProgressBar.astro";
-import ScaleKey from "../design-system/viz/ScaleKey.astro";
 import StackedBar from "../design-system/viz/StackedBar.astro";
 import manifest from "../design-system/manifest.json";
 import { DS_TOKENS } from "../design-system/tokens.generated.ts";
@@ -213,7 +212,6 @@ const colorEntries = Object.entries(DS_TOKENS.color).filter(([, v]) => typeof v 
             { label: "Miss play-in (11–15)", tone: "lottery" },
           ]}
         />
-        <ScaleKey />
         <EmptyState>Empty states render with consistent spacing and muted ink.</EmptyState>
         <Note>This catalog exists only when running astro dev and is omitted from production builds.</Note>
       </Stack>

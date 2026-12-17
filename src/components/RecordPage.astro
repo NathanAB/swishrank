@@ -95,7 +95,7 @@ const summaryItems: StatItem[] = hasGames
 
 <Base title={title} docTitle={docTitle} description={description} route={route} ownHeading>
   <Stack gap="section">
-    <Panel level={1} title={title} meta={season?.note ?? undefined}>
+    <Panel level={1} title="Track Record" meta={season?.note ?? undefined}>
       <SeasonMenu slot="aside" route={route} all={{ label: "All seasons", href: href({ kind: "record" }), active: !season }} />
       {hasGames ? (
         <StatStrip label="Track record summary" layout="grid" items={summaryItems} />

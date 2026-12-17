@@ -295,12 +295,24 @@ export const gridLines = (t: PlayerTimeline, f: Frame) =>
     ...t.seasons.filter((s) => s.from > f.from).map((s) => `M${f.x(s.from).toFixed(1)},0V${PLOT.h}`),
   ].map((d) => `<path class="grid" d="${d}"/>`).join("");
 
-/** The strip of who was No. 1: a block per run in his team's colour then, named where the name fits. */
+/** Whether a hex fill is light enough to take dark ink for readable contrast inside a solid bar. */
+const needsDarkInk = (tint: string): boolean => {
+  if (!/^#[0-9a-f]{6}$/i.test(tint)) return false;
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(tint.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32;
+};
+
+/** The strip of who was No. 1: a block per run in his team's colour then, named inside where the name fits. */
 export function strip(d: ChartData, f: Frame, runs: readonly Run[]): string {
   return runs.map((r, k) => {
     const left = f.x(r.from), right = k + 1 < runs.length ? f.x(runs[k + 1].from) : f.x(r.to);
     const name = surname(r.player.name);
-    return `<button type="button" tabindex="-1" data-run="${k}"${fit(fitSteps(name, LABEL_PX.tiny, (right - left) / PLOT.w))} title="${esc(`${r.player.name}, ${dayWithYear(d.days[r.from])}`)}" style="left:${pct(left)};width:calc(${pct(right - left)} - ${STRIP_GAP}px);--tint:${look(d, teamAt(r.player, r.from)).tint}"><span>${esc(name)}</span></button>`;
+    const tint = look(d, teamAt(r.player, r.from)).tint;
+    const ink = needsDarkInk(tint) ? ' data-ink="dark"' : "";
+    return `<button type="button" tabindex="-1" data-run="${k}"${ink}${fit(fitSteps(name, LABEL_PX.small, (right - left) / PLOT.w))} title="${esc(`${r.player.name}, ${dayWithYear(d.days[r.from])}`)}" style="left:${pct(left)};width:calc(${pct(right - left)} - ${STRIP_GAP}px);--tint:${tint}"><span>${esc(name)}</span></button>`;
   }).join("");
 }
 
@@ -352,8 +364,8 @@ export type DayView = {
 
 /** Labels flip to the left of the day's line past this share of the plot, so they stay inside it. */
 const FLIP = 0.78;
-/** px between two labels' tops. */
-const PITCH = 16;
+/** px between two labels' tops (24px label line-height + 4px breathing room). */
+const PITCH = 28;
 
 /** Sample `i` as the page shows it on frame `f`, whose runs at No. 1 are `runs`. */
 export function dayView(d: ChartData, f: Frame, runs: readonly Run[], i: number): DayView {

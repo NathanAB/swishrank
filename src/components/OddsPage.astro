@@ -30,7 +30,7 @@ interface Props {
 const { season, odds, conference } = Astro.props;
 const route: Route = { kind: "odds", season, conference };
 const title = Object.fromEntries(Object.entries(odds.teams).map(([a, o]) => [a, o.title]));
-const heading = conference ? `${season.label} playoff & championship odds · ${conference}` : `${season.label} playoff & championship odds`;
+const heading = conference ? `NBA Playoff & Championship Odds · ${conference}` : "NBA Playoff & Championship Odds";
 const conferences: readonly Conference[] = conference ? [conference] : ["West", "East"];
 
 const lotteryTeams = [...season.model.abbrs]

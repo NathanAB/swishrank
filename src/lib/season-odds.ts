@@ -1,7 +1,7 @@
 // The odds the pages show, worked out once a build. The season in progress is played out from its latest day, and
-// again from each day before it for the title race, each earlier day kept in the build cache (src/lib/odds.ts). A
-// finished season's title race is read from src/data/odds/<season>.json, which `npm run odds` writes once the
-// season is over. The odds stop at the regular season's last day: once the play-in starts they hold there.
+// again from each day before it for its championship odds history, each earlier day kept in the build cache
+// (src/lib/odds.ts). A finished season's history is read from src/data/odds/<season>.json, which `npm run odds`
+// writes once the season is over. Both run across the full season, play-in and playoffs included.
 import { cachedPlayed, readRepoJson } from "./dev-cache.ts";
 import { addDays, dayKey, fitModel, shownLineups, type SeasonData } from "./elo.ts";
 import { parseArchive } from "./injuries.ts";
@@ -42,13 +42,13 @@ export function currentOdds(opts?: { runs?: number; historyRuns?: number }): Sea
     const m = season.model;
     const inputs = seasonInputs(season.id);
     const ended = regularSeasonEnd(m);
-    const days = m.series.length ? m.series.map((s) => s.day).filter((d) => !ended || d <= ended) : [addDays(season.start, -1)];
+    const days = m.series.length ? m.series.map((s) => s.day) : [addDays(season.start, -1)];
     const today = days[days.length - 1];
 
-    const scheduled = scheduledFixtures(m.data, parseSchedule(readRepoJson(`src/data/schedule/${season.id}.json`), season.id), m.home);
-    const end = lastRegularDay(season, scheduled);
+    const scheduled = ended ? [] : scheduledFixtures(m.data, parseSchedule(readRepoJson(`src/data/schedule/${season.id}.json`), season.id), m.home);
+    const end = ended ? (today > ended ? today : ended) : lastRegularDay(season, scheduled);
     const known = [...m.data.games.filter((g) => stage(g.note).standings), ...scheduled];
-    const extra = [...scheduled, ...fillSeason(m.abbrs, known, m.home, today, end)];
+    const extra = ended ? [] : [...scheduled, ...fillSeason(m.abbrs, known, m.home, today, end)];
 
     // The usual rotations without the injury report, which the returning players rejoin.
     const priorSeasons = allSeasons().filter((s) => s.id < season.id).sort((a, b) => a.id.localeCompare(b.id));

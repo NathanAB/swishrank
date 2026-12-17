@@ -19,6 +19,9 @@ test("a tip-off shows in the reader's zone, named, and with its weekday where it
   assert.equal(localTime(tip, "tip", "America/New_York"), "7:30 PM EST");
   assert.equal(localTime(tip, "tip", "America/Los_Angeles"), "4:30 PM PST");
   assert.equal(localTime(tip, "tip", "Europe/Paris"), "Mon 1:30 AM GMT+1");
+  assert.equal(localTime(tip, "tip-short", "America/New_York"), "7:30 PM");
+  assert.equal(localTime(tip, "tip-short", "America/Los_Angeles"), "4:30 PM");
+  assert.equal(localTime(tip, "tip-short", "Europe/Paris"), "Mon 1:30 AM");
   assert.equal(localTime(tip, "stamp", "America/Chicago"), "Nov 1, 2026, 6:30 PM CST");
 });
 

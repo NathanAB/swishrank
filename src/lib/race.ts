@@ -57,7 +57,7 @@ export function contenders(history: readonly OddsDay[], champ: Abbr | null): Abb
   const byPeak = [...peak.keys()].sort((a, b) => peak.get(b)! - peak.get(a)! || a.localeCompare(b));
   let picked = byPeak.filter((a, i) => i < 3 || peak.get(a)! >= RACE_FLOOR).slice(0, RACE_LINES);
   if (champ && !picked.includes(champ)) picked = [...picked.slice(0, RACE_LINES - 1), champ];
-  return picked.sort((a, b) => last.title[b] - last.title[a] || a.localeCompare(b));
+  return picked.sort((a, b) => last.title[b] - last.title[a] || peak.get(b)! - peak.get(a)! || a.localeCompare(b));
 }
 
 /** The day a week before the race's last, or its first day when it is younger than a week, and which it is. */

@@ -4,6 +4,7 @@ import players from "../data/players.json" with { type: "json" };
 import { counted, EARLY, phi, PARAMS } from "./elo.ts";
 import { ledger, minuteRows, seasonLedgers, walk } from "./ledger.ts";
 import { matchupPreview } from "./matchup.ts";
+import { champion } from "./race.ts";
 import { allSeasons, currentSeason, seasonInputs, type SeasonView } from "./season.ts";
 import { currentOdds, oddsHistory } from "./season-odds.ts";
 
@@ -35,11 +36,15 @@ test("the season in progress has odds for every team, title race ending on today
   }
 });
 
-test("every finished season has its title race on file, through its regular season", () => {
+test("every finished season has its championship odds on file through the playoffs, ending with the champion at 100%", () => {
   for (const season of allSeasons().filter((s) => !s.current)) {
     const race = oddsHistory(season);
-    assert.ok(race && race.length > 100, `${season.id} has no title race in src/data/odds/ (npm run odds -- ${season.id})`);
+    assert.ok(race && race.length > 100, `${season.id} has no championship odds in src/data/odds/ (npm run odds -- ${season.id})`);
     assert.deepEqual(Object.keys(race[0].title).sort(), [...season.model.abbrs].sort(), season.id);
+    const lastDay = season.model.series.at(-1)!.day;
+    assert.equal(race.at(-1)!.day, lastDay, `${season.id} should run through ${lastDay}`);
+    const champ = champion(season.model);
+    if (champ) assert.equal(race.at(-1)!.title[champ], 100, `${season.id} champion ${champ} should end at 100%`);
   }
 });
 

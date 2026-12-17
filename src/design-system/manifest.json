@@ -178,19 +178,19 @@
     },
     "semantic.color.viz.finals": {
       "cssVar": "--viz-finals",
-      "value": "#f5c451",
+      "value": "#ff5c1a",
       "type": "color",
       "description": "Ordinal playoff odds — Make NBA Finals"
     },
     "semantic.color.viz.top6": {
       "cssVar": "--viz-top6",
-      "value": "#ff5c1a",
+      "value": "#ff9c6e",
       "type": "color",
       "description": "Ordinal playoff odds — Top 6 seed"
     },
     "semantic.color.viz.playin": {
       "cssVar": "--viz-playin",
-      "value": "#ff9c6e",
+      "value": "#73849e",
       "type": "color",
       "description": "Ordinal playoff odds — Play-in (7–10)"
     },
@@ -1702,16 +1702,6 @@
         }
       ],
       "slots": []
-    },
-    {
-      "name": "ScaleKey",
-      "tier": "viz",
-      "importPath": "src/design-system/viz/ScaleKey.astro",
-      "description": "Canonical one-line Elo scale reference key linking to How it works.",
-      "props": [],
-      "slots": [
-        "default"
-      ]
     },
     {
       "name": "StackedBar",

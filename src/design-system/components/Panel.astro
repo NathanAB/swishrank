@@ -46,10 +46,12 @@ const hasHead = Boolean(title || meta || Astro.slots.has("aside"));
   )}
   {hasHead && (
     <header class="ds-panel-head">
-      <div class="ds-panel-title-group">
-        {title && <Heading id={headingId} class="ds-heading" data-scale={level === 1 ? "title" : "heading"}>{title}</Heading>}
-        {meta && <p class="ds-panel-meta">{meta}</p>}
-      </div>
+      {(title || meta) && (
+        <div class="ds-panel-title-group">
+          {title && <Heading id={headingId} class="ds-heading" data-scale={level === 1 ? "title" : "heading"}>{title}</Heading>}
+          {meta && <p class="ds-panel-meta">{meta}</p>}
+        </div>
+      )}
       {Astro.slots.has("aside") && <div class="ds-panel-aside"><slot name="aside" /></div>}
     </header>
   )}

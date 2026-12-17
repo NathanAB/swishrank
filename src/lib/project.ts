@@ -37,6 +37,21 @@ export type Played = { home: Abbr; away: Abbr; homeWon: boolean };
  */
 export type Outlook = Record<Abbr, { day: string; rating: number }[]>;
 
+/** A best-of-seven playoff round. */
+export type PlayoffRound = "r1" | "r2" | "cf" | "finals";
+/** A completed play-in game's winner and loser. */
+export type PlayInDecided = { winner: Abbr; loser: Abbr };
+/** Completed games in one best-of-seven series through `today`. */
+export type SeriesState = { hi?: Abbr; wins: Record<Abbr, number> };
+/** Known postseason state through `today` (populated once the regular season is complete). */
+export type Postseason = {
+  /** True when postseason games are played on neutral sites (e.g. the 2019-20 Orlando bubble). */
+  neutral?: boolean;
+  playIn: Record<Conference, { g78?: PlayInDecided; g910?: PlayInDecided; g8?: PlayInDecided }>;
+  /** Completed playoff games by round and sorted pair key ("A-B" with A < B). */
+  series: Record<PlayoffRound, Record<string, SeriesState>>;
+};
+
 /** What to play out: the season so far, the games ahead, each team's ratings for them, and the drift. */
 export type Setup = {
   abbrs: Abbr[];
@@ -49,6 +64,8 @@ export type Setup = {
   /** The day the projection stands on: the walk counts days ahead from it. */
   today: string;
   drift: Drift;
+  /** Completed play-in / playoff results through `today`, once regular-season fixtures are finished. */
+  postseason?: Postseason;
 };
 /**
  * `tau` and `walk` in Elo points; `playoff`, how much of a team's drift carries into its play-in and playoff games
@@ -119,12 +136,14 @@ export const LOTTERY = [140, 140, 140, 125, 105, 90, 75, 60, 45, 30, 20, 15, 10,
 const DAY_MS = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.max(0, (Date.parse(to) - Date.parse(from)) / DAY_MS);
 
-/** A best-of-seven between `hi`, with home court, and `lo`, home in games 1, 2, 5 and 7: whether `hi` wins. */
-function series(rHi: number, rLo: number, home: number, u: () => number): boolean {
+/** A best-of-seven between `hi`, with home court, and `lo`, home in games 1, 2, 5 and 7, from `wHi`-`wLo`: whether `hi` wins. */
+function series(rHi: number, rLo: number, home: number, u: () => number, wHi = 0, wLo = 0): boolean {
+  if (wHi >= 4) return true;
+  if (wLo >= 4) return false;
   const atHi = phi((rHi - rLo + home) / ELO_PER_SIGMA);
   const atLo = phi((rHi - rLo - home) / ELO_PER_SIGMA);
-  let w = 0, l = 0;
-  for (let g = 0; w < 4 && l < 4; g++) {
+  let w = wHi, l = wLo;
+  for (let g = w + l; w < 4 && l < 4; g++) {
     const p = g === 0 || g === 1 || g === 4 || g === 6 ? atHi : atLo;
     if (u() < p) w++;
     else l++;
@@ -172,6 +191,7 @@ function seedConferenceInto(
   draw: Float64Array,
   pctArr: Float64Array,
   out: Int32Array,
+  playoffCut = 0,
 ): number {
   const len = teams.length;
   for (let k = 0; k < len; k++) {
@@ -197,7 +217,7 @@ function seedConferenceInto(
     let e = s + 1;
     const sp = pctArr[out[s]];
     while (e < len && pctArr[out[e]] === sp) e++;
-    if (e - s > 1) breakTieSlice(out, s, e, t, n, leaders, division, draw);
+    if (e - s > 1) breakTieSlice(out, s, e, len, t, n, leaders, division, draw, pctArr, playoffCut);
     s = e;
   }
   return len;
@@ -207,11 +227,14 @@ function breakTieSlice(
   arr: Int32Array,
   start: number,
   end: number,
+  arrLen: number,
   t: Tables,
   n: number,
   leaders: Uint8Array,
   division: Int32Array,
   draw: Float64Array,
+  pctArr: Float64Array,
+  playoffCut: number,
 ): void {
   const len = end - start;
   if (len <= 1) return;
@@ -221,13 +244,15 @@ function breakTieSlice(
     if (division[arr[k]] !== d0) { sameDivision = false; break; }
   }
   // Try tiebreaker criteria in order; whenever one separates a subset, partition in-place and recurse.
-  for (let step = 0; step < 5; step++) {
+  const steps = playoffCut > 0 ? 6 : 5;
+  for (let step = 0; step < steps; step++) {
     if (step === 0 && (sameDivision || len <= 2)) continue;
     if (step === 2 && (sameDivision || len !== 2)) continue;
     if (step === 3 && !sameDivision) continue;
     let best = -Infinity;
     let topCount = 0;
     const vals = new Float64Array(len);
+    const cutPct = step === 5 ? pctArr[arr[Math.min(playoffCut, arrLen) - 1]] : 0;
     for (let p = 0; p < len; p++) {
       const i = arr[start + p];
       let v: number;
@@ -246,8 +271,19 @@ function breakTieSlice(
         v = g ? w / g : 0.5;
       } else if (step === 3) {
         v = t.divG[i] ? t.divW[i] / t.divG[i] : 0.5;
-      } else {
+      } else if (step === 4) {
         v = t.confG[i] ? t.confW[i] / t.confG[i] : 0.5;
+      } else {
+        let w = 0, g = 0;
+        const rowI = i * n;
+        for (let q = 0; q < arrLen; q++) {
+          const j = arr[q];
+          if (j === i || pctArr[j] < cutPct) continue;
+          const wij = t.h2h[rowI + j];
+          w += wij;
+          g += wij + t.h2h[j * n + i];
+        }
+        v = g ? w / g : 0.5;
       }
       vals[p] = v;
       if (v > best) { best = v; topCount = 1; }
@@ -262,8 +298,8 @@ function breakTieSlice(
         else copy[lo++] = arr[start + p];
       }
       for (let p = 0; p < len; p++) arr[start + p] = copy[p];
-      breakTieSlice(arr, start, start + topCount, t, n, leaders, division, draw);
-      breakTieSlice(arr, start + topCount, end, t, n, leaders, division, draw);
+      breakTieSlice(arr, start, start + topCount, arrLen, t, n, leaders, division, draw, pctArr, playoffCut);
+      breakTieSlice(arr, start + topCount, end, arrLen, t, n, leaders, division, draw, pctArr, playoffCut);
       return;
     }
   }
@@ -360,6 +396,57 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
   const walk = setup.drift.walk;
   const carry = setup.drift.playoff ?? 1;
   const isPlayIn = format === "play-in";
+  const playoffCut = isPlayIn ? 10 : 8;
+  const playoffHome = setup.postseason?.neutral ? 0 : home;
+
+  type SeriesLock = Map<number, { hi: number; wHi: number; wLo: number }>;
+  type PlayInLock = { g78?: [number, number]; g910?: [number, number]; g8?: [number, number] };
+  const piLock: [PlayInLock, PlayInLock] = [{}, {}];
+  const lockSeries = (round: PlayoffRound): SeriesLock => {
+    const map: SeriesLock = new Map();
+    for (const [key, s] of Object.entries(setup.postseason?.series[round] ?? {})) {
+      const [a, b] = key.split("-");
+      const ai = at.get(a), bi = at.get(b);
+      if (ai === undefined || bi === undefined) continue;
+      const hi = s.hi !== undefined ? (at.get(s.hi) ?? ai) : ai;
+      const lo = hi === ai ? bi : ai;
+      const pairKey = ai < bi ? ai * n + bi : bi * n + ai;
+      map.set(pairKey, { hi, wHi: s.wins[abbrs[hi]] ?? 0, wLo: s.wins[abbrs[lo]] ?? 0 });
+    }
+    return map;
+  };
+  if (setup.postseason) {
+    (["East", "West"] as const).forEach((cName, c) => {
+      const pi = setup.postseason!.playIn[cName];
+      if (pi.g78) {
+        const w = at.get(pi.g78.winner), l = at.get(pi.g78.loser);
+        if (w !== undefined && l !== undefined) piLock[c].g78 = [w, l];
+      }
+      if (pi.g910) {
+        const w = at.get(pi.g910.winner), l = at.get(pi.g910.loser);
+        if (w !== undefined && l !== undefined) piLock[c].g910 = [w, l];
+      }
+      if (pi.g8) {
+        const w = at.get(pi.g8.winner), l = at.get(pi.g8.loser);
+        if (w !== undefined && l !== undefined) piLock[c].g8 = [w, l];
+      }
+    });
+  }
+  const r1Lock = lockSeries("r1");
+  const r2Lock = lockSeries("r2");
+  const cfLock = lockSeries("cf");
+  const finLock = lockSeries("finals");
+  const playSeries = (lock: SeriesLock, hiI: number, loI: number) => {
+    if (lock.size) {
+      const rec = lock.get(hiI < loI ? hiI * n + loI : loI * n + hiI);
+      if (rec) {
+        const wHi = rec.hi === hiI ? rec.wHi : rec.wLo;
+        const wLo = rec.hi === hiI ? rec.wLo : rec.wHi;
+        return series(strength[hiI], strength[loI], playoffHome, u, wHi, wLo);
+      }
+    }
+    return series(strength[hiI], strength[loI], playoffHome, u);
+  };
 
   for (let run = 0; run < runs; run++) {
     t.wins.set(base.wins);
@@ -405,7 +492,7 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
     let outLen = 0;
     const runBase = run * n;
     for (let c = 0; c < 2; c++) {
-      const cLen = seedConferenceInto(confTeams[c], t, n, u, leaders, divisionIndex, draw, pctArr, seedBuf);
+      const cLen = seedConferenceInto(confTeams[c], t, n, u, leaders, divisionIndex, draw, pctArr, seedBuf, playoffCut);
       for (let s = 0; s < cLen; s++) odds[seedBuf[s]].seed[s]++;
       const cCut = cutArr[c];
       if (cLen > 5) cCut[6][t.wins[seedBuf[5]]]++;
@@ -415,10 +502,20 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
       if (isPlayIn) {
         const s7 = seedBuf[6], s8 = seedBuf[7], s9 = seedBuf[8], s10 = seedBuf[9];
         odds[s7].playIn++; odds[s8].playIn++; odds[s9].playIn++; odds[s10].playIn++;
-        const aWon = u() < phi((strength[s7] - strength[s8] + home) * invSigma);
-        const seven = aWon ? s7 : s8, loserA = aWon ? s8 : s7;
-        const bWinner = u() < phi((strength[s9] - strength[s10] + home) * invSigma) ? s9 : s10;
-        const eighth = u() < phi((strength[loserA] - strength[bWinner] + home) * invSigma) ? loserA : bWinner;
+        const pi = piLock[c];
+        let seven: number, loserA: number;
+        if (pi.g78) {
+          seven = pi.g78[0]; loserA = pi.g78[1];
+        } else {
+          const aWon = u() < phi((strength[s7] - strength[s8] + playoffHome) * invSigma);
+          seven = aWon ? s7 : s8; loserA = aWon ? s8 : s7;
+        }
+        const bWinner = pi.g910
+          ? pi.g910[0]
+          : (u() < phi((strength[s9] - strength[s10] + playoffHome) * invSigma) ? s9 : s10);
+        const eighth = pi.g8
+          ? pi.g8[0]
+          : (u() < phi((strength[loserA] - strength[bWinner] + playoffHome) * invSigma) ? loserA : bWinner);
         for (let k = 0; k < 6; k++) eight[k] = seedBuf[k];
         eight[6] = seven;
         eight[7] = eighth;
@@ -437,16 +534,16 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
       // 1 v 8, 4 v 5, 2 v 7, 3 v 6
       const p0x = eight[0], p0y = eight[7];
       firstRoundCounts[p0x * n + p0y]++;
-      if (series(strength[p0x], strength[p0y], home, u)) { r1Idx[0] = p0x; r1Seed[0] = 0; } else { r1Idx[0] = p0y; r1Seed[0] = 7; }
+      if (playSeries(r1Lock, p0x, p0y)) { r1Idx[0] = p0x; r1Seed[0] = 0; } else { r1Idx[0] = p0y; r1Seed[0] = 7; }
       const p1x = eight[3], p1y = eight[4];
       firstRoundCounts[p1x * n + p1y]++;
-      if (series(strength[p1x], strength[p1y], home, u)) { r1Idx[1] = p1x; r1Seed[1] = 3; } else { r1Idx[1] = p1y; r1Seed[1] = 4; }
+      if (playSeries(r1Lock, p1x, p1y)) { r1Idx[1] = p1x; r1Seed[1] = 3; } else { r1Idx[1] = p1y; r1Seed[1] = 4; }
       const p2x = eight[1], p2y = eight[6];
       firstRoundCounts[p2x * n + p2y]++;
-      if (series(strength[p2x], strength[p2y], home, u)) { r1Idx[2] = p2x; r1Seed[2] = 1; } else { r1Idx[2] = p2y; r1Seed[2] = 6; }
+      if (playSeries(r1Lock, p2x, p2y)) { r1Idx[2] = p2x; r1Seed[2] = 1; } else { r1Idx[2] = p2y; r1Seed[2] = 6; }
       const p3x = eight[2], p3y = eight[5];
       firstRoundCounts[p3x * n + p3y]++;
-      if (series(strength[p3x], strength[p3y], home, u)) { r1Idx[3] = p3x; r1Seed[3] = 2; } else { r1Idx[3] = p3y; r1Seed[3] = 5; }
+      if (playSeries(r1Lock, p3x, p3y)) { r1Idx[3] = p3x; r1Seed[3] = 2; } else { r1Idx[3] = p3y; r1Seed[3] = 5; }
 
       odds[r1Idx[0]].round2++; odds[r1Idx[1]].round2++; odds[r1Idx[2]].round2++; odds[r1Idx[3]].round2++;
 
@@ -456,24 +553,31 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
         const hiS = r1Seed[a] < r1Seed[b] ? r1Seed[a] : r1Seed[b];
         const loI = r1Seed[a] < r1Seed[b] ? r1Idx[b] : r1Idx[a];
         const loS = r1Seed[a] < r1Seed[b] ? r1Seed[b] : r1Seed[a];
-        if (series(strength[hiI], strength[loI], home, u)) { semiIdx[m] = hiI; semiSeed[m] = hiS; }
+        if (playSeries(r2Lock, hiI, loI)) { semiIdx[m] = hiI; semiSeed[m] = hiS; }
         else { semiIdx[m] = loI; semiSeed[m] = loS; }
         odds[semiIdx[m]].confFinals++;
       }
 
       const hiI = semiSeed[0] < semiSeed[1] ? semiIdx[0] : semiIdx[1];
       const loI = semiSeed[0] < semiSeed[1] ? semiIdx[1] : semiIdx[0];
-      const champ = series(strength[hiI], strength[loI], home, u) ? hiI : loI;
+      const champ = playSeries(cfLock, hiI, loI) ? hiI : loI;
       odds[champ].finals++;
       fieldChamp[c] = champ;
     }
 
-    // The Finals: home court to the better record, then a draw.
+    // The Finals: home court to the actual Game 1 host if started, else the better record, then a draw.
     const e = fieldChamp[0], w = fieldChamp[1];
-    const pe = t.wins[e] / t.games[e], pw = t.wins[w] / t.games[w];
-    const fHi = pe > pw || (pe === pw && u() < 0.5) ? e : w;
-    const fLo = fHi === e ? w : e;
-    const winner = series(strength[fHi], strength[fLo], home, u) ? fHi : fLo;
+    const finRec = finLock.size ? finLock.get(e < w ? e * n + w : w * n + e) : undefined;
+    let fHi: number, fLo: number;
+    if (finRec) {
+      fHi = finRec.hi;
+      fLo = fHi === e ? w : e;
+    } else {
+      const pe = t.wins[e] / t.games[e], pw = t.wins[w] / t.games[w];
+      fHi = pe > pw || (pe === pw && u() < 0.5) ? e : w;
+      fLo = fHi === e ? w : e;
+    }
+    const winner = series(strength[fHi], strength[fLo], playoffHome, u, finRec?.wHi ?? 0, finRec?.wLo ?? 0) ? fHi : fLo;
     odds[winner].title++;
     if (watched) watched.title[runBase + winner] = 1;
     finalsCounts[fHi * n + fLo]++;
@@ -585,10 +689,52 @@ export function shownOutlook(model: Season, day: string): Outlook {
   return Object.fromEntries(model.abbrs.map((a) => [a, [{ day, rating: r[a] }]]));
 }
 
+/** Known postseason play-in outcomes and playoff series scores through `day`, or undefined when none exist yet. */
+export function postseasonAt(model: Season, day: string): Postseason | undefined {
+  const playedPost = model.results.filter((r) => r.day <= day && stage(r.game.note).phase !== "regular");
+  const dayGames = model.results.filter((r) => r.day === day);
+  const neutral = playedPost.length
+    ? playedPost.every((r) => r.game.neutral)
+    : dayGames.length > 0 && dayGames.every((r) => r.game.neutral);
+  if (!playedPost.length && !neutral) return undefined;
+
+  const playIn: Postseason["playIn"] = { East: {}, West: {} };
+  const series: Postseason["series"] = { r1: {}, r2: {}, cf: {}, finals: {} };
+
+  for (const r of playedPost) {
+    const g = r.game;
+    const note = g.note ?? "";
+    const winner = g.hs! > g.as! ? g.home : g.away;
+    const loser = g.hs! > g.as! ? g.away : g.home;
+    const pi = /^NBA Play-In - (East|West) - (7th Place vs 8th Place|9th Place vs 10th Place|8th Seed Game)$/.exec(note);
+    if (pi) {
+      const conf = pi[1] as Conference;
+      const slot = pi[2] === "7th Place vs 8th Place" ? "g78" : pi[2] === "9th Place vs 10th Place" ? "g910" : "g8";
+      playIn[conf][slot] = { winner, loser };
+      continue;
+    }
+    let round: PlayoffRound | null = null;
+    let gameNum = 0;
+    let m: RegExpExecArray | null;
+    if ((m = /^(?:East|West) 1st Round - Game (\d+)$/.exec(note))) { round = "r1"; gameNum = Number(m[1]); }
+    else if ((m = /^(?:East|West) Semifinals - Game (\d+)$/.exec(note))) { round = "r2"; gameNum = Number(m[1]); }
+    else if ((m = /^(?:East|West) Finals - Game (\d+)$/.exec(note))) { round = "cf"; gameNum = Number(m[1]); }
+    else if ((m = /^NBA Finals - Game (\d+)$/.exec(note))) { round = "finals"; gameNum = Number(m[1]); }
+    if (round) {
+      const key = g.home < g.away ? `${g.home}-${g.away}` : `${g.away}-${g.home}`;
+      const entry = (series[round][key] ??= { wins: { [g.home]: 0, [g.away]: 0 } });
+      entry.wins[winner] = (entry.wins[winner] ?? 0) + 1;
+      if (gameNum === 1 || gameNum === 2 || gameNum === 5 || gameNum === 7) entry.hi = g.home;
+      else if (gameNum === 3 || gameNum === 4 || gameNum === 6) entry.hi = g.away;
+    }
+  }
+  return { ...(neutral ? { neutral: true } : {}), playIn, series };
+}
+
 /**
- * The season as it stood at the end of `day`: the standings games final by then as played, and every later
- * standings game in the file, played or not, as a fixture, with `extra` games the file lacks. A finished season's
- * later games are the real schedule.
+ * The season as it stood at the end of `day`: the standings games final by then as played, every later
+ * standings game in the file, played or not, as a fixture (with `extra` games the file lacks), and any
+ * play-in or playoff results final by then once the regular season is complete.
  */
 export function setupAt(model: Season, day: string, drift: Drift, opts: { outlook?: Outlook; extra?: Fixture[]; format?: Format } = {}): Setup {
   const counts = (g: Game) => stage(g.note).standings;
@@ -596,14 +742,17 @@ export function setupAt(model: Season, day: string, drift: Drift, opts: { outloo
   // Every game not yet final is still to play, a postponed one included, whatever day the file gives it.
   const later = [...model.results.filter((r) => r.day > day).map((r) => r.game), ...model.upcoming].filter(counts);
   const fixtures: Fixture[] = later.map((g) => ({ id: g.id, day: dayKey(g.t), home: g.home, away: g.away, edge: (g.neutral ? 0 : model.home) + (model.b2b[g.id] ?? 0) }));
+  const allFixtures = [...fixtures, ...(opts.extra ?? [])].sort((x, y) => x.day.localeCompare(y.day) || x.id.localeCompare(y.id));
+  const postseason = allFixtures.length === 0 ? postseasonAt(model, day) : undefined;
   return {
     abbrs: model.abbrs,
     played,
-    fixtures: [...fixtures, ...(opts.extra ?? [])].sort((x, y) => x.day.localeCompare(y.day) || x.id.localeCompare(y.id)),
+    fixtures: allFixtures,
     outlook: opts.outlook ?? shownOutlook(model, day),
     home: model.home,
     format: opts.format ?? formatOf(model.data.season),
     today: day,
     drift,
+    ...(postseason ? { postseason } : {}),
   };
 }

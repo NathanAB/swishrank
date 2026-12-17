@@ -3,14 +3,11 @@
 import Badge from "../../design-system/components/Badge.astro";
 import Button from "../../design-system/components/Button.astro";
 import DataTable from "../../design-system/components/DataTable.astro";
-import PageHeader from "../../design-system/components/PageHeader.astro";
 import Panel from "../../design-system/components/Panel.astro";
 import SearchInput from "../../design-system/components/SearchInput.astro";
 import Segmented from "../../design-system/components/Segmented.astro";
 import Select from "../../design-system/components/Select.astro";
 import SortHeader from "../../design-system/components/SortHeader.astro";
-import StatStrip from "../../design-system/components/StatStrip.astro";
-import Heading from "../../design-system/primitives/Heading.astro";
 import Link from "../../design-system/primitives/Link.astro";
 import Note from "../../design-system/primitives/Note.astro";
 import Split from "../../design-system/primitives/Split.astro";
@@ -26,7 +23,7 @@ import { PLAYERS_TITLE, playersDescription } from "../../lib/meta.ts";
 import {
   axisLabels, dayView, DEFAULT_RANGE, frame, gridLines, linesFile, rangeLabel, RANGES, runsAtTop, strip, tickLabels,
 } from "../../lib/player-chart.ts";
-import { href, withBase } from "../../lib/routes.ts";
+import { withBase } from "../../lib/routes.ts";
 import { playerChart, playerDirectory } from "../../lib/season.ts";
 
 const d = playerChart();
@@ -43,38 +40,15 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
 
 <Base title="Players" docTitle={PLAYERS_TITLE} description={description} route={{ kind: "players" }} ownHeading>
   <Stack gap="section" data-players data-src={src}>
-    <PageHeader paint={`--tint: ${view.lead.tint}`} data-top>
-      <Fragment slot="kicker">
-        <Heading as="h1" scale="sub">The best player in the league on <span data-date>{view.date}</span></Heading>
-      </Fragment>
-      <span class="ds-heading" data-scale="display">
-        <a data-name href={view.lead.link}>{view.lead.name}</a>
-      </span>
-      <span class="ds-page-header-sub" data-team-name>{view.lead.team}</span>
-      <Badge variant="outline" data-lead-out hidden={!view.lead.out}>Out</Badge>
-      <StatStrip
-        slot="stats"
-        label="The No. 1 in numbers"
-        align="end"
-        items={view.figures.map((fig) => ({ label: fig.label, value: fig.value, valueHook: true }))}
-      />
-    </PageHeader>
-
-    <Split ratio="sidebar-right" align="stretch">
-      <Panel variant="plain" aria-label="Rating over time">
-        <Stack gap="3">
-          <div class="ds-pchart-bar">
-            <div data-range>
-              <Segmented
-                label="Range"
-                options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))}
-              />
-            </div>
-            <Button variant="ghost" size="sm" data-back concealed>Back to the latest day</Button>
-            <span class="ds-pchart-bar-end">
-              <Link href={href({ kind: "compare" })} variant="accent">Compare players →</Link>
-            </span>
-          </div>
+    <Panel level={1} variant="plain" title="NBA Player Rankings">
+      <div slot="aside" data-range>
+        <Segmented
+          label="Range"
+          options={RANGES.map((r) => ({ label: rangeLabel(d, r), value: r, pressed: r === DEFAULT_RANGE }))}
+        />
+      </div>
+      <Split ratio="sidebar-right" align="stretch">
+        <Panel variant="plain" aria-label="Rating over time">
           <PlayerTimelineChart
             ticksHtml={tickLabels(f)}
             gridHtml={gridLines(d, f)}
@@ -85,15 +59,15 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
             stripHtml={strip(d, f, runs)}
             axisHtml={axisLabels(d, f)}
           />
-        </Stack>
-      </Panel>
-      <Panel title="Top 10" meta={view.date} data-board-card>
-        <PlayerBoard rows={view.board} />
-      </Panel>
-    </Split>
+        </Panel>
+        <Panel title="Top 10" meta={view.date} data-board-card>
+          <PlayerBoard rows={view.board} />
+        </Panel>
+      </Split>
+    </Panel>
 
     {directory.length > 0 && (
-      <Panel title="Every ranked player" meta="Points / game above replacement" data-dir>
+      <Panel title="Every ranked player" data-dir>
         <Stack gap="4">
           <div class="ds-dir-bar" data-dir-tools hidden>
             <SearchInput label="Find a player or team" placeholder="Find a player or team" data-dir-query />
