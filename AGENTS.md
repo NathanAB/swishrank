@@ -21,6 +21,7 @@ All shared UI tokens, primitives, and reusable chart components live in `src/des
   - `SWISHRANK_CACHE_READONLY="$PWD/.cache" npm test` (~15–50s)
   - `SWISHRANK_CACHE=.cache npm run build` (~1 min full static build—no scratch worktrees needed)
 - **Live tests:** tests against real data must stay green as games accumulate (bound finished seasons or assert monotonic counts).
+- **Browser verification (hard rule):** always use the built-in browser first for anything that does not require login (local previews, live `swishrank.com` checks, public pages). Never control the user's personal Chrome window—Chrome DevTools MCP is strictly for logged-in activity (such as X), and only in the dedicated SwishRank Chrome profile.
 - **Shipping:** when the user says `"ship"`, commit and push to `main`, wait for `deploy.yml` to finish green, and verify the live page on `https://swishrank.com`.
 
 ## Model changes
