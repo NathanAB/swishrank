@@ -1229,6 +1229,7 @@
 
   .ds-table :is(th, td).ds-cell-r { text-align: right; }
   .ds-table :is(th, td).ds-cell-c { text-align: center; }
+  .ds-table :is(th, td).ds-cell-fit { width: 1%; padding-right: var(--space-3); }
   .ds-table :is(th, td).ds-cell-wrap { white-space: normal; }
   .ds-strong { color: var(--text-primary); font-weight: 600; }
   .ds-muted { color: var(--text-muted); }
@@ -1426,7 +1427,7 @@
       line-height: var(--type-caption-lh);
     }
 
-    .ds-table :is(th, td).ds-cell-r:first-child {
+    .ds-table :is(th, td).ds-cell-fit {
       padding-right: var(--space-3);
     }
 

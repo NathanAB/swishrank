@@ -85,7 +85,7 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
           <DataTable hover data-dir-table>
             <thead>
               <tr>
-                <th scope="col" class="ds-cell-r">Rank</th>
+                <th scope="col" class="ds-cell-fit">Rank</th>
                 <th scope="col">Player</th>
                 <th scope="col" class="ds-cell-r">
                   <SortHeader
@@ -124,7 +124,7 @@ const dirTeams = [...new Map(directory.filter((r) => r.team).map((r) => [r.team,
                   data-season-change={r.seasonChange === null ? "" : String(r.seasonChange)}
                   class={r.out ? "ds-row-out" : undefined}
                 >
-                  <td class="ds-cell-r ds-num ds-muted" data-drank>{r.rank}</td>
+                  <td class="ds-cell-fit ds-num ds-muted" data-drank>{r.rank}</td>
                   <td>
                     <span class="ds-team-id">
                       <Link href={r.link} variant="subtle"><span class="ds-team-id-name">{r.name}</span></Link>
