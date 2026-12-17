@@ -830,14 +830,25 @@
     --h: 300px;
   }
 
+  .ds-panel:has(.ds-race) .ds-legend {
+    font-size: var(--type-body);
+    line-height: var(--type-body-lh);
+  }
+
+  .ds-race .ds-tip {
+    font-size: var(--type-body);
+    line-height: var(--type-body-lh);
+    --tip-figure: 54px;
+  }
+
   .ds-race-plot {
     display: grid;
-    grid-template-columns: 50px minmax(0, 1fr) 176px;
-    grid-template-rows: var(--h) 24px;
+    grid-template-columns: 58px minmax(0, 1fr) 176px;
+    grid-template-rows: var(--h) 28px;
   }
 
   .ds-race-plot:not(:has(.ds-race-label)) {
-    grid-template-columns: 50px minmax(0, 1fr) 8px;
+    grid-template-columns: 58px minmax(0, 1fr) 8px;
   }
 
   .ds-race-ticks,
@@ -849,8 +860,8 @@
     right: var(--space-2);
     transform: translateY(-50%);
     color: var(--text-muted);
-    font-size: var(--type-caption);
-    line-height: var(--type-micro-lh);
+    font-size: var(--type-body);
+    line-height: var(--type-caption-lh);
     font-variant-numeric: tabular-nums;
   }
 
@@ -894,8 +905,8 @@
     position: absolute;
     top: var(--space-1);
     color: var(--text-muted);
-    font-size: var(--type-caption);
-    line-height: var(--type-micro-lh);
+    font-size: var(--type-body);
+    line-height: var(--type-caption-lh);
     white-space: nowrap;
     transform: translateX(-50%);
   }
@@ -907,8 +918,9 @@
   @media (max-width: 640px) {
     .ds-race-legend-now { display: inline; }
     .ds-race { --h: 220px; }
-    .ds-race-plot { grid-template-columns: 46px minmax(0, 1fr) 8px; }
+    .ds-race-plot { grid-template-columns: 56px minmax(0, 1fr) 8px; }
     .ds-race-lane { display: none; }
+    .ds-race-dates:has(> :nth-child(5)) span:nth-child(even) { display: none; }
   }
 
   /* === Calibration Plot (RecordPage) === */
