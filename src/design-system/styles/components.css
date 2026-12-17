@@ -1426,6 +1426,10 @@
       line-height: var(--type-caption-lh);
     }
 
+    .ds-table :is(th, td).ds-cell-r:first-child {
+      padding-right: var(--space-3);
+    }
+
     .ds-table tbody th {
       white-space: normal;
     }
