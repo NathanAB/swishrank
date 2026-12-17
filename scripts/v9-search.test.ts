@@ -11,6 +11,7 @@ import { onCourtRatings } from "../src/lib/on-court.ts";
 import { parseBox } from "../src/lib/players.ts";
 import type { RosterRule } from "../src/lib/roster-lineups.ts";
 import { parseStints } from "../src/lib/stints.ts";
+import { SITE } from "../src/lib/site.ts";
 import { V8 } from "../src/lib/v8.ts";
 import { V7_ROOKIE, V7_SEED_DROP } from "./candidates/v7.ts";
 import { loss, modelRows, price } from "./evaluate.ts";
@@ -403,35 +404,42 @@ test("F8: v9Priced() and createV9Searcher() match compute(modelInputs(...)) with
       weights: [0.14],
     },
   };
-  const v8Settings = { a: V8.box.a, onCourt: V8.onCourt, sigma: V8.sigma, widen: V8.widen };
+  const siteSettings = {
+    a: SITE.box!.a,
+    onCourt: SITE.onCourt!,
+    sigma: SITE.sigma,
+    widen: SITE.widen,
+    ...(SITE.widen0 !== undefined ? { widen0: SITE.widen0 } : {}),
+  };
+  const siteRoster = SITE.roster!;
 
-  // 1. Non-vacuous check: V4 carry-over centres actually differ from V8/V9 carry-over centres on s23NoPre.
-  const ref23 = modelInputs([s22, s23NoPre], draft, V8.onCourt, V8.roster, V8.box, V8.rookie, V8.seedDrop).get("2023-24")!;
-  const v4Carry23 = modelInputs([s22, s23NoPre], draft, undefined, V8.roster).get("2023-24")!;
+  // 1. Non-vacuous check: V4 carry-over centres actually differ from live SITE carry-over centres on s23NoPre.
+  const ref23 = modelInputs([s22, s23NoPre], draft, SITE.onCourt, siteRoster, SITE.box, SITE.rookie, SITE.seedDrop).get("2023-24")!;
+  const v4Carry23 = modelInputs([s22, s23NoPre], draft, undefined, siteRoster).get("2023-24")!;
   const maxCentreDiff = Math.max(...Object.keys(s23NoPre.data.teams).map((a) => Math.abs((ref23.centres?.[a] ?? 0) - (v4Carry23.centres?.[a] ?? 0))));
-  assert.ok(maxCentreDiff > 0.05, `expected non-trivial V4 vs V9 carry-over centre difference, got ${maxCentreDiff}`);
+  assert.ok(maxCentreDiff > 0.05, `expected non-trivial V4 vs SITE carry-over centre difference, got ${maxCentreDiff}`);
 
   // 2. Single missing preseason: v9Priced() matches compute(modelInputs(...)) with maxPDiff === 0.
   const refSite23 = compute(s23NoPre.data, ref23);
-  const v9Calls23 = v9Priced(config, "v8", [s22], v8Settings, V8.roster).price(s23NoPre);
+  const v9Calls23 = v9Priced(config, "site", [s22], siteSettings, siteRoster).price(s23NoPre);
   assert.equal(v9Calls23.size, refSite23.results.length);
   let maxPDiff23 = 0;
   for (const r of refSite23.results) maxPDiff23 = Math.max(maxPDiff23, Math.abs(r.p - v9Calls23.get(r.game.id)!.p));
   assert.equal(maxPDiff23, 0, `expected maxPDiff === 0 on s23NoPre, got ${maxPDiff23}`);
 
   // 3. Chained missing preseason across two consecutive seasons (s22 -> s23NoPre -> s24NoPre): maxPDiff === 0.
-  const ref24 = modelInputs([s22, s23NoPre, s24NoPre], draft, V8.onCourt, V8.roster, V8.box, V8.rookie, V8.seedDrop).get("2024-25")!;
+  const ref24 = modelInputs([s22, s23NoPre, s24NoPre], draft, SITE.onCourt, siteRoster, SITE.box, SITE.rookie, SITE.seedDrop).get("2024-25")!;
   const refSite24 = compute(s24NoPre.data, ref24);
-  const v9Calls24 = v9Priced(config, "v8", [s23NoPre, s22], v8Settings, V8.roster).price(s24NoPre);
+  const v9Calls24 = v9Priced(config, "site", [s23NoPre, s22], siteSettings, siteRoster).price(s24NoPre);
   assert.equal(v9Calls24.size, refSite24.results.length);
   let maxPDiff24 = 0;
   for (const r of refSite24.results) maxPDiff24 = Math.max(maxPDiff24, Math.abs(r.p - v9Calls24.get(r.game.id)!.p));
   assert.equal(maxPDiff24, 0, `expected maxPDiff === 0 on chained s24NoPre, got ${maxPDiff24}`);
 
   // 4. createV9Searcher() on [s22, s23NoPre] matches direct modelRows() under full modelInputs() carry-over.
-  const chosen = createV9Searcher(config).choose([s22, s23NoPre], V8.roster);
+  const chosen = createV9Searcher(config).choose([s22, s23NoPre], siteRoster);
   const s = chosen.settings;
-  const fullInputs = modelInputs([s22, s23NoPre], draft, s.onCourt, V8.roster, { a: s.a, v7: V8_BOX }, V8.rookie, V8.seedDrop);
+  const fullInputs = modelInputs([s22, s23NoPre], draft, s.onCourt, siteRoster, { a: s.a, v7: V8_BOX }, SITE.rookie, SITE.seedDrop);
   const directRows = [s22, s23NoPre].flatMap((season) => {
     const own = fullInputs.get(season.data.season)!;
     return modelRows(season.data, seasonRule(own), own);
