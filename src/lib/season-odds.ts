@@ -11,7 +11,7 @@ import { buildLotteryBoard, type LotteryBoard } from "./lottery.ts";
 import { playerName } from "./names.ts";
 import { parseBox, usualRotations, type Athlete, type SeasonBox } from "./players.ts";
 import { DRIFT, setupAt, simulate } from "./project.ts";
-import { absenceContext, minutesTable, returnsOutlook } from "./returns.ts";
+import { absenceContext, minutesTable, playoffRatings, returnsOutlook } from "./returns.ts";
 import { href } from "./routes.ts";
 import { fillSeason, parseSchedule, scheduledFixtures } from "./schedule.ts";
 import { allSeasons, currentSeason, injuryRecord, MAX_FINISHED, nbaReportFor, playerLink, seasonInputs, TODAY, type SeasonView } from "./season.ts";
@@ -46,7 +46,8 @@ export function currentOdds(opts?: { runs?: number; historyRuns?: number }): Sea
     const today = days[days.length - 1];
 
     const scheduled = ended ? [] : scheduledFixtures(m.data, parseSchedule(readRepoJson(`src/data/schedule/${season.id}.json`), season.id), m.home);
-    const end = ended ? (today > ended ? today : ended) : lastRegularDay(season, scheduled);
+    const regEnd = ended ?? lastRegularDay(season, scheduled);
+    const end = ended ? (today > ended ? today : ended) : regEnd;
     const known = [...m.data.games.filter((g) => stage(g.note).standings), ...scheduled];
     const extra = ended ? [] : [...scheduled, ...fillSeason(m.abbrs, known, m.home, today, end)];
 
@@ -65,12 +66,15 @@ export function currentOdds(opts?: { runs?: number; historyRuns?: number }): Sea
       fits: inputs ? fitModel(m.data, inputs) : [],
       usual: shownLineups(m.data, usualRotations(walked).get(season.id)),
       away: archive === undefined ? undefined : longAbsences(m.data, box, archive),
-      context: archive === undefined ? undefined : absenceContext(m.data, box, archive),
+      context: absenceContext(m.data, box, archive),
       minutes: minutesTable(box, previous, m.data),
       fallbackValues,
       end,
     };
-    const setup = (day: string) => setupAt(m, day, DRIFT, { outlook: returnsOutlook(returns, day), extra });
+    const setup = (day: string) => {
+      const outlook = returnsOutlook(returns, day);
+      return setupAt(m, day, DRIFT, { outlook, playoffRatings: playoffRatings({ ...returns, end: regEnd }, day, outlook), extra });
+    };
     const horizon = addDays(today, 14);
     const upcomingStandings = m.upcoming.filter((g) => stage(g.note).standings && dayKey(g.t) < horizon);
     const watch = upcomingStandings.map((g) => g.id);
@@ -79,18 +83,20 @@ export function currentOdds(opts?: { runs?: number; historyRuns?: number }): Sea
     const now = simulate(todaySetup, runs, daySeed(today), watch);
     // Matchup series chances use each team's projected end-of-season rating, matching what simulate() plays the playoffs with.
     const lastDay = todaySetup.fixtures.reduce((d, f) => (f.day > d ? f.day : d), todaySetup.today);
-    const playoffRatings = Object.fromEntries(m.abbrs.map((a) => {
-      const steps = todaySetup.outlook[a];
-      let r = steps?.[0]?.rating ?? m.r[a];
-      for (const s of steps ?? []) if (s.day <= lastDay) r = s.rating;
-      return [a, r];
-    }));
+    const seriesRatings =
+      todaySetup.playoffRatings ??
+      Object.fromEntries(m.abbrs.map((a) => {
+        const steps = todaySetup.outlook[a];
+        let r = steps?.[0]?.rating ?? m.r[a];
+        for (const s of steps ?? []) if (s.day <= lastDay) r = s.rating;
+        return [a, r];
+      }));
     const history: OddsDay[] = [...days.slice(0, -1).map((day) => historyDay(season.id, setup(day), daySeed(day), historyRuns)), oddsDay(today, now)];
     return {
       day: today,
       teams: teamOdds(now),
       history,
-      matchups: matchupOdds(now, playoffRatings, m.home),
+      matchups: matchupOdds(now, seriesRatings, m.home),
       cuts: conferenceCuts(now),
       stakes: gameStakes(now, m.abbrs, upcomingStandings),
     };

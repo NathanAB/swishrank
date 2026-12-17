@@ -4,7 +4,7 @@ import { ELO_PER_SIGMA, PARAMS, START, type Abbr, type Fit, type FitDay, type Se
 import type { InjuryArchive } from "./injuries.ts";
 import type { LongAbsences } from "./inputs.ts";
 import { scaled, type BoxLine, type SeasonBox } from "./players.ts";
-import { absenceContext, minutesTable, returnsOutlook } from "./returns.ts";
+import { absenceContext, minutesTable, playoffRatings, returnsOutlook } from "./returns.ts";
 
 const boxLine = (athlete: number, min: number): BoxLine => [athlete, min, 10, 4, 8, 2, 2, 1, 3, 2, 1, 0, 1, 2];
 
@@ -414,4 +414,90 @@ test("healthyTarget weights games with USUAL_DECAY so recent healthy DNP-CDs are
   const ewmaRating = START + fit.v.get(1)! * (15.1 / 48) * scale;
   assert.ok(Math.abs(step.rating - ewmaRating) < 2.0, `got ${step.rating}, expected near EWMA ${ewmaRating}`);
   assert.ok(step.rating < flatRating - 8.0, `EWMA (${step.rating}) should stay well below stale flat-10 (${flatRating})`);
+});
+
+test("playoffRatings ignores late-season rest zeros while excluding season-ending injuries, traded players, and genuine Round-1-missing Out players", () => {
+  // 14 regular-season games: 10 pre-rest games (2027-03-15..2027-04-02), then 4 rest games (2027-04-05..2027-04-12, end=2027-04-12).
+  // - Star 1 (v=+1.5, 36m): plays all 10 pre-rest games, rests all 4 final games (unlisted) -> MUST be restored for playoffs!
+  // - Star 2 (v=+1.5, 36m): plays all 10 pre-rest games, tears ACL in rest window (Out, returnDate 2027-09-01 > end+7) -> MUST be excluded!
+  // - Player 3 (v=+1.0, 30m): plays pre-rest games 0..4, traded to NY on 2027-04-05 -> MUST be excluded from BOS!
+  // - Star 4 (v=+1.0, 34m): missed pre-rest games injured (longAbsences returning 2027-04-10 <= end) -> MUST be included!
+  // - Regulars 5..8 (v=0, 34m): play all 14 games. Scrubs 9..10 (v=-1.0, 36m): play only the 4 rest games -> MUST NOT dilute playoffs!
+  const preDays = ["2027-03-15", "2027-03-17", "2027-03-19", "2027-03-21", "2027-03-23", "2027-03-25", "2027-03-27", "2027-03-29", "2027-03-31", "2027-04-02"];
+  const restDays = ["2027-04-05", "2027-04-07", "2027-04-10", "2027-04-12"];
+  const days = [...preDays, ...restDays];
+  const boxByDay: Record<string, Partial<Record<Abbr, BoxLine[]>>> = {};
+  for (let i = 0; i < preDays.length; i++) {
+    const bos = [boxLine(1, 36), boxLine(2, 36), boxLine(5, 34), boxLine(6, 34), boxLine(7, 34), boxLine(8, 34)];
+    if (i < 5) bos.push(boxLine(3, 30));
+    boxByDay[preDays[i]] = { BOS: bos, NY: [boxLine(10, 48), boxLine(11, 48), boxLine(12, 48), boxLine(13, 48), boxLine(14, 48)] };
+  }
+  for (const d of restDays) {
+    boxByDay[d] = {
+      BOS: [boxLine(5, 34), boxLine(6, 34), boxLine(7, 34), boxLine(8, 34), boxLine(9, 36), boxLine(10, 36)],
+      NY: [boxLine(3, 30), boxLine(10, 42), boxLine(11, 42), boxLine(12, 42), boxLine(13, 42), boxLine(14, 42)],
+    };
+  }
+  const reports: InjuryArchive["days"] = {
+    "2027-04-13": {
+      fetched: "2027-04-13T15:00Z",
+      injuries: [
+        { athlete: 2, team: "BOS", status: "Out", date: "2027-04-08T14:00Z", returnDate: "2027-09-01" },
+        // Rest entry on Game 82 with next-day returnDate must NOT exclude Star 1.
+        { athlete: 1, team: "BOS", status: "Out", date: "2027-04-12T14:00Z", returnDate: "2027-04-14" },
+      ],
+    },
+  };
+  const { data, box, archive, fit, fits, model, lastDay } = fixture({
+    days,
+    boxByDay,
+    reports,
+    playerValues: { 1: 1.5, 2: 1.5, 3: 1.0, 4: 1.0, 5: 0, 6: 0, 7: 0, 8: 0, 9: -1.0, 10: -1.0, 11: 0, 12: 0, 13: 0, 14: 0 },
+    shown: { BOS: 960, NY: 1000 },
+  });
+  const away: LongAbsences = new Map([[lastDay, new Map([["BOS", new Map([[4, "2027-04-10"]])]])]]);
+  const ctx = absenceContext(data, box, archive);
+  const mins = (a: number) => (a === 4 ? 34 : 34);
+
+  // Mid-season (before end - 8 days) returns undefined so normal projections are untouched.
+  assert.equal(playoffRatings({ model, fits, away, context: ctx, minutes: mins, end: "2027-04-12" }, "2027-04-02"), undefined);
+
+  // At regular-season end (2027-04-12): BOS playoff rotation should include Star 1 (36m), Star 4 (34m), and regulars 5..8 (34m each),
+  // excluding Star 2 (ACL), Player 3 (traded to NY), and scrubs 9..10 (rest-window only).
+  const pr = playoffRatings({ model, fits, away, context: ctx, minutes: mins, end: "2027-04-12" }, lastDay)!;
+  assert.ok(pr, "expected playoffRatings inside the final rest window");
+  const expectedLineup = scaled([
+    { athlete: 1, min: 36 }, { athlete: 4, min: 34 },
+    { athlete: 5, min: 34 }, { athlete: 6, min: 34 }, { athlete: 7, min: 34 }, { athlete: 8, min: 34 },
+  ]);
+  const expectedRating = START + expectedLineup.reduce((s, p) => s + p.share * (fit.v.get(p.athlete) ?? 0), 0) * (ELO_PER_SIGMA / PARAMS.sigma);
+  assert.ok(Math.abs(pr.BOS - expectedRating) < 0.05, `BOS playoff rating=${pr.BOS}, expected=${expectedRating}`);
+  assert.ok(pr.BOS > 1050, `rested star + returning star should overcome rest-window dip: ${pr.BOS}`);
+
+  // Once a team plays 4 postseason games, playoffRatings hands back its live outlook rating instead of regular-season history.
+  const playoffDays = ["2027-04-18", "2027-04-20", "2027-04-22", "2027-04-24"];
+  const withPlayoffs: SeasonData = {
+    ...data,
+    games: [
+      ...data.games,
+      ...playoffDays.map((d, i) => ({
+        id: `p${i}`, t: `${d}T23:00Z`, home: "BOS", away: "NY", hs: 100, as: 95, final: true as const, neutral: false, note: `East 1st Round - Game ${i + 1}`,
+      })),
+    ],
+  };
+  const poBox: SeasonBox = {
+    ...box,
+    games: {
+      ...box.games,
+      ...Object.fromEntries(playoffDays.map((_, i) => [`p${i}`, { BOS: [boxLine(5, 48), boxLine(6, 48), boxLine(7, 48), boxLine(8, 48), boxLine(9, 48)] }])),
+    },
+  };
+  const poFits: FitDay[] = [...fits, ...playoffDays.map((day) => ({ day, games: [], before: fit, after: fit }))];
+  const poCtx = absenceContext(withPlayoffs, poBox, archive);
+  const poPr = playoffRatings(
+    { model, fits: poFits, away, context: poCtx, minutes: mins, end: "2027-04-12" },
+    "2027-04-24",
+    { BOS: [{ day: "2027-04-24", rating: 987 }], NY: [{ day: "2027-04-24", rating: 1000 }] },
+  )!;
+  assert.equal(poPr.BOS, 987, "after 4 playoff games, playoffRatings defers to the live playoff outlook");
 });

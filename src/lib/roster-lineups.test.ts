@@ -14,14 +14,14 @@ const covered = () => ({ home: {}, away: {} });
 const at = (minutes: number, ...athletes: number[]): [number, number][] => athletes.map((a) => [a, minutes]);
 
 /** One game: played when it has `lines`, to come otherwise; `report` absent for a game the archive does not hold. */
-type Play = { home?: Abbr; away?: Abbr; day?: number; lines?: Partial<Record<Abbr, [number, number][]>>; report?: { home: SideReport | null; away: SideReport | null } };
+type Play = { home?: Abbr; away?: Abbr; day?: number; note?: string | null; lines?: Partial<Record<Abbr, [number, number][]>>; report?: { home: SideReport | null; away: SideReport | null } };
 type Built = { data: SeasonData; box: SeasonBox; archive: NbaArchive };
 /** A season of `plays`, game i on November i + 1 unless it names its day, ids g1, g2, ... */
 const built = (season: string, plays: Play[]): Built => {
   const year = season.slice(0, 4);
   const games: Game[] = plays.map((p, i) => ({
     id: `g${i + 1}`, t: `${year}-11-${String(p.day ?? i + 1).padStart(2, "0")}T23:00Z`, home: p.home ?? "A", away: p.away ?? "B",
-    hs: p.lines ? 100 : null, as: p.lines ? 90 : null, final: p.lines !== undefined, neutral: false, note: null,
+    hs: p.lines ? 100 : null, as: p.lines ? 90 : null, final: p.lines !== undefined, neutral: false, note: p.note ?? null,
   }));
   const abbrs = [...new Set(games.flatMap((g) => [g.home, g.away]))];
   return {
@@ -238,4 +238,48 @@ test("regularMissedMax keeps regulars who missed multiple recent games in missin
   const v6 = priced([source, targetSeason], { fill: -0.45 }).get("2026-27")!;
   const v7 = priced([source, targetSeason], { fill: -0.45, regularMissedMax: 10 }).get("2026-27")!;
   assert.ok(v7.missing.get("g4")!.home > v6.missing.get("g4")!.home + 0.5, `v7 missing=${v7.missing.get("g4")!.home} should exceed v6=${v6.missing.get("g4")!.home}`);
+});
+
+test("postseason entry clears late regular-season rest streaks for unlisted/uncovered regulars, while keeping real injuries, deep absences and bench DNP-CDs", () => {
+  // Build a source where unlisted missed=1..3 has a lower play rate (0.5) than unlisted missed=0 (1.0).
+  const srcWithRest = built("2025-26", [
+    { lines: { A: [...at(40, 1, 2, 3, 4, 5), [6, 30], [7, 6]], B }, report: covered() },
+    { lines: { A: [...at(48, 1, 2, 3, 4, 5)], B }, report: covered() },
+    { lines: { A: [...at(48, 1, 2, 3, 4, 5)], B }, report: covered() },
+    { lines: { A: [...at(40, 1, 2, 3, 4, 5), [6, 30]], B }, report: covered() },
+  ]);
+  // Target: A plays 6 regular-season games, then East 1st Round Game 1 (upcoming) and Game 2 (after Game 1 played).
+  // - 101 (starter, 36m): rests final 2 regular games (missed=2), unlisted for R1G1 -> MUST reset to missed=0!
+  // - 102 (starter, 36m): rests final 2 regular games (missed=2), listed Out for R1G1 -> MUST stay Out!
+  // - 108 (starter, 36m): injured after game 1 (missed=5 > 4), unlisted for R1G1 -> MUST keep missed=5!
+  // - 109 (bench, 6m < 10): sat final 2 regular games (missed=2), unlisted for R1G1 -> MUST keep missed=2!
+  const reg5 = at(48, 103, 104, 105, 106, 107);
+  const t = built("2026-27", [
+    { day: 1, lines: { A: [[101, 36], [102, 36], [108, 36], [109, 6], ...at(25, 103, 104, 105, 106, 107)], B: SB }, report: covered() },
+    { day: 2, lines: { A: [[101, 36], [102, 36], [109, 6], ...at(32, 103, 104, 105, 106, 107)], B: SB }, report: covered() },
+    { day: 3, lines: { A: [[101, 36], [102, 36], [109, 6], ...at(32, 103, 104, 105, 106, 107)], B: SB }, report: covered() },
+    { day: 4, lines: { A: [[101, 36], [102, 36], [109, 6], ...at(32, 103, 104, 105, 106, 107)], B: SB }, report: covered() },
+    { day: 5, lines: { A: reg5, B: SB }, report: covered() },
+    { day: 6, lines: { A: reg5, B: SB }, report: covered() },
+    { day: 10, note: "East 1st Round - Game 1", report: { home: { 102: "Out" }, away: {} } },
+  ]);
+  const res = priced([srcWithRest, t], { fill: -0.45, regularMissedMax: 10 }).get("2026-27")!;
+  const g7 = res.prospects!.get("g7")!.home;
+  const byId = new Map(g7.map((p) => [p.athlete, p]));
+  assert.equal(byId.get(101)!.missed, 0, "rested unlisted starter (missed=2) resets to missed=0 entering Round 1");
+  assert.equal(byId.get(102)!.status, "Out", "listed Out starter stays Out");
+  assert.equal(byId.get(102)!.missed, 2, "listed Out starter keeps missed=2");
+  assert.equal(byId.get(108)!.missed, 5, "regular missing 5+ consecutive games is not treated as rest");
+  assert.equal(byId.get(109)!.missed, 2, "bench player (<10m usual) is not reset as rested regular");
+
+  // Once a team has played a postseason game (Play-In or Game 1), its next postseason game does NOT reset missed streaks!
+  const withGame2 = built("2026-27", [
+    { day: 1, lines: { A: [[101, 36], ...at(40, 103, 104, 105, 106, 107)], B: SB }, report: covered() },
+    { day: 2, lines: { A: reg5, B: SB }, report: covered() },
+    { day: 5, note: "NBA Play-In - East - Game 1", lines: { A: reg5, B: SB }, report: covered() },
+    { day: 7, note: "East 1st Round - Game 1", report: covered() },
+  ]);
+  const afterPlayIn = priced([srcWithRest, withGame2], { fill: -0.45, regularMissedMax: 10 }).get("2026-27")!;
+  const g4 = afterPlayIn.prospects!.get("g4")!.home;
+  assert.equal(g4.find((p) => p.athlete === 101)!.missed, 2, "after playing Play-In, missing Play-In too keeps real missed=2 in R1G1");
 });

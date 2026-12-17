@@ -5,10 +5,13 @@
 // again. Without seasons it writes every finished season that has no file yet.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { DraftFile } from "../src/lib/draft.ts";
-import { compute, type SeasonData } from "../src/lib/elo.ts";
+import { compute, fitModel, type SeasonData } from "../src/lib/elo.ts";
 import { siteInputs } from "../src/lib/inputs.ts";
 import { daySeed, HISTORY_RUNS, oddsDay, toHistoryFile } from "../src/lib/odds.ts";
+import { parseBox } from "../src/lib/players.ts";
 import { DRIFT, setupAt, simulate } from "../src/lib/project.ts";
+import { absenceContext, minutesTable, playoffRatings } from "../src/lib/returns.ts";
+import { regularSeasonEnd } from "../src/lib/teams.ts";
 
 const read = (path: string): unknown => {
   const url = new URL(`../src/data/${path}`, import.meta.url);
@@ -27,9 +30,25 @@ const inputs = siteInputs(files, read("draft.json") as DraftFile);
 mkdirSync(new URL("../src/data/odds/", import.meta.url), { recursive: true });
 for (const id of targets) {
   const t0 = Date.now();
-  const model = compute(files.find((f) => f.data.season === id)!.data, inputs.get(id));
+  const file = files.find((f) => f.data.season === id)!;
+  const inp = inputs.get(id);
+  const model = compute(file.data, inp);
+  const end = regularSeasonEnd(model) ?? model.series.at(-1)!.day;
+  const box = file.box === undefined ? { season: id, games: {} } : parseBox(file.box, id);
+  const prev = files.find((f) => f.data.season === ids[ids.indexOf(id) - 1]);
+  const prevBox = prev?.box === undefined ? undefined : parseBox(prev.box, prev.data.season);
+  const ret = {
+    model,
+    fits: inp ? fitModel(file.data, inp) : [],
+    away: undefined,
+    context: absenceContext(file.data, box),
+    minutes: minutesTable(box, prevBox, file.data),
+    end,
+  };
   const days = model.series.map((s) => s.day);
-  const history = days.map((day) => oddsDay(day, simulate(setupAt(model, day, DRIFT), HISTORY_RUNS, daySeed(day))));
+  const history = days.map((day) =>
+    oddsDay(day, simulate(setupAt(model, day, DRIFT, { playoffRatings: playoffRatings(ret, day) }), HISTORY_RUNS, daySeed(day))),
+  );
   writeFileSync(new URL(`../src/data/odds/${id}.json`, import.meta.url), JSON.stringify(toHistoryFile(id, HISTORY_RUNS, history)) + "\n");
   console.log(`${id}: ${days.length} days in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }

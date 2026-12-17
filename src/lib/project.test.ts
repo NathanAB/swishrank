@@ -206,3 +206,18 @@ test("postseason state locks decided play-in games, carries partial series score
   assert.equal(clinched.teams[east[0]].title, 200, "4 Finals wins clinches 100% title odds");
   assert.equal(clinched.teams[west[0]].title, 0, "Finals loser drops to 0%");
 });
+
+test("setup.playoffRatings overrides outlook ratings for play-in and playoff simulations", () => {
+  const east = [...CONFERENCES.East];
+  const west = [...CONFERENCES.West];
+  const played: Played[] = [];
+  for (let i = 0; i < east.length; i++) for (let j = i + 1; j < east.length; j++) played.push({ home: east[i], away: east[j], homeWon: true });
+  for (let i = 0; i < west.length; i++) for (let j = i + 1; j < west.length; j++) played.push({ home: west[i], away: west[j], homeWon: true });
+  // Outlook puts BOS (East #1 seed) at a rested 700, while playoffRatings restores BOS to 1400.
+  const outlook = { ...flat(1000), BOS: [{ day: "2026-11-01", rating: 700 }] };
+  const playoffRatings = Object.fromEntries(abbrs.map((a) => [a, a === "BOS" ? 1400 : 1000]));
+  const without = simulate(setup({ played, outlook }), 500, 1);
+  const withPr = simulate(setup({ played, outlook, playoffRatings }), 500, 1);
+  assert.ok(without.teams.BOS.title / without.runs < 0.05, `rested outlook BOS should rarely win title: ${without.teams.BOS.title / without.runs}`);
+  assert.ok(withPr.teams.BOS.title / withPr.runs > 0.85, `restored playoffRatings BOS should dominate title: ${withPr.teams.BOS.title / withPr.runs}`);
+});

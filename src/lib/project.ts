@@ -58,6 +58,8 @@ export type Setup = {
   played: Played[];
   fixtures: Fixture[];
   outlook: Outlook;
+  /** Optional team ratings in Elo points for the play-in and playoffs, overriding `outlook` at the regular season's end. */
+  playoffRatings?: Record<Abbr, number>;
   /** The home edge in Elo points for the playoffs, where no game is on a second night. */
   home: number;
   format: Format;
@@ -367,7 +369,7 @@ export function simulate(setup: Setup, runs: number, seed = 20261101, watch: str
     fxSameDiv[k] = divisionIndex[h] === divisionIndex[a] ? 1 : 0;
   }
   const lastDay = fixtures.reduce((m, f) => (f.day > m ? f.day : m), setup.today);
-  const endRating = Float64Array.from(abbrs, (a) => ratingOn(a, lastDay));
+  const endRating = Float64Array.from(abbrs, (a) => setup.playoffRatings?.[a] ?? ratingOn(a, lastDay));
   const endRoot = Math.sqrt(daysBetween(setup.today, lastDay) / 100);
   const maxGames = Math.max(...abbrs.map((_, i) => base.games[i])) + 82 + 10;
 
@@ -736,7 +738,12 @@ export function postseasonAt(model: Season, day: string): Postseason | undefined
  * standings game in the file, played or not, as a fixture (with `extra` games the file lacks), and any
  * play-in or playoff results final by then once the regular season is complete.
  */
-export function setupAt(model: Season, day: string, drift: Drift, opts: { outlook?: Outlook; extra?: Fixture[]; format?: Format } = {}): Setup {
+export function setupAt(
+  model: Season,
+  day: string,
+  drift: Drift,
+  opts: { outlook?: Outlook; playoffRatings?: Record<Abbr, number>; extra?: Fixture[]; format?: Format } = {},
+): Setup {
   const counts = (g: Game) => stage(g.note).standings;
   const played = model.results.filter((r) => r.day <= day && counts(r.game)).map((r) => ({ home: r.game.home, away: r.game.away, homeWon: r.game.hs! > r.game.as! }));
   // Every game not yet final is still to play, a postponed one included, whatever day the file gives it.
@@ -749,6 +756,7 @@ export function setupAt(model: Season, day: string, drift: Drift, opts: { outloo
     played,
     fixtures: allFixtures,
     outlook: opts.outlook ?? shownOutlook(model, day),
+    ...(opts.playoffRatings ? { playoffRatings: opts.playoffRatings } : {}),
     home: model.home,
     format: opts.format ?? formatOf(model.data.season),
     today: day,

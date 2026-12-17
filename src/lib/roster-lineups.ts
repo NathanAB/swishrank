@@ -8,6 +8,7 @@
 import { finalDays, type Abbr, type Game, type SeasonData } from "./elo.ts";
 import { NBA_STATUSES, type NbaArchive, type NbaStatus, type SideReport } from "./nba-report.ts";
 import { scaled, type Athlete, type Lineup, type SeasonBox, type Sides } from "./players.ts";
+import { stage, type Phase } from "./teams.ts";
 import type { Availability } from "./v4.ts";
 
 /** A player's report status as a rate reads it: the report's five, not listed by a report that covers his side, or no report for his side. */
@@ -53,6 +54,8 @@ const RULE = {
   out: ["Out", "Doubtful"] as readonly Status[],
   /** Statuses under which a regular who missed the team's latest game counts absent. */
   guessed: ["unlisted", "uncovered"] as readonly Status[],
+  /** Consecutive late regular-season games missed by an unlisted/uncovered regular that count as rest when entering the postseason. */
+  postseasonRestMax: 4,
 };
 
 /** One rate dimension: its name, its bucket labels in order, and a prospect's label among them. */
@@ -122,10 +125,11 @@ function walk(seasons: readonly { data: SeasonData; box: SeasonBox }[], archives
   return seasons.map(({ data, box }) => {
     const archive = archives.get(data.season);
     const recent = new Map<Abbr, Athlete[][]>();
+    const lastPhase = new Map<Abbr, Phase>();
     const appeared = new Set<Athlete>();
     const games = new Map<string, Sides<SideSeen>>();
     /** A side's roster: the team's recent players still its own, then players its report lists as back who have played this season. `report` is null for a side no report covers. */
-    const prospectsOf = (abbr: Abbr, report: SideReport | null): Prospect[] => {
+    const prospectsOf = (abbr: Abbr, report: SideReport | null, enteringPostseason: boolean): Prospect[] => {
       const latestFirst = [...(recent.get(abbr) ?? [])].reverse();
       if (!latestFirst.length) return [];
       const ids = new Set<Athlete>();
@@ -135,7 +139,13 @@ function walk(seasons: readonly { data: SeasonData; box: SeasonBox }[], archives
         const back = latestFirst.findIndex((players) => players.includes(a));
         const listed: NbaStatus | undefined = report?.[a];
         const status: Status = report ? (listed ?? "unlisted") : "uncovered";
-        return { athlete: a, usual: sum(minutes.get(a)!) / minutes.get(a)!.length, missed: back === -1 ? latestFirst.length : back, status };
+        const usual = sum(minutes.get(a)!) / minutes.get(a)!.length;
+        let missed = back === -1 ? latestFirst.length : back;
+        // Healthy regulars who rested in the final 1-4 regular-season games should not enter Play-In / Round 1 Game 1 penalized as absent.
+        if (enteringPostseason && usual >= RULE.regular && missed >= 1 && missed <= RULE.postseasonRestMax && RULE.guessed.includes(status)) {
+          missed = 0;
+        }
+        return { athlete: a, usual, missed, status };
       });
       const regulars = base.filter((p) => p.usual >= RULE.regular);
       const away = regulars.filter((p) => RULE.out.includes(p.status) || (p.missed >= 1 && RULE.guessed.includes(p.status)));
@@ -145,20 +155,24 @@ function walk(seasons: readonly { data: SeasonData; box: SeasonBox }[], archives
     };
     const see = (g: Game): Sides<readonly Prospect[]> => {
       const report = archive?.games[g.id];
+      const phase = stage(g.note).phase;
       for (const which of SIDES) for (const key of Object.keys(report?.[which] ?? {})) {
         const team = teamOf.get(Number(key));
         if (team !== undefined && team !== g[which]) sighted.set(Number(key), g[which]);
       }
-      return { home: prospectsOf(g.home, report?.home ?? null), away: prospectsOf(g.away, report?.away ?? null) };
+      const entering = (abbr: Abbr) => phase !== "regular" && lastPhase.get(abbr) === "regular";
+      return { home: prospectsOf(g.home, report?.home ?? null, entering(g.home)), away: prospectsOf(g.away, report?.away ?? null, entering(g.away)) };
     };
     for (const { games: today } of finalDays(data)) {
       const seen = [...today].sort(byTip).map((g) => ({ g, prospects: see(g) }));
       for (const { g, prospects } of seen) {
+        const phase = stage(g.note).phase;
         const side = (which: "home" | "away"): SideSeen => {
           const abbr = g[which];
           const lines = box.games[g.id]?.[abbr];
           if (!lines?.length) return { prospects: prospects[which], played: null };
           recent.set(abbr, [...(recent.get(abbr) ?? []), lines.map((l) => l[0])].slice(-RULE.window));
+          lastPhase.set(abbr, phase);
           for (const l of lines) {
             minutes.set(l[0], [...(minutes.get(l[0]) ?? []), l[1]].slice(-RULE.recent));
             teamOf.set(l[0], abbr);

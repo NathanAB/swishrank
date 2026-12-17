@@ -18,6 +18,7 @@ import type { Injury, InjuryArchive } from "./injuries.ts";
 import type { LongAbsences } from "./inputs.ts";
 import { scaled, USUAL, USUAL_DECAY, type Athlete, type Lineup, type SeasonBox } from "./players.ts";
 import { shownOutlook, type Outlook } from "./project.ts";
+import { stage } from "./teams.ts";
 
 /**
  * A player's minutes a game when he plays: for `abbr` this season, else anywhere this season (for mid-season
@@ -90,6 +91,10 @@ export type AbsenceContext = {
   injuredAnyOn: (day: string) => ReadonlySet<Athlete>;
   /** All of a team's boxed games on or before `day`, each mapping athlete -> minutes played. */
   seasonGames: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
+  /** All of a team's boxed regular-season games on or before `day`, each mapping athlete -> minutes played. */
+  regularGames: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
+  /** All of a team's boxed play-in and playoff games on or before `day`, each mapping athlete -> minutes played. */
+  postseasonGames: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
   /** A team's last `USUAL` boxed games on or before `day`, each mapping athlete -> minutes played. */
   lastWindow: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
   /** Whether `athlete` played for a different team on or before `day` (mid-season arrival via trade). */
@@ -100,10 +105,11 @@ export type AbsenceContext = {
   lastPlayedAny: (athlete: Athlete, day: string) => { day: string; abbr: Abbr } | undefined;
 };
 
-/** Indexes a season's box scores and injury archive once so returnsOutlook() stays fast across every day of a season. */
-export function absenceContext(data: SeasonData, box: SeasonBox, archive: InjuryArchive): AbsenceContext {
-  const reportDays = Object.keys(archive.days).sort();
+/** Indexes a season's box scores and optional injury archive once so returnsOutlook() and playoffRatings() stay fast across every day of a season. */
+export function absenceContext(data: SeasonData, box: SeasonBox, archive?: InjuryArchive): AbsenceContext {
+  const reportDays = archive ? Object.keys(archive.days).sort() : [];
   const reportFor = (day: string): readonly Injury[] => {
+    if (!archive) return [];
     const cutoff = addDays(day, 1);
     let rd: string | undefined;
     for (const d of reportDays) {
@@ -121,16 +127,17 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     }
     return s;
   };
-  const teamGames = new Map<Abbr, { day: string; minutes: ReadonlyMap<Athlete, number> }[]>();
+  const teamGames = new Map<Abbr, { day: string; regular: boolean; minutes: ReadonlyMap<Athlete, number> }[]>();
   const byAthlete = new Map<Athlete, { day: string; abbr: Abbr }[]>();
   for (const { day, games } of finalDays(data)) {
     for (const g of games) {
+      const regular = stage(g.note).phase === "regular";
       for (const abbr of [g.home, g.away]) {
         const lines = box.games[g.id]?.[abbr];
         if (!lines) continue;
         const minutes = new Map<Athlete, number>(lines.map((l) => [l[0], l[1]]));
         const arr = teamGames.get(abbr) ?? [];
-        arr.push({ day, minutes });
+        arr.push({ day, regular, minutes });
         teamGames.set(abbr, arr);
         for (const l of lines) {
           const hist = byAthlete.get(l[0]) ?? [];
@@ -147,6 +154,8 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     while (end > 0 && arr[end - 1].day > day) end--;
     return arr.slice(0, end);
   };
+  const regularGames = (abbr: Abbr, day: string) => seasonGames(abbr, day).filter((g) => g.regular);
+  const postseasonGames = (abbr: Abbr, day: string) => seasonGames(abbr, day).filter((g) => !g.regular);
   const lastWindow = (abbr: Abbr, day: string) => {
     const arr = seasonGames(abbr, day);
     return arr.slice(Math.max(0, arr.length - USUAL));
@@ -178,7 +187,7 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive: Injury
     }
     return undefined;
   };
-  return { reportFor, injuredAnyOn, seasonGames, lastWindow, playedElsewhereBy, lastPlayedTeam, lastPlayedAny };
+  return { reportFor, injuredAnyOn, seasonGames, regularGames, postseasonGames, lastWindow, playedElsewhereBy, lastPlayedTeam, lastPlayedAny };
 }
 
 export type ReturnsInputs = {
@@ -203,6 +212,32 @@ type Restore = { athlete: Athlete; date: string; target: number; isLong: boolean
 /** Share of minutes overflow trimmed first from fill-ins' excess over their co-played minutes with returning players. */
 const COPLAYED_EXCESS_SHARE = 0.5;
 const TEAM_MINUTES = 240;
+/** Days before `end` treated as the late-season rest window (spans every team's final ~4-5 regular games). */
+const PLAYOFF_REST_DAYS = 8;
+/** Pre-rest regular-season games averaged for healthy playoff-entry rotations. */
+const PLAYOFF_WINDOW = 20;
+/** Minimum share of pre-rest window games played to count in a team's healthy playoff rotation. */
+const PLAYOFF_MIN_SHARE = 0.25;
+/** Trailing games missed at the end of the pre-rest window that mark a player as long-absent without an injury archive. */
+const PLAYOFF_MAX_TRAIL_MISS = 8;
+/** Days after `end` roughly when Round 1 starts; `Out` entries with return dates past this stay excluded from playoff ratings. */
+const PLAYOFF_ROUND1_DAYS = 7;
+/** Postseason games played before a team's live playoff rotation replaces the pre-rest regular-season fallback. */
+const PLAYOFF_CLEAR_GAMES = 4;
+
+function evalFitAt(fits: readonly FitDay[], day: string, fallbackValues?: ReadonlyMap<Athlete, number>) {
+  const upTo = fits.filter((f) => f.day <= day).at(-1);
+  const fit: Fit | undefined = upTo?.after ?? fits[0]?.before;
+  const asOf = upTo?.day ?? fits[0]?.day ?? "";
+  if (!fit) return { upTo, fit: undefined, evalFit: undefined, asOf };
+  let evalFit: Fit = fit;
+  if (fallbackValues?.size) {
+    const merged = new Map(fallbackValues);
+    for (const [athlete, val] of fit.v) merged.set(athlete, val);
+    evalFit = { ...fit, v: merged };
+  }
+  return { upTo, fit, evalFit, asOf };
+}
 
 /**
  * Each team's ratings for the games after `day`: its shown rating that day, then a step up on each distinct return
@@ -212,18 +247,9 @@ const TEAM_MINUTES = 240;
  */
 export function returnsOutlook({ model, fits, usual, away, context, minutes, fallbackValues, end }: ReturnsInputs, day: string): Outlook {
   const outlook = shownOutlook(model, day);
-  const upTo = fits.filter((f) => f.day <= day).at(-1);
-  const fit: Fit = upTo?.after ?? fits[0]?.before;
-  const asOf = upTo?.day ?? fits[0]?.day ?? "";
+  const { upTo, fit, evalFit, asOf } = evalFitAt(fits, day, fallbackValues);
   const gone = away?.get(asOf);
-  if (!fit || (!gone && !context)) return outlook;
-  // Overlay current-season player values on top of prior-season values so 0-game injured veterans aren't priced at 0.
-  let evalFit: Fit = fit;
-  if (fallbackValues?.size) {
-    const merged = new Map(fallbackValues);
-    for (const [athlete, val] of fit.v) merged.set(athlete, val);
-    evalFit = { ...fit, v: merged };
-  }
+  if (!fit || !evalFit || (!gone && !context)) return outlook;
   const rotation = (upTo && usual.after.get(upTo.day)) || usual.opening;
   const scale = ELO_PER_SIGMA / PARAMS.sigma;
   const nextDay = addDays(day, 1);
@@ -407,4 +433,114 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
     outlook[abbr] = steps;
   }
   return outlook;
+}
+
+/**
+ * Clean playoff-entry team ratings once `day` enters the final week of the regular season (`[end - PLAYOFF_REST_DAYS .. end]`).
+ * Teams routinely rest healthy starters across their final 4-5 regular-season games, which `usualRotations()` weights heavily
+ * (`USUAL_DECAY = 0.85`). For the play-in and playoffs, each team's rotation is instead built from healthy per-appearance minutes
+ * over its last 20 pre-rest regular-season games, excluding traded-away players, season-ending absences, and players listed `Out`
+ * past Round 1's start, while still including players returning from earlier absences before the playoffs.
+ * Returns `undefined` before the late-season rest window so mid-season projections stay unchanged.
+ */
+export function playoffRatings(
+  { model, fits, away, context, minutes, fallbackValues, end }: Pick<ReturnsInputs, "model" | "fits" | "away" | "context" | "minutes" | "fallbackValues" | "end">,
+  day: string,
+  outlook?: Outlook,
+): Record<Abbr, number> | undefined {
+  const restStart = addDays(end, -PLAYOFF_REST_DAYS);
+  if (day < restStart || !context) return undefined;
+  const { evalFit, asOf } = evalFitAt(fits, day, fallbackValues);
+  if (!evalFit) return undefined;
+
+  const scale = ELO_PER_SIGMA / PARAMS.sigma;
+  const gone = away?.get(asOf);
+  const todayReport = context.reportFor(asOf);
+  const outCutoff = addDays(day > end ? day : end, PLAYOFF_ROUND1_DAYS);
+  const targetDay = day > end ? day : end;
+  const fallbackEnd = (abbr: Abbr) => {
+    const steps = outlook?.[abbr];
+    let r = steps?.[0]?.rating ?? model.r[abbr];
+    for (const s of steps ?? []) if (s.day <= targetDay) r = s.rating;
+    return r;
+  };
+
+  const out: Record<Abbr, number> = {};
+  for (const abbr of model.abbrs) {
+    const postGames = context.postseasonGames(abbr, asOf);
+    if (postGames.length >= PLAYOFF_CLEAR_GAMES) {
+      out[abbr] = fallbackEnd(abbr);
+      continue;
+    }
+    const regGames = context.regularGames(abbr, asOf);
+    const preRest = regGames.filter((g) => g.day < restStart);
+    const slice = [...preRest, ...postGames].slice(-PLAYOFF_WINDOW);
+    if (!slice.length) {
+      out[abbr] = fallbackEnd(abbr);
+      continue;
+    }
+    const longMap = gone?.get(abbr);
+    const excluded = new Set<Athlete>();
+    const returning = new Set<Athlete>();
+    for (const [athlete, date] of longMap ?? []) {
+      if (!date || date > targetDay) excluded.add(athlete);
+      else returning.add(athlete);
+    }
+    for (const e of todayReport) {
+      if (e.team !== abbr) continue;
+      const lastTeam = context.lastPlayedTeam(abbr, e.athlete, asOf);
+      if (lastTeam && lastTeam > dayKey(e.date)) continue;
+      if (e.status === "Out" && (!e.returnDate || e.returnDate > outCutoff)) excluded.add(e.athlete);
+      else if (e.returnDate && e.returnDate <= outCutoff && !excluded.has(e.athlete)) returning.add(e.athlete);
+    }
+
+    const stats = new Map<Athlete, { sum: number; n: number; lastIdx: number }>();
+    slice.forEach((g, idx) => {
+      for (const [a, m] of g.minutes) {
+        const st = stats.get(a) ?? { sum: 0, n: 0, lastIdx: -1 };
+        st.sum += m;
+        st.n++;
+        st.lastIdx = idx;
+        stats.set(a, st);
+      }
+    });
+
+    const mins = new Map<Athlete, number>();
+    for (const [a, st] of stats) {
+      if (excluded.has(a)) continue;
+      if (context.lastPlayedAny(a, asOf)?.abbr !== abbr) continue;
+      if (st.n / slice.length < PLAYOFF_MIN_SHARE) continue;
+      if (slice.length - 1 - st.lastIdx >= PLAYOFF_MAX_TRAIL_MISS) continue;
+      mins.set(a, st.sum / st.n);
+    }
+
+    // Players who missed the pre-rest slice injured and are returning (or already returned in the rest window) rejoin at healthy minutes.
+    const restGames = regGames.filter((g) => g.day >= restStart);
+    if (restGames.length) {
+      const restPlayed = new Set<Athlete>();
+      for (const g of restGames) for (const a of g.minutes.keys()) restPlayed.add(a);
+      for (const a of restPlayed) {
+        if (mins.has(a) || excluded.has(a)) continue;
+        if (context.lastPlayedAny(a, asOf)?.abbr !== abbr) continue;
+        let injuredInSlice = 0;
+        for (const g of slice) if (context.injuredAnyOn(g.day).has(a)) injuredInSlice++;
+        if (injuredInSlice >= 3) returning.add(a);
+      }
+    }
+    for (const a of returning) {
+      if (excluded.has(a)) continue;
+      const lastAny = context.lastPlayedAny(a, asOf);
+      if (lastAny && lastAny.abbr !== abbr && !longMap?.has(a)) continue;
+      const full = minutes(a, abbr, asOf);
+      if (full > (mins.get(a) ?? 0)) mins.set(a, full);
+    }
+
+    const players = [...mins].map(([athlete, min]) => ({ athlete, min })).filter((p) => p.min > 0);
+    if (!players.length) {
+      out[abbr] = fallbackEnd(abbr);
+      continue;
+    }
+    out[abbr] = START + (evalFit.r[abbr] + playerPart(evalFit, scaled(players))) * scale;
+  }
+  return out;
 }
