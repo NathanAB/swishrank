@@ -832,7 +832,7 @@
 
   .ds-race-plot {
     display: grid;
-    grid-template-columns: 50px minmax(0, 1fr) 144px;
+    grid-template-columns: 50px minmax(0, 1fr) 176px;
     grid-template-rows: var(--h) 24px;
   }
 
@@ -883,8 +883,9 @@
     left: 18px;
     transform: translateY(-50%);
     white-space: nowrap;
-    font-size: var(--type-caption);
-    line-height: var(--type-micro-lh);
+    font-size: var(--type-body);
+    line-height: var(--type-caption-lh);
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 
