@@ -1,7 +1,7 @@
 // Pre-game matchup breakdown and client-side "What if he plays?" lineup simulator for upcoming games.
 // Every figure comes from the exact same arithmetic as compute() (src/lib/elo.ts) and rosterAvailability()
 // (src/lib/roster-lineups.ts), so with no overrides the simulator reproduces model.gaps[game.id] and winProb().
-import { EARLY, ELO_PER_SIGMA, PARAMS, phi, played, START, type Abbr, type Game, type ModelInputs, type Season } from "./elo.ts";
+import { earlyWiden as earlyWidenOf, ELO_PER_SIGMA, PARAMS, phi, played, START, type Abbr, type Game, type ModelInputs, type Season } from "./elo.ts";
 import type { GameReport } from "./nba-report.ts";
 import type { Athlete } from "./players.ts";
 import { priceProspects, type PricedProspect, type Status } from "./roster-lineups.ts";
@@ -149,7 +149,7 @@ export function matchupPreview(
   const homeEdge = game.neutral ? 0 : model.home;
   const b2bEdge = model.b2b[game.id] ?? 0;
   const baseGap = (model.fit.r[game.home] - model.fit.r[game.away]) * SCALE + homeEdge + b2bEdge;
-  const earlyWiden = played(model.log, game) < EARLY.games ? EARLY.widen : 1;
+  const earlyWiden = earlyWidenOf(played(model.log, game));
 
   const buildSide = (abbr: Abbr, raw: readonly PricedProspect[], covered: boolean): SimSide => ({
     abbr,

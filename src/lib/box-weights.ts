@@ -51,14 +51,14 @@ const usable = (s: SeasonStints["games"][string][number]) => s[0].length === 5 &
 
 /**
  * Each player's plus-minus rating over `seasons`' final games: a ridge regression of every stint's margin per 100
- * possessions on the ten players and the home side, each stint weighted by its possessions, every player pulled toward
- * 0 with `ridge` possessions, no stint older than another counting less, and points as scored. It is the regularized
- * adjusted plus-minus Box Plus/Minus is fitted to, over the seasons given.
+ * possessions on the ten players and the home side (0 for neutral-site games), each stint weighted by its possessions,
+ * every player pulled toward 0 with `ridge` possessions, no stint older than another counting less, and points as
+ * scored. It is the regularized adjusted plus-minus Box Plus/Minus is fitted to, over the seasons given.
  */
 export function plusMinus(seasons: readonly WeightSeason[], ridge = TARGET_RIDGE): Map<Athlete, { value: number; possessions: number }> {
   const index = new Map<Athlete, number>();
   const col = (a: Athlete) => index.get(a) ?? (index.set(a, index.size + 1), index.size);
-  const cols: number[] = [], w: number[] = [], y: number[] = [];
+  const cols: number[] = [], w: number[] = [], y: number[] = [], home: number[] = [];
   for (const { data, stints } of seasons) {
     if (!stints) continue;
     for (const { games } of finalDays(data)) for (const g of games) for (const s of stints.games[g.id] ?? []) {
@@ -68,16 +68,18 @@ export function plusMinus(seasons: readonly WeightSeason[], ridge = TARGET_RIDGE
       for (const a of s[1]) cols.push(col(a));
       w.push(poss);
       y.push((100 * (s[3] - s[4])) / poss);
+      home.push(g.neutral ? 0 : 1);
     }
   }
   const m = w.length;
   const colsArr = Int32Array.from(cols);
   const wArr = Float64Array.from(w);
+  const homeArr = Uint8Array.from(home);
   const n = index.size + 1;
   const diag = new Float64Array(n), rhs = new Float64Array(n), possessions = new Float64Array(n);
   for (let i = 0; i < m; i++) {
     const wi = wArr[i], wy = wi * y[i], o = 10 * i;
-    diag[0] += wi; rhs[0] += wy;
+    if (homeArr[i]) { diag[0] += wi; rhs[0] += wy; }
     for (let p = 0; p < 5; p++) {
       const c = colsArr[o + p];
       diag[c] += wi; possessions[c] += wi; rhs[c] += wy;
@@ -93,11 +95,11 @@ export function plusMinus(seasons: readonly WeightSeason[], ridge = TARGET_RIDGE
     out[0] = 1e-3 * v[0];
     for (let k = 1; k < n; k++) out[k] = ridge * v[k];
     for (let i = 0; i < m; i++) {
-      const o = 10 * i;
+      const o = 10 * i, hi = homeArr[i];
       const c0 = colsArr[o], c1 = colsArr[o + 1], c2 = colsArr[o + 2], c3 = colsArr[o + 3], c4 = colsArr[o + 4];
       const c5 = colsArr[o + 5], c6 = colsArr[o + 6], c7 = colsArr[o + 7], c8 = colsArr[o + 8], c9 = colsArr[o + 9];
-      const z = (v[0] + v[c0] + v[c1] + v[c2] + v[c3] + v[c4] - v[c5] - v[c6] - v[c7] - v[c8] - v[c9]) * wArr[i];
-      out[0] += z;
+      const z = ((hi ? v[0] : 0) + v[c0] + v[c1] + v[c2] + v[c3] + v[c4] - v[c5] - v[c6] - v[c7] - v[c8] - v[c9]) * wArr[i];
+      if (hi) out[0] += z;
       out[c0] += z; out[c1] += z; out[c2] += z; out[c3] += z; out[c4] += z;
       out[c5] -= z; out[c6] -= z; out[c7] -= z; out[c8] -= z; out[c9] -= z;
     }
@@ -527,6 +529,7 @@ function accumulateAgeStints(
   const row = [1, 0, 0, 0];
   for (const { day, games } of finalDays(data)) {
     for (const g of games) {
+      row[0] = g.neutral ? 0 : 1;
       for (const s of stints.games[g.id] ?? []) {
         if (!usable(s)) continue;
         const poss = s[2] / SECONDS_PER_POSSESSION;

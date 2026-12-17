@@ -736,12 +736,21 @@ export const ELO_PER_SIGMA = (400 / Math.LN10) * 1.702;
 
 /**
  * A season's first games say little, and the model's chances for them run high. While either side has played
- * fewer than `games` games, a gap counts `widen` times less: the widening of the version src/lib/site.ts SITE points at.
+ * fewer than `games` games, a gap counts `widen` times less (or `widen0` on opening night `k === 0` when set):
+ * the widening of the version src/lib/site.ts SITE points at.
  */
-export const EARLY = { games: 5, widen: SITE.widen };
+export const EARLY: { games: number; widen: number; widen0?: number } = {
+  games: 5,
+  widen: SITE.widen,
+  ...(SITE.widen0 !== undefined ? { widen0: SITE.widen0 } : {}),
+};
+
+/** Widening multiplier when the less experienced side has played `k` games: `widen0` at `k === 0` if set, `widen` for `k < games`, and `1` thereafter. */
+export const earlyWiden = (k: number, early: { games: number; widen: number; widen0?: number } = EARLY) =>
+  k >= early.games ? 1 : k === 0 && early.widen0 !== undefined ? early.widen0 : early.widen;
 
 /** The model's win chance for a rating gap in Elo points, when the less experienced side has `played` games. */
-export const winProb = (gap: number, played = Infinity) => phi(gap / (ELO_PER_SIGMA * (played < EARLY.games ? EARLY.widen : 1)));
+export const winProb = (gap: number, played = Infinity) => phi(gap / (ELO_PER_SIGMA * earlyWiden(played)));
 
 /** The fewest games either side of `game` had played, by `log`. */
 export const played = (log: Record<Abbr, readonly unknown[]>, game: Game) => Math.min(log[game.home].length, log[game.away].length);
@@ -887,7 +896,7 @@ export function compute(data: SeasonData, inputs: ModelInputs = {}): Season {
   for (const { day, games, before, after } of days) {
     const priced = games.map((pg) => ({
       pg,
-      p: phi(expected(before, pg) / (PARAMS.sigma * (played(log, pg.game) < EARLY.games ? EARLY.widen : 1))),
+      p: phi(expected(before, pg) / (PARAMS.sigma * earlyWiden(played(log, pg.game)))),
     }));
     usual = shown.after.get(day)!;
     const now = rated(after, usual);

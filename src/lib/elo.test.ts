@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compute, counted, type Fit, fitSeason, fitSeasonSteps, fitSeasonStepsAll, type Game, PARAMS, phi, playerPart, ranksOf, type SeasonData, type SeasonInputs, type SeedDropRule, seasonRule, slotWorth, winProb } from "./elo.ts";
+import { compute, counted, EARLY, earlyWiden, ELO_PER_SIGMA, type Fit, fitSeason, fitSeasonSteps, fitSeasonStepsAll, type Game, PARAMS, phi, playerPart, ranksOf, type SeasonData, type SeasonInputs, type SeedDropRule, seasonRule, slotWorth, winProb } from "./elo.ts";
 import type { BoxLine, BoxRatings, Lineup, SeasonBox } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
@@ -295,5 +295,23 @@ test("seedDrop waits for open games and threshold, lowers centre and softens D o
     near(allSteps.get("A")![d].after.r.A, full[d].after.r.A, `fitSeasonStepsAll A day ${d} r.A`);
     near(allSteps.get("B")![d].after.r.B, full[d].after.r.B, `fitSeasonStepsAll B day ${d} r.B`);
     near(allSteps.get("A")![d].after.v.get(1) ?? 0, full[d].after.v.get(1) ?? 0, `fitSeasonStepsAll A day ${d} v[1]`);
+  }
+});
+
+test("earlyWiden applies optional widen0 on k === 0, widen on 1 <= k < games, and 1 for k >= games", () => {
+  const pooled = { games: 5, widen: 1.23 };
+  assert.equal(earlyWiden(0, pooled), 1.23);
+  assert.equal(earlyWiden(1, pooled), 1.23);
+  assert.equal(earlyWiden(4, pooled), 1.23);
+  assert.equal(earlyWiden(5, pooled), 1);
+
+  const split = { games: 5, widen: 1.33, widen0: 0.64 };
+  assert.equal(earlyWiden(0, split), 0.64);
+  assert.equal(earlyWiden(1, split), 1.33);
+  assert.equal(earlyWiden(4, split), 1.33);
+  assert.equal(earlyWiden(5, split), 1);
+
+  for (const k of [0, 1, 4, 5, 20]) {
+    near(winProb(100, k), phi(100 / (ELO_PER_SIGMA * earlyWiden(k, EARLY))), `winProb at k=${k}`);
   }
 });

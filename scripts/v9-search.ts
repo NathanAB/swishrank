@@ -279,7 +279,7 @@ function memoWeights(spec: V7BoxSpec): (seasons: readonly WeightSeason[]) => V7B
 
 function rosterKey(roster: RosterRule | undefined): string {
   if (!roster) return "none";
-  return `${roster.fill}|${roster.regularMissedMax ?? ""}|${roster.from ? roster.from.join(",") : ""}`;
+  return `${roster.fill}|${roster.regularMissedMax ?? ""}|${roster.phaseMinutes ? "phase" : ""}|${roster.from ? roster.from.join(",") : ""}`;
 }
 
 type SeasonMeta = {

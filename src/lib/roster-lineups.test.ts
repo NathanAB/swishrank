@@ -283,3 +283,48 @@ test("postseason entry clears late regular-season rest streaks for unlisted/unco
   const g4 = afterPlayIn.prospects!.get("g4")!.home;
   assert.equal(g4.find((p) => p.athlete === 101)!.missed, 2, "after playing Play-In, missing Play-In too keeps real missed=2 in R1G1");
 });
+
+test("phaseMinutes tightens postseason rotations toward starters and falls back to all-games minutes when postseason sample is sparse", () => {
+  // Build a source with regular-season games (starters 32m, bench 16m) and 10 postseason games (starters 40m, bench 8m)
+  // so postseason has 50 observations for 26+ (10 games x 5 starters on A) and 50 for 10-18 (10 games x 5 bench on A).
+  const regLine = [...at(32, 1, 2, 3, 4, 5), ...at(16, 6, 7, 8, 9, 10)];
+  const postLine = [...at(40, 1, 2, 3, 4, 5), ...at(8, 6, 7, 8, 9, 10)];
+  const srcPlays: Play[] = [
+    ...Array.from({ length: 12 }, (_, i): Play => ({ day: i + 1, lines: { A: regLine, B }, report: covered() })),
+    ...Array.from({ length: 10 }, (_, i): Play => ({ day: 20 + i, note: `East 1st Round - Game ${(i % 4) + 1}`, lines: { A: postLine, B }, report: covered() })),
+  ];
+  const src = built("2025-26", srcPlays);
+
+  // Target: A plays 2 regular games at [32x5, 16x5], then 1 regular game and 1 playoff game (upcoming).
+  const tReg = [...at(32, 101, 102, 103, 104, 105), ...at(16, 106, 107, 108, 109, 110)];
+  const t = built("2026-27", [
+    { day: 1, lines: { A: tReg, B: SB }, report: covered() },
+    { day: 2, lines: { A: tReg, B: SB }, report: covered() },
+    { day: 3, report: covered() },
+    { day: 4, note: "East 1st Round - Game 1", report: covered() },
+  ]);
+
+  const base = priced([src, t], { fill: -0.45, regularMissedMax: 10 }).get("2026-27")!;
+  const phased = priced([src, t], { fill: -0.45, regularMissedMax: 10, phaseMinutes: true }).get("2026-27")!;
+
+  const regStarterBase = minutesOf(base.lineups.get("g3")!.home)[101];
+  const regStarterPhased = minutesOf(phased.lineups.get("g3")!.home)[101];
+  const postStarterBase = minutesOf(base.lineups.get("g4")!.home)[101];
+  const postStarterPhased = minutesOf(phased.lineups.get("g4")!.home)[101];
+  const postBenchBase = minutesOf(base.lineups.get("g4")!.home)[106];
+  const postBenchPhased = minutesOf(phased.lineups.get("g4")!.home)[106];
+
+  // Without phaseMinutes, regular and postseason get identical lineups.
+  near(regStarterBase, postStarterBase, "baseline treats regular and postseason identically");
+  // With phaseMinutes, postseason shifts minutes strongly from bench (10-18) to starters (26+).
+  assert.ok(postStarterPhased > postStarterBase + 2, `postseason starter minutes (${postStarterPhased}) should exceed baseline (${postStarterBase})`);
+  assert.ok(postBenchPhased < postBenchBase - 2, `postseason bench minutes (${postBenchPhased}) should sit below baseline (${postBenchBase})`);
+  // Regular season stays calibrated to regular-season ratios (not inflated by postseason source games).
+  assert.ok(Math.abs(regStarterPhased - 32) < 0.5, `regular starter minutes (${regStarterPhased}) stays near 32`);
+
+  // Fallback check: when source has NO postseason games, phaseMinutes falls back cleanly to all-games [usual, absent].
+  const noPostSrc = built("2025-26", Array.from({ length: 12 }, (_, i): Play => ({ day: i + 1, lines: { A: regLine, B }, report: covered() })));
+  const fbBase = priced([noPostSrc, t], { fill: -0.45, regularMissedMax: 10 }).get("2026-27")!;
+  const fbPhased = priced([noPostSrc, t], { fill: -0.45, regularMissedMax: 10, phaseMinutes: true }).get("2026-27")!;
+  assert.deepEqual(fbPhased.lineups.get("g4"), fbBase.lineups.get("g4"), "without postseason source observations, falls back cleanly to all-games minutes");
+});

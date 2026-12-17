@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deserialize, serialize } from "node:v8";
-import { posFromShares, roleFromShares, V7_BOX, V8_BOX, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type WeightSeason } from "./box-weights.ts";
+import { plusMinus, posFromShares, roleFromShares, V7_BOX, V8_BOX, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type WeightSeason } from "./box-weights.ts";
 import { yearsSinceDraft, type DraftFile } from "./draft.ts";
 import type { Game } from "./elo.ts";
 import { onCourtRatings, onCourtWalk, type OnCourtRule } from "./on-court.ts";
@@ -334,4 +334,29 @@ test("v7BoxRatings + onCourtWalk seal stint-before-box look-ahead for rookies, t
     assert.deepEqual(contBox.after.get(day), boxCut.get("2025-26")!.after.get(day), `box ${day}`);
     assert.deepEqual(contOc.after.get(day), v, `onCourt ${day}`);
   }
+});
+
+test("plusMinus omits the home-court intercept on neutral-site stints", () => {
+  // Non-neutral game establishes +100 pts/100 home court; neutral game pits G3 (designated home) vs G4 with +100 margin.
+  // With neutral home column = 0, G3 gets +5 and G4 gets -5 (at w=10, ridge=100), untouched by the +100 home intercept.
+  const g1 = [1, 2, 3, 4, 5], g2 = [6, 7, 8, 9, 10], g3 = [11, 12, 13, 14, 15], g4 = [16, 17, 18, 19, 20];
+  const games: Game[] = [
+    { id: "h", t: "2024-11-01T23:00Z", home: "A", away: "B", hs: 114, as: 100, final: true, neutral: false, note: null },
+    { id: "n", t: "2024-11-02T23:00Z", home: "A", away: "B", hs: 110, as: 100, final: true, neutral: true, note: null },
+  ];
+  const season: WeightSeason = {
+    data: { season: "2024-25", teams: { A: team("A"), B: team("B") }, games },
+    box: { season: "2024-25", games: {} },
+    stints: {
+      season: "2024-25",
+      games: {
+        h: [[g1, g2, 288, 34, 20, 0, 0, 0, 0], [g2, g1, 288, 26, 20, 0, 0, 0, 0]],
+        n: [[g3, g4, 288, 30, 20, 0, 0, 0, 0]],
+      },
+    },
+  };
+  const pm = plusMinus([season], 100);
+  for (const a of g1) assert.ok(Math.abs(pm.get(a)!.value - 8 / 3) < 1e-6, `g1 player ${a}: ${pm.get(a)!.value}`);
+  for (const a of g3) assert.ok(Math.abs(pm.get(a)!.value - 5) < 1e-6, `neutral g3 player ${a}: ${pm.get(a)!.value}`);
+  for (const a of g4) assert.ok(Math.abs(pm.get(a)!.value - -5) < 1e-6, `neutral g4 player ${a}: ${pm.get(a)!.value}`);
 });

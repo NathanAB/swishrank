@@ -16,8 +16,13 @@ const draft = JSON.parse(readFileSync(new URL("../src/data/draft.json", import.m
 export const FILLS = [0, -0.15, -0.3, -0.45, -0.6, -0.75] as const;
 
 /** A version's settings string with its roster lineups named. */
-export const withRoster = (settings: string, roster: RosterRule) =>
-  `${settings}; roster lineups at fill ${roster.fill}${roster.regularMissedMax && roster.regularMissedMax !== 1 ? ` (regulars missed <= ${roster.regularMissedMax})` : ""}`;
+export const withRoster = (settings: string, roster: RosterRule) => {
+  const parts = [
+    ...(roster.regularMissedMax && roster.regularMissedMax !== 1 ? [`regulars missed <= ${roster.regularMissedMax}`] : []),
+    ...(roster.phaseMinutes ? ["phase minutes"] : []),
+  ];
+  return `${settings}; roster lineups at fill ${roster.fill}${parts.length ? ` (${parts.join(", ")})` : ""}`;
+};
 
 /** The calls of a fit with these inputs, pricing the season after `earlier`. */
 export const pricedWith = (earlier: readonly Season[], run: { settings: string; onCourt?: OnCourt; roster?: RosterRule; sigma: number; widen: number }): Chosen => ({
@@ -40,13 +45,14 @@ const rosterPriced = (earlier: readonly Season[], i: number) => earlier.slice(0,
  * version 4's SIGMA and early widening; V4.fill when none is roster-priced. A season's rows read nothing after it, so
  * it keeps them by season and fill across calls, and starts again when handed a list that departs from the kept one.
  */
-export function fillChooserFor(regularMissedMax?: number): (earlier: readonly Season[]) => number {
+export function fillChooserFor(base?: number | Omit<RosterRule, "fill">): (earlier: readonly Season[]) => number {
+  const extra: Omit<RosterRule, "fill"> = typeof base === "number" ? { regularMissedMax: base } : (base ?? {});
   let kept: { seasons: Season[]; rows: Row[][][] } = { seasons: [], rows: [] };
   return (earlier) => {
     if (!earlier.every((s, i) => i >= kept.seasons.length || s === kept.seasons[i])) kept = { seasons: [], rows: [] };
     if (kept.seasons.length < earlier.length) {
       const fresh = earlier.map((_, i) => i).filter((i) => i >= kept.seasons.length && rosterPriced(earlier, i));
-      const inputs = fresh.length ? FILLS.map((fill) => modelInputs(earlier, draft, undefined, regularMissedMax === undefined ? { fill } : { fill, regularMissedMax })) : [];
+      const inputs = fresh.length ? FILLS.map((fill) => modelInputs(earlier, draft, undefined, { fill, ...extra })) : [];
       for (let i = kept.seasons.length; i < earlier.length; i++) {
         const { data } = earlier[i];
         kept.rows.push(fresh.includes(i) ? inputs.map((byFill) => { const own = byFill.get(data.season)!; return modelRows(data, seasonRule(own), own); }) : []);

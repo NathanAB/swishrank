@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import players from "../data/players.json" with { type: "json" };
-import { counted, EARLY, phi, PARAMS } from "./elo.ts";
+import { counted, earlyWiden, phi, PARAMS } from "./elo.ts";
 import { ledger, minuteRows, seasonLedgers, walk } from "./ledger.ts";
 import { matchupPreview } from "./matchup.ts";
 import { champion } from "./race.ts";
@@ -62,7 +62,7 @@ function surprises(season: SeasonView) {
   const played: Record<string, number> = Object.fromEntries(season.model.abbrs.map((a) => [a, 0]));
   const out = new Map<string, { home: string; p: number; surprise: number }>();
   for (const { game, p } of season.model.results) {
-    const widen = Math.min(played[game.home], played[game.away]) < EARLY.games ? EARLY.widen : 1;
+    const widen = earlyWiden(Math.min(played[game.home], played[game.away]));
     out.set(game.id, { home: game.home, p, surprise: counted(game.hs! - game.as!, PARAMS.margin) - expectedMargin(p, widen) });
     played[game.home]++;
     played[game.away]++;

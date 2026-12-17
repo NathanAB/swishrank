@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { deserialize, serialize } from "node:v8";
 import { addDays, type Game, type SeasonData } from "./elo.ts";
 import { onCourtRatings, onCourtWalk, SECONDS_PER_POSSESSION, type OnCourtRule, type OnCourtSeason } from "./on-court.ts";
 import type { Athlete, BoxFallback, BoxRatings } from "./players.ts";
@@ -361,4 +362,41 @@ test("stint-before-box rookie, top-pick rookie, and prior-season veteran get ide
     assert.equal(maxDiff, 0, `${day}: fallback must reproduce full-box on-court residuals bit-for-bit`);
     assert.ok(maxLeakyDiff > 0.05, `${day}: without fallback the leak must be visible (${maxLeakyDiff})`);
   }
+});
+
+test("neutral-site stints omit the home-court intercept and preserve snapshot/continue parity", () => {
+  // Non-neutral game: G1 beats G2 at home by 14 (140/100) and G2 beats G1 at home by 6 (60/100), so home court = +100/100 and true player gap = 40/100 -> 10u = 40.
+  // Neutral game: G3 (designated home) beats G4 by 10 (100/100), never playing at G4's home. With neutral home column = 0,
+  // G3's rating is driven solely by its neutral margin (10u = 100, u = 1000 / (100 + ridge) = 5 at ridge=100, w=10) and is NOT taxed by the +100 home intercept.
+  const d1 = ["2020-01-01", "2020-01-02"];
+  const d2 = ["2020-02-01"];
+  const homeGame: Game = { id: "s1-h", t: "2020-01-01T17:00Z", home: "H", away: "A", hs: 114, as: 100, final: true, neutral: false, note: null };
+  const neutralGame: Game = { id: "s1-n", t: "2020-01-02T17:00Z", home: "H", away: "A", hs: 110, as: 100, final: true, neutral: true, note: null };
+  const s1Data: SeasonData = { season: "s1", teams: { H: team("H"), A: team("A") }, games: [homeGame, neutralGame] };
+  const s2Data = seasonOf("s2", d2);
+  const all = [...G1, ...G2, ...G3, ...G4];
+  const s1Stints = record("s1", {
+    "s1-h": [stint(G1, G2, 288, 34, 20), stint(G2, G1, 288, 26, 20)],
+    "s1-n": [stint(G3, G4, 288, 30, 20)],
+  });
+  const seasons: OnCourtSeason[] = [{ data: s1Data, stints: s1Stints }, { data: s2Data, stints: record("s2", {}) }];
+  const box = new Map([["s1", boxOf(all, d1)], ["s2", boxOf(all, d2)]]);
+  const rule: OnCourtRule = { ridge: 100, halfLife: 1e9, boxPrior: 0, refitEvery: 7 };
+
+  const whole = onCourtRatings(seasons, box, rule);
+  const s2 = whole.get("s2")!;
+  // G1 vs G2: 10(140 - 10u - h)^2 + 10(60 + 10u - h)^2 + 10*100*u^2 -> h = 100, u(200 + 100) = 800 -> u = 8/3.
+  // G3 vs G4 (neutral, h=0): 10(100 - 10v)^2 + 10*100*v^2 -> v(100 + 100) = 1000 -> v = 5 (NOT 0 as it would be with h=100!).
+  for (const a of G1) near(at(s2, a, s2.start), 8 / 3, `non-neutral player ${a}`, 1e-6);
+  for (const a of G2) near(at(s2, a, s2.start), -8 / 3, `non-neutral player ${a}`, 1e-6);
+  for (const a of G3) near(at(s2, a, s2.start), 5, `neutral home player ${a}`, 1e-6);
+  for (const a of G4) near(at(s2, a, s2.start), -5, `neutral away player ${a}`, 1e-6);
+
+  // Snapshot after s1 (with neutral stint still inside open.pending because refitEvery=7) + v8 round-trip + continue must match bit-for-bit.
+  const walk = onCourtWalk(rule);
+  walk.next(seasons[0], box.get("s1")!);
+  const restored = deserialize(serialize(walk.snapshot())) as ReturnType<typeof walk.snapshot>;
+  const cont = onCourtWalk(rule, restored).next(seasons[1], box.get("s2")!);
+  assert.deepEqual(cont.start, s2.start, "snapshot/continue start matches full bit-for-bit with pending neutral stints");
+  assert.deepEqual(cont.after.get(d2[0]), s2.after.get(d2[0]), "snapshot/continue after matches full bit-for-bit");
 });

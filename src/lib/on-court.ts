@@ -90,7 +90,7 @@ function fallbackRating(fb: BoxFallback, a: Athlete, day: string, now: number): 
   return sh ? baseVal + sh - center : baseVal - center;
 }
 
-type Pending = { t: number; stint: Stint };
+type Pending = { t: number; stint: Stint; neutral?: boolean };
 /** The season whose last game day may still need its refit, with the stints since its last refit. */
 type Open = { box: BoxRatings; day: string; refitted: boolean; pending: Pending[]; seen: ReadonlySet<Athlete>; rate: number | null; threes: [attempted: number, made: number] };
 
@@ -103,7 +103,8 @@ type Open = { box: BoxRatings; day: string; refitted: boolean; pending: Pending[
  *
  * The walk keeps one set of weighted normal equations over every stint so far: a column per player, in order of
  * first appearance, and one for the home side. A stint counts when both sides have five players and it lasted, in
- * a final game, on its game's day: its row is +1 for each home player and the home column, -1 for each away player,
+ * a final game, on its game's day: its row is +1 for each home player and the home column (0 on neutral-site games),
+ * -1 for each away player,
  * its target 100 times the margin per possession, at SECONDS_PER_POSSESSION, and its weight its possessions times
  * 0.5^(days since / halfLife). Each side's points lose 3 times its threes made beyond the league's rate over the
  * seasons before, so a first season keeps its points as scored. A season refits after every `refitEvery`-th game
@@ -175,23 +176,24 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
     return j;
   };
 
-  const add = ({ t: day, stint }: Pending, t: number, rate: number | null) => {
+  const add = ({ t: day, stint, neutral }: Pending, t: number, rate: number | null) => {
     const [home, away, seconds, homePoints, awayPoints, homeAttempted, homeMade, awayAttempted, awayMade] = stint;
     const luck = rate === null ? 0 : 3 * (homeMade - rate * homeAttempted - (awayMade - rate * awayAttempted));
     const w = seconds / SECONDS_PER_POSSESSION;
     const y = (100 * (homePoints - awayPoints - luck)) / w;
     const weight = (w * f ** (t - day)) / scale;
     const wy = weight * y;
+    const start = neutral ? 1 : 0;
     stintCols[0] = 0;
     for (let k = 0; k < 5; k++) stintCols[1 + k] = columnOf(home[k]);
     for (let k = 0; k < 5; k++) stintCols[6 + k] = columnOf(away[k]);
-    for (let p = 0; p < 11; p++) {
+    for (let p = start; p < 11; p++) {
       const cp = stintCols[p];
       const sp = p <= 5 ? 1 : -1;
       b[cp] += sp * wy;
       const rowP = tri(cp);
       const wsp = weight * sp;
-      for (let q = 0; q < 11; q++) {
+      for (let q = start; q < 11; q++) {
         const cq = stintCols[q];
         if (cp >= cq) A[rowP + cq] += q <= 5 ? wsp : -wsp;
       }
@@ -377,7 +379,7 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
         const t = epochDay(day);
         for (const g of games) for (const stint of stints?.games[g.id] ?? []) {
           if (!usable(stint)) continue;
-          pending.push({ t, stint });
+          pending.push({ t, stint, ...(g.neutral ? { neutral: true } : {}) });
           for (const a of stint[0]) seen.add(a);
           for (const a of stint[1]) seen.add(a);
           threes[0] += stint[5] + stint[7];
