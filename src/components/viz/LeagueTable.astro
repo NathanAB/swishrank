@@ -68,11 +68,18 @@ const dates = clearOfMark(dateTicks(ser.map((d) => d.day), DAY_LABEL / PLOT_MIN)
             </div>
           )}
         </th>
-        <th class="ds-cell-r rank" scope="col"><abbr title="Rank">#</abbr></th>
-        <th class="team" scope="col">Team<span class="sub"> · record</span></th>
-        <th class="ds-cell-r" scope="col">Rating</th>
-        {week && <th class="ds-cell-r week" scope="col"><abbr title={`Rating change since ${shortDay(week.from.day)}`}>7d change</abbr></th>}
-        <th class="ds-cell-r opt" scope="col">Record</th>
+        <th class="ds-cell-r rank" scope="col" aria-label="Rank">#</th>
+        <th class="team" scope="col">Team</th>
+        <th class="ds-cell-r rating" scope="col">Rating</th>
+        {week && (
+          <th class="ds-cell-r week" scope="col">
+            <abbr title={`Rating change since ${shortDay(week.from.day)}`}>
+              <span class="wide">7d change</span>
+              <span class="narrow">7d</span>
+            </abbr>
+          </th>
+        )}
+        <th class="ds-cell-r rec" scope="col">Record</th>
       </tr>
     </thead>
     <tbody>
@@ -140,7 +147,6 @@ const dates = clearOfMark(dateTicks(ser.map((d) => d.day), DAY_LABEL / PLOT_MIN)
               <a class="go" href={href({ kind: "team", season, abbr: a })} data-team={a} data-preview>
                 <span class="name">{m.data.teams[a].short}</span>
               </a>
-              <span class="sub">{record(W, L)}</span>
             </td>
             <td class="ds-cell-r rating">{rating(m.r[a])}</td>
             {week && (
@@ -149,7 +155,7 @@ const dates = clearOfMark(dateTicks(ser.map((d) => d.day), DAY_LABEL / PLOT_MIN)
                 <span class:list={["move", { rise: deltaTone === "positive", fall: deltaTone === "negative" }]}>{signed(delta)}</span>
               </td>
             )}
-            <td class="ds-cell-r opt">{record(W, L)}</td>
+            <td class="ds-cell-r rec">{record(W, L)}</td>
           </tr>
         );
       })}

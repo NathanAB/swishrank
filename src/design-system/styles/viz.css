@@ -649,14 +649,14 @@
   }
 
   .ds-lt td.rating { color: var(--text-primary); font-weight: 600; }
-  .ds-lt td.opt { color: var(--text-secondary); }
-  .ds-lt .sub { display: none; }
+  .ds-lt td.rec { color: var(--text-secondary); }
+  .ds-lt .narrow { display: none; }
   .ds-lt .week { white-space: nowrap; }
   .ds-lt .move { display: inline-block; min-width: 48px; }
   .ds-lt .move.rise { color: var(--status-positive); }
   .ds-lt .move.fall { color: var(--status-negative); }
 
-  .ds-lt .lad { width: calc(var(--tl) + var(--cv)); padding: 0; }
+  .ds-lt .lad { width: calc(var(--tl) + var(--cv)); min-width: calc(var(--tl) + var(--cv)); padding: 0; }
   .ds-lt th.lad { position: relative; padding-right: var(--space-2); }
   .ds-lt .xs,
   .ds-lt .history { display: none; }
@@ -729,29 +729,56 @@
   @media (max-width: 1024px) {
     .ds-lt { --row: 36px; }
     .ds-lt .rail { left: var(--tl); width: calc(100% - var(--tl) - 5px); }
+    .ds-lt .team { width: 100%; }
+    .ds-lt :is(.rating, .week, .rec) { padding-left: var(--space-4); }
   }
 
   @media (max-width: 640px) {
-    .ds-lt { --row: 48px; }
-    .ds-lt .lad { display: none; }
-    .ds-lt th { padding: 0 var(--space-1) var(--space-1); font-size: var(--type-micro); line-height: var(--type-micro-lh); }
-    .ds-lt td { padding: 0 var(--space-1); font-size: var(--type-caption); line-height: var(--type-caption-lh); }
-    .ds-lt th.rank { width: 22px; padding: 0 2px; }
-    .ds-lt td.rank { padding: 0 2px; }
-    .ds-lt .opt,
-    .ds-lt .ds-dbar { display: none; }
-    .ds-lt tr:has(.go:focus-visible) > td.week,
-    .ds-lt tr:has(.go:focus-visible) > td.rating { --ring-r: -2px 0; }
-    .ds-lt .go,
-    .ds-lt .name { display: block; line-height: var(--type-caption-lh); }
-    .ds-lt .sub {
-      display: block;
-      color: var(--text-muted);
+    .ds-lt { --row: 44px; }
+    .ds-lt .lad,
+    .ds-lt .ds-dbar,
+    .ds-lt .wide { display: none; }
+    .ds-lt .narrow { display: inline; }
+    .ds-lt .stacked { margin-bottom: var(--space-5); }
+
+    .ds-lt th {
+      height: auto;
+      padding: 0 0 var(--space-2);
+      font-size: var(--type-micro);
+      line-height: var(--type-micro-lh);
+    }
+
+    .ds-lt th abbr[title] {
+      text-decoration: none;
+      cursor: default;
+    }
+
+    .ds-lt td {
+      padding: 0;
       font-size: var(--type-caption);
       line-height: var(--type-caption-lh);
-      font-weight: 400;
     }
-    .ds-lt th .sub { display: inline; font-size: inherit; }
+
+    .ds-lt .rank {
+      width: 1%;
+      padding-right: clamp(var(--space-2), 3vw, var(--space-3));
+    }
+
+    .ds-lt .team { width: 100%; }
+
+    .ds-lt .name {
+      min-width: 0;
+      line-height: inherit;
+    }
+
+    .ds-lt .name::after { display: none; }
+
+    .ds-lt :is(.rating, .week, .rec) {
+      width: 1%;
+      padding-left: clamp(var(--space-2), 3.2vw, var(--space-5));
+    }
+
+    .ds-lt .move { min-width: 3.5ch; }
   }
 
   /* === Heatmap (Treemap of Team Players) === */
