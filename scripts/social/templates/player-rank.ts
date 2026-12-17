@@ -7,7 +7,7 @@ import { DS_TOKENS } from "../../../src/design-system/tokens.generated.ts";
 import type { Abbr, Team } from "../../../src/lib/elo.ts";
 import { siteInputs } from "../../../src/lib/inputs.ts";
 import { walkTimeline } from "../../../src/lib/player-timeline.ts";
-import { lineColor } from "../../../src/lib/tint.ts";
+import { curateColours, lineColor } from "../../../src/lib/tint.ts";
 import { listed, seasons } from "../../seasons-on-file.ts";
 import { brandLockup, COLORS, h, REPO_ROOT, type SatoriNode } from "../kit.ts";
 
@@ -353,7 +353,7 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
   if (existsSync(cachePath)) {
     return {
       cache: JSON.parse(readFileSync(cachePath, "utf8")) as CachedSeasonRanks,
-      teams: targetSeason.data.teams,
+      teams: curateColours(targetSeason.data.teams),
     };
   }
 
@@ -413,7 +413,7 @@ function loadOrBuildSeasonRanks(seasonId: string): { cache: CachedSeasonRanks; t
   const cache: CachedSeasonRanks = { season: seasonId, stamp, days, pools, players: playersOut };
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(cachePath, JSON.stringify(cache));
-  return { cache, teams: targetSeason.data.teams };
+  return { cache, teams: curateColours(targetSeason.data.teams) };
 }
 
 export interface LoadPlayerRankOptions {

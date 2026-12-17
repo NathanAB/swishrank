@@ -26,7 +26,7 @@ import { conferenceSlug, gameShareKey, gameSlug, href, playerSlug, switchTarget,
 import { parseSchedule } from "./schedule.ts";
 import { scheduleStrengthOf, type ScheduleStrength } from "./sos.ts";
 import { CONFERENCE_ORDER } from "./teams.ts";
-import { coloursOf, lineColor } from "./tint.ts";
+import { coloursOf, curateColours, lineColor } from "./tint.ts";
 
 export type SeasonView = SeasonRef & {
   /** "2026–27" */
@@ -146,9 +146,19 @@ function load(entry: Entry): SeasonView {
       model: compute({ ...data, teams }, allInputs().get(entry.id)),
     } satisfies SeasonView;
   };
-  const view = entry.end !== null && MAX_FINISHED
+  const cachedView = entry.end !== null && MAX_FINISHED
     ? cachedByKey(`season-${entry.id}`, finishedModelFingerprint(MAX_FINISHED), make)
     : cached(`season-${entry.id}`, make);
+  const view: SeasonView = {
+    ...cachedView,
+    model: {
+      ...cachedView.model,
+      data: {
+        ...cachedView.model.data,
+        teams: curateColours(cachedView.model.data.teams),
+      },
+    },
+  };
   cache.set(entry.id, view);
   return view;
 }

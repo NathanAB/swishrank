@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Abbr, Team } from "../../../src/lib/elo.ts";
 import { shortDay } from "../../../src/lib/format.ts";
+import { curateColours } from "../../../src/lib/tint.ts";
 import { brandLockup, COLORS, gameBarPaint, h, REPO_ROOT, type SatoriNode, type TeamBarPaint } from "../kit.ts";
 
 export interface GameInjuryRow {
@@ -442,7 +443,7 @@ function loadTeamColors(season = "2026-27"): Record<Abbr, Pick<Team, "color" | "
   const raw = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "games", `${season}.json`), "utf8")) as {
     teams: Record<Abbr, Team>;
   };
-  return raw.teams;
+  return curateColours(raw.teams);
 }
 
 function matchesGameFilter(away: string, home: string, filters: readonly string[]): number {

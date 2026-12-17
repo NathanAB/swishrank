@@ -1,36 +1,48 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
 import { DS_TOKENS } from "../design-system/tokens.generated.ts";
-import { SURFACE, coloursOf, distinctLines, gameColours, lineColor, pairStyles, tintStyles } from "./tint.ts";
+import {
+  SURFACE,
+  TEAM_COLOURS,
+  coloursOf,
+  curateColours,
+  distinctLines,
+  gameColours,
+  gamePaint,
+  gamePaintHex,
+  lineColor,
+  teamPaint,
+  tintStyles,
+} from "./tint.ts";
+
+const lum = (hex: string) => {
+  const h = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(h.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
 
 test("a team draws in its exact primary colour where it shows clearly: the Celtics' green", () => {
-  const celtics = { name: "Boston Celtics", short: "Celtics", color: "008348", alternateColor: "ffffff" };
-  assert.deepEqual(tintStyles({ BOS: celtics }), { BOS: "--tint: #008348" });
+  const celtics = { name: "Boston Celtics", short: "Celtics", color: "00994f", alternateColor: "d8dce0" };
+  assert.deepEqual(tintStyles({ BOS: celtics }), { BOS: "--tint: #00994f" });
 });
 
-test("a primary too dark to show draws as a lighter shade of itself, not the alternate: the Jazz stay purple and the Knicks blue", () => {
+test("a primary too dark to show draws as a lighter shade of itself, not the alternate", () => {
   assert.equal(lineColor({ color: "4e008e", alternateColor: "79a3dc" }), "#8900f9");
   assert.equal(lineColor({ color: "1d428a", alternateColor: "f58426" }), "#295dc3");
   assert.equal(lineColor({ color: "98002e", alternateColor: "000000" }), "#c6003c");
 });
 
-test("a black primary, which has no shade but grey, gives way to the exact alternate: the Spurs draw silver", () => {
-  assert.equal(lineColor({ color: "000000", alternateColor: "C4CED4" }), "#c4ced4");
-});
-
-test("two teams whose colours read as one on a bar split them: the away side takes its other colour", () => {
-  const knicks = { color: "1d428a", alternateColor: "f58426" };
-  assert.deepEqual(pairStyles({ color: "1d428a", alternateColor: "c8102e" }, knicks), ["--tint: #c8102e", "--tint: #295dc3"]);
-  assert.deepEqual(pairStyles(knicks, { color: "1d428a", alternateColor: "e01234" }), ["--tint: #f58426", "--tint: #295dc3"]);
-});
-
-test("a bar never switches a team to a colour that vanishes: the Nets stay white beside the Spurs' silver, not black", () => {
-  assert.deepEqual(pairStyles({ color: "000000", alternateColor: "ffffff" }, { color: "000000", alternateColor: "c4ced4" }), ["--tint: #ffffff", "--tint: #c4ced4"]);
-});
-
-test("where the away side has no other colour that shows, the home side switches", () => {
-  const spurs = { color: "000000", alternateColor: "c4ced4" };
-  assert.deepEqual(pairStyles(spurs, { color: "c4ced4", alternateColor: "c8102e" }), ["--tint: #c4ced4", "--tint: #c8102e"]);
+test("a neutral dark primary gives way to its light alternate on charts: Nets white and Spurs silver", () => {
+  assert.equal(lineColor(TEAM_COLOURS.BKN), "#e8eaee");
+  assert.equal(lineColor(TEAM_COLOURS.SA), "#b8c2ca");
 });
 
 test("the surface tint.ts reads against matches semantic.color.bg.surface in tokens.json", () => {
@@ -44,23 +56,62 @@ test("a past season draws each franchise in this season's colours, and keeps its
   assert.deepEqual([out.GS.name, out.GS.color, out.SEA.color], ["Warriors 2022", "fdb927", "00653a"]);
 });
 
-test("a game page gives each team one colour, from a pair that reads apart as blocks and darkens least", () => {
-  const knicks = { color: "1d428a", alternateColor: "f58426" };
-  // The Pistons share the Knicks' blue, so they take their red; the Knicks keep their blue.
-  assert.deepEqual(gameColours({ color: "1d428a", alternateColor: "c8102e" }, knicks), ["c8102e", "1d428a"]);
-  // Darkened to a block, the Cavaliers' gold turns brown and their wine stays wine.
-  assert.deepEqual(gameColours({ color: "e31837", alternateColor: "002b5c" }, { color: "860038", alternateColor: "bc945c" }), ["002b5c", "860038"]);
-  // The Spurs' black and silver are both greys, so the block is grey.
-  assert.deepEqual(gameColours(knicks, { color: "000000", alternateColor: "c4ced4" }), ["1d428a", "000000"]);
+test("curateColours applies curated colours to all 30 current teams and preserves defunct franchises", () => {
+  const current = JSON.parse(readFileSync(new URL("../data/games/2026-27.json", import.meta.url), "utf8")) as {
+    teams: Record<string, { name: string; short: string; color: string; alternateColor: string }>;
+  };
+  const withSea = { ...current.teams, SEA: { name: "Seattle SuperSonics", short: "SuperSonics", color: "00653a", alternateColor: "ffc200" } };
+  const curated = curateColours(withSea);
+  for (const abbr of Object.keys(current.teams)) {
+    assert.ok(abbr in TEAM_COLOURS, `missing curated colour for ${abbr}`);
+    assert.equal(curated[abbr].color, TEAM_COLOURS[abbr].color);
+    assert.equal(curated[abbr].alternateColor, TEAM_COLOURS[abbr].alternateColor);
+  }
+  assert.equal(curated.SEA.color, "00653a");
+  // Every current NBA franchise gets a distinct chart line colour.
+  const lines = new Set(Object.keys(current.teams).map((a) => lineColor(curated[a])));
+  assert.equal(lines.size, Object.keys(current.teams).length);
 });
 
-test("several teams drawn together keep their own colours unless two would read as one", () => {
-  const thunder = { color: "007ac1", alternateColor: "ef3b24" };
-  const spurs = { color: "000000", alternateColor: "c4ced4" };
-  const pistons = { color: "1d428a", alternateColor: "c8102e" };
-  const knicks = { color: "1d428a", alternateColor: "f58426" };
-  const nuggets = { color: "0e2240", alternateColor: "fec524" };
-  // The Pistons, Knicks and Nuggets share a blue with each other and nearly with the Thunder: two of them take their other colour.
-  assert.deepEqual(distinctLines([thunder, spurs, pistons, knicks, nuggets]), ["#007ac1", "#c4ced4", "#c8102e", "#295dc3", "#fec524"]);
-  assert.deepEqual(distinctLines([thunder, spurs]), [lineColor(thunder), lineColor(spurs)]);
+test("gameColours stays primary-first so gold, orange, teal, and lime are kept unless teams collide", () => {
+  // Warriors keep gold vs Raptors red; Hornets keep teal vs Blazers red; Knicks keep orange vs Wizards red.
+  assert.deepEqual(gameColours(TEAM_COLOURS.GS, TEAM_COLOURS.TOR), [TEAM_COLOURS.GS.color, TEAM_COLOURS.TOR.color]);
+  assert.deepEqual(gameColours(TEAM_COLOURS.POR, TEAM_COLOURS.CHA), [TEAM_COLOURS.POR.color, TEAM_COLOURS.CHA.color]);
+  assert.deepEqual(gameColours(TEAM_COLOURS.NY, TEAM_COLOURS.WSH), [TEAM_COLOURS.NY.color, TEAM_COLOURS.WSH.color]);
+  // Colliding blues split: away switches first (DAL takes silver vs PHI blue).
+  assert.deepEqual(gameColours(TEAM_COLOURS.DAL, TEAM_COLOURS.PHI), [TEAM_COLOURS.DAL.alternateColor, TEAM_COLOURS.PHI.color]);
+  // Colliding golds split: DEN switches to navy vs GS gold.
+  assert.deepEqual(gameColours(TEAM_COLOURS.DEN, TEAM_COLOURS.GS), [TEAM_COLOURS.DEN.alternateColor, TEAM_COLOURS.GS.color]);
+  // Nets charcoal and Spurs silver stay distinct without flipping.
+  assert.deepEqual(gameColours(TEAM_COLOURS.BKN, TEAM_COLOURS.SA), [TEAM_COLOURS.BKN.color, TEAM_COLOURS.SA.color]);
+});
+
+test("every team's bar fill passes WCAG AA for secondary text and Nets charcoal lifts cleanly off the card surface", () => {
+  for (const [abbr, pair] of Object.entries(TEAM_COLOURS)) {
+    const [paint] = gamePaintHex(pair, TEAM_COLOURS.BOS);
+    assert.ok(
+      contrast(paint.fill, DS_TOKENS.color.textSecondary) >= 4.5,
+      `${abbr} fill ${paint.fill} has low contrast against ${DS_TOKENS.color.textSecondary}`,
+    );
+    assert.ok(
+      contrast(paint.fill, DS_TOKENS.color.textPrimary) >= 7.0,
+      `${abbr} fill ${paint.fill} has low contrast against ${DS_TOKENS.color.textPrimary}`,
+    );
+  }
+  const [nets, spurs] = gamePaintHex(TEAM_COLOURS.BKN, TEAM_COLOURS.SA);
+  assert.ok(contrast(nets.fill, DS_TOKENS.color.bgSurface) >= 1.3, `Nets fill ${nets.fill} melts into card surface`);
+  assert.notEqual(nets.fill, spurs.fill);
+  assert.match(teamPaint(TEAM_COLOURS.GS), /^--fill: oklch\(.+\); --tint: oklch\(.+\)$/);
+  assert.equal(gamePaint(TEAM_COLOURS.GS, TEAM_COLOURS.TOR)[0], teamPaint(TEAM_COLOURS.GS));
+});
+
+test("several teams drawn together keep their own colours unless two would read as one, using lightened dark alternates", () => {
+  assert.deepEqual(distinctLines([TEAM_COLOURS.OKC, TEAM_COLOURS.SA]), [lineColor(TEAM_COLOURS.OKC), lineColor(TEAM_COLOURS.SA)]);
+  // GS and DEN share bright gold primaries; one switches to its lightened navy alternate with >= 3:1 contrast against the dark surface.
+  const picks = distinctLines([TEAM_COLOURS.BOS, TEAM_COLOURS.GS, TEAM_COLOURS.DEN, TEAM_COLOURS.SA]);
+  assert.equal(picks[0], lineColor(TEAM_COLOURS.BOS));
+  assert.equal(picks[3], lineColor(TEAM_COLOURS.SA));
+  assert.notEqual(picks[1], picks[2]);
+  const switched = picks[1] === lineColor(TEAM_COLOURS.GS) ? picks[2] : picks[1];
+  assert.ok(contrast(switched, `#${SURFACE}`) >= 3, `switched alternate ${switched} must stay legible`);
 });

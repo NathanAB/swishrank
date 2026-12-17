@@ -9,7 +9,7 @@ import { ahead, before, told, worked } from "../../lib/explain/matchup.ts";
 import { nextDays, priced, WEEK } from "../../lib/fixtures.ts";
 import { between, figure, matchup, MINUS, pct } from "../../lib/format.ts";
 import { TODAY, team, type SeasonView } from "../../lib/season.ts";
-import { pairStyles } from "../../lib/tint.ts";
+import { gamePaint } from "../../lib/tint.ts";
 
 interface Props {
   /** Season to draw upcoming games from. */
@@ -31,7 +31,7 @@ const shown = pairings[0];
 const view = shown && first && (() => {
   const w = worked(shown, model.home);
   const names = { away: name(shown.away), home: name(shown.home) };
-  return { w, names, tint: pairStyles(team(season, shown.away), team(season, shown.home)), homeFav: shown.p >= 0.5 };
+  return { w, names, tint: gamePaint(team(season, shown.away), team(season, shown.home)), homeFav: shown.p >= 0.5 };
 })();
 
 const data = {
@@ -99,7 +99,7 @@ const data = {
   import type { Abbr, Team } from "../../lib/elo.ts";
   import { SIDES, told, worked, type Pairing } from "../../lib/explain/matchup.ts";
   import { between, figure, pct } from "../../lib/format.ts";
-  import { gamePaint, pairStyles } from "../../lib/tint.ts";
+  import { gamePaint } from "../../lib/tint.ts";
 
   type Data = { home: number; teams: Record<Abbr, Team>; pairings: Pairing[] };
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -116,7 +116,7 @@ const data = {
     function show(p: Pairing) {
       const w = worked(p, data.home);
       const names = { away: data.teams[p.away].short, home: data.teams[p.home].short };
-      const tint = pairStyles(data.teams[p.away], data.teams[p.home]);
+      const paints = gamePaint(data.teams[p.away], data.teams[p.home]);
       const chance = { away: 1 - p.p, home: p.p };
       const homeFav = p.p >= 0.5;
       const text: Record<string, string> = {
@@ -134,7 +134,7 @@ const data = {
       for (const el of all("[data-court]")) el.hidden = !w.court;
       sum.setAttribute("aria-label", told(w, names));
       SIDES.forEach((side, i) => {
-        one(`[data-tint="${side}"]`).setAttribute("style", tint[i]);
+        one(`[data-tint="${side}"]`).setAttribute("style", paints[i]);
         const favEl = one(`[data-fav]`);
         void favEl;
       });
@@ -143,7 +143,6 @@ const data = {
       if (teamEls[1]) teamEls[1].dataset.fav = homeFav ? "true" : "false";
       for (const c of chips) c.setAttribute("aria-pressed", String(data.pairings[Number(c.dataset.pairing)] === p));
 
-      const paints = gamePaint(data.teams[p.away], data.teams[p.home]);
       bar.style.gridTemplateColumns = `minmax(max-content, ${(chance.away * 100).toFixed(2)}fr) minmax(max-content, ${(chance.home * 100).toFixed(2)}fr)`;
       all(".ds-chance-bar .num").forEach((n, i) => {
         n.textContent = pct(chance[SIDES[i]]);

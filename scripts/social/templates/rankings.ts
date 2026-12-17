@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DS_TOKENS } from "../../../src/design-system/tokens.generated.ts";
 import type { Abbr, Team } from "../../../src/lib/elo.ts";
 import { shortDay } from "../../../src/lib/format.ts";
-import { lineColor } from "../../../src/lib/tint.ts";
+import { curateColours, lineColor } from "../../../src/lib/tint.ts";
 import { brandLockup, COLORS, h, REPO_ROOT, type SatoriNode } from "../kit.ts";
 
 export type RankingsRightColumn = "delta" | "spark" | "playoffs";
@@ -431,7 +431,7 @@ function loadTeamColors(season: string): Record<Abbr, Pick<Team, "color" | "alte
   const raw = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "games", `${season}.json`), "utf8")) as {
     teams: Record<Abbr, Team>;
   };
-  return raw.teams;
+  return curateColours(raw.teams);
 }
 
 function decodeSparklines(linesSvg: string, teams: readonly ApiRatingsTeam[]): Record<string, number[]> {

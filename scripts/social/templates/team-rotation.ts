@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DS_TOKENS } from "../../../src/design-system/tokens.generated.ts";
 import type { Abbr, Team } from "../../../src/lib/elo.ts";
-import { lineColor } from "../../../src/lib/tint.ts";
+import { curateColours, lineColor } from "../../../src/lib/tint.ts";
 import { brandLockup, COLORS, h, REPO_ROOT, type SatoriNode } from "../kit.ts";
 
 export interface RotationPlayerRow {
@@ -323,10 +323,11 @@ export async function loadTeamRotationCardInput(
   const rawGames = JSON.parse(readFileSync(join(REPO_ROOT, "src", "data", "games", `${season}.json`), "utf8")) as {
     teams: Record<Abbr, Team>;
   };
+  const curatedTeams = curateColours(rawGames.teams);
   const q = opts.team.trim().toUpperCase();
   const teamEntry =
-    Object.entries(rawGames.teams).find(([abbr]) => abbr.toUpperCase() === q) ??
-    Object.entries(rawGames.teams).find(([, t]) => t.short.toUpperCase() === q || t.name.toUpperCase().includes(q));
+    Object.entries(curatedTeams).find(([abbr]) => abbr.toUpperCase() === q) ??
+    Object.entries(curatedTeams).find(([, t]) => t.short.toUpperCase() === q || t.name.toUpperCase().includes(q));
   if (!teamEntry) throw new Error(`Unknown team "${opts.team}" in ${season}`);
   const [abbr, teamInfo] = teamEntry as [Abbr, Team];
 

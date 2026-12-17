@@ -37,7 +37,7 @@ import {
 } from "../../lib/season.ts";
 import { currentOdds, lotteryBoard, todaySlate } from "../../lib/season-odds.ts";
 import { place, standingsRecord } from "../../lib/teams.ts";
-import { gamePaint, lineColor } from "../../lib/tint.ts";
+import { gamePaintHex, lineColor } from "../../lib/tint.ts";
 
 export function getStaticPaths() {
   const current = currentSeason();
@@ -149,8 +149,6 @@ const PLOT_W = W - 2 * PAD - TICKS;
 const PLOT_H = 280;
 const MARK = 28;
 const LABEL = 88;
-
-const extractTint = (style: string) => /--tint:\s*([^;]+)/.exec(style)?.[1]?.trim() ?? token("--accent");
 
 /** Shared Elo Sphere + heavy editorial caps SWISHRANK lockup. */
 function brandLockup(iconSize: number, fontSize: number): El {
@@ -528,9 +526,9 @@ function gameCard(season: SeasonView, game: Game): El {
   const view = gameView(m, game);
   const awayTeam = m.data.teams[game.away];
   const homeTeam = m.data.teams[game.home];
-  const [awayStyle, homeStyle] = gamePaint(awayTeam, homeTeam);
-  const awayColor = extractTint(awayStyle);
-  const homeColor = extractTint(homeStyle);
+  const [awayPaint, homePaint] = gamePaintHex(awayTeam, homeTeam);
+  const awayColor = awayPaint.tint;
+  const homeColor = homePaint.tint;
   const awayRec = record(...standingsRecord(m, game.away));
   const homeRec = record(...standingsRecord(m, game.home));
   const when = dayWithYear(view.day);
