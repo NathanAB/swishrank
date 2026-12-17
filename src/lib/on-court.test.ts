@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addDays, type Game, type SeasonData } from "./elo.ts";
 import { onCourtRatings, onCourtWalk, SECONDS_PER_POSSESSION, type OnCourtRule, type OnCourtSeason } from "./on-court.ts";
-import type { Athlete, BoxRatings } from "./players.ts";
+import type { Athlete, BoxFallback, BoxRatings } from "./players.ts";
 import type { SeasonStints, Stint } from "./stints.ts";
 
 const near = (actual: number, want: number, what: string, tol = 1e-9) => assert.ok(Math.abs(actual - want) < tol, `${what}: ${actual}, wanted ${want}`);
@@ -290,4 +290,75 @@ test("refitted every game day, every day's rating matches a from-scratch solve o
     }
   });
   assert.equal(days, 24);
+});
+
+test("stint-before-box rookie, top-pick rookie, and prior-season veteran get identical causal priors via box.fallback", () => {
+  // Players 1..10 appear in s1 and s2 box scores. In s2:
+  // - Player 11 (unseen rookie with career-age shift) plays stints on day 1 before any box score
+  // - Player 12 (unseen top-3 pick rookie with career-age shift) plays stints on day 1 before any box score
+  // - Player 13 (prior-season veteran from s1) plays stints on day 1 before any s2 box score
+  const d1 = ["2020-01-01"];
+  const d2 = ["2020-11-01", "2020-11-02"];
+  const s1Stints = [stint(G1, G2, 288, 30, 20), stint([13, 2, 3, 4, 5], G2, 288, 28, 20)];
+  const s2Day1Stints = [
+    stint([11, 2, 3, 4, 5], G2, 576, 40, 35),
+    stint([12, 2, 3, 4, 5], G2, 576, 45, 35),
+    stint([13, 2, 3, 4, 5], G2, 576, 42, 35),
+  ];
+  const seasons: OnCourtSeason[] = [
+    { data: seasonOf("s1", d1), stints: record("s1", { "s1-0": s1Stints }) },
+    { data: seasonOf("s2", d2), stints: record("s2", { "s2-0": s2Day1Stints }) },
+  ];
+  const s1Box = boxOf([...TEN, 13], d1, (a) => (a === 13 ? 1.5 : a <= 5 ? 0.5 : -0.5));
+  const halfLife = 240, pseudo = 500;
+  const replLevel = -3.0, topLevel = 1.0, centerDay1 = 0.25, centerDay2 = 0.3;
+  const vetLast = Date.parse("2020-01-01") / 86_400_000;
+  const vetSpec = { rawScore: 2.4, M: 600, P: 1200, last: vetLast, L: replLevel, shift: -0.4 };
+  const evalVet = (day: string, c: number) => {
+    const f = 0.5 ** ((Date.parse(day) / 86_400_000 - vetSpec.last) / halfLife);
+    const m = f * vetSpec.M;
+    return (m * vetSpec.rawScore + pseudo * vetSpec.L) / (m + pseudo) + vetSpec.shift - c;
+  };
+  const ratingOf = (a: Athlete, day: string) => {
+    const c = day === "2020-11-01" ? centerDay1 : centerDay2;
+    if (a === 11) return replLevel - 0.6 - c;
+    if (a === 12) return topLevel - 0.6 - c;
+    if (a === 13) return evalVet(day, c);
+    return a <= 5 ? 0.5 : -0.5;
+  };
+
+  // Full s2 box includes 11, 12, 13 in `athletes` (as when they log a future box score on day 2).
+  const fullS2Box = boxOf([...TEN, 11, 12, 13], d2, ratingOf);
+  // Truncated s2 box omits 11, 12, 13 from `athletes` and supplies causal `fallback` instead.
+  const fallback: BoxFallback = {
+    center: new Map([["2020-11-01", centerDay1], ["2020-11-02", centerDay2]]),
+    replLevel,
+    topLevel,
+    topPicks: new Set([12]),
+    ageShifts: new Map([[11, -0.6], [12, -0.6]]),
+    halfLife,
+    pseudo,
+    veterans: new Map([[13, vetSpec]]),
+  };
+  const cutS2Box: BoxRatings = { ...boxOf(TEN, d2, ratingOf), fallback };
+  const noFallbackS2Box: BoxRatings = boxOf(TEN, d2, ratingOf);
+
+  const rule: OnCourtRule = { ridge: 100, halfLife: 365, boxPrior: 1.5, refitEvery: 1 };
+  const fullOut = onCourtRatings(seasons, new Map([["s1", s1Box], ["s2", fullS2Box]]), rule).get("s2")!;
+  const cutOut = onCourtRatings(seasons, new Map([["s1", s1Box], ["s2", cutS2Box]]), rule).get("s2")!;
+  const leakyOut = onCourtRatings(seasons, new Map([["s1", s1Box], ["s2", noFallbackS2Box]]), rule).get("s2")!;
+
+  for (const day of d2) {
+    const fVec = fullOut.after.get(day)!;
+    const cVec = cutOut.after.get(day)!;
+    const lVec = leakyOut.after.get(day)!;
+    let maxDiff = 0;
+    let maxLeakyDiff = 0;
+    for (let j = 0; j < TEN.length; j++) {
+      maxDiff = Math.max(maxDiff, Math.abs(fVec[j] - cVec[j]));
+      maxLeakyDiff = Math.max(maxLeakyDiff, Math.abs(fVec[j] - lVec[j]));
+    }
+    assert.equal(maxDiff, 0, `${day}: fallback must reproduce full-box on-court residuals bit-for-bit`);
+    assert.ok(maxLeakyDiff > 0.05, `${day}: without fallback the leak must be visible (${maxLeakyDiff})`);
+  }
 });

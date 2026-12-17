@@ -147,15 +147,72 @@ test("equal displayed ratings share a rank and the next rank skips", () => {
 
 test("a slot is worth the drop when it turns into his gap slot, and a slot already out is worth nothing", () => {
   const fit: Fit = { r: {}, home: 0, v: new Map([[1, 1], [2, -0.5]]) };
-  // Both in: 0.5 * 1 + 0.5 * -0.5 = 0.25. Player 1 out: his gap, BACKUP_GAP below the rest at most, is -0.3, so
-  // 0.5 * -0.5 + 0.5 * -0.3 = -0.4. Player 2 out: his gap is -0.5 - 1 = -1.5, so 0.5 * 1 + 0.5 * -1.5 = -0.25.
+  // Both in: 0.5 * 1 + 0.5 * -0.5 = 0.25. Player 1 out: player 2 scales up to take his minutes (share 1.0) and
+  // player 1's gap is -0.3 below rest (-0.5), so 1.0 * -0.5 + 0.5 * -0.3 = -0.65 -> drop 0.9 * 10 = 9.
+  // Player 2 out: player 1 scales up to share 1.0 and player 2's gap is -0.5 - 1 = -1.5, so 1.0 * 1 + 0.5 * -1.5 = 0.25 -> drop 0.
   const worth = slotWorth(fit, [{ athlete: 1, share: 0.5 }, { athlete: 2, share: 0.5 }], 10);
-  near(worth[0], 6.5, "player 1");
-  near(worth[1], 5, "player 2");
-  // Player 2 already out: 0.5 * 1 + 0.5 * -1.5 = -0.25; player 1 out as well: 0.5 * -0.3 + 0.5 * -0.5 = -0.4.
+  near(worth[0], 9, "player 1");
+  near(worth[1], 0, "player 2");
+  // Player 2 already out: 0.5 * 1 + 0.5 * -1.5 = -0.25; player 1 out as well (no healthy teammates left): 0.5 * -0.5 + 0.5 * -0.3 = -0.4.
   const out = slotWorth(fit, [{ athlete: 1, share: 0.5 }, { athlete: -2, share: 0.5 }], 10);
   near(out[0], 1.5, "player 1 beside an absent player 2");
   assert.equal(out[1], 0);
+});
+
+test("slotWorth rescales remaining healthy shares like withoutLongAbsent and never yields negative worth on bad teams", () => {
+  const scale = 100;
+  // Bad team where every player is below league average (rest < 0); previously omitting share rescaling gave negative worth.
+  const badFit: Fit = { r: {}, home: 0, v: new Map([[1, -0.8], [2, -0.5], [3, -0.4], [4, -0.3], [5, -0.2]]) };
+  const badLineup: Lineup = [
+    { athlete: 1, share: 1.0 },
+    { athlete: 2, share: 1.0 },
+    { athlete: 3, share: 1.0 },
+    { athlete: 4, share: 1.0 },
+    { athlete: 5, share: 1.0 },
+  ];
+  const withoutLongAbsent = (lineup: Lineup, gone: ReadonlySet<number>): Lineup => {
+    const kept = lineup.filter((p) => p.athlete > 0 && !gone.has(p.athlete));
+    const left = kept.reduce((s, p) => s + p.share, 0);
+    const total = lineup.reduce((s, p) => (p.athlete > 0 ? s + p.share : s), 0);
+    const existingGaps = lineup.filter((p) => p.athlete < 0);
+    return [
+      ...(left > 0 ? kept.map((p) => ({ athlete: p.athlete, share: (p.share * total) / left })) : []),
+      ...existingGaps,
+      ...lineup.filter((p) => p.athlete > 0 && gone.has(p.athlete)).map((p) => ({ athlete: -p.athlete, share: p.share })),
+    ];
+  };
+  const badWorth = slotWorth(badFit, badLineup, scale);
+  const badWhole = playerPart(badFit, badLineup);
+  badLineup.forEach((p, i) => {
+    const expected = (badWhole - playerPart(badFit, withoutLongAbsent(badLineup, new Set([p.athlete])))) * scale;
+    near(badWorth[i], expected, `bad team player ${p.athlete} matches withoutLongAbsent`);
+    assert.ok(badWorth[i] >= 0, `bad team player ${p.athlete} worth ${badWorth[i]} must be non-negative`);
+  });
+  // Player 1 (-0.8) is 0.45 below rest (-0.35), more than BACKUP_GAP (0.3), so gapValue caps loss at 0.
+  near(badWorth[0], 0, "weakest player on bad team has 0 worth, never negative");
+  // Player 5 (-0.2) is 0.3 above rest (-0.5), so drop is 1.0 * (0.3 + 0.3) * 100 = 60.
+  near(badWorth[4], 60, "best player on bad team");
+
+  // Team with an existing long-absent gap slot: rescaling preserves existing gap share and rescales only healthy slots to posTotal.
+  const mixedFit: Fit = { r: {}, home: 0, v: new Map([[1, 0.8], [2, -0.6], [3, -0.2], [4, -0.9], [9, 0.5]]) };
+  const mixedLineup: Lineup = [
+    { athlete: 1, share: 1.5 },
+    { athlete: 2, share: 1.5 },
+    { athlete: 3, share: 1.2 },
+    { athlete: 4, share: 0.8 },
+    { athlete: -9, share: 0.7 },
+  ];
+  const mixedWorth = slotWorth(mixedFit, mixedLineup, scale);
+  const mixedWhole = playerPart(mixedFit, mixedLineup);
+  mixedLineup.forEach((p, i) => {
+    if (p.athlete < 0) {
+      assert.equal(mixedWorth[i], 0, "existing gap slot worth 0");
+      return;
+    }
+    const expected = (mixedWhole - playerPart(mixedFit, withoutLongAbsent(mixedLineup, new Set([p.athlete])))) * scale;
+    near(mixedWorth[i], expected, `mixed lineup player ${p.athlete}`);
+    assert.ok(mixedWorth[i] >= 0, `mixed lineup player ${p.athlete} worth ${mixedWorth[i]} must be non-negative`);
+  });
 });
 
 test("rookieTeamSoft moves a rookie-heavy team's rating faster without distorting its rookie's value", () => {

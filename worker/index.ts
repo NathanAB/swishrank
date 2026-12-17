@@ -39,6 +39,51 @@ export function buildUpstreamHeaders(incoming: Headers, targetHost: string): Hea
   return headers;
 }
 
+export interface TodayMeta {
+  day: string | null;
+  updatedAt: string;
+  latestInjuryReportET: string | null;
+}
+
+export function parseTodayMeta(raw: string): TodayMeta | null {
+  try {
+    const data = JSON.parse(raw) as unknown;
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    const obj = data as Record<string, unknown>;
+    const day = typeof obj.day === "string" && obj.day.length > 0 ? obj.day : null;
+    const updatedAt = typeof obj.updatedAt === "string" ? obj.updatedAt : "";
+    const latestInjuryReportET =
+      typeof obj.latestInjuryReportET === "string" && obj.latestInjuryReportET.length > 0
+        ? obj.latestInjuryReportET
+        : null;
+    return { day, updatedAt, latestInjuryReportET };
+  } catch {
+    return null;
+  }
+}
+
+export function isKvFresherOrEqual(kv: TodayMeta, asset: TodayMeta): boolean {
+  if (kv.day !== null && asset.day !== null) {
+    if (kv.day !== asset.day) return kv.day > asset.day;
+    const kvReport = kv.latestInjuryReportET ?? "";
+    const assetReport = asset.latestInjuryReportET ?? "";
+    if (kvReport !== assetReport) return kvReport > assetReport;
+  }
+  return kv.updatedAt >= asset.updatedAt;
+}
+
+function todayJsonResponse(body: string | null, source: "kv" | "asset"): Response {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "public, max-age=60",
+      "X-SwishRank-Source": source,
+    },
+  });
+}
+
 export async function handleFetch(
   request: Request,
   env: WorkerEnv,
@@ -47,22 +92,30 @@ export async function handleFetch(
   const url = new URL(request.url);
 
   if (url.pathname === LIVE_TODAY_PATH && (request.method === "GET" || request.method === "HEAD") && env.LIVE_SLATE) {
-    try {
-      const live = await env.LIVE_SLATE.get(LIVE_TODAY_KEY);
-      if (live) {
-        return new Response(request.method === "HEAD" ? null : live, {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json; charset=utf-8",
-            "Access-Control-Allow-Origin": "*",
-            "Cache-Control": "public, max-age=60",
-            "X-SwishRank-Source": "kv",
-          },
-        });
-      }
-    } catch {
-      // Fall through to static asset snapshot on KV read failure.
+    const isHead = request.method === "HEAD";
+    const assetReq = new Request(`${url.origin}${LIVE_TODAY_PATH}`, { method: "GET" });
+    const [live, assetRes] = await Promise.all([
+      env.LIVE_SLATE.get(LIVE_TODAY_KEY).catch(() => null),
+      env.ASSETS.fetch(assetReq).catch(() => null),
+    ]);
+    const assetText = assetRes?.ok ? await assetRes.text() : null;
+    const kvMeta = live ? parseTodayMeta(live) : null;
+    const assetMeta = assetText ? parseTodayMeta(assetText) : null;
+
+    if (live && kvMeta && (!assetMeta || isKvFresherOrEqual(kvMeta, assetMeta))) {
+      return todayJsonResponse(isHead ? null : live, "kv");
     }
+    if (assetText !== null) {
+      return todayJsonResponse(isHead ? null : assetText, "asset");
+    }
+    if (assetRes) {
+      return new Response(isHead ? null : assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers: assetRes.headers,
+      });
+    }
+    return env.ASSETS.fetch(request);
   }
 
   const target = resolvePostHogTarget(url);

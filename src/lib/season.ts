@@ -6,7 +6,7 @@
 // scripts/stints/ when the site's version reads the on-court rating, from disk at build time, so no page bundles it.
 import draft from "../data/draft.json" with { type: "json" };
 import list from "../data/seasons.json" with { type: "json" };
-import { cached, cachedByKey, cachedPlayed, finishedModelFingerprint, readRepoJson } from "./dev-cache.ts";
+import { cached, cachedByKey, cachedPlayed, finishedModelFingerprint, finishedTimelineFingerprint, readRepoJson } from "./dev-cache.ts";
 import type { DraftFile } from "./draft.ts";
 import { addDays, compute, dayKey, type Abbr, type Game, type ModelInputs, type Season, type SeasonData, type Team } from "./elo.ts";
 import { seasonLabel } from "./format.ts";
@@ -229,7 +229,7 @@ const fullTimeline = () =>
     const rest = seasons.filter((s) => s.current);
     const prefix = cachedByKey(
       "player-timeline-finished-prefix",
-      finishedModelFingerprint(MAX_FINISHED),
+      finishedTimelineFingerprint(MAX_FINISHED),
       () => walkTimelinePrefix(finished),
     );
     return walkTimelineContinue(prefix, rest, playerName);

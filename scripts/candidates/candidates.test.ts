@@ -150,3 +150,58 @@ test("the fill is version 4's with no roster-priced earlier season, and otherwis
   assert.notEqual(best, V4.fill, "the winner is not the fill chosen with nothing to choose from");
   assert.equal(chooseFill([early, small]), best);
 });
+
+test("v8 walk-forward pricing has zero look-ahead when a rookie or veteran plays a stint before his first box score", () => {
+  type RawBox = { season: string; games: Record<string, Record<string, number[][]>> };
+  type RawStints = { season: string; games: Record<string, [number[], number[], number, number, number, number, number, number, number][]> };
+  const earlyBox = early.box as RawBox;
+  const smallBox = small.box as RawBox;
+  const smallStints = small.stints as RawStints;
+  const smallPlayers = new Set<number>();
+  for (const sides of Object.values(smallBox.games)) for (const lines of Object.values(sides)) for (const l of lines) smallPlayers.add(l[0]);
+  for (const list of Object.values(smallStints.games)) for (const st of list) { for (const a of st[0]) smallPlayers.add(a); for (const a of st[1]) smallPlayers.add(a); }
+  let vetId: number | undefined;
+  for (const sides of Object.values(earlyBox.games)) {
+    for (const lines of Object.values(sides)) {
+      for (const l of lines) if (!smallPlayers.has(l[0])) { vetId = l[0]; break; }
+      if (vetId !== undefined) break;
+    }
+    if (vetId !== undefined) break;
+  }
+  assert.ok(vetId !== undefined, "found a 2022-23 veteran absent from the 2023-24 slice");
+  const rookieId = 99_999_001;
+
+  const cutDay = "2023-11-22";
+  const earlyGame = small.data.games.find((g) => g.final && dayKey(g.t) < "2023-10-30" && (smallStints.games[g.id]?.length ?? 0) > 0)!;
+  const lateGame = small.data.games.find((g) => g.final && dayKey(g.t) > cutDay && smallBox.games[g.id]?.[g.home]?.length)!;
+  assert.ok(earlyGame && lateGame, "found early stint game and post-cut box game");
+
+  const refStint = smallStints.games[earlyGame.id][0];
+  const augStints: RawStints = {
+    season: smallStints.season,
+    games: {
+      ...smallStints.games,
+      [earlyGame.id]: [
+        ...smallStints.games[earlyGame.id],
+        [[rookieId, ...refStint[0].slice(1)], refStint[1], 600, 20, 25, 5, 2, 5, 2],
+        [[vetId, ...refStint[0].slice(1)], refStint[1], 600, 22, 20, 5, 2, 5, 2],
+      ],
+    },
+  };
+  const augBox: RawBox = {
+    season: smallBox.season,
+    games: {
+      ...smallBox.games,
+      [lateGame.id]: {
+        ...smallBox.games[lateGame.id],
+        [lateGame.home]: [
+          ...smallBox.games[lateGame.id][lateGame.home],
+          [rookieId, 5, 2, 1, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          [vetId, 5, 2, 1, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        ],
+      },
+    },
+  };
+  const augmented: Season = { ...small, box: augBox, stints: augStints };
+  assert.deepEqual(changedByLaterResults({ candidate: fixedV8, earlier: [early], season: augmented, day: cutDay }), []);
+});

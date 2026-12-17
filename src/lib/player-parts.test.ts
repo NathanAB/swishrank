@@ -77,9 +77,23 @@ test("a team's rating without a player equals its team part plus his slot turned
   const latestDay = fitDays.at(-1)!.day;
   const fit = fitDays.at(-1)!.after;
   const lineup = shown.after.get(latestDay)!.A;
+  const posTotal = lineup.reduce((s, q) => (q.athlete > 0 ? s + q.share : s), 0);
+  const gaps = lineup.filter((q) => q.athlete < 0);
   for (const p of model.players.A) {
-    const without = START + (fit.r.A + playerPart(fit, lineup.map((s) => (Math.abs(s.athlete) === p.athlete ? { ...s, athlete: -p.athlete } : s)))) * scale;
+    if (p.out) {
+      assert.equal(p.worth, 0);
+      continue;
+    }
+    const kept = lineup.filter((s) => s.athlete > 0 && s.athlete !== p.athlete);
+    const left = kept.reduce((s, q) => s + q.share, 0);
+    const slot = lineup.find((s) => s.athlete === p.athlete)!;
+    const withoutLineup = [
+      ...(left > 0 ? kept.map((s) => ({ athlete: s.athlete, share: (s.share * posTotal) / left })) : []),
+      ...gaps,
+      { athlete: -slot.athlete, share: slot.share },
+    ];
+    const without = START + (fit.r.A + playerPart(fit, withoutLineup)) * scale;
     assert.ok(Math.abs(model.r.A - p.worth - without) < 1e-9, `player ${p.athlete}`);
-    if (p.out) assert.equal(p.worth, 0);
+    assert.ok(p.worth >= 0, `player ${p.athlete} worth ${p.worth}`);
   }
 });

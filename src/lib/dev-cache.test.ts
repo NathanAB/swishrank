@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cachedByKey, fileContentHash, finishedModelFingerprint, modelFingerprint, playedModelFingerprint, resetCacheMemo } from "./dev-cache.ts";
+import { cachedByKey, fileContentHash, finishedModelFingerprint, finishedTimelineFingerprint, modelFingerprint, playedModelFingerprint, resetCacheMemo } from "./dev-cache.ts";
 
 test("fileContentHash depends on file contents, never on mtimeMs", () => {
   const dir = mkdtempSync(join(tmpdir(), "dev-cache-hash-"));
@@ -63,16 +63,63 @@ test("cachedByKey hits disk across memory resets, invalidates on key change, and
 test("finishedModelFingerprint and playedModelFingerprint are deterministic and distinct from full modelFingerprint", () => {
   resetCacheMemo();
   const fin = finishedModelFingerprint("2025-26");
+  const finTimeline = finishedTimelineFingerprint("2025-26");
   const played = playedModelFingerprint("2025-26");
   const full = modelFingerprint();
   assert.equal(fin.length, 24);
+  assert.equal(finTimeline.length, 24);
   assert.equal(played.length, 24);
   assert.equal(full.length, 24);
   assert.notEqual(fin, full);
+  assert.notEqual(finTimeline, fin);
+  assert.notEqual(finTimeline, full);
   assert.notEqual(played, full);
   resetCacheMemo();
   assert.equal(finishedModelFingerprint("2025-26"), fin, "deterministic across cold resets");
+  assert.equal(finishedTimelineFingerprint("2025-26"), finTimeline, "finishedTimelineFingerprint deterministic across cold resets");
   assert.equal(playedModelFingerprint("2025-26"), played, "playedModelFingerprint deterministic across cold resets");
+});
+
+test("finishedTimelineFingerprint invalidates on teams.ts and timeline modules while finishedModelFingerprint tracks teams.ts only", () => {
+  const dir = mkdtempSync(join(tmpdir(), "dev-cache-fp-"));
+  try {
+    const lib = join(dir, "src", "lib");
+    mkdirSync(lib, { recursive: true });
+    for (const f of ["elo.ts", "teams.ts", "player-timeline.ts", "player-total.ts", "player-chart.ts", "unrelated.ts"]) {
+      writeFileSync(join(lib, f), `export const v = "${f}:1";\n`);
+    }
+    const snap = () => {
+      resetCacheMemo();
+      return {
+        model: finishedModelFingerprint("2025-26", dir),
+        timeline: finishedTimelineFingerprint("2025-26", dir),
+      };
+    };
+    const base = snap();
+
+    // Unrelated module edit invalidates neither.
+    writeFileSync(join(lib, "unrelated.ts"), `export const v = "unrelated:2";\n`);
+    assert.deepEqual(snap(), base, "unrelated file must not invalidate finished fingerprints");
+
+    // Each timeline module invalidates finishedTimelineFingerprint without busting finishedModelFingerprint.
+    let prevTimeline = base.timeline;
+    for (const mod of ["player-timeline.ts", "player-total.ts", "player-chart.ts"]) {
+      writeFileSync(join(lib, mod), `export const v = "${mod}:2";\n`);
+      const next = snap();
+      assert.equal(next.model, base.model, `${mod} must not invalidate finishedModelFingerprint`);
+      assert.notEqual(next.timeline, prevTimeline, `${mod} must invalidate finishedTimelineFingerprint`);
+      prevTimeline = next.timeline;
+    }
+
+    // teams.ts is in CORE_MODEL_LIB so it invalidates both finishedModelFingerprint and finishedTimelineFingerprint.
+    writeFileSync(join(lib, "teams.ts"), `export const v = "teams:2";\n`);
+    const afterTeams = snap();
+    assert.notEqual(afterTeams.model, base.model, "teams.ts must invalidate finishedModelFingerprint");
+    assert.notEqual(afterTeams.timeline, prevTimeline, "teams.ts must invalidate finishedTimelineFingerprint");
+  } finally {
+    resetCacheMemo();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("SWISHRANK_CACHE_READONLY reads warm entries without writing on cache misses", () => {

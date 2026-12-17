@@ -3,7 +3,7 @@
 // any 2–4 NBA players from 2015–16 to today with zero server round-trips.
 import type { Abbr } from "./elo.ts";
 import { isOut, teamAt, type TeamLook } from "./player-chart.ts";
-import { latestScale, partsOf, roundedParts, standings, worthOf, type PlayerWorld } from "./player-page.ts";
+import { lastActiveDay, latestScale, partsOf, roundedParts, standings, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { Athlete } from "./players.ts";
 import { playerSlug } from "./routes.ts";
 
@@ -94,7 +94,10 @@ export function buildCompareDataset(
     const abbr = (at >= 0 ? teamAt(p, at) : p.stints.at(-1)?.[1]) ?? p.stints.at(-1)?.[1] ?? "";
     const look = teams[abbr] ?? { short: abbr, tint: "var(--line-other)" };
     const curT = at >= 0 ? p.total[at] : null;
-    const parts = curT !== null && lastDay ? partsOf(w.ratings, p.id, curT, lastDay, latestScale(full, p.id)) : null;
+    const parts =
+      curT !== null && lastDay
+        ? partsOf(w.ratings, p.id, curT, lastDay, { ...latestScale(full, p.id), activeDay: lastActiveDay(w, p.id) })
+        : null;
     const shown = parts ? roundedParts(parts) : null;
     const worth = worthOf(w.model, p.id, abbr || undefined);
     const teamDrop = worth ? Math.round(worth.league[worth.team] - worth.without) : null;

@@ -14,13 +14,23 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dayKey, TZ, type SeasonData } from "../src/lib/elo.ts";
-import { nameMatcher, parseNbaArchive, parseReportText, rosters, teamNames, withNbaReport, type NbaArchive } from "../src/lib/nba-report.ts";
+import { matchReport, parseNbaArchive, parseReportText, rosters, teamNames, withNbaReport, type NbaArchive } from "../src/lib/nba-report.ts";
 
 const DATA = new URL("../src/data/", import.meta.url);
 const OUT = new URL("nba-reports/", DATA);
 const readJson = (url: URL): unknown => JSON.parse(readFileSync(url, "utf8"));
-const seasons = (readJson(new URL("seasons.json", DATA)) as { id: string; end?: string }[]).filter((s) => !s.end);
+const readJsonIfPresent = (url: URL): unknown => {
+  try {
+    return readJson(url);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw err;
+  }
+};
+const allSeasons = readJson(new URL("seasons.json", DATA)) as { id: string; end?: string }[];
+const seasons = allSeasons.filter((s) => !s.end);
 const names = readJson(new URL("players.json", DATA)) as Record<string, string>;
+const RECENT_SEASONS = 3;
 
 const clock = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 /** The report's address for an Eastern day, hour and minute, in the spellings the league has used. */
@@ -78,8 +88,14 @@ else for (const { id } of seasons) {
     archive = { season: id, games: {} };
   }
   const report = parseReportText(text, teamNames(data));
-  const matchers = new Map([...rosters(box, names)].map(([abbr, players]) => [abbr, nameMatcher(players)]));
-  const { archive: next, changed } = withNbaReport(archive, data, report, (abbr, name) => matchers.get(abbr)?.(name) ?? null, now.toISOString());
+  const priorIds = allSeasons.map((s) => s.id).filter((s) => s < id).sort().slice(-RECENT_SEASONS);
+  const recentBoxes = priorIds.flatMap((prior) => {
+    const priorBox = readJsonIfPresent(new URL(`box/${prior}.json`, DATA)) as { games: Record<string, Record<string, number[][]>> } | undefined;
+    return priorBox ? [priorBox] : [];
+  });
+  const injuries = readJsonIfPresent(new URL(`injuries/${id}.json`, DATA)) as { days: Record<string, { injuries: { athlete: number; team: string }[] }> } | undefined;
+  const match = matchReport(rosters(box, names), names, { recentBoxes, injuries });
+  const { archive: next, changed } = withNbaReport(archive, data, report, match, now.toISOString());
   if (changed) {
     mkdirSync(OUT, { recursive: true });
     writeFileSync(file, JSON.stringify(next) + "\n");

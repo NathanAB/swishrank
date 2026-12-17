@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Game, PlayerPart, Season } from "./elo.ts";
-import { gameLog, impactStrip, pageIds, partsOf, placeAmong, playerView, roundedParts, seriesOf, shown, standings, waterfall, worthOf, type PlayerWorld } from "./player-page.ts";
+import { gameLog, impactStrip, lastActiveDay, pageIds, partsOf, placeAmong, playerView, roundedParts, seriesOf, shown, standings, waterfall, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { PlayerTimeline, TimelinePlayer } from "./player-timeline.ts";
 import type { BoxLine } from "./players.ts";
 
@@ -159,4 +159,51 @@ test("his rating splits into box score (above replacement) and presence (everyth
   assert.ok(zeroStints.box > v8.box, "full box rating stays in box score when there is no plus-minus residual");
   assert.ok(Math.abs(zeroStints.box + zeroStints.presence - 50) < 1e-9);
   assert.equal(partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 99, 10, "2026-11-14"), null, "no box rating, no breakdown");
+});
+
+test("partsOf reads box ratings at a player's last active game day so idle decay never leaks into presence", () => {
+  // Player 2 played on 2026-11-13 (box=2.5, all=3.0) and sat idle through 2026-11-20 while box decayed to 1.8.
+  // Player 1 never played in the current season's box scores, so his fit.v stays frozen at preseason start (box=1.2, all=1.5).
+  const mkRatings = (start: [number, number], nov13: [number, number], nov20: [number, number]) => ({
+    athletes: [1, 2],
+    start: Float64Array.from(start),
+    after: new Map([
+      ["2026-11-13", Float64Array.from(nov13)],
+      ["2026-11-20", Float64Array.from(nov20)],
+    ]),
+  });
+  const ratings = {
+    all: mkRatings([1.5, 2.0], [1.3, 3.0], [0.9, 2.1]),
+    box: mkRatings([1.2, 1.8], [1.0, 2.5], [0.6, 1.8]),
+  };
+  const onGameDay = partsOf(ratings, 2, 50, "2026-11-13", { load: 36, repl: -40, activeDay: "2026-11-13" })!;
+  const afterIdle = partsOf(ratings, 2, 50, "2026-11-20", { load: 36, repl: -40, activeDay: "2026-11-13" })!;
+  assert.equal(afterIdle.box, onGameDay.box, "box score stays frozen across idle days");
+  assert.equal(afterIdle.presence, onGameDay.presence, "presence has zero drift across idle days");
+  assert.ok(Math.abs(afterIdle.box + afterIdle.presence - 50) < 1e-9, "box + presence === total invariant holds");
+
+  // Player with 0 current-season games (activeDay: null) reads preseason start rather than decayed latest day.
+  const preseason = partsOf(ratings, 1, 40, "2026-11-20", { load: 36, repl: -40, activeDay: null })!;
+  const atStart = partsOf(ratings, 1, 40, "2026-10-01", { load: 36, repl: -40 })!;
+  assert.equal(preseason.box, atStart.box, "0-game player reads preseason start box rating");
+  assert.equal(preseason.presence, atStart.presence, "0-game player reads preseason start presence");
+
+  // End-to-end through playerView + lastActiveDay: player 2's last game in `box` is 2026-11-13, while full.days runs to 2026-11-20.
+  const extDays = [...days, "2026-11-20"];
+  const extFull: PlayerTimeline = {
+    days: extDays,
+    seasons: [{ id: "2026-27", label: "2026–27", from: 0, to: 4 }],
+    latest: { repl: -40, loads: { 1: 36, 2: 36 } },
+    players: [
+      p(1, [40, 40, 40, 40, 40]),
+      p(2, [50, 50, 50, 50, 50]),
+    ],
+  };
+  const w: PlayerWorld = { full: extFull, kept: extFull, model: model({ A: [], B: [] }, { A: 1000, B: 1000 }), box, ratings };
+  assert.equal(lastActiveDay(w, 2), "2026-11-13");
+  assert.equal(lastActiveDay(w, 1), null);
+  const v2 = playerView(w, 2);
+  assert.deepEqual(v2.parts, onGameDay, "playerView pins breakdown to lastActiveDay");
+  const v1 = playerView(w, 1);
+  assert.deepEqual(v1.parts, atStart, "playerView pins 0-game player breakdown to preseason start");
 });

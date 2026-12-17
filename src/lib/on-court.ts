@@ -4,7 +4,7 @@
 // days and walked forward through the seasons, so a rating never reads a later game. The fit is the version 5
 // prototype's (branch prototype/model-v5, scripts/research/pbp2/apm2.py) with three-point luck taken out.
 import { finalDays, type SeasonData } from "./elo.ts";
-import type { Athlete, BoxRatings } from "./players.ts";
+import type { Athlete, BoxFallback, BoxRatings } from "./players.ts";
 import type { SeasonStints, Stint } from "./stints.ts";
 
 /**
@@ -57,6 +57,39 @@ function grown<T extends Float64Array | Uint8Array>(v: T, make: (length: number)
   return out;
 }
 
+const boxIndexCache = new WeakMap<BoxRatings, Map<Athlete, number>>();
+function boxIndexOf(box: BoxRatings): Map<Athlete, number> {
+  let map = boxIndexCache.get(box);
+  if (!map || map.size !== box.athletes.length) {
+    map = new Map<Athlete, number>();
+    const athletes = box.athletes;
+    for (let j = 0; j < athletes.length; j++) map.set(athletes[j], j);
+    boxIndexCache.set(box, map);
+  }
+  return map;
+}
+
+/** Causal box rating on `day` (`now` = epochDay(day)) for a player absent from `box.athletes`. */
+function fallbackRating(fb: BoxFallback, a: Athlete, day: string, now: number): number {
+  const center = fb.center.get(day);
+  if (center === undefined) throw new Error(`onCourtWalk: the box fallback has no ${day}`);
+  const vet = fb.veterans?.get(a);
+  if (vet !== undefined) {
+    const f = 0.5 ** ((now - vet.last) / fb.halfLife);
+    const m = f * vet.M;
+    let val = vet.L;
+    if (vet.g !== undefined) {
+      val = (36 * (f * vet.g + (vet.L * fb.pseudo) / 36)) / (m + fb.pseudo);
+    } else if (vet.P !== undefined && f * vet.P > 0 && vet.rawScore !== undefined) {
+      val = (m * vet.rawScore + fb.pseudo * vet.L) / (m + fb.pseudo);
+    }
+    return vet.shift ? val + vet.shift - center : val - center;
+  }
+  const baseVal = fb.topLevel !== undefined && fb.topPicks?.has(a) ? fb.topLevel : fb.replLevel;
+  const sh = fb.ageShifts?.get(a) ?? 0;
+  return sh ? baseVal + sh - center : baseVal - center;
+}
+
 type Pending = { t: number; stint: Stint };
 /** The season whose last game day may still need its refit, with the stints since its last refit. */
 type Open = { box: BoxRatings; day: string; refitted: boolean; pending: Pending[]; seen: ReadonlySet<Athlete>; rate: number | null; threes: [attempted: number, made: number] };
@@ -78,8 +111,9 @@ type Open = { box: BoxRatings; day: string; refitted: boolean; pending: Pending[
  * goes on to the next season: that refit is the next season's `start`, and the walk's last season never gets it.
  * A refit solves (A + ridge I) x = b + ridge * prior for the players with more than ACTIVE decayed possessions and
  * the home term, whose ridge is HOME_RIDGE and prior 0, by conjugate gradients from the refit before. A player's
- * prior is boxPrior times his box rating on the refit's day once he has a stint this season. Until then it stays
- * where his last refit of an earlier season left it, so whether he plays later in the season changes nothing.
+ * prior is boxPrior times his box rating on the refit's day once he has a stint this season (reading `box.fallback`
+ * when he has not yet logged a box score in the season, so future box scores never change an earlier refit). Until
+ * then it stays where his last refit of an earlier season left it, so whether he plays later in the season changes nothing.
  */
 export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtWalk {
   const every = rule.refitEvery;
@@ -179,13 +213,18 @@ export function onCourtWalk(rule: OnCourtRule, initial?: OnCourtState): OnCourtW
 
     const today = box.after.get(day);
     if (!today) throw new Error(`onCourtWalk: the box ratings have no ${day}`);
-    const athletes = box.athletes;
+    const boxIdx = boxIndexOf(box);
     const boxPrior = rule.boxPrior;
-    for (let j = 0; j < athletes.length; j++) {
-      const a = athletes[j];
-      if (!seen.has(a)) continue;
+    const fb = box.fallback;
+    for (const a of seen) {
       const c = index.get(a);
-      if (c !== undefined) prior[c] = boxPrior * today[j];
+      if (c === undefined) continue;
+      const j = boxIdx.get(a);
+      if (j !== undefined) {
+        prior[c] = boxPrior * today[j];
+      } else if (fb) {
+        prior[c] = boxPrior * fallbackRating(fb, a, day, t);
+      }
     }
 
     const invScale = 1 / scale;

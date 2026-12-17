@@ -41,6 +41,14 @@ test("a re-fetch reads the 2023-24 Cup semifinals, played in Las Vegas, as neutr
   assert.deepEqual(games.map((g) => g.neutral), [true, true]);
 });
 
+test("a re-fetch reads the 2022 Mexico City Game (401468594) as neutral, and every stored international game is neutral", () => {
+  const [game] = parse("2022-23", [event("401468594", "2022-12-17T22:00Z", "NBA Mexico City Game 2022")], {});
+  assert.equal(game.neutral, true);
+  const international = storedGames.filter((g) => /^(At London|NBA (Mexico City|London|Paris|Berlin) Games?)/.test(g.note ?? ""));
+  assert.ok(international.length >= 20, `expected at least 20 international games, got ${international.length}`);
+  assert.deepEqual(international.filter((g) => !g.neutral).map((g) => g.id), []);
+});
+
 const gamesDir = new URL("../data/games/", import.meta.url);
 const storedSeasons = readdirSync(gamesDir).map((f) => JSON.parse(readFileSync(new URL(f, gamesDir), "utf8")) as SeasonData);
 const storedGames = storedSeasons.flatMap((s) => s.games);

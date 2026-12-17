@@ -12,15 +12,20 @@ import { deserialize, serialize } from "node:v8";
 const CORE_MODEL_LIB = new Set([
   "box-weights.ts", "draft.ts", "elo.ts", "home.ts", "injuries.ts", "inputs.ts",
   "nba-report.ts", "on-court.ts", "players.ts", "preseason.ts", "report-lineup.ts",
-  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v7.ts", "v8.ts",
+  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "teams.ts", "v4.ts", "v7.ts", "v8.ts",
+]);
+
+/** Core model modules plus the timeline-walk modules that affect player-timeline-finished-prefix. */
+const TIMELINE_MODEL_LIB = new Set([
+  ...CORE_MODEL_LIB,
+  "player-chart.ts", "player-timeline.ts", "player-total.ts",
 ]);
 
 /** Additional src/lib modules that affect full-model caches (timelines, odds, schedules, track record). */
 const EXTENDED_MODEL_LIB = new Set([
-  ...CORE_MODEL_LIB,
-  "injury-record.ts", "ledger.ts", "names.ts", "odds.ts", "player-chart.ts", "player-timeline.ts",
-  "player-total.ts", "project.ts", "record.ts", "returns.ts", "schedule.ts", "season-odds.ts",
-  "season.ts", "sos.ts", "teams.ts",
+  ...TIMELINE_MODEL_LIB,
+  "injury-record.ts", "ledger.ts", "names.ts", "odds.ts", "project.ts", "record.ts",
+  "returns.ts", "schedule.ts", "season-odds.ts", "season.ts", "sos.ts",
 ]);
 
 /** Root cache directory, or null when caching is disabled (e.g. unit tests without SWISHRANK_CACHE). */
@@ -40,6 +45,7 @@ type GlobalMemo = {
   fp?: { value: string; at: number };
   playedFp: Map<string, { value: string; at: number }>;
   finishedFp: Map<string, { value: string; at: number }>;
+  finishedTimelineFp: Map<string, { value: string; at: number }>;
   files: Map<string, FileMemo>;
   json: Map<string, JsonMemo>;
   mem: Map<string, { key: string; value: unknown }>;
@@ -47,9 +53,10 @@ type GlobalMemo = {
 
 const globalMemo = (): GlobalMemo => {
   const g = globalThis as { __swishrankMemo?: GlobalMemo };
-  if (!g.__swishrankMemo) g.__swishrankMemo = { playedFp: new Map(), finishedFp: new Map(), files: new Map(), json: new Map(), mem: new Map() };
+  if (!g.__swishrankMemo) g.__swishrankMemo = { playedFp: new Map(), finishedFp: new Map(), finishedTimelineFp: new Map(), files: new Map(), json: new Map(), mem: new Map() };
   g.__swishrankMemo.playedFp ??= new Map();
   g.__swishrankMemo.finishedFp ??= new Map();
+  g.__swishrankMemo.finishedTimelineFp ??= new Map();
   g.__swishrankMemo.files ??= new Map();
   g.__swishrankMemo.json ??= new Map();
   return g.__swishrankMemo;
@@ -172,19 +179,20 @@ export function playedModelFingerprint(maxFinishedId = ""): string {
   return value;
 }
 
-/**
- * Content-addressed fingerprint of ONLY finished seasons (up to `maxFinishedId`) and core model math files.
- * Remains completely stable across daily score updates, half-hourly injury reports, and UI/odds edits.
- */
-export function finishedModelFingerprint(maxFinishedId: string): string {
-  const memo = globalMemo();
+function finishedFingerprint(
+  prefix: string,
+  maxFinishedId: string,
+  libFiles: ReadonlySet<string>,
+  memoMap: Map<string, { value: string; at: number }>,
+  root: string,
+): string {
+  const cacheKey = `${root}\0${maxFinishedId}`;
   const now = Date.now();
-  const hit = memo.finishedFp.get(maxFinishedId);
+  const hit = memoMap.get(cacheKey);
   if (hit && now - hit.at < 2_000) return hit.value;
 
-  const root = process.cwd();
   const hash = createHash("sha256");
-  hash.update(`v2-finished:${maxFinishedId}\n`);
+  hash.update(`${prefix}:${maxFinishedId}\n`);
   const seasonFilter = (name: string) => {
     const m = /^(\d{4}-\d{2})\.json$/.exec(name);
     return m !== null && m[1] <= maxFinishedId;
@@ -196,11 +204,28 @@ export function finishedModelFingerprint(maxFinishedId: string): string {
   for (const fixed of [join(root, "src", "data", "seasons.json"), join(root, "src", "data", "draft.json")]) {
     if (existsSync(fixed)) hash.update(`${fixed.slice(root.length)}:${fileContentHash(fixed)}\n`);
   }
-  walkContent(join(root, "src", "lib"), root, hash, (n) => CORE_MODEL_LIB.has(n));
+  walkContent(join(root, "src", "lib"), root, hash, (n) => libFiles.has(n));
 
   const value = hash.digest("hex").slice(0, 24);
-  memo.finishedFp.set(maxFinishedId, { value, at: now });
+  memoMap.set(cacheKey, { value, at: now });
   return value;
+}
+
+/**
+ * Content-addressed fingerprint of ONLY finished seasons (up to `maxFinishedId`) and core model math files.
+ * Remains completely stable across daily score updates, half-hourly injury reports, and UI/odds edits.
+ */
+export function finishedModelFingerprint(maxFinishedId: string, root = process.cwd()): string {
+  return finishedFingerprint("v2-finished", maxFinishedId, CORE_MODEL_LIB, globalMemo().finishedFp, root);
+}
+
+/**
+ * Content-addressed fingerprint of finished seasons (up to `maxFinishedId`), core model math files, and the
+ * player-timeline modules (`player-timeline.ts`, `player-total.ts`, `player-chart.ts`) that build
+ * `player-timeline-finished-prefix`.
+ */
+export function finishedTimelineFingerprint(maxFinishedId: string, root = process.cwd()): string {
+  return finishedFingerprint("v2-finished-timeline", maxFinishedId, TIMELINE_MODEL_LIB, globalMemo().finishedTimelineFp, root);
 }
 
 /** Content-addressed cache lookup by an explicit key (in-memory first, then disk `<cacheDir>/<name>.v8`). */
@@ -271,6 +296,7 @@ export function resetCacheMemo(): void {
   memo.fp = undefined;
   memo.playedFp.clear();
   memo.finishedFp.clear();
+  memo.finishedTimelineFp.clear();
   memo.files.clear();
   memo.mem.clear();
 }

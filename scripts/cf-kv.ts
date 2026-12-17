@@ -4,6 +4,7 @@
 // Usage:
 //   node scripts/cf-kv.ts ensure                 # Find or create the "swishrank-live-slate" KV namespace and print its ID
 //   node scripts/cf-kv.ts publish                # Compute today's live slate + archive from disk and write both to KV
+//   node scripts/cf-kv.ts sync-today <file>      # Push a freshly built today.json to KV unless KV already holds a fresher snapshot
 //   node scripts/cf-kv.ts pull-archive           # Merge KV's pre-tip archive into src/data/nba-reports/<season>.json before daily commit
 //   node scripts/cf-kv.ts patch-wrangler <file>  # Write a temporary wrangler config with LIVE_SLATE KV bound for CI deploy
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,6 +13,7 @@ import { parseNbaArchive, type NbaArchive } from "../src/lib/nba-report.ts";
 import { currentSeason } from "../src/lib/season.ts";
 import { todaySlate } from "../src/lib/season-odds.ts";
 import { buildTodayPayload } from "../src/lib/today-payload.ts";
+import { isKvFresherOrEqual, parseTodayMeta } from "../worker/index.ts";
 
 const NAMESPACE_TITLE = "swishrank-live-slate";
 const ACCOUNT_ID = "f8a103773e6ba1a5a81e5a40b3e107a7";
@@ -79,6 +81,21 @@ if (cmd === "ensure") {
     await kvPut(nsId, `archive:${season.id}`, readFileSync(archivePath, "utf8"));
   }
   console.log(`Published live slate (${payload.games.length} games, ${payload.injuries.length} injuries) + archive:${season.id} to KV ${nsId}`);
+} else if (cmd === "sync-today" && arg) {
+  const localRaw = readFileSync(arg, "utf8");
+  const localMeta = parseTodayMeta(localRaw);
+  if (!localMeta) throw new Error(`Invalid today payload JSON in ${arg}`);
+  const nsId = await ensureNamespaceId();
+  const remoteRaw = await kvGet(nsId, "today");
+  const remoteMeta = remoteRaw ? parseTodayMeta(remoteRaw) : null;
+  if (remoteMeta && isKvFresherOrEqual(remoteMeta, localMeta)) {
+    console.log(
+      `Keeping fresher KV slate (day=${remoteMeta.day ?? "none"}, report=${remoteMeta.latestInjuryReportET ?? "none"})`,
+    );
+  } else {
+    await kvPut(nsId, "today", localRaw);
+    console.log(`Synced ${arg} (day=${localMeta.day ?? "none"}) to KV ${nsId}`);
+  }
 } else if (cmd === "pull-archive") {
   const nsId = await ensureNamespaceId();
   const seasons = JSON.parse(readFileSync("src/data/seasons.json", "utf8")) as { id: string; end?: string }[];
@@ -113,6 +130,6 @@ if (cmd === "ensure") {
   writeFileSync(arg, JSON.stringify(cfg, null, 2) + "\n");
   console.log(`Wrote ${arg} with LIVE_SLATE=${nsId}`);
 } else {
-  console.error("Usage: node scripts/cf-kv.ts <ensure|publish|pull-archive|patch-wrangler <out>>");
+  console.error("Usage: node scripts/cf-kv.ts <ensure|publish|sync-today <file>|pull-archive|patch-wrangler <out>>");
   process.exit(1);
 }

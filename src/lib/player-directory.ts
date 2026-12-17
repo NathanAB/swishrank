@@ -6,7 +6,7 @@ import { dayKey } from "./elo.ts";
 import { matchup, pct, rating, shortDay } from "./format.ts";
 import { nextDays } from "./fixtures.ts";
 import { isOut, teamAt, type TeamLook } from "./player-chart.ts";
-import { latestScale, partsOf, roundedParts, standings, worthOf, type PlayerWorld } from "./player-page.ts";
+import { lastActiveDay, latestScale, partsOf, roundedParts, standings, worthOf, type PlayerWorld } from "./player-page.ts";
 import type { Athlete } from "./players.ts";
 import { href, type SeasonRef } from "./routes.ts";
 import type { Season } from "./elo.ts";
@@ -31,7 +31,7 @@ export type DirectoryRow = {
   presenceShown: number | null;
   /** Change in rating since the season's opening sample. */
   seasonChange: number | null;
-  /** Expected minutes a game, from his team's shown rotation, or null if not in one. */
+  /** Recent minutes per game (20-game playing load used for Total Rating, falling back to team rotation minutes). */
   minutes: number | null;
 };
 
@@ -55,10 +55,11 @@ export function buildDirectory(
     if (!link) continue;
     const abbr = teamAt(p, at) ?? "";
     const look = teams[abbr] ?? { short: abbr, tint: "var(--line-other)" };
-    const parts = partsOf(w.ratings, p.id, total, lastDay, latestScale(w.full, p.id));
+    const parts = partsOf(w.ratings, p.id, total, lastDay, { ...latestScale(w.full, p.id), activeDay: lastActiveDay(w, p.id) });
     const shown = parts ? roundedParts(parts) : null;
     const opening = p.total[season.from];
-    const worth = worthOf(w.model, p.id, abbr || undefined);
+    const load = w.full.latest?.loads[p.id];
+    const worth = load !== undefined && load > 0 ? null : worthOf(w.model, p.id, abbr || undefined);
     rows.push({
       rank: place.rank,
       id: p.id,
@@ -74,7 +75,7 @@ export function buildDirectory(
       boxShown: shown ? shown.box : null,
       presenceShown: shown ? shown.presence : null,
       seasonChange: opening === null ? null : Math.round(total) - Math.round(opening),
-      minutes: worth ? Math.round(worth.minutes) : null,
+      minutes: load !== undefined && load > 0 ? Math.round(load) : worth ? Math.round(worth.minutes) : null,
     });
   }
   return rows.sort((a, b) => a.rank - b.rank || b.total - a.total || a.name.localeCompare(b.name));

@@ -63,6 +63,8 @@ const CORRECTIONS: Record<string, Correction> = {
   "401161528": { t: "2020-02-29T03:41Z", source: "https://statsdmz.nba.com/pdfs/20200228/20200228_DENLAC_book.pdf" },
   "401161530": { t: "2020-03-01T00:42Z", source: "https://statsdmz.nba.com/pdfs/20200229/20200229_PORATL_book.pdf" },
   "401161536": { t: "2020-03-01T02:10Z", source: "https://statsdmz.nba.com/pdfs/20200229/20200229_GSWPHX_book.pdf" },
+  // The 2022 Mexico City Game was at Arena CDMX, which ESPN stores as a San Antonio home game.
+  "401468594": { neutral: true, source: "https://statsdmz.nba.com/pdfs/20221217/20221217_MIASAS_book.pdf" },
   // The 2023-24 Cup semifinals were at T-Mobile Arena, Las Vegas, which ESPN stores as home games.
   "401607494": { neutral: true, source: "https://statsdmz.nba.com/pdfs/20231207/20231207_INDMIL_book.pdf" },
   "401607493": { neutral: true, source: "https://statsdmz.nba.com/pdfs/20231207/20231207_NOPLAL.pdf" },

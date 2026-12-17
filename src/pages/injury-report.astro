@@ -68,77 +68,73 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
 ---
 
 <Base title="Injury report" docTitle={INJURY_REPORT_TITLE} description={description} route={{ kind: "injury-report" }} ownHeading>
-  <Stack gap="section" data-injuries data-report-at={slate.latestReport ?? ""}>
-    <Panel level={1} variant="plain" title={liveHeading} meta={liveMeta}>
-      {slate.injuries.length > 0 && (
-        <div slot="aside" data-live-filter>
-          <Segmented
-            label="Filter injury status"
-            options={[
-              { label: "All", value: "all", pressed: true },
-              { label: "Questionable", value: "Questionable", pressed: false },
-              { label: "Out", value: "out", pressed: false },
-              { label: "Probable", value: "Probable", pressed: false },
-            ]}
-          />
-        </div>
-      )}
+  <Stack gap="section" data-injuries data-day={slate.day ?? ""} data-report-at={slate.latestReport ?? ""}>
+    <Panel level={1} variant="plain" title={liveHeading} meta={liveMeta} data-live-panel>
+      <div slot="aside" data-live-filter hidden={slate.injuries.length === 0}>
+        <Segmented
+          label="Filter injury status"
+          options={[
+            { label: "All", value: "all", pressed: true },
+            { label: "Questionable", value: "Questionable", pressed: false },
+            { label: "Out", value: "out", pressed: false },
+            { label: "Probable", value: "Probable", pressed: false },
+          ]}
+        />
+      </div>
 
-      {slate.injuries.length === 0 ? (
+      <div data-live-empty hidden={slate.injuries.length > 0}>
         <EmptyState>No active NBA injury report right now.</EmptyState>
-      ) : (
-        <Stack gap="4">
-          <DataTable hover data-live-table>
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col" class="ds-hide-sm">Game</th>
-                <th scope="col">Status</th>
-                <th scope="col" class="ds-cell-r">
-                  <abbr title="How much sitting drops this team's win chance">Impact</abbr>
-                </th>
-              </tr>
-            </thead>
-            <tbody data-live-rows>
-              {slate.injuries.map((inj, i) => (
-                <tr
-                  data-live-row
-                  data-status={inj.status}
-                  data-extra={i >= liveFeaturedCount ? "1" : undefined}
-                  hidden={i >= liveFeaturedCount}
-                >
-                  <th scope="row">
-                    <span class="ds-team-id">
-                      {inj.link ? <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link> : <span class="ds-team-id-name">{inj.name}</span>}
-                      <span class="ds-team-id-meta">{inj.teamShort}</span>
-                    </span>
-                    <span class="ds-team-id-sub ds-only-sm">
-                      <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
-                    </span>
-                  </th>
-                  <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
-                  <td>
-                    <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
-                  </td>
-                  <td
-                    class="ds-cell-r ds-num ds-strong"
-                    title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
-                  >
-                    −{inj.winSwingPct.toFixed(1)}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
+      </div>
 
-          <Note data-live-none hidden>No listed players with that status.</Note>
-          {hiddenLiveCount > 0 && (
-            <div>
-              <Button data-live-more>Show all {slate.injuries.length}</Button>
-            </div>
-          )}
-        </Stack>
-      )}
+      <Stack gap="4" data-live-content hidden={slate.injuries.length === 0}>
+        <DataTable hover data-live-table>
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col" class="ds-hide-sm">Game</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="ds-cell-r">
+                <abbr title="How much sitting drops this team's win chance">Impact</abbr>
+              </th>
+            </tr>
+          </thead>
+          <tbody data-live-rows>
+            {slate.injuries.map((inj, i) => (
+              <tr
+                data-live-row
+                data-status={inj.status}
+                data-extra={i >= liveFeaturedCount ? "1" : undefined}
+                hidden={i >= liveFeaturedCount}
+              >
+                <th scope="row">
+                  <span class="ds-team-id">
+                    {inj.link ? <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link> : <span class="ds-team-id-name">{inj.name}</span>}
+                    <span class="ds-team-id-meta">{inj.teamShort}</span>
+                  </span>
+                  <span class="ds-team-id-sub ds-only-sm">
+                    <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
+                  </span>
+                </th>
+                <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
+                <td>
+                  <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
+                </td>
+                <td
+                  class="ds-cell-r ds-num ds-strong"
+                  title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
+                >
+                  −{inj.winSwingPct.toFixed(1)}%
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+
+        <Note data-live-none hidden>No listed players with that status.</Note>
+        <div data-live-more-wrap hidden={hiddenLiveCount <= 0}>
+          <Button data-live-more hidden={hiddenLiveCount <= 0}>Show all {slate.injuries.length}</Button>
+        </div>
+      </Stack>
     </Panel>
 
     <Panel title="Historical play rates" meta={`Since ${since}`}>
@@ -290,9 +286,9 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
     <Disclosure variant="card" summary="Methodology">
       <div class="ds-prose">
         <p>The figures come from the NBA's official injury report and box scores: every game, regular season and playoffs, with a report on file since {since} ({int(r.games)} games).</p>
-        <p>Through {prevSeason ? seasonLabel(prevSeason.id) : "earlier seasons"}, each game uses the afternoon report published on the hour at least 90 minutes before tip-off (11 AM to 5 PM Eastern). Games tipping before 12:30 PM Eastern are excluded.</p>
+        <p>Through {prevSeason ? seasonLabel(prevSeason.id) : "earlier seasons"}, each game uses the last official NBA report published at least 30 minutes before tip-off.</p>
         {live && <p>For {current.label} (since {dayWithYear(dayKey(live.from))}), each game uses the latest pre-tipoff report checked every half hour.</p>}
-        <p>A player counted as having played if he logged any minutes. Because statuses can change after the afternoon report, a small share of players listed Out (~{played(Out)}) still end up playing.</p>
+        <p>A player counted as having played if he logged any minutes. Because statuses can still change right before tip-off, a small share of players listed Out (~{played(Out)}) end up playing.</p>
         <p>Includes NBA rotation players averaging at least {MIN_ROTATION_MPG} minutes per game in that season (minimum {MIN_ROTATION_GAMES} games played once a season is under way), filtering out G-League two-way listings and end-of-bench DNP-CDs.</p>
       </div>
     </Disclosure>
@@ -301,6 +297,7 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
 
 <script>
   import { track } from "../scripts/analytics.ts";
+  import { refreshLiveInjuries } from "../scripts/live-slate.ts";
 
   const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const root = document.querySelector<HTMLElement>("[data-injuries]");
@@ -308,16 +305,20 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
   const liveFilterWrap = document.querySelector<HTMLElement>("[data-live-filter]");
   const liveRowsWrap = document.querySelector<HTMLElement>("[data-live-rows]");
   const liveMore = document.querySelector<HTMLButtonElement>("[data-live-more]");
+  const liveMoreWrap = document.querySelector<HTMLElement>("[data-live-more-wrap]");
   const liveNone = document.querySelector<HTMLElement>("[data-live-none]");
 
+  let onLiveRefresh: (() => void) | undefined;
+
   if (liveRowsWrap) {
-    const rows = [...liveRowsWrap.querySelectorAll<HTMLTableRowElement>("tr[data-live-row]")];
     let statusFilter = "all";
     let expanded = false;
 
     const applyLive = () => {
+      const rows = [...liveRowsWrap.querySelectorAll<HTMLTableRowElement>("tr[data-live-row]")];
       const filtering = statusFilter !== "all";
       let shown = 0;
+      let hasExtra = false;
       rows.forEach((r) => {
         const st = r.dataset.status ?? "";
         const matchesStatus =
@@ -326,14 +327,23 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
             : statusFilter === "out"
               ? st === "Out" || st === "Doubtful"
               : st === statusFilter;
-        const hiddenByLimit = !filtering && !expanded && r.dataset.extra === "1";
+        const isExtra = r.dataset.extra === "1";
+        if (isExtra) hasExtra = true;
+        const hiddenByLimit = !filtering && !expanded && isExtra;
         const hide = !matchesStatus || hiddenByLimit;
         r.hidden = hide;
         if (!hide) shown++;
       });
-      if (liveNone) liveNone.hidden = shown > 0;
-      if (liveMore) liveMore.hidden = filtering || expanded;
+      if (liveNone) liveNone.hidden = rows.length === 0 || shown > 0;
+      const hideMore = filtering || expanded || !hasExtra;
+      if (liveMore) {
+        liveMore.textContent = `Show all ${rows.length}`;
+        liveMore.hidden = hideMore;
+      }
+      if (liveMoreWrap) liveMoreWrap.hidden = hideMore;
     };
+
+    onLiveRefresh = applyLive;
 
     if (liveFilterWrap) {
       const btns = [...liveFilterWrap.querySelectorAll<HTMLButtonElement>("button[data-value]")];
@@ -464,12 +474,15 @@ const liveMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport)
     if (section) track("injury_report_click", { section, target: link.getAttribute("href") });
   });
 
-  import { refreshLiveInjuries } from "../scripts/live-slate.ts";
   if (root) {
     void refreshLiveInjuries({
       tbodySelector: "[data-live-rows]",
-      metaSelector: ".ds-panel-meta",
+      metaPanelSelector: "[data-live-panel]",
+      populatedSelectors: ["[data-live-content]", "[data-live-filter]"],
+      emptySelectors: ["[data-live-empty]"],
+      builtDay: root.dataset.day ?? "",
       builtReport: root.dataset.reportAt ?? "",
+      onRefresh: onLiveRefresh,
     });
   }
 </script>

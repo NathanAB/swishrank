@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { deserialize, serialize } from "node:v8";
 import { posFromShares, roleFromShares, V7_BOX, V8_BOX, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type WeightSeason } from "./box-weights.ts";
 import { yearsSinceDraft, type DraftFile } from "./draft.ts";
 import type { Game } from "./elo.ts";
+import { onCourtRatings, onCourtWalk, type OnCourtRule } from "./on-court.ts";
 import type { BoxLine, SeasonBox } from "./players.ts";
 import type { SeasonStints } from "./stints.ts";
 
@@ -216,4 +218,120 @@ test("V8_BOX career-age curve fits strictly from earlier stints, shifts rookies 
   const cont = v7BoxRatingsContinue(prefix, s2, undefined, draft, spec);
   assert.deepEqual(cont.start, r2v8.start, "V8 continue start matches full bit-for-bit");
   assert.deepEqual(cont.after.get(dLast), lastVec, "V8 continue final day matches full bit-for-bit");
+});
+
+test("v7BoxRatings + onCourtWalk seal stint-before-box look-ahead for rookies, top-3 picks, and veterans with zero diff and v8.serialize prefix parity", () => {
+  const abbrs = ["A", "B", "C", "D"] as const;
+  let seed = 19;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const profiles = Array.from({ length: 20 }, (_, i) => {
+    const fgm = 3 + Math.floor(rand() * 8);
+    const fga = fgm + 3 + Math.floor(rand() * 8);
+    const ftm = 1 + Math.floor(rand() * 6);
+    const fta = ftm + Math.floor(rand() * 3);
+    const pts = 2 * fgm + ftm + Math.floor(rand() * 4);
+    const oreb = Math.floor(rand() * 4);
+    const dreb = 2 + Math.floor(rand() * 8);
+    const ast = 1 + Math.floor(rand() * 8);
+    const stl = Math.floor(rand() * 3);
+    const blk = Math.floor(rand() * 3);
+    const tov = 1 + Math.floor(rand() * 4);
+    const pf = 1 + Math.floor(rand() * 4);
+    return { id: i + 1, stats: [pts, fgm, fga, ftm, fta, oreb, dreb, ast, stl, blk, tov, pf] };
+  });
+  // Extra players who only get a box score on the LAST day of s2 (after playing stints on day 1 of s2):
+  // - 21: regular rookie (drafted 2025, pick 15)
+  // - 22: top-3 draft pick rookie (drafted 2025, pick 2)
+  // - 20: veteran from s1 (drafted 2010, yr=15 > vetFrom) omitted from s2 box scores until day 15
+  const draft: DraftFile = {
+    1: [2020, 1, 10], 2: [2020, 1, 11], 3: [2020, 1, 12], 4: [2020, 1, 13], 5: [2020, 1, 14],
+    6: [2024, 1, 10], 7: [2024, 1, 11], 8: [2024, 1, 12], 9: [2024, 1, 13], 10: [2024, 1, 14],
+    11: [2010, 1, 10], 12: [2010, 1, 11], 13: [2010, 1, 12], 14: [2010, 1, 13], 15: [2010, 1, 14],
+    20: [2010, 1, 8],
+    21: [2025, 1, 15],
+    22: [2025, 1, 2],
+  };
+
+  const pairs: [typeof abbrs[number], typeof abbrs[number]][] = [["A", "B"], ["C", "D"], ["A", "C"], ["B", "D"], ["A", "D"], ["B", "C"]];
+  const buildSeason = (season: string, year: number, hideLateBox: boolean): WeightSeason => {
+    const games: Game[] = [];
+    const boxGames: SeasonBox["games"] = {};
+    const stintGames: SeasonStints["games"] = {};
+    for (let i = 0; i < 30; i++) {
+      const [h, a] = pairs[i % pairs.length];
+      const hi = abbrs.indexOf(h), ai = abbrs.indexOf(a);
+      const id = `${season}-g${i + 1}`;
+      const day = `${year}-11-${String(1 + Math.floor(i / 2)).padStart(2, "0")}`;
+      const hs = 100 + (3 - hi) * 4, as = 100 + (3 - ai) * 4;
+      games.push({ id, t: `${day}T23:00Z`, home: h, away: a, hs, as, final: true, neutral: false, note: null });
+      const side = (ti: number): BoxLine[] => {
+        const base = profiles.slice(ti * 5, ti * 5 + 5)
+          // In s2, veteran 20 (on Team D, ti === 3, whose last game is i === 28 on day 15) only logs a box score on day 15 when !hideLateBox.
+          .filter((p) => !(season === "2025-26" && p.id === 20 && (i < 28 || hideLateBox)))
+          .map((p) => [p.id, 48, ...p.stats] as BoxLine);
+        if (season === "2025-26" && i === 29 && !hideLateBox && ti === 1) {
+          base.push([21, 12, ...profiles[0].stats] as BoxLine, [22, 12, ...profiles[1].stats] as BoxLine);
+        }
+        return base;
+      };
+      boxGames[id] = { [h]: side(hi), [a]: side(ai) };
+      const hp = profiles.slice(hi * 5, hi * 5 + 5).map((p) => p.id);
+      const ap = profiles.slice(ai * 5, ai * 5 + 5).map((p) => p.id);
+      stintGames[id] = [[hp, ap, 2880, hs, as, 30, 10, 30, 10]];
+      // On day 1 of s2 (g1), rookie 21, top-3 pick 22, and veteran 20 all play stints before any s2 box score.
+      if (season === "2025-26" && i === 0) {
+        stintGames[id].push(
+          [[21, 2, 3, 4, 5], ap, 576, 20, 22, 5, 2, 5, 2],
+          [[22, 2, 3, 4, 5], ap, 576, 24, 18, 5, 2, 5, 2],
+          [[20, 2, 3, 4, 5], ap, 576, 19, 21, 5, 2, 5, 2],
+        );
+      }
+    }
+    return {
+      data: { season, teams: Object.fromEntries(abbrs.map((k) => [k, team(k)])), games },
+      box: { season, games: boxGames },
+      stints: { season, games: stintGames },
+    };
+  };
+
+  const s1 = buildSeason("2024-25", 2024, false);
+  const s2Full = buildSeason("2025-26", 2025, false);
+  const s2Cut = buildSeason("2025-26", 2025, true);
+  const spec = { ...V8_BOX, ageCurve: { vetFrom: 9, ridge: 100 } };
+  const rule: OnCourtRule = { ridge: 300, halfLife: 365, boxPrior: 1.5, refitEvery: 1 };
+
+  const boxFull = v7BoxRatings([s1, s2Full], draft, spec);
+  const boxCut = v7BoxRatings([s1, s2Cut], draft, spec);
+  const ocFull = onCourtRatings([s1, s2Full], boxFull, rule).get("2025-26")!;
+  const ocCut = onCourtRatings([s1, s2Cut], boxCut, rule).get("2025-26")!;
+
+  assert.ok(boxFull.get("2025-26")!.athletes.includes(20) && boxFull.get("2025-26")!.athletes.includes(21) && boxFull.get("2025-26")!.athletes.includes(22));
+  assert.ok(!boxCut.get("2025-26")!.athletes.includes(20) && !boxCut.get("2025-26")!.athletes.includes(21) && !boxCut.get("2025-26")!.athletes.includes(22));
+
+  // Every day strictly before day 15 must match bit-for-bit across all 19 common box athletes.
+  const common = boxCut.get("2025-26")!.athletes;
+  const fullIdx = new Map(boxFull.get("2025-26")!.athletes.map((a, i) => [a, i]));
+  for (const [day, cutVec] of ocCut.after) {
+    if (day >= "2025-11-15") continue;
+    const fullVec = ocFull.after.get(day)!;
+    let maxDiff = 0;
+    for (let j = 0; j < common.length; j++) {
+      maxDiff = Math.max(maxDiff, Math.abs(cutVec[j] - fullVec[fullIdx.get(common[j])!]));
+    }
+    assert.equal(maxDiff, 0, `${day}: truncated and full on-court residuals must match bit-for-bit`);
+  }
+
+  // Prefix + v8.serialize/deserialize round-trip + continue must match full recomputation with maxAbsDiff === 0.
+  const prefix = v7BoxRatingsPrefix([s1], draft, spec);
+  const walk = onCourtWalk(rule);
+  walk.next(s1, prefix.ratings.get("2024-25")!);
+  const restored = deserialize(serialize({ prefix, state: walk.snapshot() })) as { prefix: typeof prefix; state: ReturnType<typeof walk.snapshot> };
+  const contBox = v7BoxRatingsContinue(restored.prefix, s2Cut, undefined, draft, spec);
+  const contOc = onCourtWalk(rule, restored.state).next(s2Cut, contBox);
+  assert.deepEqual(contBox.start, boxCut.get("2025-26")!.start);
+  assert.deepEqual(contOc.start, ocCut.start);
+  for (const [day, v] of ocCut.after) {
+    assert.deepEqual(contBox.after.get(day), boxCut.get("2025-26")!.after.get(day), `box ${day}`);
+    assert.deepEqual(contOc.after.get(day), v, `onCourt ${day}`);
+  }
 });

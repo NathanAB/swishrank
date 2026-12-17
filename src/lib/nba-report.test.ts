@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SeasonData } from "./elo.ts";
-import { gameSides, historyReport, inTime, nameMatcher, normName, parseNbaArchive, parseReportText, teamNames, withNbaReport } from "./nba-report.ts";
+import { gameSides, historyReport, inTime, matchReport, nameMatcher, normName, parseNbaArchive, parseReportText, rosters, teamNames, withNbaReport } from "./nba-report.ts";
 
 const team = (name: string) => ({ name, short: name.split(" ").at(-1)!, color: "000000", alternateColor: "ffffff" });
 const data: SeasonData = {
@@ -88,6 +88,101 @@ test("names match by full name, first-initial or nickname alias with last name, 
   assert.equal(match("Milton, Malik"), 12, "known legal-name to nickname alias matches");
   assert.equal(match("Nobody, Some"), null);
   assert.equal(normName("D'Angelo Russell"), "dangelo russell");
+});
+
+test("nameMatcher handles family-name-first ESPN names and refuses duplicate exact full names", () => {
+  const match = nameMatcher([
+    [5217746, "Yang Hansen"],
+    [3191, "Corey Brewer"],
+    [4415554, "Corey Brewer"],
+  ]);
+  assert.equal(match("Yang, Hansen"), 5217746);
+  assert.equal(match("Brewer, Corey"), null, "duplicate exact names are never guessed between");
+});
+
+test("matchReport resolves mid-season trades, injured offseason acquisitions, suffixes, and rejects ambiguous duplicates", () => {
+  const names: Record<string, string> = {
+    "4397688": "Trey Murphy III",
+    "4277956": "Jordan Poole",
+    "6430": "Jimmy Butler III",
+    "3913176": "Brandon Ingram",
+    "4277813": "Herbert Jones",
+    "5061603": "Thomas Sorber",
+    "5217746": "Yang Hansen",
+    "4432823": "Jaylin Williams",
+    "4593803": "Jalen Williams",
+    "4701232": "Mark Williams",
+    "3934620": "Trevon Scott",
+    "4711005": "Trevon Scott",
+    "3191": "Corey Brewer",
+    "4415554": "Corey Brewer",
+    "9001": "John Smith",
+    "9002": "John Smith Jr.",
+    "9003": "Fresh Rookie",
+  };
+  const currentBox = {
+    games: {
+      // Trey Murphy III, Jordan Poole and Fresh Rookie played for NO earlier this season; Jaylin Williams for OKC;
+      // Herbert Jones for NO; Yang Hansen for POR; John Smith (9001) for BOS.
+      g1: {
+        NO: [[4397688, 34], [4277956, 30], [4277813, 32], [9003, 18]],
+        OKC: [[4432823, 24]],
+        POR: [[5217746, 15]],
+        BOS: [[9001, 20]],
+      },
+    },
+  };
+  const priorBox = {
+    games: {
+      // Offseason acquisitions not yet in current-season box scores, plus active Trevon Scott (3934620) and Jalen Williams.
+      p1: {
+        GS: [[6430, 35]],
+        TOR: [[3913176, 33]],
+        OKC: [[4593803, 34]],
+        CHA: [[4701232, 28]],
+        CLE: [[3934620, 12]],
+        LAL: [[9002, 16]],
+      },
+    },
+  };
+  const injuries = {
+    days: {
+      "2026-11-01": { injuries: [{ athlete: 5061603, team: "OKC" }] },
+    },
+  };
+  const match = matchReport(rosters(currentBox, names), names, { recentBoxes: [priorBox], injuries });
+
+  // Mid-season trade before new-team debut (including a rookie only in current-season box, not prior seasons).
+  assert.equal(match("BKN", "Murphy III, Trey"), 4397688, "traded veteran matches via active pool");
+  assert.equal(match("BKN", "Murphy III, Kenneth"), 4397688, "legal-name alias with suffix matches in fallback pool");
+  assert.equal(match("BKN", "Poole, Jordan"), 4277956, "traded veteran matches via active pool");
+  assert.equal(match("BKN", "Rookie, Fresh"), 9003, "mid-season traded rookie in current-season box matches");
+
+  // Injured offseason acquisitions not yet in current-season box scores, with suffix normalization.
+  assert.equal(match("GS", "Butler III, Jimmy"), 6430);
+  assert.equal(match("LAC", "Ingram, Brandon"), 3913176);
+
+  // Zero-game rookie injured from day 1 (resolved via team ESPN injury roster or unique players.json entry).
+  assert.equal(match("OKC", "Sorber, Thomas"), 5061603);
+  const noInjMatch = matchReport(rosters(currentBox, names), names, { recentBoxes: [priorBox] });
+  assert.equal(noInjMatch("OKC", "Sorber, Thomas"), 5061603, "unique players.json fallback still resolves without ESPN archive");
+
+  // Family-name-first ESPN name and team-scoped nickname.
+  assert.equal(match("POR", "Yang, Hansen"), 5217746);
+  assert.equal(match("NO", "Jones, Herb"), 4277813, "team-scoped fuzzy fallback still resolves teammate nickname");
+
+  // Active same-initial player not yet in team box must NOT hijack teammate via team fuzzy fallback.
+  assert.equal(match("OKC", "Williams, Jalen"), 4593803, "active Jalen Williams beats fuzzy match against teammate Jaylin Williams");
+
+  // Unknown player must NOT fuzzy-match an unrelated player in the global pool.
+  assert.equal(match("HOU", "Williams, Malik"), null, "global fallback never uses first-initial fuzzing");
+
+  // Ambiguous duplicate names.
+  assert.equal(match("BOS", "Smith, John"), 9001, "team box roster disambiguates duplicate active names on that team");
+  assert.equal(match("MIA", "Smith, John"), null, "duplicate active names (John Smith & John Smith Jr.) are rejected off-team");
+  assert.equal(match("MIA", "Smith Jr., John"), null, "suffix normalization still sees duplicate active names as ambiguous");
+  assert.equal(match("MIA", "Brewer, Corey"), null, "duplicate retired names in players.json are rejected");
+  assert.equal(match("CLE", "Scott, Trevon"), 3934620, "single active player wins over retired duplicate id in players.json");
 });
 
 test("a game takes each side's statuses; a side not submitted is null, and unmatched names are kept", () => {

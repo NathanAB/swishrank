@@ -73,8 +73,8 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
 ---
 
 <Base title={heading} docTitle={todayTitle(dayLabel)} description={description} route={{ kind: "today" }} ownHeading>
-  <Stack gap="section" data-today-root data-report-at={slate.latestReport ?? ""}>
-    <Panel level={1} variant="plain" title={heading} meta={panelMeta}>
+  <Stack gap="section" data-today-root data-day={slate.day ?? ""} data-report-at={slate.latestReport ?? ""}>
+    <Panel level={1} variant="plain" title={heading} meta={panelMeta} data-today-panel>
       {slate.games.length > 0 && <Button slot="aside" data-share-slate>Share</Button>}
 
       {slate.games.length === 0 ? (
@@ -91,19 +91,22 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
             const keyInjuries = g.injuries.filter((i) => i.winSwingPct >= 2);
             const leadInjury = keyInjuries[0] ?? null;
             const extraInjuries = keyInjuries.length - 1;
-            const b2b = leadInjury ? null : b2bNote(g);
+            const b2b = b2bNote(g);
             return (
               <Tile
                 size="spacious"
                 href={g.gameHref}
                 ariaLabel={`${matchup(g.awayShort, g.homeShort, g.game.neutral)}${cup ? `, ${cup}` : ""}`}
+                data-game-id={g.game.id}
+                data-b2b-text={b2b?.text}
+                data-b2b-title={b2b?.title}
               >
                 <div class="ds-tile-teams">
-                  <span class="ds-tile-team" data-fav={g.fixture.fav === "a" ? "true" : undefined}>
+                  <span class="ds-tile-team" data-side="away" data-fav={g.fixture.fav === "a" ? "true" : undefined}>
                     <Link href={g.awayHref} variant="subtle">{g.awayShort}</Link>
                     <span class="ds-tile-rk ds-num" title={`SwishRank #${g.awayRank} overall`}>#{g.awayRank}</span>
                   </span>
-                  <span class="ds-tile-team" data-fav={g.fixture.fav === "h" ? "true" : undefined}>
+                  <span class="ds-tile-team" data-side="home" data-fav={g.fixture.fav === "h" ? "true" : undefined}>
                     <span class="ds-tile-rk">{between(g.game.neutral)}</span>
                     <Link href={g.homeHref} variant="subtle">{g.homeShort}</Link>
                     <span class="ds-tile-rk ds-num" title={`SwishRank #${g.homeRank} overall`}>#{g.homeRank}</span>
@@ -121,7 +124,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
                     )}
                   </span>
                   {leadInjury ? (
-                    <span class="ds-tile-foot-note" title={injurySummary(keyInjuries)}>
+                    <span class="ds-tile-foot-note" data-tile-note title={injurySummary(keyInjuries)}>
                       <span class="ds-tile-foot-team">{leadInjury.team}</span>
                       <span class="ds-tile-foot-name">
                         {leadInjury.link ? (
@@ -136,7 +139,7 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
                       {extraInjuries > 0 && <span class="ds-tile-foot-more">+{extraInjuries}</span>}
                     </span>
                   ) : b2b ? (
-                    <span class="ds-tile-foot-note" title={b2b.title}>
+                    <span class="ds-tile-foot-note" data-tile-note title={b2b.title}>
                       <span class="ds-tile-foot-name">
                         <Text as="span" scale="caption" tone="muted">{b2b.text}</Text>
                       </span>
@@ -150,72 +153,68 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
       )}
     </Panel>
 
-    {slate.injuries.length > 0 && (
-      <Panel title="Injury report">
-        <div slot="aside" data-inj-filter>
-          <Segmented
-            label="Filter injury status"
-            options={[
-              { label: "All", value: "all", pressed: true },
-              { label: "Questionable", value: "Questionable", pressed: false },
-              { label: "Out", value: "out", pressed: false },
-              { label: "Probable", value: "Probable", pressed: false },
-            ]}
-          />
-        </div>
+    <Panel title="Injury report" data-inj-panel hidden={slate.injuries.length === 0}>
+      <div slot="aside" data-inj-filter>
+        <Segmented
+          label="Filter injury status"
+          options={[
+            { label: "All", value: "all", pressed: true },
+            { label: "Questionable", value: "Questionable", pressed: false },
+            { label: "Out", value: "out", pressed: false },
+            { label: "Probable", value: "Probable", pressed: false },
+          ]}
+        />
+      </div>
 
-        <Stack gap="4">
-          <DataTable hover>
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col" class="ds-hide-sm">Game</th>
-                <th scope="col">Status</th>
-                <th scope="col" class="ds-cell-r">
-                  <abbr title="How much sitting drops this team's win chance">Impact</abbr>
+      <Stack gap="4">
+        <DataTable hover>
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col" class="ds-hide-sm">Game</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="ds-cell-r">
+                <abbr title="How much sitting drops this team's win chance">Impact</abbr>
+              </th>
+            </tr>
+          </thead>
+          <tbody data-inj-rows>
+            {slate.injuries.map((inj, i) => (
+              <tr data-status={inj.status} data-extra={i >= featuredCount ? "1" : undefined} hidden={i >= featuredCount}>
+                <th scope="row">
+                  <span class="ds-team-id">
+                    {inj.link ? <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link> : <span class="ds-team-id-name">{inj.name}</span>}
+                    <span class="ds-team-id-meta">{inj.teamShort}</span>
+                  </span>
+                  <span class="ds-team-id-sub ds-only-sm">
+                    <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
+                  </span>
                 </th>
+                <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
+                <td>
+                  <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
+                </td>
+                <td
+                  class="ds-cell-r ds-num ds-strong"
+                  title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
+                >
+                  −{inj.winSwingPct.toFixed(1)}%
+                </td>
               </tr>
-            </thead>
-            <tbody data-inj-rows>
-              {slate.injuries.map((inj, i) => (
-                <tr data-status={inj.status} data-extra={i >= featuredCount ? "1" : undefined} hidden={i >= featuredCount}>
-                  <th scope="row">
-                    <span class="ds-team-id">
-                      {inj.link ? <Link href={inj.link} variant="subtle"><span class="ds-team-id-name">{inj.name}</span></Link> : <span class="ds-team-id-name">{inj.name}</span>}
-                      <span class="ds-team-id-meta">{inj.teamShort}</span>
-                    </span>
-                    <span class="ds-team-id-sub ds-only-sm">
-                      <Link href={inj.gameHref} variant="muted">{inj.gameLabel}</Link>
-                    </span>
-                  </th>
-                  <td class="ds-hide-sm"><Link href={inj.gameHref} variant="subtle">{inj.gameLabel}</Link></td>
-                  <td>
-                    <Badge tone={statusTone(inj.status)} variant="subtle">{inj.status}</Badge>
-                  </td>
-                  <td
-                    class="ds-cell-r ds-num ds-strong"
-                    title={`${inj.teamShort} win chance: ${pct(inj.winIfIn)} playing · ${pct(inj.winIfOut)} sitting`}
-                  >
-                    −{inj.winSwingPct.toFixed(1)}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
+            ))}
+          </tbody>
+        </DataTable>
 
-          <Cluster justify="between" align="center" gap="3">
-            <div>
-              {hiddenInjuryCount > 0 && (
-                <Button data-inj-more data-total={slate.injuries.length}>
-                  Show all {slate.injuries.length}
-                </Button>
-              )}
-            </div>
-            <Link href={href({ kind: "injury-report" })} variant="muted">Full injury report →</Link>
-          </Cluster>
-        </Stack>
-      </Panel>
-    )}
+        <Cluster justify="between" align="center" gap="3">
+          <div>
+            <Button data-inj-more data-total={slate.injuries.length} hidden={hiddenInjuryCount <= 0}>
+              Show all {slate.injuries.length}
+            </Button>
+          </div>
+          <Link href={href({ kind: "injury-report" })} variant="muted">Full injury report →</Link>
+        </Cluster>
+      </Stack>
+    </Panel>
   </Stack>
 </Base>
 
@@ -233,14 +232,20 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
   const applyInjFilter = () => {
     if (!injBody) return;
     const rows = [...injBody.querySelectorAll<HTMLTableRowElement>("tr[data-status]")];
+    let hasExtra = false;
     for (const r of rows) {
       const st = r.dataset.status ?? "";
       const isExtra = r.dataset.extra === "1";
+      if (isExtra) hasExtra = true;
       const matchesStatus =
         activeFilter === "all" ? true : activeFilter === "out" ? st === "Out" || st === "Doubtful" : st === activeFilter;
       r.hidden = !matchesStatus || (activeFilter === "all" && isExtra && !expanded);
     }
-    if (moreBtn) moreBtn.hidden = activeFilter !== "all" || expanded;
+    if (moreBtn) {
+      moreBtn.textContent = `Show all ${rows.length}`;
+      moreBtn.dataset.total = String(rows.length);
+      moreBtn.hidden = activeFilter !== "all" || expanded || !hasExtra;
+    }
   };
 
   if (filterWrap && injBody) {
@@ -270,8 +275,11 @@ const panelMeta = slate.latestReport ? `Updated ${reportClock(slate.latestReport
   if (todayRoot) {
     void refreshLiveInjuries({
       tbodySelector: "[data-inj-rows]",
-      metaSelector: ".ds-panel-meta",
+      metaPanelSelector: "[data-today-panel]",
+      populatedSelectors: ["[data-inj-panel]"],
+      builtDay: todayRoot.dataset.day ?? "",
       builtReport: todayRoot.dataset.reportAt ?? "",
+      updateGames: true,
       onRefresh: applyInjFilter,
     });
   }

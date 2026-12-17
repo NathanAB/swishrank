@@ -5,12 +5,13 @@
 // again. Without seasons it writes every finished season that has no file yet.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { DraftFile } from "../src/lib/draft.ts";
-import { compute, fitModel, type SeasonData } from "../src/lib/elo.ts";
-import { siteInputs } from "../src/lib/inputs.ts";
+import { compute, fitModel, shownLineups, type FitDay, type SeasonData } from "../src/lib/elo.ts";
+import { parseArchive } from "../src/lib/injuries.ts";
+import { longAbsences, siteInputs } from "../src/lib/inputs.ts";
 import { daySeed, HISTORY_RUNS, oddsDay, toHistoryFile } from "../src/lib/odds.ts";
-import { parseBox } from "../src/lib/players.ts";
+import { parseBox, usualRotations, type Athlete } from "../src/lib/players.ts";
 import { DRIFT, setupAt, simulate } from "../src/lib/project.ts";
-import { absenceContext, minutesTable, playoffRatings } from "../src/lib/returns.ts";
+import { absenceContext, minutesTable, playoffRatings, returnsOutlook } from "../src/lib/returns.ts";
 import { regularSeasonEnd } from "../src/lib/teams.ts";
 
 const read = (path: string): unknown => {
@@ -27,28 +28,51 @@ const targets = all ? finished : asked.length ? asked : finished.filter((id) => 
 
 const files = ids.map((id) => ({ data: read(`games/${id}.json`) as SeasonData, box: read(`box/${id}.json`), preseason: read(`preseason/${id}.json`), injuries: read(`injuries/${id}.json`), nbaReports: read(`nba-reports/${id}.json`) }));
 const inputs = siteInputs(files, read("draft.json") as DraftFile);
+const boxed = files.map((f) => ({ data: f.data, box: f.box === undefined ? { season: f.data.season, games: {} } : parseBox(f.box, f.data.season) }));
+const rotations = usualRotations(boxed);
+const fitsBySeason = new Map<string, FitDay[]>();
+const fitsOf = (sid: string): FitDay[] => {
+  let f = fitsBySeason.get(sid);
+  if (!f) {
+    const file = files.find((x) => x.data.season === sid)!;
+    const inp = inputs.get(sid);
+    f = inp ? fitModel(file.data, inp) : [];
+    fitsBySeason.set(sid, f);
+  }
+  return f;
+};
 mkdirSync(new URL("../src/data/odds/", import.meta.url), { recursive: true });
 for (const id of targets) {
   const t0 = Date.now();
-  const file = files.find((f) => f.data.season === id)!;
+  const idx = ids.indexOf(id);
+  const file = files[idx];
   const inp = inputs.get(id);
   const model = compute(file.data, inp);
-  const end = regularSeasonEnd(model) ?? model.series.at(-1)!.day;
-  const box = file.box === undefined ? { season: id, games: {} } : parseBox(file.box, id);
-  const prev = files.find((f) => f.data.season === ids[ids.indexOf(id) - 1]);
-  const prevBox = prev?.box === undefined ? undefined : parseBox(prev.box, prev.data.season);
+  const regEnd = regularSeasonEnd(model) ?? model.series.at(-1)!.day;
+  const box = boxed[idx].box;
+  const prevBox = idx > 0 ? boxed[idx - 1].box : undefined;
+  const archive = file.injuries === undefined ? undefined : parseArchive(file.injuries, id);
+  const fallbackValues = new Map<Athlete, number>();
+  for (let i = 0; i < idx; i++) {
+    const lastFit = fitsOf(ids[i]).at(-1)?.after;
+    if (lastFit) for (const [athlete, value] of lastFit.v) fallbackValues.set(athlete, value);
+  }
   const ret = {
     model,
-    fits: inp ? fitModel(file.data, inp) : [],
-    away: undefined,
-    context: absenceContext(file.data, box),
+    fits: fitsOf(id),
+    usual: shownLineups(file.data, rotations.get(id)),
+    away: archive === undefined ? undefined : longAbsences(file.data, box, archive),
+    context: absenceContext(file.data, box, archive),
     minutes: minutesTable(box, prevBox, file.data),
-    end,
+    fallbackValues,
+    end: regEnd,
   };
   const days = model.series.map((s) => s.day);
-  const history = days.map((day) =>
-    oddsDay(day, simulate(setupAt(model, day, DRIFT, { playoffRatings: playoffRatings(ret, day) }), HISTORY_RUNS, daySeed(day))),
-  );
+  const history = days.map((day) => {
+    const dayEnd = day > regEnd ? day : regEnd;
+    const outlook = returnsOutlook({ ...ret, end: dayEnd }, day);
+    return oddsDay(day, simulate(setupAt(model, day, DRIFT, { outlook, playoffRatings: playoffRatings(ret, day, outlook) }), HISTORY_RUNS, daySeed(day)));
+  });
   writeFileSync(new URL(`../src/data/odds/${id}.json`, import.meta.url), JSON.stringify(toHistoryFile(id, HISTORY_RUNS, history)) + "\n");
   console.log(`${id}: ${days.length} days in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }

@@ -146,22 +146,62 @@ export function worthOf(m: Season, id: Athlete, lastTeam: Abbr | undefined): Wor
 export const placeAmong = (league: Record<Abbr, number>, team: Abbr, r: number) =>
   1 + Object.entries(league).filter(([a, o]) => a !== team && Math.round(o) > Math.round(r)).length;
 
+const activeDayCache = new WeakMap<Season, WeakMap<SeasonBox, Map<Athlete, string>>>();
+
+/**
+ * The latest Eastern game day of the current season on which `id` had a box line (the last day `idle: "freeze"`
+ * refitted his value), `null` when he has none this season (so his value stays at preseason `start`), or `undefined`
+ * when box scores are unavailable.
+ */
+export function lastActiveDay(w: Pick<PlayerWorld, "model" | "box">, id: Athlete): string | null | undefined {
+  if (!w.box) return undefined;
+  let byBox = activeDayCache.get(w.model);
+  if (!byBox) activeDayCache.set(w.model, (byBox = new WeakMap()));
+  let map = byBox.get(w.box);
+  if (!map) {
+    map = new Map<Athlete, string>();
+    for (const g of w.model.data.games) {
+      if (!g.final || g.hs === null || g.as === null) continue;
+      const sides = w.box.games[g.id];
+      if (!sides) continue;
+      const day = dayKey(g.t);
+      for (const lines of Object.values(sides)) {
+        for (const l of lines ?? []) {
+          if ((map.get(l[0]) ?? "") < day) map.set(l[0], day);
+        }
+      }
+    }
+    byBox.set(w.box, map);
+  }
+  return map.get(id) ?? null;
+}
+
 /** Scaling context (replacement level and 20-game minutes load) for breaking down a player's latest rating. */
 export const latestScale = (full: PlayerTimeline, id: Athlete): { load?: number; repl?: number } =>
   full.latest ? { repl: full.latest.repl, load: full.latest.loads[id] ?? 48 } : {};
 
-/** His rating split into box score (above replacement) and presence (everything beyond box score), on the latest day. */
+/**
+ * His rating split into box score (above replacement) and presence (everything beyond box score).
+ * Pass `activeDay` (from `lastActiveDay()`) so idle box-score decay after a player's last game does not leak into
+ * `presence` while `fit.v` is frozen (`idle: "freeze"`).
+ */
 export function partsOf(
   ratings: PlayerWorld["ratings"],
   id: Athlete,
   value: number,
   lastDay: string,
-  opts: { boxShare?: number; load?: number; repl?: number } = {},
+  opts: { boxShare?: number; load?: number; repl?: number; activeDay?: string | null } = {},
 ): Parts | null {
   if (!ratings) return null;
   const j = ratings.all.athletes.indexOf(id);
   if (j < 0) return null;
-  const day = [...ratings.all.after.keys()].filter((d) => d <= lastDay).sort().at(-1);
+  const cap = opts.activeDay === undefined ? lastDay : opts.activeDay === null ? null : opts.activeDay < lastDay ? opts.activeDay : lastDay;
+  const day =
+    cap === null
+      ? undefined
+      : ratings.all.after.has(cap)
+        ? cap
+        : [...ratings.all.after.keys()].filter((d) => d <= cap).sort().at(-1);
   const at = (b: BoxRatings) => (day === undefined ? b.start : b.after.get(day)!)[j];
   const boxShare = opts.boxShare ?? BOX_SHARE;
   const share = (opts.load ?? 48) / 48;
@@ -238,7 +278,7 @@ export function playerView(w: PlayerWorld, id: Athlete): PlayerView {
     last: total === null && rankedSeries.length ? { day: rankedSeries.at(-1)![0], value: rankedSeries.at(-1)![1] } : null,
     peak: best ? { day: best[0], value: best[1] } : null,
     worth: worthOf(w.model, id, log.at(-1)?.team),
-    parts: shownNow === null ? null : partsOf(w.ratings, id, shownNow, w.full.days[at], latestScale(w.full, id)),
+    parts: shownNow === null ? null : partsOf(w.ratings, id, shownNow, w.full.days[at], { ...latestScale(w.full, id), activeDay: lastActiveDay(w, id) }),
     series,
     stints: p.stints.map(([i, a]) => [w.full.days[i], a]),
     seasons: w.full.seasons.map((s) => ({ label: s.label, from: w.full.days[s.from], to: w.full.days[s.to] })),

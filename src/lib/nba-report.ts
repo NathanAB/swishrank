@@ -112,7 +112,9 @@ export function nameMatcher(players: Iterable<readonly [Athlete, string]>): (nam
   return (name) => {
     const [last, first = ""] = name.split(/,\s*/);
     const full = byName.get(normName(`${first} ${last}`));
-    if (full?.length === 1) return full[0];
+    if (full) return full.length === 1 ? full[0] : null;
+    const rev = byName.get(normName(`${last} ${first}`));
+    if (rev) return rev.length === 1 ? rev[0] : null;
     const ln = normName(last), fn = normName(first);
     if (!ln || !fn) return null;
     const byLast = [...byName].filter(([n]) => n === ln || n.endsWith(` ${ln}`));
@@ -126,14 +128,136 @@ export function nameMatcher(players: Iterable<readonly [Athlete, string]>): (nam
   };
 }
 
+type BoxLike = { games: Record<string, Partial<Record<Abbr, readonly (readonly number[])[]>>> };
+type InjuryDays = { days: Record<string, { injuries: readonly { athlete: Athlete; team: Abbr }[] }> };
+type ExactHit = Athlete | "ambiguous" | null;
+
+/**
+ * Exact-only lookup for a pool of players: normalized "First Last", family-name-first "Last First" (e.g. "Yang Hansen"),
+ * or a known FIRST_ALIASES legal-name substitution. Returns "ambiguous" when 2+ athletes share the matched name, never
+ * guessing via first-initial heuristics so unknown players cannot hijack active ones.
+ */
+function exactLookup(players: Iterable<readonly [Athlete, string]>): (name: string) => ExactHit {
+  const byName = new Map<string, Athlete[]>();
+  for (const [a, n] of players) {
+    const key = normName(n);
+    const list = byName.get(key) ?? [];
+    if (!list.includes(a)) list.push(a);
+    byName.set(key, list);
+  }
+  const pick = (list: Athlete[] | undefined): ExactHit => (list === undefined ? null : list.length === 1 ? list[0] : "ambiguous");
+  return (name) => {
+    const [last, first = ""] = name.split(/,\s*/);
+    const full = pick(byName.get(normName(`${first} ${last}`)));
+    if (full !== null) return full;
+    const rev = pick(byName.get(normName(`${last} ${first}`)));
+    if (rev !== null) return rev;
+    const ln = normName(last), fn = normName(first);
+    if (!ln || !fn) return null;
+    const [firstWord, ...rest] = fn.split(" ");
+    const aliases = FIRST_ALIASES[firstWord];
+    if (!aliases) return null;
+    const hits: Athlete[] = [];
+    for (const al of aliases) {
+      for (const a of byName.get(normName(`${al} ${rest.join(" ")} ${last}`)) ?? []) {
+        if (!hits.includes(a)) hits.push(a);
+      }
+    }
+    return hits.length === 0 ? null : hits.length === 1 ? hits[0] : "ambiguous";
+  };
+}
+
 /** Each team's players in a season: everyone with a box line for it, with his name from players.json. */
-export function rosters(box: { games: Record<string, Partial<Record<Abbr, readonly (readonly number[])[]>>> }, names: Readonly<Record<string, string>>): Map<Abbr, Map<Athlete, string>> {
+export function rosters(box: BoxLike, names: Readonly<Record<string, string>>): Map<Abbr, Map<Athlete, string>> {
   const out = new Map<Abbr, Map<Athlete, string>>();
   for (const sides of Object.values(box.games)) for (const [abbr, lines] of Object.entries(sides)) for (const l of lines ?? []) {
     const name = names[l[0]];
     if (name) (out.get(abbr) ?? out.set(abbr, new Map()).get(abbr)!).set(l[0], name);
   }
   return out;
+}
+
+/**
+ * Deterministic `(team, "Last, First") => Athlete | null` matcher for live injury reports:
+ * 1. Exact match on the team's current-season box roster.
+ * 2. Exact match on the team's current-season ESPN injury roster (latest team per athlete), when supplied.
+ * 3. Exact, unambiguous match in the active global pool (current-season box rosters + `recentBoxes`), resolving
+ *    mid-season trades and injured offseason acquisitions before their debut without letting a same-initial teammate
+ *    hijack them.
+ * 4. Team-scoped fuzzy match (`nameMatcher`) on the team's box roster, then its ESPN injury roster (for shortened
+ *    first names such as "Jones, Herb" -> "Herbert Jones").
+ * 5. Exact, unambiguous match across all of `names` (`players.json`), returning null whenever 2+ players share a name.
+ */
+export function matchReport(
+  teamRosters: ReadonlyMap<Abbr, ReadonlyMap<Athlete, string>>,
+  names: Readonly<Record<string, string>>,
+  options?: { recentBoxes?: readonly BoxLike[]; injuries?: InjuryDays },
+): (abbr: Abbr, name: string) => Athlete | null {
+  const teamExact = new Map<Abbr, (name: string) => ExactHit>();
+  const teamFuzzy = new Map<Abbr, (name: string) => Athlete | null>();
+  const active = new Map<Athlete, string>();
+  for (const [abbr, players] of teamRosters) {
+    teamExact.set(abbr, exactLookup(players));
+    teamFuzzy.set(abbr, nameMatcher(players));
+    for (const [a, n] of players) active.set(a, n);
+  }
+  for (const b of options?.recentBoxes ?? []) {
+    for (const sides of Object.values(b.games)) {
+      for (const lines of Object.values(sides)) {
+        for (const l of lines ?? []) {
+          const n = names[l[0]];
+          if (n) active.set(l[0], n);
+        }
+      }
+    }
+  }
+  const injExact = new Map<Abbr, (name: string) => ExactHit>();
+  const injFuzzy = new Map<Abbr, (name: string) => Athlete | null>();
+  if (options?.injuries) {
+    const latest = new Map<Athlete, Abbr>();
+    for (const day of Object.keys(options.injuries.days).sort()) {
+      for (const e of options.injuries.days[day].injuries) latest.set(e.athlete, e.team);
+    }
+    const byTeam = new Map<Abbr, Map<Athlete, string>>();
+    for (const [a, abbr] of latest) {
+      const n = names[a];
+      if (!n) continue;
+      (byTeam.get(abbr) ?? byTeam.set(abbr, new Map()).get(abbr)!).set(a, n);
+    }
+    for (const [abbr, players] of byTeam) {
+      injExact.set(abbr, exactLookup(players));
+      injFuzzy.set(abbr, nameMatcher(players));
+    }
+  }
+  const activeExact = exactLookup(active);
+  const allEntries: [Athlete, string][] = [];
+  for (const [id, n] of Object.entries(names)) {
+    if (/^\d+$/.test(id) && n) allEntries.push([Number(id), n]);
+  }
+  const allExact = exactLookup(allEntries);
+
+  return (abbr, name) => {
+    const t1 = teamExact.get(abbr)?.(name) ?? null;
+    if (t1 === "ambiguous") return null;
+    if (t1 !== null) return t1;
+
+    const t2 = injExact.get(abbr)?.(name) ?? null;
+    if (t2 === "ambiguous") return null;
+    if (t2 !== null) return t2;
+
+    const t3 = activeExact(name);
+    if (t3 === "ambiguous") return null;
+    if (t3 !== null) return t3;
+
+    const t4 = teamFuzzy.get(abbr)?.(name) ?? null;
+    if (t4 !== null) return t4;
+
+    const t5 = injFuzzy.get(abbr)?.(name) ?? null;
+    if (t5 !== null) return t5;
+
+    const t6 = allExact(name);
+    return typeof t6 === "number" ? t6 : null;
+  };
 }
 
 /** One side's statuses, by athlete id. */

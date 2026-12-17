@@ -89,6 +89,8 @@ export type AbsenceContext = {
   reportFor: (day: string) => readonly Injury[];
   /** Athletes listed on any team's injury report for `day`. */
   injuredAnyOn: (day: string) => ReadonlySet<Athlete>;
+  /** Athletes listed on `abbr`'s injury report for `day`. */
+  injuredTeamOn: (abbr: Abbr, day: string) => ReadonlySet<Athlete>;
   /** All of a team's boxed games on or before `day`, each mapping athlete -> minutes played. */
   seasonGames: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
   /** All of a team's boxed regular-season games on or before `day`, each mapping athlete -> minutes played. */
@@ -99,6 +101,8 @@ export type AbsenceContext = {
   lastWindow: (abbr: Abbr, day: string) => readonly { day: string; minutes: ReadonlyMap<Athlete, number> }[];
   /** Whether `athlete` played for a different team on or before `day` (mid-season arrival via trade). */
   playedElsewhereBy: (abbr: Abbr, athlete: Athlete, day: string) => boolean;
+  /** The latest day on or before `day` that `athlete` played for (or was injured on) another team before his current stint on `abbr`, if any. */
+  lastOtherTeam: (abbr: Abbr, athlete: Athlete, day: string) => string | undefined;
   /** The latest day on or before `day` that `athlete` played for `abbr`, if any. */
   lastPlayedTeam: (abbr: Abbr, athlete: Athlete, day: string) => string | undefined;
   /** The latest game on or before `day` that `athlete` played for any team, if any. */
@@ -118,6 +122,7 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive?: Injur
     }
     return rd ? archive.days[rd].injuries : [];
   };
+  const emptyAthletes: ReadonlySet<Athlete> = new Set();
   const injuredCache = new Map<string, ReadonlySet<Athlete>>();
   const injuredAnyOn = (day: string): ReadonlySet<Athlete> => {
     let s = injuredCache.get(day);
@@ -127,6 +132,28 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive?: Injur
     }
     return s;
   };
+  const teamInjuredCache = new Map<string, Map<Abbr, Set<Athlete>>>();
+  const injuredTeamOn = (abbr: Abbr, day: string): ReadonlySet<Athlete> => {
+    let byTeam = teamInjuredCache.get(day);
+    if (!byTeam) {
+      byTeam = new Map();
+      for (const e of reportFor(day)) {
+        let s = byTeam.get(e.team);
+        if (!s) byTeam.set(e.team, (s = new Set()));
+        s.add(e.athlete);
+      }
+      teamInjuredCache.set(day, byTeam);
+    }
+    return byTeam.get(abbr) ?? emptyAthletes;
+  };
+  const reportByAthlete = new Map<Athlete, { day: string; abbr: Abbr }[]>();
+  for (const rd of reportDays) {
+    for (const e of archive!.days[rd].injuries) {
+      const arr = reportByAthlete.get(e.athlete) ?? [];
+      arr.push({ day: dayKey(e.date), abbr: e.team });
+      reportByAthlete.set(e.athlete, arr);
+    }
+  }
   const teamGames = new Map<Abbr, { day: string; regular: boolean; minutes: ReadonlyMap<Athlete, number> }[]>();
   const byAthlete = new Map<Athlete, { day: string; abbr: Abbr }[]>();
   for (const { day, games } of finalDays(data)) {
@@ -187,7 +214,35 @@ export function absenceContext(data: SeasonData, box: SeasonBox, archive?: Injur
     }
     return undefined;
   };
-  return { reportFor, injuredAnyOn, seasonGames, regularGames, postseasonGames, lastWindow, playedElsewhereBy, lastPlayedTeam, lastPlayedAny };
+  const lastOtherTeam = (abbr: Abbr, athlete: Athlete, day: string): string | undefined => {
+    const hist = byAthlete.get(athlete);
+    let firstHere: string | undefined;
+    let lastHere: string | undefined;
+    if (hist) {
+      for (let i = 0; i < hist.length && hist[i].day <= day; i++) {
+        if (hist[i].abbr === abbr) {
+          if (firstHere === undefined) firstHere = hist[i].day;
+          lastHere = hist[i].day;
+        }
+      }
+      const limit = lastHere ?? day;
+      for (let i = hist.length - 1; i >= 0; i--) {
+        if (hist[i].day <= limit && hist[i].abbr !== abbr && hist[i].day !== lastHere) return hist[i].day;
+      }
+    }
+    const rep = reportByAthlete.get(athlete);
+    if (rep) {
+      let latest: string | undefined;
+      for (const r of rep) {
+        if (r.abbr !== abbr && (firstHere !== undefined ? r.day < firstHere : r.day <= day)) {
+          if (latest === undefined || r.day > latest) latest = r.day;
+        }
+      }
+      return latest;
+    }
+    return undefined;
+  };
+  return { reportFor, injuredAnyOn, injuredTeamOn, seasonGames, regularGames, postseasonGames, lastWindow, playedElsewhereBy, lastOtherTeam, lastPlayedTeam, lastPlayedAny };
 }
 
 export type ReturnsInputs = {
@@ -263,17 +318,31 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
     const longMap = gone?.get(abbr);
     const games = context ? context.seasonGames(abbr, asOf) : [];
     const gamesInjured = games.map((g) => context!.injuredAnyOn(g.day));
+    const gamesTeamInjured = games.map((g) => context!.injuredTeamOn(abbr, g.day));
     const windowStart = Math.max(0, games.length - USUAL);
     const windowLen = games.length - windowStart;
 
     const statsFor = (athlete: Athlete) => {
+      let startIdx = 0;
+      const lastOther = context?.lastOtherTeam(abbr, athlete, asOf);
+      if (lastOther !== undefined) {
+        startIdx = games.length;
+        for (let k = 0; k < games.length; k++) {
+          if (games[k].day > lastOther && (games[k].minutes.has(athlete) || gamesTeamInjured[k].has(athlete))) {
+            startIdx = k;
+            break;
+          }
+        }
+      }
+      const effWindowStart = Math.max(windowStart, startIdx);
+      const effWindowLen = games.length - effWindowStart;
       let played = 0, injured = 0, lastPlayedIdx = -1, lastInjuredIdx = -1;
       let wMins = 0, wHealthy = 0, wPlayed = 0;
-      for (let k = 0; k < games.length; k++) {
+      for (let k = startIdx; k < games.length; k++) {
         const w = USUAL_DECAY ** (games.length - 1 - k);
         const m = games[k].minutes.get(athlete);
-        const inWindow = k >= windowStart;
-        const idx = k - windowStart;
+        const inWindow = k >= effWindowStart;
+        const idx = k - effWindowStart;
         if (m !== undefined) {
           wMins += w * m;
           wHealthy += w;
@@ -285,7 +354,7 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
           wHealthy += w;
         }
       }
-      return { n: windowLen, played, injured, healthy: windowLen - injured, wMins, wHealthy, wPlayed, lastPlayedIdx, lastInjuredIdx };
+      return { n: effWindowLen, played, injured, healthy: effWindowLen - injured, wMins, wHealthy, wPlayed, lastPlayedIdx, lastInjuredIdx };
     };
 
     const healthyTarget = (athlete: Athlete, isLong: boolean): number => {
@@ -336,7 +405,7 @@ export function returnsOutlook({ model, fits, usual, away, context, minutes, fal
         if (permanentlyOut.has(s.athlete) || restores.has(s.athlete)) continue;
         const st = statsFor(s.athlete);
         if (st.injured === 0) continue;
-        if (st.lastPlayedIdx < st.lastInjuredIdx && st.lastInjuredIdx < windowLen - 1) continue;
+        if (st.lastPlayedIdx < st.lastInjuredIdx && st.lastInjuredIdx < st.n - 1) continue;
         const cur = s.share * 48;
         const target = healthyTarget(s.athlete, false);
         if (target > cur + 0.5) {
@@ -483,7 +552,7 @@ export function playoffRatings(
     const excluded = new Set<Athlete>();
     const returning = new Set<Athlete>();
     for (const [athlete, date] of longMap ?? []) {
-      if (!date || date > targetDay) excluded.add(athlete);
+      if (!date || date > outCutoff) excluded.add(athlete);
       else returning.add(athlete);
     }
     for (const e of todayReport) {

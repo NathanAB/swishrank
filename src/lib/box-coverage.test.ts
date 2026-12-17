@@ -15,8 +15,6 @@ const LACKING: Record<string, string[]> = {
   "400828893": ["CHI", "WSH"],
   // 2017-18: ESPN's box score is blank and its play-by-play stops before the end of the game.
   "400974444": ["GS", "NO"], "400975026": ["NO", "PHX"],
-  // 2025-26 playoffs: ESPN's summary for the game is not found (HTTP 404).
-  "401869402": ["DEN", "MIN"], "401871334": ["CLE", "DET"], "401871337": ["CLE", "DET"], "401873343": ["NY", "CLE"],
 };
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(`../data/${path}`, import.meta.url), "utf8"));

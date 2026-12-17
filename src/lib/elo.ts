@@ -186,7 +186,19 @@ export type PlayerPart = SlotPart & { weekAgo: number; worth: number };
  */
 export function slotWorth(fit: Fit, lineup: Lineup, scale: number): number[] {
   const whole = playerPart(fit, lineup);
-  return lineup.map((p) => (p.athlete < 0 ? 0 : (whole - playerPart(fit, lineup.map((q) => (q === p ? { ...q, athlete: -q.athlete } : q)))) * scale));
+  const posTotal = lineup.reduce((s, q) => (q.athlete > 0 ? s + q.share : s), 0);
+  const gaps = lineup.filter((q) => q.athlete < 0);
+  return lineup.map((p) => {
+    if (p.athlete < 0) return 0;
+    const kept = lineup.filter((q) => q.athlete > 0 && q !== p);
+    const left = kept.reduce((s, q) => s + q.share, 0);
+    const without: Lineup = [
+      ...(left > 0 ? kept.map((q) => ({ athlete: q.athlete, share: (q.share * posTotal) / left })) : []),
+      ...gaps,
+      { athlete: -p.athlete, share: p.share },
+    ];
+    return (whole - playerPart(fit, without)) * scale;
+  });
 }
 
 /**

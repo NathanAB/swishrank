@@ -501,3 +501,135 @@ test("playoffRatings ignores late-season rest zeros while excluding season-endin
   )!;
   assert.equal(poPr.BOS, 987, "after 4 playoff games, playoffRatings defers to the live playoff outlook");
 });
+
+test("traded star who plays >= 2 games then gets injured is not diluted by pre-trade games, while non-traded DNP-CDs stay diluted", () => {
+  // 25 games (Jan 1..Jan 25):
+  // - Star 1 (v=+1.2): plays 36m for NY in games 0..19, traded to BOS, plays 36m for BOS in games 20..21, Out in games 22..24 (returning Jan 31).
+  // - Non-traded bench player 9 (v=+1.0): sat as healthy DNP-CD on BOS in games 0..19, played 24m in games 20..21, Out in games 22..24 (returning Feb 2).
+  const days = Array.from({ length: 25 }, (_, i) => `2027-01-${String(i + 1).padStart(2, "0")}`);
+  const boxByDay: Record<string, Partial<Record<Abbr, BoxLine[]>>> = {};
+  const reports: InjuryArchive["days"] = {};
+  for (let i = 0; i < 25; i++) {
+    const bos = [boxLine(2, 40), boxLine(3, 40), boxLine(4, 40), boxLine(5, 40), boxLine(6, 40)];
+    const ny = [boxLine(10, 40), boxLine(11, 40), boxLine(12, 40), boxLine(13, 40), boxLine(14, 40)];
+    if (i < 20) ny.push(boxLine(1, 36));
+    if (i === 20 || i === 21) {
+      bos.push(boxLine(1, 36));
+      bos.push(boxLine(9, 24));
+    }
+    boxByDay[days[i]] = { BOS: bos, NY: ny };
+    const nextDay = `2027-01-${String(i + 2).padStart(2, "0")}`;
+    const injuries = [];
+    if (i >= 22) {
+      injuries.push({ athlete: 1, team: "BOS", status: "Out", date: `${nextDay}T14:00Z`, returnDate: "2027-01-31" });
+      injuries.push({ athlete: 9, team: "BOS", status: "Out", date: `${nextDay}T14:00Z`, returnDate: "2027-02-02" });
+    }
+    reports[nextDay] = { fetched: `${nextDay}T15:00Z`, injuries };
+  }
+  const { data, box, archive, fit, fits, model, lastDay } = fixture({
+    days,
+    boxByDay,
+    reports,
+    playerValues: { 1: 1.2, 9: 1.0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0 },
+    shown: { BOS: 1010, NY: 1000 },
+  });
+  // Current usual rotation reflects BOS's last 10 games (star 1 and player 9 played only 2 of the last 5, ~7m and ~5m).
+  const bosUsual = scaled([
+    { athlete: 1, min: 7 }, { athlete: 9, min: 5 },
+    { athlete: 2, min: 45 }, { athlete: 3, min: 45 }, { athlete: 4, min: 45 }, { athlete: 5, min: 45 }, { athlete: 6, min: 48 },
+  ]);
+  const usual: ShownLineups = { opening: { BOS: bosUsual, NY: [] }, after: new Map([[lastDay, { BOS: bosUsual, NY: [] }]]) };
+  const away: LongAbsences = new Map([[lastDay, new Map()]]);
+
+  const outlook = returnsOutlook(
+    { model, fits, usual, away, context: absenceContext(data, box, archive), minutes: minutesTable(box, undefined, data), end: "2027-04-12" },
+    lastDay,
+  );
+  const scale = ELO_PER_SIGMA / PARAMS.sigma;
+  const starStep = outlook.BOS.find((s) => s.day === "2027-01-31");
+  assert.ok(starStep, "traded star should restore on returnDate");
+  // Star 1's healthy rate since arriving on BOS is 36.0m (pre-trade games 0..19 excluded); previously diluted to ~10m!
+  const expectedStar = START + (fit.v.get(1)! * (36 / 48) + fit.v.get(9)! * (5 / 48) * ((240 - 36) / 233)) * scale;
+  assert.ok(Math.abs(starStep.rating - expectedStar) < 5.0, `traded star rating=${starStep.rating}, expected near ${expectedStar}`);
+  assert.ok(starStep.rating > START + fit.v.get(1)! * (30 / 48) * scale, `traded star must not be diluted by pre-trade games: ${starStep.rating}`);
+
+  // Non-traded player 9's Feb 2 step must stay diluted by his 20 earlier healthy DNP-CDs (~6.8m, NOT full 24m).
+  const benchStep = outlook.BOS.find((s) => s.day === "2027-02-02");
+  if (benchStep) {
+    const gainFromBench = benchStep.rating - starStep.rating;
+    const full24Gain = fit.v.get(9)! * ((24 - 5) / 48) * scale;
+    assert.ok(gainFromBench < full24Gain * 0.35, `non-traded DNP-CD gain (${gainFromBench}) must stay heavily diluted vs full 24m (${full24Gain})`);
+  }
+
+  // Step 3 (recently returned traded star): played games 20..21, injured games 22..23, returned and played 36m in game 24.
+  const boxBack = { ...boxByDay, [days[24]]: { BOS: [...boxByDay[days[24]].BOS!, boxLine(1, 36)], NY: boxByDay[days[24]].NY! } };
+  const reportsBack = { ...reports, "2027-01-26": { fetched: "2027-01-26T15:00Z", injuries: [] } };
+  const f2 = fixture({
+    days,
+    boxByDay: boxBack,
+    reports: reportsBack,
+    playerValues: { 1: 1.2, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0 },
+    shown: { BOS: 1020, NY: 1000 },
+  });
+  const bosBackUsual = scaled([
+    { athlete: 1, min: 14 }, { athlete: 2, min: 45 }, { athlete: 3, min: 45 }, { athlete: 4, min: 45 }, { athlete: 5, min: 45 }, { athlete: 6, min: 46 },
+  ]);
+  const outlookBack = returnsOutlook(
+    {
+      model: f2.model,
+      fits: f2.fits,
+      usual: { opening: { BOS: bosBackUsual, NY: [] }, after: new Map([[lastDay, { BOS: bosBackUsual, NY: [] }]]) },
+      away: new Map([[lastDay, new Map()]]),
+      context: absenceContext(f2.data, f2.box, f2.archive),
+      minutes: minutesTable(f2.box, undefined, f2.data),
+      end: "2027-04-12",
+    },
+    lastDay,
+  );
+  const nextStep = outlookBack.BOS.find((s) => s.day === "2027-01-26");
+  assert.ok(nextStep, "recently returned traded star should step back up next day");
+  const full36 = START + f2.fit.v.get(1)! * (36 / 48) * scale;
+  assert.ok(Math.abs(nextStep.rating - full36) < 2.0, `step-3 traded star=${nextStep.rating}, expected near ${full36}`);
+});
+
+test("playoffRatings uses outCutoff (end + 7) consistently for longMap players returning before Round 1", () => {
+  const preDays = ["2027-03-15", "2027-03-17", "2027-03-19", "2027-03-21", "2027-03-23", "2027-03-25", "2027-03-27", "2027-03-29"];
+  const restDays = ["2027-04-06", "2027-04-08", "2027-04-10", "2027-04-12"];
+  const days = [...preDays, ...restDays];
+  const boxByDay: Record<string, Partial<Record<Abbr, BoxLine[]>>> = {};
+  for (const d of days) {
+    boxByDay[d] = {
+      BOS: [boxLine(5, 48), boxLine(6, 48), boxLine(7, 48), boxLine(8, 48), boxLine(9, 48)],
+      NY: [boxLine(10, 48), boxLine(11, 48), boxLine(12, 48), boxLine(13, 48), boxLine(14, 48)],
+    };
+  }
+  const reports: InjuryArchive["days"] = {
+    "2027-04-13": {
+      fetched: "2027-04-13T15:00Z",
+      injuries: [
+        // Long-absent star 1 returns 2027-04-16: AFTER regular-season end (2027-04-12), BEFORE Round 1 outCutoff (2027-04-19).
+        { athlete: 1, team: "BOS", status: "Out", date: "2027-04-12T14:00Z", returnDate: "2027-04-16" },
+        // Long-absent star 2 returns 2027-04-25: AFTER outCutoff (2027-04-19) -> must stay excluded.
+        { athlete: 2, team: "BOS", status: "Out", date: "2027-04-12T14:00Z", returnDate: "2027-04-25" },
+      ],
+    },
+  };
+  const { data, box, archive, fit, fits, model, lastDay } = fixture({
+    days,
+    boxByDay,
+    reports,
+    playerValues: { 1: 1.5, 2: 1.5, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0 },
+    shown: { BOS: 1000, NY: 1000 },
+  });
+  const away: LongAbsences = new Map([[lastDay, new Map([["BOS", new Map([[1, "2027-04-16"], [2, "2027-04-25"]])]])]]);
+  const pr = playoffRatings(
+    { model, fits, away, context: absenceContext(data, box, archive), minutes: (a) => (a === 1 || a === 2 ? 36 : 48), end: "2027-04-12" },
+    lastDay,
+  )!;
+  const expectedLineup = scaled([
+    { athlete: 1, min: 36 },
+    { athlete: 5, min: 48 }, { athlete: 6, min: 48 }, { athlete: 7, min: 48 }, { athlete: 8, min: 48 }, { athlete: 9, min: 48 },
+  ]);
+  const expectedRating = START + expectedLineup.reduce((s, p) => s + p.share * (fit.v.get(p.athlete) ?? 0), 0) * (ELO_PER_SIGMA / PARAMS.sigma);
+  assert.ok(Math.abs(pr.BOS - expectedRating) < 0.05, `long-absent star returning before Round 1 should be included: got ${pr.BOS}, expected ${expectedRating}`);
+});

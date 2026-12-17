@@ -47,10 +47,46 @@ export const REPLACEMENT = 8.49;
 export const PSEUDO_MINUTES = 400;
 
 /**
+ * Start-of-season frozen box state for a veteran seen in earlier seasons who is absent from `BoxRatings.athletes`
+ * (e.g. a play-by-play stint before his first 1-minute box score, or a stint-only appearance).
+ */
+export type BoxVeteran = {
+  M: number;
+  last: number;
+  L: number;
+  shift: number;
+  rawScore?: number;
+  P?: number;
+  g?: number;
+};
+
+/**
+ * Causal fallback data for evaluating a player's box rating on any game day when he is absent from `athletes`.
+ * Stored as plain serializable data so disk caches (`node:v8` serialize) preserve it verbatim.
+ */
+export type BoxFallback = {
+  /** Minutes-weighted league center (`mean`, or `mean + meanAge` with career-age curve) after each game day. */
+  center: Map<string, number>;
+  /** Starting box rating before centering for a player with no prior box scores. */
+  replLevel: number;
+  /** Starting box rating before centering for an unseen top-3 draft pick (`topPicks`), if applicable. */
+  topLevel?: number;
+  /** Unseen draftees eligible for `topLevel` in this season. */
+  topPicks?: Set<Athlete>;
+  /** Nonzero career-age shift by athlete for this season, if an age curve is active. */
+  ageShifts?: Map<Athlete, number>;
+  /** Decay half-life (days) and pseudo-minutes used to evaluate `veterans`. */
+  halfLife: number;
+  pseudo: number;
+  /** Frozen start-of-season box state for veterans seen in earlier seasons who are absent from `athletes`. */
+  veterans?: Map<Athlete, BoxVeteran>;
+};
+
+/**
  * Each of a season's players' box rating, in `athletes` order: before its first game day, then after each game day.
  * `athletes` lists them by first appearance in the season's final games, day by day.
  */
-export type BoxRatings = { athletes: Athlete[]; start: Float64Array; after: Map<string, Float64Array> };
+export type BoxRatings = { athletes: Athlete[]; start: Float64Array; after: Map<string, Float64Array>; fallback?: BoxFallback };
 
 const epochDay = (day: string) => Date.parse(day) / 86_400_000;
 const linesOf = (box: SeasonBox, id: string): BoxLine[][] => Object.values(box.games[id] ?? {}).flatMap((lines) => (lines ? [lines] : []));
