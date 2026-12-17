@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { posFromShares, roleFromShares, V7_BOX, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type WeightSeason } from "./box-weights.ts";
+import { posFromShares, roleFromShares, V7_BOX, V8_BOX, v7BoxRatings, v7BoxRatingsContinue, v7BoxRatingsPrefix, type WeightSeason } from "./box-weights.ts";
+import { yearsSinceDraft, type DraftFile } from "./draft.ts";
 import type { Game } from "./elo.ts";
 import type { BoxLine, SeasonBox } from "./players.ts";
 import type { SeasonStints } from "./stints.ts";
@@ -105,4 +106,114 @@ test("v7BoxRatings fits per-100 era-centered weights cleanly and uses zero look-
   // Spec overrides (halfLife and pseudoMinutes) change ratings as expected.
   const slow = v7BoxRatings([s1, s2], {}, { ...V7_BOX, halfLife: 365, pseudoMinutes: 400 }).get("2025-26")!.after.get("2025-11-15")!;
   assert.notDeepEqual(slow, last, "different halfLife/pseudoMinutes produces distinct ratings");
+});
+
+test("yearsSinceDraft returns seasons elapsed for drafted players and null for undrafted or unknown players", () => {
+  const draft: DraftFile = { 1: [2025, 1, 5], 2: [2012, 1, 10], 3: 0 };
+  assert.equal(yearsSinceDraft(draft, 1, "2025-26"), 0);
+  assert.equal(yearsSinceDraft(draft, 2, "2025-26"), 13);
+  assert.equal(yearsSinceDraft(draft, 3, "2025-26"), null);
+  assert.equal(yearsSinceDraft(draft, 999, "2025-26"), null);
+});
+
+test("V8_BOX career-age curve fits strictly from earlier stints, shifts rookies and 10+ yr vets, centers to zero, and preserves prefix/continue parity", () => {
+  const abbrs = ["A", "B", "C", "D"] as const;
+  let seed = 7;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  // Give Teams A and B identical box-score profiles (high stats), and Teams C and D identical box-score profiles (lower stats),
+  // so box weights learn the A/B vs C/D stat gap (positive slope beta[1] > 0.2), while rookies (Team B) and 10+ yr vets (Team C)
+  // underperform their box profiles in actual stints.
+  const baseProfiles = Array.from({ length: 10 }, (_, i) => {
+    const hi = i < 5;
+    const fgm = (hi ? 7 : 3) + Math.floor(rand() * 4);
+    const fga = fgm + 4 + Math.floor(rand() * 4);
+    const ftm = (hi ? 4 : 1) + Math.floor(rand() * 3);
+    const fta = ftm + Math.floor(rand() * 2);
+    const pts = 2 * fgm + ftm + Math.floor(rand() * 3);
+    const oreb = Math.floor(rand() * 4);
+    const dreb = (hi ? 5 : 2) + Math.floor(rand() * 4);
+    const ast = (hi ? 5 : 1) + Math.floor(rand() * 4);
+    const stl = Math.floor(rand() * 3);
+    const blk = Math.floor(rand() * 3);
+    const tov = 1 + Math.floor(rand() * 3);
+    const pf = 1 + Math.floor(rand() * 3);
+    return [pts, fgm, fga, ftm, fta, oreb, dreb, ast, stl, blk, tov, pf];
+  });
+  // Team A (1..5) and Team B (6..10) share high-box profiles; Team C (11..15) and Team D (16..20) share lower-box profiles.
+  const profiles = Array.from({ length: 20 }, (_, i) => ({
+    id: i + 1,
+    stats: baseProfiles[i < 10 ? i % 5 : 5 + (i % 5)],
+  }));
+
+  // Draft map:
+  // - Players 1..5 (Team A): prime players drafted 2020 (yr=4 in 2024-25, yr=5 in 2025-26)
+  // - Players 6..10 (Team B): rookies in 2024-25 (drafted 2024)
+  // - Players 11..15 (Team C): older veterans drafted 2010 (yr=14 in 2024-25, yr=15 in 2025-26)
+  // - Players 16..18 (Team D): rookies in 2025-26 (drafted 2025); Players 19..20 (Team D): undrafted (0)
+  const draft: DraftFile = {
+    1: [2020, 1, 10], 2: [2020, 1, 11], 3: [2020, 1, 12], 4: [2020, 1, 13], 5: [2020, 1, 14],
+    6: [2024, 1, 10], 7: [2024, 1, 11], 8: [2024, 1, 12], 9: [2024, 1, 13], 10: [2024, 1, 14],
+    11: [2010, 1, 10], 12: [2010, 1, 11], 13: [2010, 1, 12], 14: [2010, 1, 13], 15: [2010, 1, 14],
+    16: [2025, 1, 10], 17: [2025, 1, 11], 18: [2025, 1, 12], 19: 0, 20: 0,
+  };
+
+  // Season 1 scores: high-box prime A (118) > lower-box D (106), while high-box rookies B (104) and lower-box vets C (92)
+  // each trail their box-identical peers by 14 points.
+  const makeSeason = (season: string, year: number, scoresByTeam: Record<typeof abbrs[number], number>): WeightSeason => {
+    const games: Game[] = [];
+    const boxGames: SeasonBox["games"] = {};
+    const stintGames: SeasonStints["games"] = {};
+    const pairs: [typeof abbrs[number], typeof abbrs[number]][] = [["A", "B"], ["C", "D"], ["A", "C"], ["B", "D"], ["A", "D"], ["B", "C"]];
+    for (let i = 0; i < 36; i++) {
+      const [h, a] = pairs[i % pairs.length];
+      const hi = abbrs.indexOf(h), ai = abbrs.indexOf(a);
+      const id = `${season}-g${i + 1}`;
+      const day = `${year}-11-${String(1 + Math.floor(i / 2)).padStart(2, "0")}`;
+      const hs = scoresByTeam[h], as = scoresByTeam[a];
+      games.push({ id, t: `${day}T23:00Z`, home: h, away: a, hs, as, final: true, neutral: false, note: null });
+      const side = (ti: number): BoxLine[] =>
+        profiles.slice(ti * 5, ti * 5 + 5).map((p) => [p.id, 48, ...p.stats] as BoxLine);
+      boxGames[id] = { [h]: side(hi), [a]: side(ai) };
+      stintGames[id] = [[profiles.slice(hi * 5, hi * 5 + 5).map((p) => p.id), profiles.slice(ai * 5, ai * 5 + 5).map((p) => p.id), 2880, hs, as, 30, 10, 30, 10]];
+    }
+    return {
+      data: { season, teams: Object.fromEntries(abbrs.map((k) => [k, team(k)])), games },
+      box: { season, games: boxGames },
+      stints: { season, games: stintGames },
+    };
+  };
+
+  const s1 = makeSeason("2024-25", 2024, { A: 118, B: 104, C: 92, D: 106 });
+  const s2 = makeSeason("2025-26", 2025, { A: 110, B: 105, C: 100, D: 105 });
+  const spec = { ...V8_BOX, ageCurve: { vetFrom: 9, ridge: 100 } }; // low ridge so small synthetic sample shows clear shifts
+
+  const v7Out = v7BoxRatings([s1, s2], draft, V7_BOX);
+  const v8Out = v7BoxRatings([s1, s2], draft, spec);
+
+  // Season 1 has no earlier stints, so V8 matches V7 identically.
+  assert.deepEqual(v8Out.get("2024-25")!.after.get("2024-11-18"), v7Out.get("2024-25")!.after.get("2024-11-18"), "first season has zero age shift");
+
+  // Season 2: rookies (16..18, yr=0) and older vets (11..15, yr=15) shift downward vs prime (1..5) and undrafted (19..20).
+  const r2v7 = v7Out.get("2025-26")!;
+  const r2v8 = v8Out.get("2025-26")!;
+  const dLast = "2025-11-18";
+  const delta = (id: number) => {
+    const j = r2v8.athletes.indexOf(id);
+    return r2v8.after.get(dLast)![j] - r2v7.after.get(dLast)![j];
+  };
+  assert.ok(delta(16) < delta(1), `rookie 16 (${delta(16)}) should shift down relative to prime 1 (${delta(1)})`);
+  assert.ok(delta(11) < delta(1), `vet 11 (${delta(11)}) should shift down relative to prime 1 (${delta(1)})`);
+  assert.ok(Math.abs(delta(19) - delta(1)) < 1e-9, `undrafted 19 (${delta(19)}) and prime 1 (${delta(1)}) share 0 raw age shift`);
+
+  // Minutes-weighted mean stays 0 on every day.
+  const lastVec = r2v8.after.get(dLast)!;
+  const mean = lastVec.reduce((s, x) => s + x, 0) / lastVec.length;
+  assert.ok(Math.abs(mean) < 1e-6, `expected mean ~0, got ${mean}`);
+
+  // Prefix + continue matches full v7BoxRatings bit-for-bit with ageCurve enabled.
+  const prefix = v7BoxRatingsPrefix([s1], draft, spec);
+  assert.ok(prefix.nextAgeCoefs[0] < 0 && prefix.nextAgeCoefs[1] < 0, `expected negative rookie & vet coefs, got ${prefix.nextAgeCoefs}`);
+  const cont = v7BoxRatingsContinue(prefix, s2, undefined, draft, spec);
+  assert.deepEqual(cont.start, r2v8.start, "V8 continue start matches full bit-for-bit");
+  assert.deepEqual(cont.after.get(dLast), lastVec, "V8 continue final day matches full bit-for-bit");
 });

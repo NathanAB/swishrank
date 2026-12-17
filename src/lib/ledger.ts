@@ -224,7 +224,7 @@ const filesUnder = (dir: string): string[] =>
 const LEDGER_MODEL_FILES = [
   "box-weights.ts", "draft.ts", "elo.ts", "format.ts", "home.ts", "injuries.ts", "inputs.ts",
   "ledger.ts", "nba-report.ts", "on-court.ts", "players.ts", "preseason.ts", "report-lineup.ts",
-  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v7.ts",
+  "rookies.ts", "roster-lineups.ts", "site.ts", "stints.ts", "v4.ts", "v7.ts", "v8.ts",
 ];
 
 const cacheKeys = new Map<string, string>();

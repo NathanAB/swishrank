@@ -23,3 +23,9 @@ export function topPick(draft: Readonly<DraftFile>, athlete: Athlete, season: st
   const year = Number(season.slice(0, 4));
   return Array.isArray(d) && d[1] === 1 && d[2] <= picks && d[0] <= year && d[0] >= year - years;
 }
+
+/** Seasons elapsed since `athlete`'s NBA draft year (0 for a draft-year rookie), or null when undrafted or unknown. */
+export function yearsSinceDraft(draft: Readonly<DraftFile>, athlete: Athlete, season: string): number | null {
+  const d = draft[athlete];
+  return Array.isArray(d) ? Number(season.slice(0, 4)) - d[0] : null;
+}

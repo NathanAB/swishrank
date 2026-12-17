@@ -38,7 +38,7 @@ const tips = rows.map(({ name, part, text, chance, bins }) => {
       [text.game, part.out ? "rating pts (out)" : "rating pts vs. avg", fill(bins.game)],
       [text.week, "7-day change", fill(bins.week)],
     ],
-    note: `${plays} · ${chance} win % added / game`,
+    note: `${plays} · ${chance} win % vs. avg`,
   };
 });
 ---
@@ -90,7 +90,7 @@ const tips = rows.map(({ name, part, text, chance, bins }) => {
           <th class="ds-cell-r" scope="col">Min/g</th>
           <th class="ds-cell-r" scope="col">Rating pts</th>
           <th class="ds-cell-r" scope="col">7d change</th>
-          <th class="ds-cell-r" scope="col">Win % added</th>
+          <th class="ds-cell-r" scope="col">Win % vs. avg</th>
         </tr>
       </thead>
       <tbody>

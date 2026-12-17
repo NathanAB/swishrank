@@ -9,11 +9,11 @@ import type { DraftFile } from "../../src/lib/draft.ts";
 import { modelInputs, siteInputs } from "../../src/lib/inputs.ts";
 import { logLoss, modelRows, price } from "../evaluate.ts";
 import { V4 } from "../../src/lib/v4.ts";
-import { V7 } from "../../src/lib/v7.ts";
+import { V8 } from "../../src/lib/v8.ts";
 import { changedByLaterResults, isCandidate, type Candidate, type Season } from "../past-seasons.ts";
 import { chooseFill, FILLS } from "../roster-candidates.ts";
 import version4 from "./v4.ts";
-import { ON_FILE, priced as pricedV7 } from "./v7.ts";
+import { ON_FILE, priced as pricedV8 } from "./v8.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -100,10 +100,10 @@ test("version 4's calls are the chances scripts/evaluate.ts prices, game by game
   for (const r of want) assert.equal(calls.get(r.id)?.p, r.p, r.id);
 });
 
-test("the site's chances match version 7 with its settings on file, game by game", () => {
+test("the site's chances match version 8 with its settings on file, game by game", () => {
   const draft = read("src/data/draft.json") as DraftFile;
   const site = compute(small.data, siteInputs([early, small], draft).get(ID));
-  const want = pricedV7([early], ON_FILE, V7.roster).price(small);
+  const want = pricedV8([early], ON_FILE, V8.roster).price(small);
   const before = (abbr: string, day: string) => site.log[abbr].filter((t) => t.result.day < day).length;
   assert.ok(site.results.length > 100 && site.results.some((r) => Math.min(before(r.game.home, r.day), before(r.game.away, r.day)) < EARLY.games));
   assert.equal(site.results.length, want.size);
@@ -115,8 +115,8 @@ test("siteInputs reads a season's play-by-play record from scripts/stints/ when 
   const season = { ...small, stints: undefined };
   const ratings = (inputs: Map<string, ModelInputs>) => inputs.get(ID)!.players!.ratings;
   const site = ratings(siteInputs([season], draft));
-  assert.deepEqual(site, ratings(modelInputs([{ ...season, stints: read(`scripts/stints/${ID}.json`) }], draft, V7.onCourt, V7.roster, V7.box, V7.rookie, V7.seedDrop)));
-  assert.notDeepEqual(site, ratings(modelInputs([season], draft, undefined, V7.roster)));
+  assert.deepEqual(site, ratings(modelInputs([{ ...season, stints: read(`scripts/stints/${ID}.json`) }], draft, V8.onCourt, V8.roster, V8.box, V8.rookie, V8.seedDrop)));
+  assert.notDeepEqual(site, ratings(modelInputs([season], draft, undefined, V8.roster)));
 });
 
 test("siteInputs throws when the working directory has no scripts/stints/, in place of pricing without the play-by-play record", () => {
@@ -130,10 +130,10 @@ test("siteInputs throws when the working directory has no scripts/stints/, in pl
   }
 });
 
-const fixedV7: Candidate = { name: "Version 7 with V7's settings and roster lineups", choose: (earlier) => pricedV7(earlier, ON_FILE, V7.roster) };
+const fixedV8: Candidate = { name: "Version 8 with V8's settings and roster lineups", choose: (earlier) => pricedV8(earlier, ON_FILE, V8.roster) };
 for (const day of LOOKAHEAD_DAYS) {
-  test(`scripts/candidates/v7.ts with V7's settings and roster lineups, rates learned from 2022-23: no call reads the results of ${day} or later`, () => {
-    assert.deepEqual(changedByLaterResults({ candidate: fixedV7, earlier: [early], season: small, day }), []);
+  test(`scripts/candidates/v8.ts with V8's settings and roster lineups, rates learned from 2022-23: no call reads the results of ${day} or later`, () => {
+    assert.deepEqual(changedByLaterResults({ candidate: fixedV8, earlier: [early], season: small, day }), []);
   });
 }
 

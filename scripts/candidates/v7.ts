@@ -103,38 +103,63 @@ function searcher(search: Search): (earlier: readonly Season[]) => Searched {
   };
 }
 
-function scaleByLikelihood(e: Float64Array, y: Uint8Array, keep: Uint8Array | null, unit: number): number {
-  const f = (ls: number) => {
-    const s = unit * Math.exp(ls);
-    let t = 0;
-    for (let i = 0; i < e.length; i++) if (!keep || keep[i]) t += loss(phi(e[i] / s), y[i] as 0 | 1);
-    return t;
-  };
-  let a = Math.log(0.01), b = Math.log(1000);
-  const g = (Math.sqrt(5) - 1) / 2;
-  let c = b - g * (b - a), d = a + g * (b - a), fc = f(c), fd = f(d);
-  for (let i = 0; i < 80; i++) {
-    if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f(c); }
-    else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f(d); }
+const INV_SQRT_2PI = 1 / Math.sqrt(2 * Math.PI);
+
+function scaleByLikelihood(e: Float64Array, y: Uint8Array, idxs: Int32Array | null, unit: number, init: number): number {
+  const n = idxs ? idxs.length : e.length;
+  let ls = Math.log(init);
+  const lo = Math.log(0.01), hi = Math.log(1000);
+  for (let it = 0; it < 12; it++) {
+    const invS = 1 / (unit * Math.exp(ls));
+    let g = 0, h = 0;
+    if (idxs) {
+      for (let j = 0; j < n; j++) {
+        const i = idxs[j], z = (y[i] ? 1 : -1) * e[i] * invS;
+        const p = Math.max(1e-15, phi(z));
+        const r = (INV_SQRT_2PI * Math.exp(-0.5 * z * z)) / p;
+        g += r * z;
+        h += r * z * (z * (z + r) - 1);
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const z = (y[i] ? 1 : -1) * e[i] * invS;
+        const p = Math.max(1e-15, phi(z));
+        const r = (INV_SQRT_2PI * Math.exp(-0.5 * z * z)) / p;
+        g += r * z;
+        h += r * z * (z * (z + r) - 1);
+      }
+    }
+    if (Math.abs(g) < 1e-8 || h <= 1e-12) break;
+    const step = Math.max(-0.5, Math.min(0.5, g / h));
+    ls = Math.max(lo, Math.min(hi, ls - step));
+    if (Math.abs(step) < 1e-8) break;
   }
-  return Math.exp((a + b) / 2);
+  return Math.exp(ls);
 }
 
 const round = (x: number, places: number) => Number(x.toFixed(places));
 
 function chooseSettings(search: Search, searched: Searched, n: number): Settings {
   const zero = searched.zero.slice(0, n).flat(), base = searched.base.slice(0, n).flat();
-  const y = Uint8Array.from(zero, (r) => r.y), early = Uint8Array.from(zero, (r) => Number(r.k < EARLY.games));
+  const len = zero.length;
+  const zE = Float64Array.from(zero, (r) => r.e);
+  const dbE = Float64Array.from(zero, (r, i) => (base[i].e - r.e) / A0);
+  const y = Uint8Array.from(zero, (r) => r.y);
+  const early = Uint8Array.from(zero, (r) => Number(r.k < EARLY.games));
+  const earlyIdxs = Int32Array.from(zero.flatMap((r, i) => (r.k < EARLY.games ? [i] : [])));
+  const eBuf = new Float64Array(len), dpE = new Float64Array(len);
   let best: { settings: Settings; loss: number } | null = null;
   for (let at = 0; at < searched.rules.length; at++) {
     const probed = searched.rules[at].probe.slice(0, n).flat();
+    for (let i = 0; i < len; i++) dpE[i] = (probed[i].e - base[i].e) / PROBE;
     for (const a of search.as) for (const weight of search.weights) {
-      const e = Float64Array.from(zero, (r, i) => r.e + (a / A0) * (base[i].e - r.e) + (weight / PROBE) * (probed[i].e - base[i].e));
-      const sigma = round(scaleByLikelihood(e, y, null, 1), 3);
-      const widen = round(scaleByLikelihood(e, y, early, sigma), 2);
+      for (let i = 0; i < len; i++) eBuf[i] = zE[i] + a * dbE[i] + weight * dpE[i];
+      const sigma = round(scaleByLikelihood(eBuf, y, null, 1, 3.3), 3);
+      const widen = round(scaleByLikelihood(eBuf, y, earlyIdxs, sigma, 1.2), 2);
+      const invS = 1 / sigma, invSw = 1 / (sigma * widen);
       let t = 0;
-      for (let i = 0; i < e.length; i++) t += loss(phi(e[i] / (sigma * (early[i] ? widen : 1))), y[i] as 0 | 1);
-      const cand = { settings: { a, onCourt: { ...search.rules[at], weight }, sigma, widen }, loss: t / e.length };
+      for (let i = 0; i < len; i++) t += loss(phi(eBuf[i] * (early[i] ? invSw : invS)), y[i] as 0 | 1);
+      const cand = { settings: { a, onCourt: { ...search.rules[at], weight }, sigma, widen }, loss: t / len };
       if (!best || cand.loss < best.loss) best = cand;
     }
   }

@@ -6,7 +6,7 @@
 // Each season's weights come from the seasons before it alone; the first season on file, which is never scored, from
 // itself (learnedBoxRatings).
 import { finalDays, PARAMS, type SeasonData } from "./elo.ts";
-import { topPick, type DraftFile } from "./draft.ts";
+import { topPick, yearsSinceDraft, type DraftFile } from "./draft.ts";
 import { SECONDS_PER_POSSESSION } from "./on-court.ts";
 import { PSEUDO_MINUTES, type Athlete, type BoxLine, type BoxRatings, type SeasonBox } from "./players.ts";
 import { newcomers } from "./rookies.ts";
@@ -293,7 +293,15 @@ export function learnedBoxRatings(seasons: readonly WeightSeason[], draft: Reado
   return out;
 }
 
-/** Version 7's box-rating specification: per-100 team possessions, per-season era centering, continuous position/role weights, and box decay/shrinkage. */
+/** Career-age box adjustment fitted strictly on earlier seasons' stints (`rookie: yr === 0`, `vet: max(0, yr - vetFrom)`). */
+export type AgeCurveSpec = {
+  /** Seasons since draft after which veteran decline accrues linearly (`Math.max(0, yr - vetFrom)`). */
+  vetFrom: number;
+  /** Ridge penalty (in stint possessions) shrinking both age coefficients toward 0. */
+  ridge: number;
+};
+
+/** Version 7/8's box-rating specification: per-100 team possessions, per-season era centering, continuous position/role weights, box decay/shrinkage, and optional career-age curve. */
 export type V7BoxSpec = {
   /** Ridge penalty on position/role interaction coefficients so they shrink toward the shared base weights. */
   posRidge: number;
@@ -303,10 +311,15 @@ export type V7BoxSpec = {
   halfLife?: number;
   /** Pseudo-minutes pulling box ratings toward the starting level (defaults to PSEUDO_MINUTES). */
   pseudoMinutes?: number;
+  /** Optional single-pass career-age adjustment for draft-year rookies and veterans past `vetFrom` seasons since draft. */
+  ageCurve?: AgeCurveSpec;
 };
 
 /** Default version 7 box-weight settings (BPM 2.0-style continuous position + offensive role, per-100 team possessions, era-centered, 240-day half-life, 500 pseudo-minutes). */
 export const V7_BOX: V7BoxSpec = { posRidge: 200_000, useRole: true, halfLife: 240, pseudoMinutes: 500 };
+
+/** Version 8 box-weight settings: V7_BOX plus the zero-look-ahead two-parameter career-age curve (`rookie` and `years past 9`). */
+export const V8_BOX: V7BoxSpec = { ...V7_BOX, ageCurve: { vetFrom: 9, ridge: 50_000 } };
 
 /** Fitted version 7 box weights: feature vector weights, training-era mean score, 20th-percentile replacement offset below mean, and Game Score slope. */
 export type V7BoxWeights = {
@@ -442,6 +455,7 @@ export type V7WeightsFrom = (seasons: readonly WeightSeason[], spec: V7BoxSpec, 
 export type V7BoxPrefix = {
   ratings: Map<string, BoxRatings>;
   nextWeights: V7BoxWeights;
+  nextAgeCoefs: [number, number];
   index: [Athlete, number][];
   S: number[][];
   C: number[][];
@@ -454,6 +468,76 @@ export type V7BoxPrefix = {
   seasonCount: number;
 };
 
+type AgeNormalEq = { M: number[][]; rhs: number[] };
+
+const emptyAgeEq = (): AgeNormalEq => ({ M: Array.from({ length: 4 }, () => [0, 0, 0, 0]), rhs: [0, 0, 0, 0] });
+
+function ageShiftOf(draft: Readonly<DraftFile>, athlete: Athlete, season: string, ageCurve: AgeCurveSpec, coefs: readonly [number, number]): number {
+  const yr = yearsSinceDraft(draft, athlete, season);
+  if (yr === null) return 0;
+  return (yr === 0 ? coefs[0] : 0) + Math.max(0, yr - ageCurve.vetFrom) * coefs[1];
+}
+
+/** Accumulates one finished season's usable stints against its unshifted pre-game box ratings into the 4x4 career-age normal equations. */
+function accumulateAgeStints(
+  eq: AgeNormalEq,
+  season: WeightSeason,
+  base: BoxRatings,
+  draft: Readonly<DraftFile>,
+  ageCurve: AgeCurveSpec,
+): void {
+  const { data, stints } = season;
+  if (!stints) return;
+  const athIdx = new Map<Athlete, number>(base.athletes.map((a, i) => [a, i]));
+  const yrCache = new Map<Athlete, number | null>();
+  const yrOf = (a: Athlete) => {
+    let y = yrCache.get(a);
+    if (y === undefined) { y = yearsSinceDraft(draft, a, data.season); yrCache.set(a, y); }
+    return y;
+  };
+  let prev = base.start;
+  const row = [1, 0, 0, 0];
+  for (const { day, games } of finalDays(data)) {
+    for (const g of games) {
+      for (const s of stints.games[g.id] ?? []) {
+        if (!usable(s)) continue;
+        const poss = s[2] / SECONDS_PER_POSSESSION;
+        const y = (100 * (s[3] - s[4])) / poss;
+        let db = 0, dr = 0, dv = 0;
+        for (let k = 0; k < 5; k++) {
+          const ph = s[0][k], pa = s[1][k];
+          const ih = athIdx.get(ph), ia = athIdx.get(pa);
+          db += (ih !== undefined ? prev[ih] : 0) - (ia !== undefined ? prev[ia] : 0);
+          const yh = yrOf(ph), ya = yrOf(pa);
+          if (yh === 0) dr += 1;
+          if (ya === 0) dr -= 1;
+          if (yh !== null && yh > ageCurve.vetFrom) dv += yh - ageCurve.vetFrom;
+          if (ya !== null && ya > ageCurve.vetFrom) dv -= ya - ageCurve.vetFrom;
+        }
+        row[1] = db; row[2] = dr; row[3] = dv;
+        for (let a = 0; a < 4; a++) {
+          const wa = poss * row[a];
+          if (!wa) continue;
+          eq.rhs[a] += wa * y;
+          for (let b = 0; b < 4; b++) eq.M[a][b] += wa * row[b];
+        }
+      }
+    }
+    prev = base.after.get(day) ?? prev;
+  }
+}
+
+/** Solves ridge-penalized career-age box-unit shifts `[rookie, perVetYear]` from earlier seasons' accumulated normal equations. */
+function solveAgeCoefs(eq: AgeNormalEq, ageCurve: AgeCurveSpec | undefined): [number, number] {
+  if (!ageCurve || eq.M[0][0] <= 0 || eq.M[1][1] <= 1e-6) return [0, 0];
+  const M = eq.M.map((r) => r.slice());
+  M[2][2] += ageCurve.ridge;
+  M[3][3] += ageCurve.ridge;
+  const beta = solve(M, eq.rhs);
+  if (!beta.every((x) => Number.isFinite(x)) || beta[1] <= 0.2) return [0, 0];
+  return [beta[2] / beta[1], beta[3] / beta[1]];
+}
+
 function runV7Season(
   data: SeasonData,
   box: SeasonBox,
@@ -465,7 +549,9 @@ function runV7Season(
   draft: Readonly<DraftFile>,
   spec: V7BoxSpec,
   state: { index: Map<Athlete, number>; S: number[][]; C: number[][]; T: number[][]; P: number[]; M: number[]; last: number[]; startMode: ("top" | "reg")[] },
-): BoxRatings {
+  ageCoefs: readonly [number, number] = [0, 0],
+  keepBase = false,
+): { ratings: BoxRatings; base?: BoxRatings } {
   const { index, S, C, T, P, M, last, startMode } = state;
   const halfLife = spec.halfLife ?? PARAMS.players.halfLife;
   const pseudo = spec.pseudoMinutes ?? PSEUDO_MINUTES;
@@ -479,10 +565,15 @@ function runV7Season(
   const topLevel = model.meanS + V4.topThree * model.perGameScore;
   const isTop = (a: Athlete) => si > 0 && seasonRookies?.has(a) && topPick(draft, a, data.season);
   const useRole = spec.useRole;
+  const ageCurve = spec.ageCurve;
+  const hasAge = Boolean(ageCurve && (ageCoefs[0] !== 0 || ageCoefs[1] !== 0));
+  const shiftOf = (a: Athlete) => (hasAge && ageCurve ? ageShiftOf(draft, a, data.season, ageCurve, ageCoefs) : 0);
+  const shiftOfIdx: number[] = hasAge ? new Array<number>(C.length).fill(0) : [];
+  if (hasAge) for (const [a, idx] of index) shiftOfIdx[idx] = shiftOf(a);
 
-  const snapshot = (now: number) => {
+  const snapshot = (now: number): { shifted: Float64Array; base?: Float64Array } => {
     const rel = new Float64Array(C.length);
-    let sw = 0, sr = 0;
+    let sw = 0, sr = 0, srAge = 0;
     for (let i = 0; i < C.length; i++) {
       const f = 0.5 ** ((now - last[i]) / halfLife), m = f * M[i], p = f * P[i];
       const L = startMode[i] === "top" ? topLevel : replLevel;
@@ -500,15 +591,29 @@ function runV7Season(
         val = (m * rawScore + pseudo * L) / (m + pseudo);
       }
       rel[i] = val; sw += m; sr += m * val;
+      if (hasAge) srAge += m * shiftOfIdx[i];
     }
     const mean = sw ? sr / sw : replLevel;
-    return Float64Array.from(athletes, (a) => {
+    const baseVec = !hasAge || keepBase
+      ? Float64Array.from(athletes, (a) => {
+          const i = index.get(a);
+          return (i === undefined ? (isTop(a) ? topLevel : replLevel) : rel[i]) - mean;
+        })
+      : undefined;
+    if (!hasAge) return { shifted: baseVec!, base: keepBase ? baseVec : undefined };
+    const meanAge = sw ? srAge / sw : 0;
+    const shifted = Float64Array.from(athletes, (a) => {
       const i = index.get(a);
-      return (i === undefined ? (isTop(a) ? topLevel : replLevel) : rel[i]) - mean;
+      const baseVal = i === undefined ? (isTop(a) ? topLevel : replLevel) : rel[i];
+      const sh = i === undefined ? shiftOf(a) : shiftOfIdx[i];
+      return baseVal + sh - (mean + meanAge);
     });
+    return { shifted, base: baseVec };
   };
 
-  const ratings: BoxRatings = { athletes, start: snapshot(days.length ? epochDay(days[0].day) : 0), after: new Map() };
+  const st0 = snapshot(days.length ? epochDay(days[0].day) : 0);
+  const ratings: BoxRatings = { athletes, start: st0.shifted, after: new Map() };
+  const base: BoxRatings | undefined = keepBase ? { athletes, start: st0.base!, after: new Map() } : undefined;
   for (const { day, games } of days) {
     const now = epochDay(day);
     for (const g of games) for (const [abbr, lines] of Object.entries(box.games[g.id] ?? {})) {
@@ -520,6 +625,7 @@ function runV7Season(
           i = C.length; index.set(l[0], i);
           S.push(new Array<number>(K).fill(0)); C.push(new Array<number>(K).fill(0)); T.push(new Array<number>(K).fill(0));
           P.push(0); M.push(0); last.push(now); startMode.push(isTop(l[0]) ? "top" : "reg");
+          if (hasAge) shiftOfIdx.push(shiftOf(l[0]));
         }
         const f = 0.5 ** ((now - last[i]) / halfLife), m = l[1], frac = m / fiveMin, pPoss = tot.poss * frac;
         for (let k = 0; k < K; k++) {
@@ -530,12 +636,14 @@ function runV7Season(
         P[i] = f * P[i] + pPoss; M[i] = f * M[i] + m; last[i] = now;
       }
     }
-    ratings.after.set(day, snapshot(now));
+    const snap = snapshot(now);
+    ratings.after.set(day, snap.shifted);
+    if (base) base.after.set(day, snap.base!);
   }
-  return ratings;
+  return { ratings, base };
 }
 
-/** Runs v7BoxRatings() over finished seasons and snapshots the state + fitted weights for the next season. */
+/** Runs v7BoxRatings() over finished seasons and snapshots the state + fitted weights (and career-age coefficients) for the next season. */
 export function v7BoxRatingsPrefix(
   finished: readonly WeightSeason[],
   draft: Readonly<DraftFile>,
@@ -552,18 +660,25 @@ export function v7BoxRatingsPrefix(
     P: [] as number[], M: [] as number[], last: [] as number[], startMode: [] as ("top" | "reg")[],
   };
   const ratings = new Map<string, BoxRatings>();
+  const ageEq = spec.ageCurve ? emptyAgeEq() : null;
   let prevLg: number[] | null = null;
-  sorted.forEach(({ data, box }, si) => {
+  sorted.forEach((season, si) => {
+    const { data, box } = season;
     const model = si <= 1 ? (first ??= weightsFrom(sorted.slice(0, 1), spec, aggs.slice(0, 1))) : weightsFrom(sorted.slice(0, si), spec, aggs.slice(0, si));
-    ratings.set(data.season, runV7Season(data, box, si, model, aggs[si], prevLg ?? aggs[0].lgPer100, rookies.get(data.season), draft, spec, state));
+    const ageCoefs = ageEq ? solveAgeCoefs(ageEq, spec.ageCurve) : ([0, 0] as [number, number]);
+    const res = runV7Season(data, box, si, model, aggs[si], prevLg ?? aggs[0].lgPer100, rookies.get(data.season), draft, spec, state, ageCoefs, Boolean(ageEq));
+    ratings.set(data.season, res.ratings);
+    if (ageEq && spec.ageCurve && res.base) accumulateAgeStints(ageEq, season, res.base, draft, spec.ageCurve);
     prevLg = aggs[si].lgPer100;
   });
   const nextWeights = sorted.length <= 1
     ? (first ?? weightsFrom(sorted.slice(0, 1), spec, aggs.slice(0, 1)))
     : weightsFrom(sorted, spec, aggs);
+  const nextAgeCoefs = ageEq ? solveAgeCoefs(ageEq, spec.ageCurve) : ([0, 0] as [number, number]);
   return {
     ratings,
     nextWeights,
+    nextAgeCoefs,
     index: [...state.index.entries()],
     S: state.S, C: state.C, T: state.T, P: state.P, M: state.M, last: state.last, startMode: state.startMode,
     prevLg,
@@ -590,13 +705,13 @@ export function v7BoxRatingsContinue(
     startMode: prefix.startMode.slice(),
   };
   const agg = seasonAggOf(current.box);
-  return runV7Season(current.data, current.box, prefix.seasonCount, prefix.nextWeights, agg, prefix.prevLg ?? agg.lgPer100, currentRookies, draft, spec, state);
+  return runV7Season(current.data, current.box, prefix.seasonCount, prefix.nextWeights, agg, prefix.prevLg ?? agg.lgPer100, currentRookies, draft, spec, state, prefix.nextAgeCoefs, false).ratings;
 }
 
 /**
- * Version 7's box ratings by season id: per-100 team possessions, per-game era centering against the previous finished
- * season's league average (zero look-ahead), season-relative 20th-percentile replacement level, and continuous
- * position/role weights fitted strictly on earlier seasons.
+ * Version 7/8's box ratings by season id: per-100 team possessions, per-game era centering against the previous finished
+ * season's league average (zero look-ahead), season-relative 20th-percentile replacement level, continuous position/role
+ * weights fitted strictly on earlier seasons, and optional zero-look-ahead career-age adjustment.
  */
 export function v7BoxRatings(
   seasons: readonly WeightSeason[],
@@ -614,10 +729,16 @@ export function v7BoxRatings(
     P: [] as number[], M: [] as number[], last: [] as number[], startMode: [] as ("top" | "reg")[],
   };
   const out = new Map<string, BoxRatings>();
+  const ageEq = spec.ageCurve ? emptyAgeEq() : null;
   let prevLg: number[] | null = null;
-  sorted.forEach(({ data, box }, si) => {
+  sorted.forEach((season, si) => {
+    const { data, box } = season;
     const model = si <= 1 ? (first ??= weightsFrom(sorted.slice(0, 1), spec, aggs.slice(0, 1))) : weightsFrom(sorted.slice(0, si), spec, aggs.slice(0, si));
-    out.set(data.season, runV7Season(data, box, si, model, aggs[si], prevLg ?? aggs[0].lgPer100, rookies.get(data.season), draft, spec, state));
+    const ageCoefs = ageEq ? solveAgeCoefs(ageEq, spec.ageCurve) : ([0, 0] as [number, number]);
+    const keepBase = Boolean(ageEq && si < sorted.length - 1);
+    const res = runV7Season(data, box, si, model, aggs[si], prevLg ?? aggs[0].lgPer100, rookies.get(data.season), draft, spec, state, ageCoefs, keepBase);
+    out.set(data.season, res.ratings);
+    if (ageEq && spec.ageCurve && res.base) accumulateAgeStints(ageEq, season, res.base, draft, spec.ageCurve);
     prevLg = aggs[si].lgPer100;
   });
   return out;

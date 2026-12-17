@@ -146,17 +146,17 @@ test("his rating splits into box score (above replacement) and presence (everyth
   // Without a prior shift (boxShare = 1, repl = 0): box 2 against total value.
   const raw = partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 2, 10, "2026-11-14", { boxShare: 1 })!;
   assert.ok(Math.abs(raw.box + raw.presence - 10) < 1e-9, "box + presence equals total value");
-  // Under V7 (boxPrior = 2) with 36 minutes and replacement -40: replacement baseline (30) is folded into box score.
-  const v7 = partsOf({ all: ratings(1.5, 9), box: ratings(2, 9) }, 2, 50, "2026-11-14", { load: 36, repl: -40 })!;
-  assert.ok(v7.box > 30 && v7.presence > 0, "positive box above replacement and positive presence");
-  assert.ok(Math.abs(v7.box + v7.presence - 50) < 1e-9, "the two parts make up his rating");
-  assert.deepEqual(waterfall(v7).steps.map((s) => s.label), ["Box score", "Presence"]);
+  // Under live model (boxPrior > 1) with 36 minutes and replacement -40: replacement baseline (30) is folded into box score.
+  const v8 = partsOf({ all: ratings(1.5, 9), box: ratings(2, 9) }, 2, 50, "2026-11-14", { load: 36, repl: -40 })!;
+  assert.ok(v8.box > 30 && v8.presence > 0, "positive box above replacement and positive presence");
+  assert.ok(Math.abs(v8.box + v8.presence - 50) < 1e-9, "the two parts make up his rating");
+  assert.deepEqual(waterfall(v8).steps.map((s) => s.label), ["Box score", "Presence"]);
   // Rounded parts always sum cleanly to Math.round(value).
   const r = roundedParts({ box: 60.6, presence: 39.8, value: 100.4 });
   assert.deepEqual(r, { box: 61, presence: 39, total: 100 });
   // When a player has zero stints (all === box), full box rating stays in box score instead of shifting into presence.
   const zeroStints = partsOf({ all: ratings(2, 9), box: ratings(2, 9) }, 2, 50, "2026-11-14", { load: 36, repl: -40 })!;
-  assert.ok(zeroStints.box > v7.box, "full box rating stays in box score when there is no plus-minus residual");
+  assert.ok(zeroStints.box > v8.box, "full box rating stays in box score when there is no plus-minus residual");
   assert.ok(Math.abs(zeroStints.box + zeroStints.presence - 50) < 1e-9);
   assert.equal(partsOf({ all: ratings(3, 9), box: ratings(2, 9) }, 99, 10, "2026-11-14"), null, "no box rating, no breakdown");
 });
