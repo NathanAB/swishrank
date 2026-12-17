@@ -735,9 +735,13 @@ export function phi(z: number): number {
 export const ELO_PER_SIGMA = (400 / Math.LN10) * 1.702;
 
 /**
- * A season's first games say little, and the model's chances for them run high. While either side has played
- * fewer than `games` games, a gap counts `widen` times less (or `widen0` on opening night `k === 0` when set):
- * the widening of the version src/lib/site.ts SITE points at.
+ * A season's opening games have different expected-margin scale from mid-season games, so win probabilities are
+ * rescaled while either side has played fewer than `games` games (reading the widening of `src/lib/site.ts` `SITE`):
+ * - When neither side has played yet (`kH === 0 && kA === 0`) and `widen0` is set, both predicted lineups are empty
+ *   (seed and home court alone, roughly half the mid-season margin spread), so the gap is divided by `widen0` (< 1).
+ * - Once at least one side has played (`max(kH, kA) >= 1`) while either side still has fewer than `games` games,
+ *   populated player lineups stack on top of preseason seeds before the fit absorbs them, inflating raw expected
+ *   margins, so the gap is divided by `widen` (> 1).
  */
 export const EARLY: { games: number; widen: number; widen0?: number } = {
   games: 5,
@@ -745,15 +749,32 @@ export const EARLY: { games: number; widen: number; widen0?: number } = {
   ...(SITE.widen0 !== undefined ? { widen0: SITE.widen0 } : {}),
 };
 
-/** Widening multiplier when the less experienced side has played `k` games: `widen0` at `k === 0` if set, `widen` for `k < games`, and `1` thereafter. */
-export const earlyWiden = (k: number, early: { games: number; widen: number; widen0?: number } = EARLY) =>
-  k >= early.games ? 1 : k === 0 && early.widen0 !== undefined ? early.widen0 : early.widen;
+/**
+ * Widening multiplier for a game whose sides have played `played` games (a single count `k`, or `[home, away]`):
+ * `widen0` only when both sides are at `0` (if set), `widen` while either side has played fewer than `early.games`,
+ * and `1` once both sides have reached `early.games`.
+ */
+export function earlyWiden(
+  played: number | readonly [number, number],
+  early: { games: number; widen: number; widen0?: number } = EARLY,
+): number {
+  const minK = typeof played === "number" ? played : Math.min(played[0], played[1]);
+  const maxK = typeof played === "number" ? played : Math.max(played[0], played[1]);
+  return minK >= early.games ? 1 : maxK === 0 && early.widen0 !== undefined ? early.widen0 : early.widen;
+}
 
-/** The model's win chance for a rating gap in Elo points, when the less experienced side has `played` games. */
-export const winProb = (gap: number, played = Infinity) => phi(gap / (ELO_PER_SIGMA * earlyWiden(played)));
+/** The model's win chance for a rating gap in Elo points, given games played (`k` or `[home, away]`). */
+export const winProb = (gap: number, played: number | readonly [number, number] = Infinity) =>
+  phi(gap / (ELO_PER_SIGMA * earlyWiden(played)));
 
 /** The fewest games either side of `game` had played, by `log`. */
 export const played = (log: Record<Abbr, readonly unknown[]>, game: Game) => Math.min(log[game.home].length, log[game.away].length);
+
+/** Games each side of `game` had played (`[home, away]`), by `log`. */
+export const playedPair = (log: Record<Abbr, readonly unknown[]>, game: Game): readonly [number, number] => [
+  log[game.home].length,
+  log[game.away].length,
+];
 
 type Pair = { h: number; a: number };
 /**
@@ -896,7 +917,7 @@ export function compute(data: SeasonData, inputs: ModelInputs = {}): Season {
   for (const { day, games, before, after } of days) {
     const priced = games.map((pg) => ({
       pg,
-      p: phi(expected(before, pg) / (PARAMS.sigma * earlyWiden(played(log, pg.game)))),
+      p: phi(expected(before, pg) / (PARAMS.sigma * earlyWiden(playedPair(log, pg.game)))),
     }));
     usual = shown.after.get(day)!;
     const now = rated(after, usual);

@@ -62,7 +62,7 @@ function surprises(season: SeasonView) {
   const played: Record<string, number> = Object.fromEntries(season.model.abbrs.map((a) => [a, 0]));
   const out = new Map<string, { home: string; p: number; surprise: number }>();
   for (const { game, p } of season.model.results) {
-    const widen = earlyWiden(Math.min(played[game.home], played[game.away]));
+    const widen = earlyWiden([played[game.home], played[game.away]]);
     out.set(game.id, { home: game.home, p, surprise: counted(game.hs! - game.as!, PARAMS.margin) - expectedMargin(p, widen) });
     played[game.home]++;
     played[game.away]++;

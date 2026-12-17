@@ -112,13 +112,15 @@ const TABLES: Record<TableName, Table> = {
 };
 
 type AnyTableName = TableName | "minutesPhase";
+const PHASE_MIN = 40;
+const PHASE_PRIOR_MIN = 20;
 const ALL_TABLES: Record<AnyTableName, Table> = {
   ...TABLES,
-  /** Playoff rotation tightening: minutes multiplier conditioned on regular season vs. postseason, with fallback to all-games `minutes`. */
+  /** Playoff rotation tightening: postseason minutes multiplier, shrunk toward the phase-scaled `minutes` rate when sparse. */
   minutesPhase: {
     dims: [DIMS.phase, DIMS.usual, DIMS.absent],
-    observe: observeMinutes,
-    chain: [{ depth: 3, min: 40 }, { depth: 2, min: 20 }],
+    observe: (p, played) => (p.postseason ? observeMinutes(p, played) : undefined),
+    chain: [{ depth: 3, min: PHASE_MIN }],
     otherwise: 1,
   },
 };
@@ -272,11 +274,23 @@ function tablesFor(rule: Pick<RosterRule, "phaseMinutes">): readonly AnyTableNam
 }
 
 function minutesRate(rates: Tally, p: Prospect, rule: Pick<RosterRule, "phaseMinutes">): number {
-  if (rule.phaseMinutes) {
-    const ph = lookup(rates, "minutesPhase", p);
-    if (ph !== undefined) return ph;
-  }
-  return rate(rates, "minutes", p);
+  const base = rate(rates, "minutes", p);
+  if (!rule.phaseMinutes || !p.postseason) return base;
+  const u = DIMS.usual.of(p);
+  const ab = DIMS.absent.of(p);
+  const c3 = rates.get(cellKey("minutesPhase", ["postseason", u, ab]));
+  if (c3 && c3.n >= PHASE_MIN) return c3.sum / c3.n;
+  const c2 = rates.get(cellKey("minutesPhase", ["postseason", u]));
+  const a2 = rates.get(cellKey("minutes", [u]));
+  const a3 = rates.get(cellKey("minutes", [u, ab]));
+  // Preserve both playoff tightening (`post[u]`) and injury-driven minutes expansion (`all[u, absent] / all[u]`) on sparse cells.
+  const prior =
+    c2 && c2.n >= PHASE_PRIOR_MIN
+      ? a3 && a3.n >= 1 && a2 && a2.n >= 1 && a2.sum > 0
+        ? (c2.sum / c2.n) * ((a3.sum / a3.n) / (a2.sum / a2.n))
+        : c2.sum / c2.n
+      : base;
+  return c3 ? (c3.sum + (PHASE_MIN - c3.n) * prior) / PHASE_MIN : prior;
 }
 
 /** One priced prospect before tip-off: his roster state plus his learned play chance, minutes multiplier, expected minutes of 240 and regular flag. */

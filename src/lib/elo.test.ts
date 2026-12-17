@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compute, counted, EARLY, earlyWiden, ELO_PER_SIGMA, type Fit, fitSeason, fitSeasonSteps, fitSeasonStepsAll, type Game, PARAMS, phi, playerPart, ranksOf, type SeasonData, type SeasonInputs, type SeedDropRule, seasonRule, slotWorth, winProb } from "./elo.ts";
+import { compute, counted, EARLY, earlyWiden, ELO_PER_SIGMA, type Fit, fitSeason, fitSeasonSteps, fitSeasonStepsAll, type Game, PARAMS, phi, played, playedPair, playerPart, ranksOf, type SeasonData, type SeasonInputs, type SeedDropRule, seasonRule, slotWorth, winProb } from "./elo.ts";
 import type { BoxLine, BoxRatings, Lineup, SeasonBox } from "./players.ts";
 
 const team = (name: string) => ({ name, short: name, color: "000000", alternateColor: "ffffff" });
@@ -298,20 +298,58 @@ test("seedDrop waits for open games and threshold, lowers centre and softens D o
   }
 });
 
-test("earlyWiden applies optional widen0 on k === 0, widen on 1 <= k < games, and 1 for k >= games", () => {
+test("earlyWiden applies optional widen0 only when both sides are at 0, widen on early/asymmetric games, and 1 once both reach games", () => {
   const pooled = { games: 5, widen: 1.23 };
   assert.equal(earlyWiden(0, pooled), 1.23);
+  assert.equal(earlyWiden([0, 0], pooled), 1.23);
+  assert.equal(earlyWiden([0, 1], pooled), 1.23);
   assert.equal(earlyWiden(1, pooled), 1.23);
   assert.equal(earlyWiden(4, pooled), 1.23);
   assert.equal(earlyWiden(5, pooled), 1);
 
   const split = { games: 5, widen: 1.33, widen0: 0.64 };
   assert.equal(earlyWiden(0, split), 0.64);
+  assert.equal(earlyWiden([0, 0], split), 0.64, "both sides at 0 use widen0");
+  assert.equal(earlyWiden([0, 1], split), 1.33, "asymmetric 0 vs 1 uses widen, not widen0");
+  assert.equal(earlyWiden([1, 0], split), 1.33, "asymmetric 1 vs 0 uses widen, not widen0");
+  assert.equal(earlyWiden([0, 5], split), 1.33, "asymmetric 0 vs 5 still uses widen");
+  assert.equal(earlyWiden([1, 4], split), 1.33);
+  assert.equal(earlyWiden([4, 10], split), 1.33);
+  assert.equal(earlyWiden([5, 5], split), 1);
   assert.equal(earlyWiden(1, split), 1.33);
   assert.equal(earlyWiden(4, split), 1.33);
   assert.equal(earlyWiden(5, split), 1);
 
+  const g = game("x", "2026-10-22T23:00Z", "A", "B", null, null);
+  const log = { A: [null], B: [] };
+  assert.equal(played(log, g), 0);
+  assert.deepEqual(playedPair(log, g), [1, 0]);
+
   for (const k of [0, 1, 4, 5, 20]) {
     near(winProb(100, k), phi(100 / (ELO_PER_SIGMA * earlyWiden(k, EARLY))), `winProb at k=${k}`);
+  }
+
+  // End-to-end check through compute() with widen0 set: both0 game gets widen0, asymmetric 0 vs 1 gets widen.
+  const prevWiden0 = EARLY.widen0;
+  EARLY.widen0 = 0.65;
+  try {
+    near(winProb(100, [0, 0]), phi(100 / (ELO_PER_SIGMA * 0.65)), "winProb [0, 0] uses widen0");
+    near(winProb(100, [1, 0]), phi(100 / (ELO_PER_SIGMA * EARLY.widen)), "winProb [1, 0] uses widen");
+    const m = compute({
+      season: "x",
+      teams: teams("A", "B", "C"),
+      games: [
+        game("g1", "2026-10-20T23:00Z", "A", "B", 110, 100), // [0, 0] -> widen0
+        game("g2", "2026-10-21T23:00Z", "A", "C", 110, 100), // [1, 0] -> widen (asymmetric)
+      ],
+    });
+    const days = fitSeason(m.data, PARAMS);
+    const e1 = days[0].before.r.A - days[0].before.r.B + days[0].before.home;
+    const e2 = days[1].before.r.A - days[1].before.r.C + days[1].before.home - PARAMS.b2b;
+    near(m.results[0].p, phi(e1 / (PARAMS.sigma * 0.65)), "both-0 opening game uses widen0");
+    near(m.results[1].p, phi(e2 / (PARAMS.sigma * EARLY.widen)), "asymmetric 1-vs-0 game uses widen, not widen0");
+  } finally {
+    if (prevWiden0 === undefined) delete EARLY.widen0;
+    else EARLY.widen0 = prevWiden0;
   }
 });

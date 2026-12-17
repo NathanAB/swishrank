@@ -154,11 +154,11 @@ function chooseSettings(search: Search, searched: Searched, n: number): Settings
 }
 
 const age = V8_BOX.ageCurve!;
-const LABEL = `per-100 era-centered pos+role box weights (ridge ${V8_BOX.posRidge}, hl ${V8_BOX.halfLife}, pseudo ${V8_BOX.pseudoMinutes}, age vetFrom ${age.vetFrom} ridge ${age.ridge}), rookieNp ${V7_ROOKIE.rookieNp}, rookieTeamSoft ${V7_ROOKIE.rookieTeamSoft}, seedDrop (${V7_SEED_DROP.open}/${V7_SEED_DROP.window}/${V7_SEED_DROP.threshold}/${V7_SEED_DROP.shift}/${V7_SEED_DROP.soft})`;
+export const V8_LABEL = `per-100 era-centered pos+role box weights (ridge ${V8_BOX.posRidge}, hl ${V8_BOX.halfLife}, pseudo ${V8_BOX.pseudoMinutes}, age vetFrom ${age.vetFrom} ridge ${age.ridge}), rookieNp ${V7_ROOKIE.rookieNp}, rookieTeamSoft ${V7_ROOKIE.rookieTeamSoft}, seedDrop (${V7_SEED_DROP.open}/${V7_SEED_DROP.window}/${V7_SEED_DROP.threshold}/${V7_SEED_DROP.shift}/${V7_SEED_DROP.soft})`;
 const chooseFillV8 = fillChooserFor(V7_MISSED_MAX);
 
 export const priced = (earlier: readonly Season[], settings: Settings, roster: RosterRule): Chosen => ({
-  settings: withRoster(describe(settings, LABEL), roster),
+  settings: withRoster(describe(settings, V8_LABEL), roster),
   price: (season) => {
     const all = [...earlier, season];
     const id = season.data.season;
@@ -180,6 +180,13 @@ const settingsOf = (earlier: readonly Season[]): Settings => {
   return found;
 };
 
+/** Chooses V8's `(a, onCourt)` player-rating weights strictly from earlier seasons (sorted chronologically). */
+export const chooseV8Ratings = (earlier: readonly Season[]): Pick<Settings, "a" | "onCourt"> => {
+  const ordered = [...earlier].sort((a, b) => a.data.season.localeCompare(b.data.season));
+  const { a, onCourt } = settingsOf(ordered);
+  return { a, onCourt };
+};
+
 /** Candidate files this one is also scored against (scripts/backtest-v5.ts): baseline V4 plus V7. */
 export const against: string[] = ["v7"];
 
@@ -187,7 +194,7 @@ export const against: string[] = ["v7"];
 export const ON_FILE: Settings = { a: V8.box.a, onCourt: V8.onCourt, sigma: V8.sigma, widen: V8.widen };
 
 /** The settings string of ON_FILE, which `npm run backtest -- v8` checks against the one chosen from every finished season. */
-export const frozen = withRoster(describe(ON_FILE, LABEL), V8.roster);
+export const frozen = withRoster(describe(ON_FILE, V8_LABEL), V8.roster);
 
 const version8: Candidate = {
   name: "Version 8",

@@ -560,8 +560,9 @@ function accumulateAgeStints(
 
 /** Solves ridge-penalized career-age box-unit shifts `[rookie, perVetYear]` from earlier seasons' accumulated normal equations. */
 function solveAgeCoefs(eq: AgeNormalEq, ageCurve: AgeCurveSpec | undefined): [number, number] {
-  if (!ageCurve || eq.M[0][0] <= 0 || eq.M[1][1] <= 1e-6) return [0, 0];
+  if (!ageCurve || eq.M[1][1] <= 1e-6) return [0, 0];
   const M = eq.M.map((r) => r.slice());
+  M[0][0] += 1e-3;
   M[2][2] += ageCurve.ridge;
   M[3][3] += ageCurve.ridge;
   const beta = solve(M, eq.rhs);

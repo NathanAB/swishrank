@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compute, type Game } from "./elo.ts";
+import { compute, EARLY, ELO_PER_SIGMA, phi, type Game, type TeamGame } from "./elo.ts";
 import { fixture, nextDays } from "./fixtures.ts";
 
 const game = (id: string, t: string, away: string, home: string, more: Partial<Game> = {}): Game => ({
@@ -67,4 +67,22 @@ test("a side on the second night of a back-to-back is given less of a chance", (
   });
   const [tired, rested] = ["tired", "rested"].map((id) => fixture(model.upcoming.find((g) => g.id === id)!, model).lines[0].chance);
   assert.ok(tired < rested, `A on its second night ${tired}, rested ${rested}`);
+});
+
+test("fixture uses widen0 only when both sides have 0 played games and switches to widen on asymmetric 0-vs-1 matchups", () => {
+  const prevWiden0 = EARLY.widen0;
+  EARLY.widen0 = 0.65;
+  try {
+    const g = game("1", "2026-10-22T23:00Z", "DEN", "OKC");
+    const one = {} as TeamGame;
+    const both0 = fixture(g, { gaps: { 1: 150 }, log: { OKC: [], DEN: [] } }).lines[1].chance;
+    const asym = fixture(g, { gaps: { 1: 150 }, log: { OKC: [one], DEN: [] } }).lines[1].chance;
+    const both1 = fixture(g, { gaps: { 1: 150 }, log: { OKC: [one], DEN: [one] } }).lines[1].chance;
+    assert.ok(Math.abs(both0 - phi(150 / (ELO_PER_SIGMA * 0.65))) < 1e-12, `both0=${both0}`);
+    assert.ok(Math.abs(asym - phi(150 / (ELO_PER_SIGMA * EARLY.widen))) < 1e-12, `asym=${asym}`);
+    assert.equal(asym, both1, "asymmetric 1-vs-0 uses the same early widening as 1-vs-1, never widen0");
+  } finally {
+    if (prevWiden0 === undefined) delete EARLY.widen0;
+    else EARLY.widen0 = prevWiden0;
+  }
 });

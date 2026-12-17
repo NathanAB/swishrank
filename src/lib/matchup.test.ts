@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compute, played, winProb, type ModelInputs, type SeasonData } from "./elo.ts";
+import { compute, EARLY, playedPair, winProb, type ModelInputs, type SeasonData } from "./elo.ts";
 import { matchupPreview, recomputeMatchup, reportClock, type MatchupSim } from "./matchup.ts";
 import type { NbaArchive } from "./nba-report.ts";
 import type { BoxLine, SeasonBox } from "./players.ts";
@@ -93,5 +93,24 @@ test("matchupPreview reproduces compute()'s pre-game gap and win probability fro
   const factorSum = preview.result.factors.reduce((s, f) => s + f.value, 0);
   assert.ok(Math.abs(factorSum - preview.result.totalGap) < 1e-6);
   assert.ok(Math.abs(preview.result.totalGap - model.gaps[game.id]) < 0.6);
-  assert.ok(Math.abs(preview.result.pHome - winProb(model.gaps[game.id], played(model.log, game))) < 0.002);
+  assert.ok(Math.abs(preview.result.pHome - winProb(model.gaps[game.id], playedPair(model.log, game))) < 0.002);
+
+  // Asymmetric 0-vs-1 game (BOS has 1 played game, NY has 0): with widen0 set, matchupPreview must use EARLY.widen, not widen0.
+  const prevWiden0 = EARLY.widen0;
+  EARLY.widen0 = 0.65;
+  try {
+    const asymModel = { ...model, log: { BOS: model.log.BOS, NY: [] } };
+    const asymPreview = matchupPreview(asymModel, inputs, archives.get("2026-27")!.games.g2, game, { nameOf: (id) => `P${id}`, linkOf: () => undefined });
+    assert.ok(asymPreview);
+    assert.equal(asymPreview.sim.earlyWiden, EARLY.widen, "asymmetric 1-vs-0 matchupPreview uses EARLY.widen, not widen0");
+    assert.ok(Math.abs(asymPreview.result.pHome - winProb(asymModel.gaps[game.id], [1, 0])) < 0.002);
+
+    const openModel = { ...model, log: { BOS: [], NY: [] } };
+    const openPreview = matchupPreview(openModel, inputs, archives.get("2026-27")!.games.g2, game, { nameOf: (id) => `P${id}`, linkOf: () => undefined });
+    assert.ok(openPreview);
+    assert.equal(openPreview.sim.earlyWiden, 0.65, "both-0 matchupPreview uses widen0");
+  } finally {
+    if (prevWiden0 === undefined) delete EARLY.widen0;
+    else EARLY.widen0 = prevWiden0;
+  }
 });

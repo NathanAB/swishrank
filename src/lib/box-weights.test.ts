@@ -218,6 +218,19 @@ test("V8_BOX career-age curve fits strictly from earlier stints, shifts rookies 
   const cont = v7BoxRatingsContinue(prefix, s2, undefined, draft, spec);
   assert.deepEqual(cont.start, r2v8.start, "V8 continue start matches full bit-for-bit");
   assert.deepEqual(cont.after.get(dLast), lastVec, "V8 continue final day matches full bit-for-bit");
+
+  // All-neutral prior season (M[0][0] === 0 before home ridge) still fits non-zero career-age coefficients and preserves prefix/continue parity.
+  const s1Neutral: WeightSeason = { ...s1, data: { ...s1.data, games: s1.data.games.map((g) => ({ ...g, neutral: true })) } };
+  const neutralPrefix = v7BoxRatingsPrefix([s1Neutral], draft, spec);
+  assert.ok(neutralPrefix.nextAgeCoefs.every((x) => Number.isFinite(x)), `expected finite coefs, got ${neutralPrefix.nextAgeCoefs}`);
+  assert.ok(
+    neutralPrefix.nextAgeCoefs[0] < -0.5 && neutralPrefix.nextAgeCoefs[1] < -0.1,
+    `all-neutral season must fit non-zero negative rookie & vet coefs, got ${neutralPrefix.nextAgeCoefs}`,
+  );
+  const neutralFull = v7BoxRatings([s1Neutral, s2], draft, spec).get("2025-26")!;
+  const neutralCont = v7BoxRatingsContinue(neutralPrefix, s2, undefined, draft, spec);
+  assert.deepEqual(neutralCont.start, neutralFull.start, "all-neutral continue start matches full bit-for-bit");
+  assert.deepEqual(neutralCont.after.get(dLast), neutralFull.after.get(dLast), "all-neutral continue final day matches full bit-for-bit");
 });
 
 test("v7BoxRatings + onCourtWalk seal stint-before-box look-ahead for rookies, top-3 picks, and veterans with zero diff and v8.serialize prefix parity", () => {

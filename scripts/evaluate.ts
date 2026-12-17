@@ -17,9 +17,9 @@ export const loadPreseason = (data: SeasonData): Preseason => parsePreseason(rea
 /**
  * One final game as a model saw it. `day` counts from the season's first game day; `e` is the model's
  * expected home margin before the game and `hind` the final fit's, both in the model's units; `k` is how many
- * games the less experienced side had played before it.
+ * games the less experienced side had played before it, and `kMax` how many the more experienced side had played.
  */
-export type Row = { id: string; season: string; day: number; y: 0 | 1; e: number; hind: number; k: number };
+export type Row = { id: string; season: string; day: number; y: 0 | 1; e: number; hind: number; k: number; kMax?: number };
 /** A row priced: `p` is the home side's chance and `ph` the final fit's. */
 export type Scored = { id: string; season: string; day: number; y: 0 | 1; p: number; ph: number; k: number };
 
@@ -35,7 +35,16 @@ export function modelRows(data: SeasonData, rule: FitRule, inputs: SeasonInputs 
   for (const { day, games, before } of days) {
     for (const pg of games) {
       const g = pg.game;
-      rows.push({ id: g.id, season: data.season, day: index(day), y: g.hs > g.as ? 1 : 0, e: expected(before, pg), hind: expected(last, pg), k: Math.min(played[g.home], played[g.away]) });
+      rows.push({
+        id: g.id,
+        season: data.season,
+        day: index(day),
+        y: g.hs > g.as ? 1 : 0,
+        e: expected(before, pg),
+        hind: expected(last, pg),
+        k: Math.min(played[g.home], played[g.away]),
+        kMax: Math.max(played[g.home], played[g.away]),
+      });
     }
     for (const { game: g } of games) { played[g.home]++; played[g.away]++; }
   }
@@ -44,7 +53,7 @@ export function modelRows(data: SeasonData, rule: FitRule, inputs: SeasonInputs 
 
 /** Each row's chance: Phi(e / sigma), with sigma `widen` times wider while either side has played fewer than EARLY.games. */
 export const price = (rows: Row[], sigma: number, widen = 1): Scored[] =>
-  rows.map(({ e, hind, ...rest }) => ({ ...rest, p: phi(e / (sigma * (rest.k < EARLY.games ? widen : 1))), ph: phi(hind / sigma) }));
+  rows.map(({ e, hind, kMax: _kMax, ...rest }) => ({ ...rest, p: phi(e / (sigma * (rest.k < EARLY.games ? widen : 1))), ph: phi(hind / sigma) }));
 
 const CLAMP = 1e-15;
 export const loss = (p: number, y: 0 | 1) => -Math.log(Math.min(1 - CLAMP, Math.max(CLAMP, y ? p : 1 - p)));

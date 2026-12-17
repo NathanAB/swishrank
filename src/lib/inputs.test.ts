@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compute, dayKey, earlyWiden, ELO_PER_SIGMA, expected, fitModel, fitSeason, PARAMS, phi, played, playerPart, secondNights, shownLineups, START, b2bTerm, type Game, type SeasonData } from "./elo.ts";
+import { compute, dayKey, earlyWiden, ELO_PER_SIGMA, expected, fitModel, fitSeason, PARAMS, phi, playedPair, playerPart, secondNights, shownLineups, START, b2bTerm, type Game, type SeasonData } from "./elo.ts";
 import { learnedBoxRatings } from "./box-weights.ts";
 import type { DraftFile } from "./draft.ts";
 import { outcome } from "./facts.ts";
@@ -65,7 +65,7 @@ test("a game to come gets the model's chance: team parts, each side's next lineu
   assert.deepEqual(model.upcoming.map((g) => [g.id, model.b2b[g.id] !== 0]), [["5", true], ["6", false]]);
   for (const game of model.upcoming) {
     const e = expected(fit, { game: { ...game, hs: 0, as: 0 }, b2b: b2bTerm(PARAMS, second.get(game.id)!), lineup: { home: next[game.home], away: next[game.away] } });
-    const widen = earlyWiden(played(model.log, game));
+    const widen = earlyWiden(playedPair(model.log, game));
     const p = fixture(game, model).lines[1].chance;
     assert.ok(Math.abs(p - phi(e / (PARAMS.sigma * widen))) < 1e-9, `${game.id}: ${p}`);
   }

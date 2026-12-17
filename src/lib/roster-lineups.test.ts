@@ -308,7 +308,6 @@ test("phaseMinutes tightens postseason rotations toward starters and falls back 
   const phased = priced([src, t], { fill: -0.45, regularMissedMax: 10, phaseMinutes: true }).get("2026-27")!;
 
   const regStarterBase = minutesOf(base.lineups.get("g3")!.home)[101];
-  const regStarterPhased = minutesOf(phased.lineups.get("g3")!.home)[101];
   const postStarterBase = minutesOf(base.lineups.get("g4")!.home)[101];
   const postStarterPhased = minutesOf(phased.lineups.get("g4")!.home)[101];
   const postBenchBase = minutesOf(base.lineups.get("g4")!.home)[106];
@@ -316,15 +315,51 @@ test("phaseMinutes tightens postseason rotations toward starters and falls back 
 
   // Without phaseMinutes, regular and postseason get identical lineups.
   near(regStarterBase, postStarterBase, "baseline treats regular and postseason identically");
+  // With phaseMinutes, regular-season games stay bit-for-bit identical to the baseline `minutes` table (F1a).
+  assert.deepEqual(phased.lineups.get("g3"), base.lineups.get("g3"), "regular-season lineup matches baseline bit-for-bit");
+  assert.deepEqual(phased.missing.get("g3"), base.missing.get("g3"), "regular-season missing matches baseline bit-for-bit");
+  assert.equal(phased.extra.get("g3"), base.extra.get("g3"), "regular-season extra matches baseline bit-for-bit");
   // With phaseMinutes, postseason shifts minutes strongly from bench (10-18) to starters (26+).
   assert.ok(postStarterPhased > postStarterBase + 2, `postseason starter minutes (${postStarterPhased}) should exceed baseline (${postStarterBase})`);
   assert.ok(postBenchPhased < postBenchBase - 2, `postseason bench minutes (${postBenchPhased}) should sit below baseline (${postBenchBase})`);
-  // Regular season stays calibrated to regular-season ratios (not inflated by postseason source games).
-  assert.ok(Math.abs(regStarterPhased - 32) < 0.5, `regular starter minutes (${regStarterPhased}) stays near 32`);
 
   // Fallback check: when source has NO postseason games, phaseMinutes falls back cleanly to all-games [usual, absent].
   const noPostSrc = built("2025-26", Array.from({ length: 12 }, (_, i): Play => ({ day: i + 1, lines: { A: regLine, B }, report: covered() })));
   const fbBase = priced([noPostSrc, t], { fill: -0.45, regularMissedMax: 10 }).get("2026-27")!;
   const fbPhased = priced([noPostSrc, t], { fill: -0.45, regularMissedMax: 10, phaseMinutes: true }).get("2026-27")!;
   assert.deepEqual(fbPhased.lineups.get("g4"), fbBase.lineups.get("g4"), "without postseason source observations, falls back cleanly to all-games minutes");
+});
+
+test("phaseMinutes preserves injury-driven minutes expansion on sparse high-absence postseason cells", () => {
+  // Regular season: healthy games give <10m players 6m (1.0x), while 35%+ absent games expand <10m players to 18m (3.0x).
+  // Postseason: 8 healthy games give <10m players 4.5m (~0.75x) so postseason|<10 has n >= 20, while postseason|<10|35%+ has n = 0.
+  const healthyReg = [...at(38, 1, 2, 3, 4, 5), ...at(10, 6, 7), ...at(6, 8, 9, 10, 11, 12)];
+  const injuredReg = [...at(48, 3, 4, 5), ...at(18, 6, 7), ...at(15, 8, 9, 10, 11)]; // 1 and 2 Out => 76/210 = 36.2% absent (>=35%)
+  const healthyPost = [...at(42.5, 1, 2, 3, 4, 5), ...at(7.5, 6, 7), ...at(2.5, 8, 9, 10, 11, 12)];
+  const srcPlays: Play[] = [
+    ...Array.from({ length: 6 }, (_, i): Play => ({ day: i + 1, lines: { A: healthyReg, B }, report: covered() })),
+    ...Array.from({ length: 4 }, (_, i): Play => ({ day: 7 + i, lines: { A: injuredReg, B }, report: { home: { 1: "Out", 2: "Out" }, away: {} } })),
+    ...Array.from({ length: 6 }, (_, i): Play => ({ day: 11 + i, lines: { A: healthyReg, B }, report: covered() })),
+    ...Array.from({ length: 8 }, (_, i): Play => ({ day: 20 + i, note: `East 1st Round - Game ${(i % 4) + 1}`, lines: { A: healthyPost, B }, report: covered() })),
+  ];
+  const src = built("2025-26", srcPlays);
+
+  // Target: A plays 2 healthy regular games, then an upcoming healthy postseason game and an upcoming 35%+ absent postseason game.
+  const tReg = [...at(38, 101, 102, 103, 104, 105), ...at(10, 106, 107), ...at(6, 108, 109, 110, 111, 112)];
+  const t = built("2026-27", [
+    { day: 1, lines: { A: tReg, B: SB }, report: covered() },
+    { day: 2, lines: { A: tReg, B: SB }, report: covered() },
+    { day: 4, note: "East 1st Round - Game 1", report: covered() },
+    { day: 5, note: "East 1st Round - Game 2", report: { home: { 101: "Out", 102: "Out" }, away: {} } },
+  ]);
+
+  const phased = priced([src, t], { fill: -0.45, regularMissedMax: 10, phaseMinutes: true }).get("2026-27")!;
+  const healthyBench = phased.prospects!.get("g3")!.home.find((p) => p.athlete === 108)!;
+  const injuredBench = phased.prospects!.get("g4")!.home.find((p) => p.athlete === 108)!;
+  assert.ok(injuredBench.absent >= 0.35, `expected absent >= 0.35, got ${injuredBench.absent}`);
+  assert.ok(healthyBench.minMult < 0.8, `healthy postseason <10m minMult (${healthyBench.minMult}) should tighten below 0.8`);
+  assert.ok(
+    injuredBench.minMult > healthyBench.minMult * 1.5,
+    `sparse postseason|<10|35%+ minMult (${injuredBench.minMult}) must preserve injury expansion well above healthy (${healthyBench.minMult})`,
+  );
 });
