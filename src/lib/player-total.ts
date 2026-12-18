@@ -7,8 +7,12 @@ import type { Athlete } from "./players.ts";
 
 /** Career minutes, summed from the box scores fed so far, before a player is rated: fewer say too little. */
 export const MIN_MINUTES = 500;
-/** The rate ranks whose median sets the replacement level: a player a team can sign at any time. */
-export const REPLACEMENT_RANKS = [301, 400] as const;
+/**
+ * Fixed replacement level, in rating points per 48 minutes (~−3.0 pts/100): the level of a fringe/call-up player
+ * (<500 career minutes, 5+ games: −39.5 in 2025–26 and −39.9 in 2026–27). Keeping replacement fixed prevents
+ * mid-season drift and Opening Night cliffs as rookies cross MIN_MINUTES or injured players leave the active pool.
+ */
+export const REPLACEMENT = -40;
 /** A player's load is his minutes per game over this many of his most recent games, on any team and in any season. */
 export const LOAD_GAMES = 20;
 /**
@@ -18,16 +22,6 @@ export const LOAD_GAMES = 20;
  * an injury that ended last season doesn't carry into the next.
  */
 export const AVAILABLE = { out: 5, drop: 25 } as const;
-
-/** Replacement level: the median rate of the players ranked 301st to 400th by it, or the lowest when fewer are rated. */
-export function replacement(rates: readonly number[]): number {
-  const sorted = [...rates].sort((a, b) => b - a);
-  const [from, to] = REPLACEMENT_RANKS;
-  const band = sorted.slice(from - 1, to);
-  if (!band.length) return sorted.at(-1) ?? 0;
-  const mid = Math.floor(band.length / 2);
-  return band.length % 2 ? band[mid] : (band[mid - 1] + band[mid]) / 2;
-}
 
 /** One box line as the ledger reads it: the side he played for, and his minutes. */
 export type Played = { abbr: Abbr; athlete: Athlete; minutes: number };
@@ -57,13 +51,12 @@ export type Ledger = {
   /** His average minutes a game over his most recent LOAD_GAMES games. */
   load(athlete: Athlete): number;
   /**
-   * Each rated player's points a game over replacement, given every player's rate on one day: (rate − replacement)
-   * × load ÷ 48, or null when he has missed AVAILABLE.drop consecutive team games. Replacement is taken over the rated
-   * players among `rates`.
+   * Each rated player's points a game over replacement, given every player's rate on one day: (rate − REPLACEMENT)
+   * × load ÷ 48, or null when he has missed AVAILABLE.drop consecutive team games.
    */
   totals(rates: ReadonlyMap<Athlete, number>): Map<Athlete, number | null>;
-  /** Provisional points a game over replacement for a player with >0 career minutes who is available, given `repl`. */
-  provisional(athlete: Athlete, rate: number, repl: number): number | null;
+  /** Provisional points a game over replacement for a player with >0 career minutes who is available. */
+  provisional(athlete: Athlete, rate: number, repl?: number): number | null;
   /** Deep copy of the ledger's internal state, for resuming a multi-season walk from a finished season boundary. */
   snapshot(): LedgerState;
 };
@@ -128,10 +121,9 @@ export function ledger(initial?: LedgerState): Ledger {
     load,
     totals(rates) {
       const pool = [...rates].filter(([a]) => rated(a));
-      const repl = replacement(pool.map(([, r]) => r));
-      return new Map(pool.map(([a, r]) => [a, available(a) ? ((r - repl) * load(a)) / 48 : null]));
+      return new Map(pool.map(([a, r]) => [a, available(a) ? ((r - REPLACEMENT) * load(a)) / 48 : null]));
     },
-    provisional(a, rate, repl) {
+    provisional(a, rate, repl = REPLACEMENT) {
       return played(a) && available(a) ? ((rate - repl) * load(a)) / 48 : null;
     },
     snapshot(): LedgerState {

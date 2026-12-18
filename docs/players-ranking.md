@@ -5,7 +5,7 @@ The players page ranks players by value a game: the rating points a player adds 
 ## What is ranked
 
 - **Rating per 48.** The model's player value (`docs/model-v6.md`): what he is worth to a team over a full 48 minutes against an average player.
-- **Replacement level.** The median rating of the players ranked 301st to 400th by it, about -41 on 29 November 2026: a player a team can sign at any time.
+- **Replacement level.** Fixed at -40 rating points per 48 minutes below an average player (`REPLACEMENT` in `src/lib/player-total.ts`, matching fringe/call-up players at -39.5 to -39.9 across 2025-27). Earlier builds used the median of ranks 301 to 400, which drifted +8 points over a season as rookies crossed 500 career minutes and injured players stayed in the pool, creating artificial seasonal drag and Opening Night jumps.
 - **Value a game** = (rating − replacement) × his minutes a game over his last 20 games, on any team and in any season, ÷ 48.
 - **Who is ranked.** A player with 500 career minutes, while he has missed fewer than 25 straight games of his current team this season:
   - from 5 to 24 straight missed team games, he stays ranked on the chart with a dashed line and an `Out` tag;

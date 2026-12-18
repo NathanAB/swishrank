@@ -37,5 +37,5 @@ The single number the model settles on for a player, which his team's rating and
 _Avoid_: Player rating, impact
 
 **Value a game**:
-What the players page ranks by, in rating points, not points scored: a player's value less a replacement-level player's (the median of the 301st to 400th best values), times his minutes a game over his last 20 games, over 48. A player stays ranked while missing up to 24 straight team games this season (marked Out with a dotted line from 5 missed) and drops off after 25 in a row until he plays again; everyone is ranked before his team's first game.
+What the players page ranks by, in rating points, not points scored: a player's value less a fixed replacement-level baseline (−40 rating points per 48 minutes below league average), times his minutes a game over his last 20 games, over 48. A player stays ranked while missing up to 24 straight team games this season (marked Out with a dotted line from 5 missed) and drops off after 25 in a row until he plays again; everyone is ranked before his team's first game.
 _Avoid_: points over replacement (readers take it for points scored), total (the code's short name for it), per-48 rating (his value itself)

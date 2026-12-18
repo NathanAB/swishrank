@@ -7,7 +7,7 @@
 // (lib/player-page.ts); keepEver cuts it to the table.
 import { addDays, ELO_PER_SIGMA, fitModel, PARAMS, type Abbr, type Fit, type ModelInputs, type SeasonData } from "./elo.ts";
 import { ranking } from "./player-chart.ts";
-import { ledger, replacement, type LedgerState } from "./player-total.ts";
+import { ledger, REPLACEMENT, type LedgerState } from "./player-total.ts";
 import type { Athlete } from "./players.ts";
 
 /** A player as the players page draws him: what it ranks him by, his teams, and the samples where he is out. */
@@ -65,7 +65,6 @@ export type TimelinePrefix = {
   stints: Map<Athlete, [number, Abbr][]>;
   outs: Map<Athlete, number[]>;
   book: LedgerState;
-  lastRepl: number;
 };
 
 function cloneNumMap(src: Map<Athlete, (number | null)[]>): Map<Athlete, (number | null)[]> {
@@ -83,13 +82,10 @@ function stepWalk(seasons: readonly SeasonIn[], initial?: TimelinePrefix): Timel
     : new Map<Athlete, [number, Abbr][]>();
   const outs = initial ? new Map([...initial.outs].map(([k, v]) => [k, [...v]])) : new Map<Athlete, number[]>();
   const book = ledger(initial?.book);
-  let lastRepl = initial?.lastRepl ?? 0;
 
   const sample = (day: string, fit: Fit) => {
     const i = days.push(day) - 1;
     const rates = new Map([...fit.v].map(([a, v]) => [a, v * SCALE]));
-    const poolRates = [...rates].filter(([a]) => book.rated(a)).map(([, r]) => r);
-    lastRepl = replacement(poolRates);
     const total = book.totals(rates);
     for (const [a, r] of rates) {
       const series = values.get(a) ?? values.set(a, []).get(a)!;
@@ -97,7 +93,7 @@ function stepWalk(seasons: readonly SeasonIn[], initial?: TimelinePrefix): Timel
       const g = total.get(a) ?? null;
       (totals.get(a) ?? totals.set(a, []).get(a)!)[i] = g === null ? null : hundredth(g);
       if (g === null && !book.rated(a)) {
-        const pre = book.provisional(a, r, lastRepl);
+        const pre = book.provisional(a, r);
         if (pre !== null) (provisionals.get(a) ?? provisionals.set(a, []).get(a)!)[i] = hundredth(pre);
       }
       if (g !== null && book.out(a)) (outs.get(a) ?? outs.set(a, []).get(a)!).push(i);
@@ -126,11 +122,11 @@ function stepWalk(seasons: readonly SeasonIn[], initial?: TimelinePrefix): Timel
     spans.push({ id: s.id, label: s.label, from, to: days.length - 1 });
   }
 
-  return { days, spans, values, totals, provisionals, stints, outs, book: book.snapshot(), lastRepl };
+  return { days, spans, values, totals, provisionals, stints, outs, book: book.snapshot() };
 }
 
 function finalizeTimeline(state: TimelinePrefix, nameOf: (a: Athlete) => string | undefined): PlayerTimeline {
-  const { days, spans, values, totals, provisionals, stints, outs, lastRepl } = state;
+  const { days, spans, values, totals, provisionals, stints, outs } = state;
   const book = ledger(state.book);
   const loads: Record<Athlete, number> = {};
   for (const id of values.keys()) loads[id] = book.load(id);
@@ -138,7 +134,7 @@ function finalizeTimeline(state: TimelinePrefix, nameOf: (a: Athlete) => string 
   return {
     days,
     seasons: spans,
-    latest: { repl: lastRepl, loads },
+    latest: { repl: REPLACEMENT, loads },
     players: [...values].map(([id, series]) => {
       const injured = outs.get(id);
       const pre = provisionals.get(id);
