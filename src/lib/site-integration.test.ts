@@ -101,8 +101,15 @@ test("2025-26 full-league ledgers keep walks exact, seed fading bounded, and on-
       for (const part of w.parts) assert.equal(part.lines.reduce((s, l) => s + l.whole, 0), part.whole, `${at}: ${part.label}`);
       const groups = w.parts.flatMap((p) => p.lines.flatMap((l) => (l.kind === "group" ? l.items : [])));
       assert.deepEqual(groups.filter((x) => Math.abs(x.points) >= 0.95).map((x) => x.name), [], `${at}: nothing under a point reads 1.0+`);
-      const names = w.parts.flatMap((p) => p.lines.flatMap((l) => (l.kind === "group" ? l.items : [l]))).filter((x) => x.kind === "player").map((x) => x.name);
+      const allItems = w.parts.flatMap((p) => p.lines.flatMap((l) => (l.kind === "group" ? l.items : [l])));
+      const names = allItems.filter((x) => x.kind === "player").map((x) => x.name);
       assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i && !SHARED.has(n)), [], `${at}: no duplicate player`);
+      assert.deepEqual(allItems.filter((x) => /preseason/i.test(`${x.name} ${x.phrase}`)).map((x) => x.name), [], `${at}: no preseason wording in walk`);
+      const health = allItems.find((x) => x.kind === "health");
+      if (health) {
+        assert.equal(health.name, "Roster health");
+        assert.equal(health.phrase, row.seedDrop < 0 ? "Team downgraded while heavily shorthanded" : "Earlier shorthanded downgrade easing off");
+      }
       if (row.game) {
         const { home, p, surprise } = gamesById.get(row.game.id)!;
         const sign = home === abbr ? 1 : -1;

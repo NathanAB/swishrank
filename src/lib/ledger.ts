@@ -450,7 +450,7 @@ export function minuteRows(changes: readonly RotationChange[]): Map<number, { po
 export type WalkKey = "result" | "players";
 
 /** One cause the walk steps through, at its true effect in rating points, with the few words that explain it. */
-export type WalkItem = { kind: "team" | "player" | "seed" | "court"; name: string; points: number; phrase: string; athlete?: number };
+export type WalkItem = { kind: "team" | "player" | "health" | "court"; name: string; points: number; phrase: string; athlete?: number };
 
 /** A line of the walk at its whole-point share: one item, or every item under a point folded into one closing line. */
 export type WalkLine =
@@ -534,13 +534,13 @@ function playerPhrase(value: number, move: PlayerMove | undefined): string {
   return "About as expected";
 }
 
-/** "9 players under a point each", "The preseason estimate under a point", "2 players and team plus-minus under a point each". */
+/** "9 players under a point each", "Roster health under a point", "2 players and team adjustment under a point each". */
 function groupPhrase(items: WalkItem[], all: number): string {
   if (!items.length) return `${all} effect${all === 1 ? "" : "s"} under a tenth of a point${all > 1 ? " each" : ""}`;
   const counts = new Map<WalkItem["kind"], number>();
   for (const x of items) counts.set(x.kind, (counts.get(x.kind) ?? 0) + 1);
   const parts = [...counts].map(([kind, n]) => {
-    if (kind === "seed") return "the preseason estimate";
+    if (kind === "health") return "roster health";
     if (kind === "court") return "team adjustment";
     return `${n} player${n === 1 ? "" : "s"}`;
   });
@@ -598,11 +598,11 @@ export function walk(season: SeasonView, row: LedgerRow): Walk {
   const items: Record<WalkKey, WalkItem[]> = {
     result: [
       ...(row.game ? [{ kind: "team" as const, name: "Game result", points: row.raw.result - row.seed, phrase: resultPhrase(season, row.game) }] : []),
-      { kind: "seed", name: "Preseason estimate", points: row.seed, phrase: "Less weight on preseason odds as more games are played" },
+      { kind: "court", name: "Team adjustment", points: row.seed, phrase: "Updated team strength beyond individual players" },
     ],
     players: [
       ...players,
-      ...(Math.abs(row.seedDrop) >= 1e-9 ? [{ kind: "seed" as const, name: "Preseason estimate", points: row.seedDrop, phrase: row.seedDrop < 0 ? "Missing key players" : "Key players returning" }] : []),
+      ...(Math.abs(row.seedDrop) >= 1e-9 ? [{ kind: "health" as const, name: "Roster health", points: row.seedDrop, phrase: row.seedDrop < 0 ? "Team downgraded while heavily shorthanded" : "Earlier shorthanded downgrade easing off" }] : []),
       ...(Math.abs(rest) >= 1e-9 ? [{ kind: "court" as const, name: "Team adjustment", points: rest, phrase: "Updated team strength beyond individual players" }] : []),
     ],
   };

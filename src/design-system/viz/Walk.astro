@@ -25,10 +25,10 @@ const split = parts
   })
   .flat()
   .sort((a, b) => Math.abs(b.x.points) - Math.abs(a.x.points));
-// Daily fading and roster-driven preseason adjustments share one "Preseason estimate" row in the waterfall.
+// Daily baseline fading and on-court team refit share one "Team adjustment" row in the waterfall.
 const merged: { x: WalkItem; w: number }[] = [];
 for (const entry of split) {
-  const prev = entry.x.kind === "seed" ? merged.find((m) => m.x.kind === "seed") : undefined;
+  const prev = entry.x.kind === "court" ? merged.find((m) => m.x.kind === "court") : undefined;
   if (prev) {
     prev.x = { ...prev.x, points: prev.x.points + entry.x.points };
     prev.w += entry.w;
